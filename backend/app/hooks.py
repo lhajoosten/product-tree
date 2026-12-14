@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from app.core.config import settings
 from app.core.database import engine
+from app.core.observability.database import observe_database
 from app.core.observability.telemetry import Telemetry, telemetry_lifespan
 from app.migrations.runner import upgrade_database
 from fastapi import FastAPI
@@ -22,7 +23,8 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[dict[str, Telemetry | None]]:
     """Dispose the pool on shutdown and on failed startup."""
     try:
         async with migration_lifespan(), telemetry_lifespan(settings) as telemetry:
-            yield {"telemetry": telemetry}
+            with observe_database(engine, telemetry):
+                yield {"telemetry": telemetry}
     finally:
         await engine.dispose()
 

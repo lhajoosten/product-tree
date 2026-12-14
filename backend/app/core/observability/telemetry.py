@@ -28,6 +28,23 @@ _METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE
 class Telemetry:
     """Own app-scoped providers without replacing global SDK state."""
 
+    buckets = (
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.075,
+        0.1,
+        0.25,
+        0.5,
+        0.75,
+        1,
+        2.5,
+        5,
+        7.5,
+        10,
+    )
+
     def __init__(self, config: Settings, endpoint: str, stack: ExitStack) -> None:
         """Queue signals off the request path and bound each HTTP export."""
         resource = Resource(
@@ -63,25 +80,11 @@ class Telemetry:
         )
         metrics = MeterProvider(resource=resource, metric_readers=[reader], shutdown_on_exit=False)
         stack.callback(metrics.shutdown, timeout_millis=2000)
+        self.database_meter = metrics.get_meter("product_tree.database")
         self.duration = metrics.get_meter(_SCOPE).create_histogram(
             "http.server.request.duration",
             unit="s",
-            explicit_bucket_boundaries_advisory=(
-                0.005,
-                0.01,
-                0.025,
-                0.05,
-                0.075,
-                0.1,
-                0.25,
-                0.5,
-                0.75,
-                1,
-                2.5,
-                5,
-                7.5,
-                10,
-            ),
+            explicit_bucket_boundaries_advisory=self.buckets,
         )
 
     def record(self, span: Span, event: WideEvent, line: str) -> None:

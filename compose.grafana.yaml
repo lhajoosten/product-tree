@@ -12,6 +12,8 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     volumes:
       - grafana-data:/data
+      - ./observability/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/product-tree.yaml:ro
+      - ./observability/dashboards:/etc/product-tree/dashboards:ro
 
 volumes:
   grafana-data:

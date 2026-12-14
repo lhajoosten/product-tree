@@ -1,0 +1,432 @@
+{
+  "uid": "product-tree-database",
+  "title": "Product Tree · Database",
+  "tags": [
+    "product-tree"
+  ],
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Product Tree",
+      "tags": [
+        "product-tree"
+      ],
+      "keepTime": true,
+      "includeVars": true,
+      "asDropdown": false
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Pool utilization",
+      "description": "Sampled checked-out connections divided by configured size plus overflow. Short checkouts may fall between samples.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "db_pool_used{service_name=\"product-tree-api\"} / db_pool_capacity{service_name=\"product-tree-api\"}",
+          "legendFormat": "In use",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Acquire vs execute · p95",
+      "description": "Acquisition includes queueing, connection setup and pre-ping. Execution measures cursor calls.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(db_pool_acquire_duration_seconds_bucket{service_name=\"product-tree-api\"}[2m])))",
+          "legendFormat": "Acquire",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(db_query_duration_seconds_bucket{service_name=\"product-tree-api\"}[2m])))",
+          "legendFormat": "Execute",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pool acquisition outcomes",
+      "description": "Timeout means the pool acquisition deadline expired. Cancellation can indicate an earlier request deadline.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (db_outcome) (rate(db_pool_acquire_duration_seconds_count{service_name=\"product-tree-api\"}[2m]))",
+          "legendFormat": "{{db_outcome}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Statement outcomes",
+      "description": "Failed statements include constraint violations. No SQL or bindings are collected.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (db_outcome) (rate(db_query_duration_seconds_count{service_name=\"product-tree-api\"}[2m]))",
+          "legendFormat": "{{db_outcome}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "PostgreSQL reachability",
+      "description": "1 means a successful statistics query. 0 means the monitoring login could not read statistics. No data means the collector may be stopped.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "postgres_up{service_name=\"product-tree-postgres\"}",
+          "legendFormat": "Statistics available",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Database sessions",
+      "description": "Includes the polling connection. PostgreSQL statistics cover the current database.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "postgres_connections{service_name=\"product-tree-postgres\"} and (postgres_up{service_name=\"product-tree-postgres\"} == 1)",
+          "legendFormat": "Connected",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Transaction activity",
+      "description": "Per-second rate over two minutes. Includes monitoring traffic.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(postgres_commits{service_name=\"product-tree-postgres\"}[2m]) and (postgres_up{service_name=\"product-tree-postgres\"} == 1)",
+          "legendFormat": "commits",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(postgres_rollbacks{service_name=\"product-tree-postgres\"}[2m]) and (postgres_up{service_name=\"product-tree-postgres\"} == 1)",
+          "legendFormat": "rollbacks",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Contention",
+      "description": "Waiting locks are a cluster-wide snapshot. Deadlocks are detected in the monitored database over two minutes.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 12,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "postgres_lock_waits{service_name=\"product-tree-postgres\"} and (postgres_up{service_name=\"product-tree-postgres\"} == 1)",
+          "legendFormat": "Waiting locks",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "increase(postgres_deadlocks{service_name=\"product-tree-postgres\"}[2m]) and (postgres_up{service_name=\"product-tree-postgres\"} == 1)",
+          "legendFormat": "Deadlocks · 2m",
+          "range": true
+        }
+      ]
+    }
+  ]
+}

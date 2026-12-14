@@ -9,6 +9,7 @@ includes:
     dir: ./frontend
 
 vars:
+  METRICS_COMPOSE: docker compose -f compose.yaml -f compose.telemetry.yaml -f compose.metrics.yaml
   GRAFANA_COMPOSE: docker compose -p product-tree-grafana -f compose.grafana.yaml
 
 tasks:
@@ -23,7 +24,7 @@ tasks:
       - docker compose up --build -d frontend
 
   app-up-telemetry:
-    desc: Start local Grafana and the application with HTTP telemetry enabled
+    desc: Start local Grafana and the application with HTTP and SQLAlchemy telemetry
     cmds:
       - task: grafana-up
       - docker compose -f compose.yaml -f compose.telemetry.yaml up --build -d frontend
@@ -52,6 +53,24 @@ tasks:
     desc: Follow local Grafana LGTM logs
     cmds:
       - '{{.GRAFANA_COMPOSE}} logs -f grafana'
+
+  postgres-monitor-create:
+    desc: Create the dedicated local statistics login once on running PostgreSQL
+    cmds:
+      - bash observability/create-monitor.sh
+
+  postgres-metrics-up:
+    desc: Start the opt-in PostgreSQL collector with its dedicated password
+    requires:
+      vars: [PRODUCT_TREE_METRICS_PASSWORD]
+    cmds:
+      - task: grafana-up
+      - '{{.METRICS_COMPOSE}} up --build -d postgres-metrics'
+
+  postgres-metrics-stop:
+    desc: Stop the statistics collector without stopping the application
+    cmds:
+      - '{{.METRICS_COMPOSE}} stop postgres-metrics'
 
   postgres-up:
     desc: Start PostgreSQL and wait until it is ready
