@@ -49,6 +49,12 @@ tasks:
       - task: stop-backend
       - task: stop-frontend
 
+  install-quality-tools:
+    desc: Install backend and frontend development dependencies
+    cmds:
+      - task: backend:sync
+      - pnpm --dir frontend install --frozen-lockfile
+
   check:
     desc: Run static analysis checks
     cmds:

@@ -5,6 +5,13 @@ are namespaced, for example `task backend:test` and `task docker:backend:up`.
 Backend development tasks can also be run directly from `backend/`, for
 example `task test`. A frontend Taskfile can be included when it is available.
 
+## Local quality tools
+
+Run `task install-quality-tools` to install the backend and frontend
+development dependencies. Run `uv run --project backend pre-commit run
+--all-files` to execute the configured Python and frontend lint/format checks.
+Full tests and production builds remain in CI.
+
 ## Repository automation
 
 - **Source complexity** fails when Python, TypeScript, or TSX exceeds the

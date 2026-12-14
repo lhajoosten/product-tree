@@ -1,0 +1,34 @@
+repos:
+  - repo: local
+    hooks:
+      - id: backend-ruff
+        name: Ruff lint
+        entry: uv run --project backend --no-sync ruff check --force-exclude
+        language: system
+        types: [python]
+        files: ^backend/
+      - id: backend-ruff-format
+        name: Ruff format
+        entry: uv run --project backend --no-sync ruff format --check --force-exclude
+        language: system
+        types: [python]
+        files: ^backend/
+      - id: backend-ty
+        name: ty type check
+        entry: uv run --project backend --no-sync ty check
+        language: system
+        pass_filenames: false
+        types: [python]
+        files: ^backend/
+      - id: frontend-oxlint
+        name: Oxlint
+        entry: pnpm --dir frontend lint
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.(css|html|js|jsx|json|ts|tsx)$
+      - id: frontend-oxfmt
+        name: Oxfmt
+        entry: pnpm --dir frontend format:check
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.(css|html|js|jsx|json|ts|tsx)$
