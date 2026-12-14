@@ -4,15 +4,14 @@ This template provides a minimal setup to get React working in Vite with HMR and
 
 ## Docker development
 
-From the repository root, run `task docker:frontend:up` to build and start the
-frontend and backend in the background. The frontend generates the SDK after
-the backend starts serving its OpenAPI contract. Open http://localhost:5173 and
-use **Check API health** to call FastAPI through the `/api` proxy.
+From the repository root, run `task app-up` to build and start the frontend and
+backend in the background. The frontend generates the SDK after the backend
+starts serving its OpenAPI contract. Open http://localhost:5173 and use
+**Check API health** to call FastAPI through the `/api` proxy.
 
-Use `task docker:frontend:logs` to follow logs and `task docker:frontend:stop`
-to stop the frontend. The backend remains running; stop it with
-`task docker:backend:stop`. Re-run `task docker:frontend:up` after changing
-frontend source files or dependencies so the image is rebuilt.
+Use `task app-logs` to follow logs and `task app-stop` to stop the frontend and
+backend containers. Re-run `task app-up` after changing frontend source files
+or dependencies so the image is rebuilt.
 
 Currently, two official plugins are available:
 
@@ -22,11 +21,16 @@ Currently, two official plugins are available:
 ## Generate the API client
 
 For local development outside Docker, start the backend, install the frontend
-dependencies, and run `pnpm generate:api` before running the frontend, checks,
-or builds. The command reads the FastAPI contract at
+dependencies, and run `pnpm generate:api` before running the frontend or
+builds. The command reads the FastAPI contract at
 `http://127.0.0.1:8000/openapi.json` and generates a Fetch SDK, TypeScript
 types, and Zod 4 schemas in `src/api/generated/`. Git ignores that directory.
 Rerun generation when the backend contract changes.
+
+For checks without a running backend, install both modules' development
+dependencies with `task install-quality-tools` from the repository root, then
+run `task frontend:check`. This exports the local backend schema before running
+the frontend checks. Running `pnpm check` directly does not generate the client.
 
 Set `OPENAPI_SCHEMA_URL` when generating against a backend at a different
 address. Generated requests use same-origin `/api` routes through the Vite

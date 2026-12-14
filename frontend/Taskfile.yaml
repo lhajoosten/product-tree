@@ -12,6 +12,22 @@ tasks:
       - pnpm dev
 
   check:
-    desc: Run static analysis checks for the frontend
+    desc: Generate the API client and run frontend checks
     cmds:
+      - |
+        set -eu
+        schema="$(mktemp)"
+        trap 'rm -f "$schema"' EXIT
+        (cd ../backend && uv run --no-sync python -c 'import json; from app.main import app; print(json.dumps(app.openapi()))') > "$schema"
+        OPENAPI_SCHEMA_URL="$schema" pnpm generate:api
       - pnpm check
+
+  lint:
+    desc: Run linting for the frontend
+    cmds:
+      - pnpm lint
+
+  generate:api:
+    desc: Generate API client from OpenAPI specification
+    cmds:
+      - pnpm generate:api
