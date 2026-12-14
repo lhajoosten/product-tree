@@ -1,7 +1,11 @@
 """Workspace permissions and browser-session lifecycle."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from enum import Enum, auto
 from uuid import UUID
 
+from app.core.database import transaction
 from app.identity.errors import (
     AuthenticationRequired,
     FreshAuthenticationRequired,
@@ -11,6 +15,7 @@ from app.identity.errors import (
 )
 from app.identity.models import Account, Grant, Membership, Role, Session, Workspace
 from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, SESSION_LIMIT, digest, issue_secret, now
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,32 +75,72 @@ def create_session(db: AsyncSession, account_id: UUID) -> str:
     return token
 
 
-async def workspace_membership(
-    db: AsyncSession, workspace_id: UUID, account_id: UUID, *, lock: bool = False
-) -> tuple[Workspace, Membership]:
-    """Resolve the current role, concealing workspaces outside the account's grants."""
-    workspace = await db.get(Workspace, workspace_id, with_for_update=lock)
-    membership = await db.get(Membership, (workspace_id, account_id))
-    if workspace is None or membership is None:
-        raise WorkspaceResourceNotFound()
-    return workspace, membership
+class WorkspacePermission(Enum):
+    """Capabilities implemented by workspace operations."""
+
+    READ_CONTENT = auto()
+    EDIT_CONTENT = auto()
+    LIST_MEMBERS = auto()
+    MANAGE_MEMBERS = auto()
 
 
-def require_role(membership: Membership, *allowed: Role) -> None:
-    """Reject operations outside the current workspace role."""
-    if membership.role not in allowed:
+_ALLOWED_ROLES = {
+    WorkspacePermission.READ_CONTENT: (Role.OWNER, Role.EDITOR, Role.VIEWER),
+    WorkspacePermission.EDIT_CONTENT: (Role.OWNER, Role.EDITOR),
+    WorkspacePermission.LIST_MEMBERS: (Role.OWNER,),
+    WorkspacePermission.MANAGE_MEMBERS: (Role.OWNER,),
+}
+
+
+def require_permission(role: Role, permission: WorkspacePermission) -> None:
+    """Reject any role without an explicit grant for the requested capability."""
+    if role not in _ALLOWED_ROLES.get(permission, ()):
         raise PermissionDenied()
 
 
-async def change_membership(
-    db: AsyncSession, workspace_id: UUID, member_id: UUID, role: Role | None
-) -> None:
-    """Change membership under the workspace lock held by the caller.
+class WorkspaceAccess(BaseModel):
+    """Verified scope at the start of one operation. Never cache across requests."""
 
-    The caller must hold the workspace lock to ensure consistency.
-    The function will raise AccessRejected if the membership does not exist,
-    if attempting to remove the last owner, or if the role change is not allowed.
-    """
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+
+    account_id: UUID
+    workspace_id: UUID
+    workspace_name: str
+    role: Role
+
+
+@asynccontextmanager
+async def workspace_operation(
+    db: AsyncSession, token: str | None, workspace_id: UUID, permission: WorkspacePermission
+) -> AsyncGenerator[WorkspaceAccess]:
+    """Keep verification, session refresh and the protected work in one transaction."""
+    async with transaction(db):
+        account, session = await browser_session(db, token)
+        query = select(Workspace.name).where(Workspace.id == workspace_id)
+        if permission in (WorkspacePermission.EDIT_CONTENT, WorkspacePermission.MANAGE_MEMBERS):
+            query = query.with_for_update()
+        name = await db.scalar(query)
+        # Read the current role in a separate statement after any wait for a writer.
+        role = await db.scalar(
+            select(Membership.role).where(
+                Membership.workspace_id == workspace_id, Membership.account_id == account.id
+            )
+        )
+        if name is None or role is None:
+            raise WorkspaceResourceNotFound()
+        require_permission(role, permission)
+        if permission is WorkspacePermission.MANAGE_MEMBERS:
+            require_fresh(session)
+        yield WorkspaceAccess(
+            account_id=account.id, workspace_id=workspace_id, workspace_name=name, role=role
+        )
+
+
+async def change_membership(
+    db: AsyncSession, access: WorkspaceAccess, member_id: UUID, role: Role | None
+) -> None:
+    """Change a member within the workspace locked by the administration operation."""
+    workspace_id = access.workspace_id
     membership = await db.get(Membership, (workspace_id, member_id))
     if membership is None:
         raise WorkspaceResourceNotFound()
