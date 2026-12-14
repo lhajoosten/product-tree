@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "producer": "292806fb6ee0799cbbdfc1fe15106ce1cc5938f7",
+  "publishImage": false,
+  "repository": "lhajoosten/product-tree",
+  "branch": "main",
+  "baseline": "704c971146e8fdd96f560bf758f07c564d7f6ce0",
+  "source": "f023649b6841bf83cf8ca51acaa7eda65029d2c7",
+  "previousVersion": null,
+  "changes": [
+    {
+      "number": 1,
+      "title": "feat(backend): initialize backend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 2,
+      "title": "feat(frontend): initialize frontend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 3,
+      "title": "ci(automation): add repository quality and release workflows",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 5,
+      "title": "feat(backend): initialize PostgreSQL and SQLAlchemy",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 6,
+      "title": "feat(frontend): generate Fetch SDK and OpenAPI types",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 7,
+      "title": "feat(ci): enhance quality checks and update Docker task management",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 8,
+      "title": "fix(ci): migrate bot secrets and publish lint checks",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 38,
+      "title": "test(backend): exercise transactions against isolated PostgreSQL",
+      "author": "lhajoosten",
+      "requiredAction": null
+    }
+  ],
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "78131ca7aaa8cdcf307de5efba113af8117a11dd305d8703cca3adcaa371b790"
+    }
+  ]
+}
