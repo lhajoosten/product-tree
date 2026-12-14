@@ -113,6 +113,8 @@ class Error(EventContext):
     category: Literal["validation", "conflict", "timeout", "dependency", "http", "internal"]
     code: Identifier
     handled: bool
+    retryable: bool | None = None
+    context: dict[str, Scalar] | None = None
 
 
 class WideEvent(EventContext):

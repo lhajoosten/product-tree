@@ -141,6 +141,7 @@ class WideEventMiddleware:
             await self.app(scope, receive, send)
             return
         event = RequestEvent(Contributions(self.registry))
+        scope.setdefault("state", {})["request_id"] = event.request_id
 
         async def send_response(message: Message) -> None:
             if message["type"] == "http.response.start":

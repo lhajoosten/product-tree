@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
-from app.api.errors import handle_data_integrity_error
+from app.api.errors import registry as errors
 from app.api.observability import ObservedAPI, Recorder, RequestEvent, WideEventMiddleware
 from app.core.config import settings
-from app.core.database import DataIntegrityError
+from app.core.database import DatabaseContext, DataIntegrityError
 from app.core.observability.recorder import (
     Contributions,
     EventRecorder,
@@ -63,7 +63,7 @@ def test_overlapping_operations(capsys: pytest.CaptureFixture[str]) -> None:
     """Each operation retains its context on success, rejection and unexpected failure."""
     api = ObservedAPI()
     api.event_registry = Registry(("domain.item", Item))
-    api.add_exception_handler(DataIntegrityError, handle_data_integrity_error)
+    errors.install(api)
     barrier = asyncio.Barrier(3)
 
     @api.post("/items/{item_id}")
@@ -77,7 +77,7 @@ def test_overlapping_operations(capsys: pytest.CaptureFixture[str]) -> None:
                     inner["attempts"] = 1
                 item["unknown"] = "private-marker"
                 if item_id == 2:
-                    raise DataIntegrityError("private-marker")
+                    raise DataIntegrityError(DatabaseContext(connection_invalidated=False))
                 if item_id == 3:
                     raise RuntimeError("private-marker")
             except DataIntegrityError, RuntimeError:
