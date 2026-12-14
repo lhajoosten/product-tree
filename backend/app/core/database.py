@@ -4,8 +4,11 @@ import logging
 from asyncio import timeout
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from time import perf_counter
 
 from app.core.config import Settings, settings
+from app.core.observability.recorder import record_error, record_readiness
+from app.core.observability.schema import Error
 from sqlalchemy import text
 from sqlalchemy.exc import ArgumentError, DBAPIError, IntegrityError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
@@ -47,15 +50,26 @@ class Base(DeclarativeBase):
 
 async def is_database_ready() -> bool:
     """Check that the application can acquire a connection and run a query."""
+    started = perf_counter()
     try:
         async with (
             timeout(settings.database_readiness_timeout_seconds),
             engine.connect() as connection,
         ):
             await connection.execute(text("SELECT 1"))
-    except DBAPIError, PoolTimeoutError, TimeoutError:
+    except (DBAPIError, PoolTimeoutError, TimeoutError) as failure:
+        timed_out = isinstance(failure, (PoolTimeoutError, TimeoutError))
+        record_error(
+            Error(
+                category="timeout" if timed_out else "dependency",
+                code="database_readiness_timeout" if timed_out else "database_unavailable",
+                handled=True,
+            )
+        )
+        record_readiness(available=False, duration_ms=(perf_counter() - started) * 1000)
         return False
 
+    record_readiness(available=True, duration_ms=(perf_counter() - started) * 1000)
     return True
 
 

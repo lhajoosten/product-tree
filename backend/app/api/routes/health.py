@@ -1,5 +1,6 @@
 """Health check routes for the application."""
 
+from app.api.observability import Recorder
 from app.core.database import is_database_ready
 from fastapi import APIRouter, Response, status
 from pydantic.dataclasses import dataclass
@@ -16,7 +17,7 @@ class HealthStatus:
 
 
 @router.get("/")
-async def health() -> HealthStatus:
+async def health(recorder: Recorder) -> HealthStatus:
     """Health check endpoint.
 
     Returns a simple status message indicating the health of the application.
@@ -24,6 +25,7 @@ async def health() -> HealthStatus:
     Returns:
         HealthStatus: The health status of the application.
     """
+    recorder.set_operation("health.check")
     return HealthStatus(code=200, status="ok")
 
 
@@ -36,8 +38,9 @@ async def health() -> HealthStatus:
         },
     },
 )
-async def ready(response: Response) -> HealthStatus:
+async def ready(recorder: Recorder, response: Response) -> HealthStatus:
     """Report whether PostgreSQL can serve requests."""
+    recorder.set_operation("health.readiness")
     if await is_database_ready():
         return HealthStatus(code=200, status="ok")
 
@@ -46,7 +49,7 @@ async def ready(response: Response) -> HealthStatus:
 
 
 @router.get("/live")
-async def live() -> HealthStatus:
+async def live(recorder: Recorder) -> HealthStatus:
     """Liveness check endpoint.
 
     Returns a simple status message indicating the liveness of the application.
@@ -54,4 +57,5 @@ async def live() -> HealthStatus:
     Returns:
         HealthStatus: The liveness status of the application.
     """
+    recorder.set_operation("health.liveness")
     return HealthStatus(code=200, status="ok")
