@@ -2,7 +2,7 @@
 
 import logging
 from asyncio import timeout
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from app.core.config import settings
@@ -42,7 +42,7 @@ async def is_database_ready() -> bool:
     return True
 
 
-async def get_session() -> AsyncIterator[AsyncSession]:
+async def get_session() -> AsyncGenerator[AsyncSession]:
     """Yield a session and return its connection to the pool on exit."""
     async with AsyncSession(engine, expire_on_commit=False) as session:
         yield session
