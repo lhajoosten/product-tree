@@ -22,6 +22,14 @@ The root route renders the shared application shell. Use `PageHeading` for the
 main heading of each page so the shell can focus it after client-side navigation.
 `PageState` provides headings and feedback for loading, empty, and failed pages.
 
+## Sign-in and workspace access
+
+Open http://localhost:5173 and use the passkey actions on Home. The browser
+must support WebAuthn JSON options. First-account setup and operator recovery
+are documented in the [backend guide](../backend/README.md#passkeys-and-workspace-access).
+The app keeps the session cookie on the same origin as the browser and sends
+identity requests through the existing `/api` proxy.
+
 ## Generate the API client
 
 For local development outside Docker, start the backend, install the frontend

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createAppRouter } from "./router";
 
+vi.mock("./api/identity", () => ({ getSession: async () => null }));
+
 beforeEach(() => {
   // The router scrolls after navigation. jsdom has no layout or scroll implementation.
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
