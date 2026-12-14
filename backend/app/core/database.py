@@ -1,19 +1,49 @@
-"""SQLAlchemy configuration and request-scoped sessions."""
+"""SQLAlchemy sessions and transaction lifecycle."""
 
-from collections.abc import Iterator
+import logging
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 
 from app.core.config import settings
-from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+engine = create_async_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
+logger = logging.getLogger(__name__)
+
+
+class DatabaseError(Exception):
+    """The database could not complete an operation."""
+
+
+class DataIntegrityError(DatabaseError):
+    """The transaction violated a database integrity constraint."""
 
 
 class Base(DeclarativeBase):
     """Base class for application ORM models."""
 
 
-def get_session() -> Iterator[Session]:
+async def get_session() -> AsyncIterator[AsyncSession]:
     """Yield a session and return its connection to the pool on exit."""
-    with Session(engine) as session:
+    async with AsyncSession(engine, expire_on_commit=False) as session:
         yield session
+
+
+@asynccontextmanager
+async def transaction(session: AsyncSession) -> AsyncGenerator[None]:
+    """Commit a service operation on success or roll it back if it fails."""
+    try:
+        # Keep commit inside the exception boundary for deferred constraints.
+        async with session.begin():
+            yield
+    except IntegrityError as error:
+        raise DataIntegrityError("Database integrity constraint violated") from error
+    except DBAPIError as error:
+        logger.error(
+            "Database transaction failed (driver error: %s, connection invalidated: %s)",
+            type(error.orig).__name__,
+            error.connection_invalidated,
+        )
+        raise DatabaseError("Database transaction failed") from error

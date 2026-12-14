@@ -37,11 +37,19 @@ keeps the database between container restarts and recreations.
 
 ## SQLAlchemy
 
-Database-backed synchronous routes can inject `Depends(get_session)` from
-`app.core.database`. The dependency closes the session at the end of the
-request. Routes or services must commit writes explicitly. ORM models can
-inherit from `Base` in the same module. The initial database has no application
-tables.
+Database-backed routes use `async def` and inject an `AsyncSession` with
+`Depends(get_session)` from `app.core.database`. The dependency closes the
+session at the end of the request. ORM models can inherit from `Base` in the
+same module. The initial database has no application tables.
+
+The service that owns an operation wraps its queries and writes in
+`async with transaction(session):`. Start the transaction before the first
+query. Pass the session to functions that participate in the operation so they
+use the same transaction. The context manager commits once on successful exit
+and rolls back on failure, including when a constraint fails during commit.
+
+FastAPI returns HTTP 409 for integrity conflicts and HTTP 500 for other
+database driver failures. Responses omit SQL and parameter values.
 
 ## Follow logs in tmux
 

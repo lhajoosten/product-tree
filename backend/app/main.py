@@ -3,9 +3,10 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+from app.api.errors import handle_data_integrity_error, handle_database_error
 from app.api.routes import health
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import DatabaseError, DataIntegrityError, engine
 from fastapi import FastAPI
 
 
@@ -15,7 +16,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
     try:
         yield
     finally:
-        engine.dispose()
+        await engine.dispose()
 
 
 app = FastAPI(
@@ -25,4 +26,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_exception_handler(DataIntegrityError, handle_data_integrity_error)
+app.add_exception_handler(DatabaseError, handle_database_error)
 app.include_router(health.router, prefix="/api")

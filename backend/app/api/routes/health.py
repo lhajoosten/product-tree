@@ -15,7 +15,7 @@ class HealthStatus:
 
 
 @router.get("/")
-def health() -> HealthStatus:
+async def health() -> HealthStatus:
     """Health check endpoint.
 
     Returns a simple status message indicating the health of the application.
@@ -27,7 +27,7 @@ def health() -> HealthStatus:
 
 
 @router.get("/ready")
-def ready() -> HealthStatus:
+async def ready() -> HealthStatus:
     """Readiness check endpoint.
 
     Returns a simple status message indicating the readiness of the application.
@@ -39,7 +39,7 @@ def ready() -> HealthStatus:
 
 
 @router.get("/live")
-def live() -> HealthStatus:
+async def live() -> HealthStatus:
     """Liveness check endpoint.
 
     Returns a simple status message indicating the liveness of the application.

@@ -11,7 +11,7 @@ dependencies = [
     "fastapi[standard]>=0.168.0",
     "psycopg[binary]>=3.2,<4",
     "pydantic-settings>=2.16.4",
-    "sqlalchemy>=2.0,<2.1",
+    "sqlalchemy[asyncio]>=2.0,<2.1",
 ]
 
 [build-system]
