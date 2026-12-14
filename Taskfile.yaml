@@ -1,9 +1,12 @@
-version: '3'
+version: "3"
 
 includes:
   backend:
     taskfile: ./backend/Taskfile.yaml
     dir: ./backend
+  frontend:
+    taskfile: ./frontend/Taskfile.yaml
+    dir: ./frontend
   docker:
     taskfile: ./docker/Taskfile.yaml
     dir: ./docker
@@ -23,3 +26,31 @@ tasks:
     desc: Stop the backend server
     cmds:
       - task: docker:backend:stop
+
+  start-frontend:
+    desc: Start the frontend server in detached mode
+    cmds:
+      - task: docker:frontend:up
+
+  stop-frontend:
+    desc: Stop the frontend server
+    cmds:
+      - task: docker:frontend:stop
+
+  start-app:
+    desc: Start both the backend and frontend servers in detached mode
+    cmds:
+      - task: start-backend
+      - task: start-frontend
+
+  stop-app:
+    desc: Stop both the backend and frontend servers
+    cmds:
+      - task: stop-backend
+      - task: stop-frontend
+
+  check:
+    desc: Run static analysis checks
+    cmds:
+      - task: frontend:check
+      - task: backend:check

@@ -1,0 +1,17 @@
+version: "3"
+
+tasks:
+  default:
+    desc: List available project tasks
+    cmds:
+      - task --list
+
+  start:
+    desc: Start the frontend server
+    cmds:
+      - pnpm dev
+
+  check:
+    desc: Run static analysis checks for the frontend
+    cmds:
+      - pnpm check
