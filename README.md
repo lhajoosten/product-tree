@@ -36,6 +36,25 @@ If the backend exited during startup, inspect the logs and resolve the database
 or [migration failure](backend/README.md#recover-from-a-failed-upgrade) before
 running `task app-up` again.
 
+## Local Grafana
+
+Run `task grafana-up` from the repository root and open
+[Grafana](http://127.0.0.1:3000). The task waits for the LGTM image's health
+check. Use `task grafana-logs` to follow startup and `task grafana-stop` to
+stop the stack. The separate `product-tree-grafana` Compose project retains
+its named data volume across stops and starts independently of the app
+and PostgreSQL. Stop it separately when finished to free memory.
+
+This development image allows local anonymous access. Keep the published
+ports on loopback and use synthetic or sanitized data. Host processes can
+send OTLP over gRPC to `127.0.0.1:4317` or HTTP to `http://127.0.0.1:4318`.
+These addresses are local to the host. A container has its own loopback.
+
+Check `curl -fsS http://127.0.0.1:3000/api/health` and open Explore to
+select Loki, Prometheus or Tempo. Starting Grafana alone does not collect
+application logs or PostgreSQL metrics. [Issue #49](https://github.com/lhajoosten/product-tree/issues/49)
+tracks API and database instrumentation.
+
 ## Local quality tools
 
 Run `task install-quality-tools` to install the backend and frontend

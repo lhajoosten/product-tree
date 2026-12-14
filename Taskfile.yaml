@@ -8,6 +8,9 @@ includes:
     taskfile: ./frontend/Taskfile.yaml
     dir: ./frontend
 
+vars:
+  GRAFANA_COMPOSE: docker compose -p product-tree-grafana -f compose.grafana.yaml
+
 tasks:
   default:
     desc: List repository and module tasks
@@ -28,6 +31,21 @@ tasks:
     desc: Follow frontend and backend logs
     cmds:
       - docker compose logs -f frontend backend
+
+  grafana-up:
+    desc: Start the local Grafana LGTM stack and wait for readiness
+    cmds:
+      - '{{.GRAFANA_COMPOSE}} up -d --wait --wait-timeout 180'
+
+  grafana-stop:
+    desc: Stop local Grafana and retain its data
+    cmds:
+      - '{{.GRAFANA_COMPOSE}} stop'
+
+  grafana-logs:
+    desc: Follow local Grafana LGTM logs
+    cmds:
+      - '{{.GRAFANA_COMPOSE}} logs -f grafana'
 
   postgres-up:
     desc: Start PostgreSQL and wait until it is ready
