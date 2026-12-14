@@ -108,11 +108,10 @@ def _render(
     return JSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
 
 
-def _location(request: Request, loc: tuple[str | int, ...]) -> list[str | int]:
-    # Only echo declared top-level fields. Deeper segments can contain arbitrary map keys.
+def _declared_fields(request: Request) -> dict[str, set[str]]:
     route = request.scope.get("route")
-    if not isinstance(route, APIRoute) or not loc:
-        return []
+    if not isinstance(route, APIRoute):
+        return {}
     params = route.dependant
     sources = {
         "body": params.body_params,
@@ -121,31 +120,39 @@ def _location(request: Request, loc: tuple[str | int, ...]) -> list[str | int]:
         "header": params.header_params,
         "cookie": params.cookie_params,
     }
-    source = loc[0]
-    if not isinstance(source, str) or source not in sources:
-        return []
-    if len(loc) > 1:
-        for param in sources[source]:
+    fields: dict[str, set[str]] = {source: set() for source in sources}
+    for source, parameters in sources.items():
+        for param in parameters:
             model = param.field_info.annotation
             if isinstance(model, type) and issubclass(model, BaseModel):
-                if any(
-                    loc[1] == (field.alias or name) for name, field in model.model_fields.items()
-                ):
-                    return [source, loc[1]]
-            elif source != "body" and param.alias == loc[1]:
-                return [source, loc[1]]
+                fields[source].update(
+                    field.alias or name for name, field in model.model_fields.items()
+                )
+            elif source != "body":
+                fields[source].add(param.alias)
+    return fields
+
+
+def _location(fields: dict[str, set[str]], loc: tuple[str | int, ...]) -> list[str | int]:
+    # Only echo declared top-level fields. Deeper segments can contain arbitrary map keys.
+    if not loc or not isinstance(loc[0], str) or loc[0] not in fields:
+        return []
+    source = loc[0]
+    if len(loc) > 1 and loc[1] in fields[source]:
+        return [source, loc[1]]
     return [source]
 
 
 async def _validation(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, RequestValidationError):
         raise exc
+    fields = _declared_fields(request)
     issues = []
     for item in exc.errors():
         kind = item["type"]
         issues.append(
             FieldIssue(
-                loc=_location(request, item["loc"]),
+                loc=_location(fields, item["loc"]),
                 type=kind if kind in get_args(ErrorType) else "invalid",
             )
         )

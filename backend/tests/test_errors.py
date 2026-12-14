@@ -198,3 +198,18 @@ def test_bad_diagnostics_preserve_response(capsys: pytest.CaptureFixture[str]) -
         "retryable": False,
         "handled": True,
     }
+
+
+def test_body_feedback(api: ObservedAPI) -> None:
+    """Retain the declared field while dropping dynamic nested keys and rejected values."""
+
+    @api.post("/revision")
+    async def revision(value: Revision) -> None:
+        pass
+
+    response = TestClient(api).post(
+        "/revision", json={"current": "secret", "expected": 1, "private": "secret", "secret-key": 1}
+    )
+    assert response.status_code == 422
+    assert "secret" not in response.text
+    assert [issue["loc"] for issue in response.json()["detail"]] == [["body", "current"], ["body"]]
