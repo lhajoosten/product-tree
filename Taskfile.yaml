@@ -7,47 +7,37 @@ includes:
   frontend:
     taskfile: ./frontend/Taskfile.yaml
     dir: ./frontend
-  docker:
-    taskfile: ./docker/Taskfile.yaml
-    dir: ./docker
 
 tasks:
   default:
-    desc: List available project tasks
+    desc: List repository and module tasks
     cmds:
       - task --list
 
-  start-backend:
-    desc: Start the backend server in detached mode
+  app-up:
+    desc: Build and start the application stack
     cmds:
-      - task: docker:backend:up
+      - docker compose up --build -d frontend
 
-  stop-backend:
-    desc: Stop the backend server
+  app-stop:
+    desc: Stop the application containers
     cmds:
-      - task: docker:backend:stop
+      - docker compose stop frontend backend
 
-  start-frontend:
-    desc: Start the frontend server in detached mode
+  app-logs:
+    desc: Follow frontend and backend logs
     cmds:
-      - task: docker:frontend:up
+      - docker compose logs -f frontend backend
 
-  stop-frontend:
-    desc: Stop the frontend server
+  postgres-up:
+    desc: Start PostgreSQL and wait until it is ready
     cmds:
-      - task: docker:frontend:stop
+      - docker compose up -d --wait postgres
 
-  start-app:
-    desc: Start both the backend and frontend servers in detached mode
+  postgres-stop:
+    desc: Stop PostgreSQL
     cmds:
-      - task: start-backend
-      - task: start-frontend
-
-  stop-app:
-    desc: Stop both the backend and frontend servers
-    cmds:
-      - task: stop-backend
-      - task: stop-frontend
+      - docker compose stop postgres
 
   install-quality-tools:
     desc: Install backend and frontend development dependencies

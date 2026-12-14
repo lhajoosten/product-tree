@@ -4,15 +4,14 @@ This template provides a minimal setup to get React working in Vite with HMR and
 
 ## Docker development
 
-From the repository root, run `task docker:frontend:up` to build and start the
-frontend and backend in the background. The frontend generates the SDK after
-the backend starts serving its OpenAPI contract. Open http://localhost:5173 and
-use **Check API health** to call FastAPI through the `/api` proxy.
+From the repository root, run `task app-up` to build and start the frontend and
+backend in the background. The frontend generates the SDK after the backend
+starts serving its OpenAPI contract. Open http://localhost:5173 and use
+**Check API health** to call FastAPI through the `/api` proxy.
 
-Use `task docker:frontend:logs` to follow logs and `task docker:frontend:stop`
-to stop the frontend. The backend remains running; stop it with
-`task docker:backend:stop`. Re-run `task docker:frontend:up` after changing
-frontend source files or dependencies so the image is rebuilt.
+Use `task app-logs` to follow logs and `task app-stop` to stop the frontend and
+backend containers. Re-run `task app-up` after changing frontend source files
+or dependencies so the image is rebuilt.
 
 Currently, two official plugins are available:
 

@@ -1,9 +1,9 @@
 # product-tree
 
-Run `task --list` from the repository root to see available tasks. Backend tasks
-are namespaced, for example `task backend:test` and `task docker:backend:up`.
-Backend development tasks can also be run directly from `backend/`, for
-example `task test`. A frontend Taskfile can be included when it is available.
+Run `task --list` from the repository root to see repository and module tasks.
+Module tasks are namespaced, for example `task backend:test` and
+`task frontend:check`. Root tasks handle operations spanning modules, such as
+`task app-up` and `task check`.
 
 ## Local quality tools
 
