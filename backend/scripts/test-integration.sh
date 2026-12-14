@@ -16,7 +16,7 @@ for attempt in {1..30}; do
         uv run --no-sync alembic upgrade head
         uv run --no-sync alembic current --check-heads
         uv run --no-sync alembic check
-        uv run --no-sync pytest -m integration tests/integration
+        TEST_POSTGRES_CONTAINER="$container" uv run --no-sync pytest -m integration tests/integration
         exit 0
     fi
     sleep 1

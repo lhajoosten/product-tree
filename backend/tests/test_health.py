@@ -60,17 +60,18 @@ def test_ready_when_database_connection_fails(client: TestClient) -> None:
     assert client.get("/api/live").status_code == 200
 
 
-def test_ready_when_database_query_times_out(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("stage", ["execute", "rollback"])
+def test_ready_when_database_operation_times_out(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, stage: str
 ) -> None:
-    """A query exceeding the readiness deadline is cancelled and releases its connection."""
+    """Query and transaction cleanup must both finish within the readiness budget."""
     connection = AsyncMock(spec=AsyncConnection)
 
-    async def delayed_query(_: object) -> None:
+    async def delayed_operation(*_: object) -> None:
         await asyncio.sleep(0.5)
 
     monkeypatch.setattr(settings, "database_readiness_timeout_seconds", 0.05)
-    connection.execute.side_effect = delayed_query
+    getattr(connection, stage).side_effect = delayed_operation
     with patch.object(AsyncEngine, "connect") as connect:
         context = connect.return_value
         context.__aenter__.return_value = connection

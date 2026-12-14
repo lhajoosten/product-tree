@@ -12,7 +12,10 @@ the backend logs and `docker compose stop backend` to stop the backend. Press
 Ctrl+C to stop following logs without stopping the container.
 
 `GET /api/ready` runs a PostgreSQL query with a configurable deadline (one second by default) that includes
-acquiring a connection. It returns HTTP 503 when the database is unavailable.
+pool acquisition, pre-ping, query execution and rollback. It returns HTTP 503
+when the database is unavailable. A stalled probe can cause psycopg to log
+that cancellation was interrupted and close the connection. The next probe
+can reconnect without restarting the API.
 `GET /api/live` reports whether the API process is responsive.
 
 ## Run FastAPI on the host
@@ -107,7 +110,9 @@ Bash and a local Docker daemon. CI runs the same script from `backend/` with
 Each invocation starts a fresh `postgres:18` container on a Docker-assigned
 loopback port, waits for TCP readiness and sets `DATABASE_URL` for the test
 process. It uses its own database and anonymous volume, independent of the
-Compose development stack. The runner removes the container and volume on
+Compose development stack. The readiness test uses the runner-provided
+`TEST_POSTGRES_CONTAINER` to pause and resume only that disposable container.
+The Docker daemon must support `docker pause`. The runner removes the container and volume on
 exit, including after test failures. An unavailable database fails the run.
 
 Put database tests in `backend/tests/integration/` and mark them with
