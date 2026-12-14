@@ -1,0 +1,17 @@
+version: '3'
+
+tasks:
+  backend:up:
+    desc: Build and start the backend in the background
+    cmds:
+      - docker compose -f docker-compose.yaml up --build -d backend
+
+  backend:stop:
+    desc: Stop the backend container
+    cmds:
+      - docker compose -f docker-compose.yaml stop backend
+
+  backend:logs:
+    desc: Follow backend container logs
+    cmds:
+      - docker compose -f docker-compose.yaml logs -f backend

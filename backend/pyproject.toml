@@ -1,0 +1,108 @@
+[project]
+name = "app"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Luc Joosten", email = "lhajoosten@outlook.com" }
+]
+requires-python = ">=3.14,<4.0"
+dependencies = [
+    "fastapi[standard]>=0.168.0",
+    "pydantic-settings>=2.16.4",
+]
+
+[project.scripts]
+backend = "backend:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+]
+
+# ── FastAPI ─────────────────────────────────
+
+[tool.fastapi]
+entrypoint = "app.main:app"
+
+
+# ── Ruff ────────────────────────────────────
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # Pyflakes
+    "I",    # Import sorting
+    "UP",   # Python upgrades
+    "B",    # Bugbear
+    "SIM",  # Simplifications
+    "C4",   # Comprehensions
+    "PT",   # Pytest
+    "ASYNC",# Async best practices
+    "RUF",  # Ruff-specific rules
+]
+
+extend-select = [
+    "D100", # Missing docstring in public module
+    "D101", # Missing docstring in public class
+    "D102", # Missing docstring in public method
+    "D103", # Missing docstring in public function
+    "D105", # Missing docstring in magic method
+    "D106", # Missing docstring in public nested class
+    "D107", # Missing docstring in __init__
+]
+
+ignore = [
+    "E501", # Let the formatter handle line length
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true
+
+
+# ── ty ──────────────────────────────────────
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+include = ["app", "tests"]
+
+
+# ── Pytest ──────────────────────────────────
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --strict-config"
+
+
+# ── Coverage ────────────────────────────────
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true

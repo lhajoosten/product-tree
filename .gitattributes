@@ -1,0 +1,12 @@
+# Normalize text files and detect them automatically.
+* text=auto eol=lf
+
+# Treat common binary assets as binary.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary

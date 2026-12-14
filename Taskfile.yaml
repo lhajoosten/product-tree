@@ -1,0 +1,25 @@
+version: '3'
+
+includes:
+  backend:
+    taskfile: ./backend/Taskfile.yaml
+    dir: ./backend
+  docker:
+    taskfile: ./docker/Taskfile.yaml
+    dir: ./docker
+
+tasks:
+  default:
+    desc: List available project tasks
+    cmds:
+      - task --list
+
+  start-backend:
+    desc: Start the backend server in detached mode
+    cmds:
+      - task: docker:backend:up
+
+  stop-backend:
+    desc: Stop the backend server
+    cmds:
+      - task: docker:backend:stop
