@@ -7,5 +7,6 @@ export default defineConfig({
     { name: "@hey-api/client-fetch", baseUrl: false },
     "@hey-api/typescript",
     "@hey-api/sdk",
+    "zod",
   ],
 });

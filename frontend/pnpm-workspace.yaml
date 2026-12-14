@@ -1,7 +1,0 @@
-# Hey API 0.99.0 needs the TypeScript 6 compiler API.
-packageExtensions:
-  "@hey-api/openapi-ts@0.99.0":
-    dependencies:
-      typescript: 6.0.3
-overrides:
-  "@hey-api/openapi-ts@0.99.0>typescript:peer": "-"

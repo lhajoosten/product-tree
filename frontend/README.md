@@ -22,13 +22,32 @@ Currently, two official plugins are available:
 
 Start the backend, then run `pnpm generate:api` from the frontend directory
 after installing dependencies. The command reads the FastAPI contract at
-`http://127.0.0.1:8000/openapi.json` and generates a Fetch SDK and TypeScript
-request, response, and model types in `src/api/generated/`. Git ignores that
-directory. Rerun generation when the backend contract changes.
+`http://127.0.0.1:8000/openapi.json` and generates a Fetch SDK, TypeScript
+types, and Zod 4 schemas in `src/api/generated/`. Git ignores that directory.
+Rerun generation when the backend contract changes.
 
 Set `OPENAPI_SCHEMA_URL` when generating against a backend at a different
 address. Generated requests use same-origin `/api` routes through the Vite
 proxy during development.
+
+Import schemas from `src/api/generated/zod.gen.ts` and use `safeParse` where
+the app handles untrusted payloads. For example, `zHealthStatus.safeParse(data)`
+validates the health response. Callers opt into runtime validation by using
+the generated schemas.
+
+### Server-sent events
+
+Declare streaming endpoints with `text/event-stream` in the OpenAPI
+response and describe the schema of each event's data. Hey API generates a
+Fetch SDK operation whose `stream` can be consumed with `for await...of`.
+
+Pass an `AbortSignal` and abort when the caller finishes or a React component
+unmounts. Handle errors with `onSseError` and set `sseMaxRetryAttempts` per
+operation. Use one attempt when reconnecting could repeat a side effect. For
+streams that support resuming, send event IDs and handle `Last-Event-ID` on
+the backend. Validate JSON payloads event by event with the relevant Zod
+schema. Configure any reverse proxy on the streaming route to flush events
+without buffering.
 
 ## React Compiler
 
