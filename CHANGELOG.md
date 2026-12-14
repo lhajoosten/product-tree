@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0
+
+### ✨ Features
+
+- emit one contextual wide event per HTTP request ([#44](https://github.com/lhajoosten/product-tree/pull/44)) by [@lhajoosten](https://github.com/lhajoosten)
+- standardize typed application exceptions ([#46](https://github.com/lhajoosten/product-tree/pull/46)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.1.0...v0.2.0](https://github.com/lhajoosten/product-tree/compare/v0.1.0...v0.2.0)
+
 ## v0.1.0
 
 ### ✨ Features
