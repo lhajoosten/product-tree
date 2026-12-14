@@ -12,4 +12,5 @@
 **/htmlcov
 **/node_modules
 **/dist
+frontend/src/api/generated/
 **/coverage

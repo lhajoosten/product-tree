@@ -10,4 +10,4 @@ RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
 
 EXPOSE 5173
-CMD ["pnpm", "dev", "--host", "0.0.0.0", "--strictPort"]
+CMD ["sh", "-c", "pnpm generate:api && exec pnpm dev --host 0.0.0.0 --strictPort"]
