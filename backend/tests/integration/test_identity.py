@@ -192,6 +192,24 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     assert (await editor.get(path)).status_code == 404
 
 
+async def _reauthenticate(
+    client: httpx.AsyncClient, authenticator: Authenticator, token: str
+) -> str:
+    ceremony, options = await _start(client, "reauthentication")
+    response = await client.post(
+        "/api/auth/reauthentication/verify",
+        json={"ceremony_id": ceremony, "credential_json": authenticator.assertion(options)},
+    )
+    assert response.status_code == 204
+    rotated = client.cookies.get(COOKIE)
+    assert rotated is not None
+    assert rotated != token
+    async with _client() as attempt:
+        attempt.cookies.set(COOKIE, token)
+        assert (await attempt.get("/api/auth/session")).status_code == 401
+    return rotated
+
+
 async def _assertion_flow(client: httpx.AsyncClient) -> None:
     authenticator, _, _, token = await _bootstrap(client)
     for origin, verified in ((ORIGIN, False), ("https://other.example.test", True)):
@@ -206,6 +224,7 @@ async def _assertion_flow(client: httpx.AsyncClient) -> None:
             },
         )
         assert response.status_code == 400
+    token = await _reauthenticate(client, authenticator, token)
     assert (await client.delete("/api/auth/session")).status_code == 204
 
     async with _client() as attempt:

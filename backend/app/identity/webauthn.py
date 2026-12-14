@@ -230,14 +230,7 @@ async def finish_assertion(
     account_id = await db.scalar(select(Passkey.account_id).where(Passkey.id == credential.raw_id))
     if account_id is None:
         raise AccessRejected(Rejection.INVALID)
-    if session is not None and (
-        session.account_id != account_id or ceremony.session_digest != session.digest
-    ):
-        raise AccessRejected(Rejection.INVALID)
-    if credential.response.user_handle != account_id.bytes and (
-        session is None or credential.response.user_handle is not None
-    ):
-        raise AccessRejected(Rejection.INVALID)
+    _check_assertion_scope(account_id, credential.response.user_handle, ceremony, session)
 
     try:
         await active_account(db, account_id)
@@ -266,6 +259,20 @@ async def finish_assertion(
     else:
         token = create_session(db, account_id)
     return token
+
+
+def _check_assertion_scope(
+    account_id: UUID,
+    user_handle: bytes | None,
+    ceremony: Ceremony,
+    session: Session | None,
+) -> None:
+    if session is not None and (
+        session.account_id != account_id or ceremony.session_digest != session.digest
+    ):
+        raise AccessRejected(Rejection.INVALID)
+    if user_handle != account_id.bytes and (session is None or user_handle is not None):
+        raise AccessRejected(Rejection.INVALID)
 
 
 async def _rotate_session(db: AsyncSession, session: Session) -> str:
