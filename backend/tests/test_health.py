@@ -1,11 +1,15 @@
 """Health checks for the backend."""
 
+import asyncio
 from collections.abc import Iterator
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from app.core.database import engine
 from app.main import app
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 
 @pytest.fixture
@@ -23,10 +27,47 @@ def test_health(client: TestClient) -> None:
 
 
 def test_ready(client: TestClient) -> None:
-    """Test the readiness endpoint."""
-    response = client.get("/api/ready")
+    """Readiness runs a query against the database."""
+    connection = AsyncMock(spec=AsyncConnection)
+    with patch.object(AsyncEngine, "connect") as connect:
+        connect.return_value.__aenter__.return_value = connection
+        response = client.get("/api/ready")
+
     assert response.status_code == 200
     assert response.json() == {"code": 200, "status": "ok"}
+    connection.execute.assert_awaited_once()
+    assert str(connection.execute.call_args.args[0]) == "SELECT 1"
+
+
+def test_ready_when_database_connection_fails(client: TestClient) -> None:
+    """A PostgreSQL connection error makes the API unready."""
+    with patch.object(AsyncEngine, "connect") as connect:
+        connect.return_value.__aenter__.side_effect = OperationalError(
+            None, None, OSError("Connection refused")
+        )
+        response = client.get("/api/ready")
+
+    assert response.status_code == 503
+    assert response.json() == {"code": 503, "status": "unavailable"}
+    assert client.get("/api/live").status_code == 200
+
+
+def test_ready_when_database_query_times_out(client: TestClient) -> None:
+    """A query exceeding the readiness deadline is cancelled and releases its connection."""
+    connection = AsyncMock(spec=AsyncConnection)
+
+    async def delayed_query(_: object) -> None:
+        await asyncio.sleep(2)
+
+    connection.execute.side_effect = delayed_query
+    with patch.object(AsyncEngine, "connect") as connect:
+        context = connect.return_value
+        context.__aenter__.return_value = connection
+        response = client.get("/api/ready")
+
+    assert response.status_code == 503
+    assert response.json() == {"code": 503, "status": "unavailable"}
+    context.__aexit__.assert_awaited_once()
 
 
 def test_live(client: TestClient) -> None:

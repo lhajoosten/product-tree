@@ -1,16 +1,22 @@
 """SQLAlchemy sessions and transaction lifecycle."""
 
 import logging
+from asyncio import timeout
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
 from app.core.config import settings
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 engine = create_async_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
 logger = logging.getLogger(__name__)
+
+
+READINESS_TIMEOUT_SECONDS = 1.0
 
 
 class DatabaseError(Exception):
@@ -23,6 +29,17 @@ class DataIntegrityError(DatabaseError):
 
 class Base(DeclarativeBase):
     """Base class for application ORM models."""
+
+
+async def is_database_ready() -> bool:
+    """Check that the application can acquire a connection and run a query."""
+    try:
+        async with timeout(READINESS_TIMEOUT_SECONDS), engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+    except DBAPIError, PoolTimeoutError, TimeoutError:
+        return False
+
+    return True
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

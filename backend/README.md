@@ -12,6 +12,10 @@ at http://localhost:8000/docs. Use `task docker:backend:logs` to follow the
 backend logs and `task docker:backend:stop` to stop the backend. Press Ctrl+C to
 stop following logs without stopping the container.
 
+`GET /api/ready` runs a PostgreSQL query with a one-second deadline that includes
+acquiring a connection. It returns HTTP 503 when the database is unavailable.
+`GET /api/live` reports whether the API process is responsive.
+
 ## Run FastAPI on the host
 
 Start only PostgreSQL from the repository root:
