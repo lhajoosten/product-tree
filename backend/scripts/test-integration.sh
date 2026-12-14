@@ -12,6 +12,9 @@ for attempt in {1..30}; do
     if docker exec "$container" pg_isready -q -h 127.0.0.1 -U test_runner -d product_tree_test; then
         address=$(docker port "$container" 5432/tcp)
         export DATABASE_URL="postgresql+psycopg://test_runner:test_only@$address/product_tree_test"
+        uv run --no-sync alembic upgrade head
+        uv run --no-sync alembic current --check-heads
+        uv run --no-sync alembic check
         uv run --no-sync pytest -m integration tests/integration
         exit 0
     fi

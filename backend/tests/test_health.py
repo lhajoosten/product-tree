@@ -12,6 +12,13 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 
+@pytest.fixture(autouse=True)
+def isolate_database_startup() -> Iterator[None]:
+    """Keep HTTP unit tests independent of the PostgreSQL integration suite."""
+    with patch("app.hooks.upgrade_database"):
+        yield
+
+
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     """Run the app lifespan around each health check."""

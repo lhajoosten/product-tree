@@ -4,14 +4,23 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from app.core.database import engine
+from app.migrations.runner import upgrade_database
 from fastapi import FastAPI
 
 
 @asynccontextmanager
+async def migration_lifespan() -> AsyncGenerator[None]:
+    """Gate application startup on a committed schema upgrade."""
+    await upgrade_database()
+    yield
+
+
+@asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-    """Release pooled database connections on shutdown."""
+    """Dispose the pool on shutdown and on failed startup."""
     try:
-        yield
+        async with migration_lifespan():
+            yield
     finally:
         await engine.dispose()
 
