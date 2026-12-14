@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ApiRequestError, requireSuccess } from "./failure";
+
 import {
   acceptInvitationApiWorkspacesAcceptInvitationPost,
   completeReauthenticationApiAuthReauthenticationVerifyPost,
@@ -26,19 +28,6 @@ import {
   zSessionSummary,
   zWorkspaceSummary,
 } from "./generated/zod.gen";
-
-export class IdentityRequestError extends Error {
-  readonly status: number | undefined;
-
-  constructor(status: number | undefined) {
-    super("The identity request could not be completed.");
-    this.status = status;
-  }
-}
-
-function requireSuccess(result: { response?: Response }) {
-  if (result.response?.ok !== true) throw new IdentityRequestError(result.response?.status);
-}
 
 const descriptor = z.object({
   type: z.literal("public-key"),
@@ -117,8 +106,12 @@ export async function signInWithPasskey(reauthenticate = false) {
 
 export async function getSession(signal?: AbortSignal) {
   const result = await getBrowserSessionApiAuthSessionGet({ signal });
-  if (result.response?.status === 401) return null;
-  requireSuccess(result);
+  try {
+    requireSuccess(result);
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.code === "authentication_required") return null;
+    throw error;
+  }
   return zSessionSummary.parse(result.data);
 }
 

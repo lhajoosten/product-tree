@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test } from "vitest";
 
-import { classifyFailure } from "./failure";
-import { healthApiGet } from "./generated/sdk.gen";
+import { ApiRequestError, classifyFailure, requireSuccess } from "./failure";
+import { getWorkspaceApiWorkspacesWorkspaceIdGet, healthApiGet } from "./generated/sdk.gen";
 import type { ApiFailure, DatabaseProblem, UnexpectedProblem } from "./generated/types.gen";
 
 const request_id = "01912345-1234-7123-8123-123456789abc";
@@ -65,4 +65,36 @@ test("distinguishes malformed success, transport failure and timeout", async () 
       throw new DOMException("deadline", "TimeoutError");
     }),
   ).toEqual({ kind: "timeout" });
+});
+
+test.each(["fresh_authentication_required", "permission_denied"] as const)(
+  "preserves %s and request correlation across the generated client",
+  async (code) => {
+    const result = await getWorkspaceApiWorkspacesWorkspaceIdGet({
+      baseUrl: "https://example.test",
+      path: { workspace_id: request_id },
+      fetch: async () => Response.json({ code, detail: "Denied", request_id }, { status: 403 }),
+    });
+    expect(() => requireSuccess(result)).toThrow(
+      expect.objectContaining({ code, requestId: request_id }),
+    );
+  },
+);
+
+test("rejects unvalidated identity codes and only uses a valid correlation header", () => {
+  const response = new Response(null, {
+    status: 401,
+    headers: { "X-Request-ID": request_id },
+  });
+  const error = new ApiRequestError({ code: "authentication_required" }, response);
+  expect(error.code).toBeUndefined();
+  expect(error.failure).toEqual({ kind: "malformed" });
+  expect(error.requestId).toBe(request_id);
+});
+
+test("surfaces a malformed successful response instead of reporting a successful write", () => {
+  const response = new Response("{", { status: 201 });
+  expect(() => requireSuccess({ error: new SyntaxError("Malformed JSON"), response })).toThrow(
+    expect.objectContaining({ failure: { kind: "malformed" } }),
+  );
 });

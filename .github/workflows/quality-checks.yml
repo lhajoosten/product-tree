@@ -88,3 +88,11 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: pnpm build
+
+      - name: Install Chromium for browser tests
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      - name: Test frontend authentication in Chromium
+        working-directory: frontend
+        run: pnpm test:browser
