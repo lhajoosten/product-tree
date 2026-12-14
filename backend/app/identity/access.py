@@ -6,6 +6,7 @@ from enum import Enum, auto
 from uuid import UUID
 
 from app.core.database import transaction
+from app.core.observability.recorder import current_recorder, record_authenticated_user
 from app.identity.errors import (
     AuthenticationRequired,
     FreshAuthenticationRequired,
@@ -13,6 +14,7 @@ from app.identity.errors import (
     PermissionDenied,
     WorkspaceResourceNotFound,
 )
+from app.identity.events import MembershipContext, observe_authorization, record_workspace
 from app.identity.models import Account, Grant, Membership, Role, Session, Workspace
 from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, SESSION_LIMIT, digest, issue_secret, now
 from pydantic import BaseModel, ConfigDict
@@ -49,6 +51,7 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[Account,
         or timestamp >= session.last_seen_at + IDLE_LIMIT
     ):
         raise AuthenticationRequired()
+    record_authenticated_user(account.id, "session")
     session.last_seen_at = timestamp
     return account, session
 
@@ -126,11 +129,13 @@ async def workspace_operation(
                 Membership.workspace_id == workspace_id, Membership.account_id == account.id
             )
         )
-        if name is None or role is None:
-            raise WorkspaceResourceNotFound()
-        require_permission(role, permission)
-        if permission is WorkspacePermission.MANAGE_MEMBERS:
-            require_fresh(session)
+        with observe_authorization(permission):
+            if name is None or role is None:
+                raise WorkspaceResourceNotFound()
+            record_workspace(workspace_id, role)
+            require_permission(role, permission)
+            if permission is WorkspacePermission.MANAGE_MEMBERS:
+                require_fresh(session)
         yield WorkspaceAccess(
             account_id=account.id, workspace_id=workspace_id, workspace_name=name, role=role
         )
@@ -144,6 +149,9 @@ async def change_membership(
     membership = await db.get(Membership, (workspace_id, member_id))
     if membership is None:
         raise WorkspaceResourceNotFound()
+
+    if recorder := current_recorder():
+        recorder.add_context(MembershipContext(member_id=str(membership.account_id)))
 
     if membership.role == Role.OWNER and role != Role.OWNER:
         another_owner = await db.scalar(

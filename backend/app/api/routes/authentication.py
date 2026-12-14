@@ -10,6 +10,7 @@ from app.api.identity import (
     set_session,
     source,
 )
+from app.api.observability import operation
 from app.core.database import transaction
 from app.identity.access import browser_session
 from app.identity.attempts import limit_attempts
@@ -53,7 +54,11 @@ _REGISTRATION = identity_responses(
 )
 
 
-@router.get("/session", responses=identity_responses(AuthenticationRequired))
+@router.get(
+    "/session",
+    dependencies=[operation("auth.session.read")],
+    responses=identity_responses(AuthenticationRequired),
+)
 async def get_browser_session(request: Request, db: Database, config: Browser) -> SessionSummary:
     """Return the active account and only its current workspaces."""
     async with transaction(db):
@@ -74,7 +79,12 @@ async def get_browser_session(request: Request, db: Database, config: Browser) -
         )
 
 
-@router.delete("/session", status_code=204, responses=identity_responses(RequestOriginRejected))
+@router.delete(
+    "/session",
+    dependencies=[operation("auth.logout")],
+    status_code=204,
+    responses=identity_responses(RequestOriginRejected),
+)
 async def logout(request: Request, response: Response, db: Database, config: Browser) -> None:
     """Invalidate the server-side session and clear its browser cookie."""
     async with transaction(db):
@@ -87,7 +97,11 @@ async def logout(request: Request, response: Response, db: Database, config: Bro
     clear_session(response, config)
 
 
-@router.post("/registration/options", responses=_REGISTRATION)
+@router.post(
+    "/registration/options",
+    dependencies=[operation("auth.registration.start")],
+    responses=_REGISTRATION,
+)
 async def start_registration(
     body: RegistrationStart, request: Request, db: Database, config: Browser
 ) -> Options:
@@ -99,6 +113,7 @@ async def start_registration(
 
 @router.post(
     "/registration/verify",
+    dependencies=[operation("auth.registration.complete")],
     status_code=204,
     responses=_REGISTRATION,
 )
@@ -112,7 +127,11 @@ async def complete_registration(
         await finish_registration(db, config, ceremony, body.credential_json)
 
 
-@router.post("/sign-in/options", responses=identity_responses(*_OPTIONS))
+@router.post(
+    "/sign-in/options",
+    dependencies=[operation("auth.sign_in.start")],
+    responses=identity_responses(*_OPTIONS),
+)
 async def start_sign_in(request: Request, db: Database, config: Browser) -> Options:
     """Start a discoverable-passkey assertion."""
     await limit_attempts(db, "sign_in_options", source(request), limit=60)
@@ -121,7 +140,10 @@ async def start_sign_in(request: Request, db: Database, config: Browser) -> Opti
 
 
 @router.post(
-    "/sign-in/verify", status_code=204, responses=identity_responses(*_VERIFY, validation=True)
+    "/sign-in/verify",
+    dependencies=[operation("auth.sign_in.complete")],
+    status_code=204,
+    responses=identity_responses(*_VERIFY, validation=True),
 )
 async def complete_sign_in(
     body: CeremonyFinish, request: Request, response: Response, db: Database, config: Browser
@@ -140,7 +162,9 @@ async def complete_sign_in(
 
 
 @router.post(
-    "/reauthentication/options", responses=identity_responses(*_OPTIONS, AuthenticationRequired)
+    "/reauthentication/options",
+    dependencies=[operation("auth.reauthentication.start")],
+    responses=identity_responses(*_OPTIONS, AuthenticationRequired),
 )
 async def start_reauthentication(request: Request, db: Database, config: Browser) -> Options:
     """Bind the proof of presence to the active browser session."""
@@ -152,6 +176,7 @@ async def start_reauthentication(request: Request, db: Database, config: Browser
 
 @router.post(
     "/reauthentication/verify",
+    dependencies=[operation("auth.reauthentication.complete")],
     status_code=204,
     responses=identity_responses(*_VERIFY, AuthenticationRequired, validation=True),
 )

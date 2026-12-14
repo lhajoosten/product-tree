@@ -28,7 +28,7 @@ from app.core.observability.schema import (
     WideEvent,
 )
 from app.core.observability.telemetry import Telemetry
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, params
 from opentelemetry.trace import Span, SpanKind, format_span_id, format_trace_id
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from starlette.datastructures import Headers, MutableHeaders
@@ -45,6 +45,15 @@ async def _recorder() -> EventRecorder:
 
 
 type Recorder = Annotated[EventRecorder, Depends(_recorder)]
+
+
+def operation(name: str) -> params.Depends:
+    """Name the operation before route dependencies can reject the request."""
+
+    async def contribute(recorder: Recorder) -> None:
+        recorder.set_operation(name)
+
+    return Depends(contribute)
 
 
 @dataclass(slots=True)
@@ -118,6 +127,9 @@ class RequestEvent:
                 protocol_version=scope.get("http_version"),
             ),
             operation=self.state.operation,
+            initiator=self.state.principal,
+            actor=self.state.principal,
+            user=self.state.user,
             database=self.state.database,
             error=error,
             domain=self.state.domain or None,

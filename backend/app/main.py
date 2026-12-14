@@ -7,7 +7,9 @@ from app.api.observability import ObservedAPI
 from app.api.registry import registry
 from app.api.routes import authentication, health, workspaces
 from app.core.config import settings
+from app.core.observability.recorder import Registry
 from app.hooks import lifespan
+from app.identity.events import AuthorizationContext, MembershipContext, WorkspaceContext
 from starlette.types import ASGIApp
 
 
@@ -37,6 +39,11 @@ app = ProductAPI(
     lifespan=lifespan,
 )
 
+app.event_registry = Registry(
+    ("domain.workspace", WorkspaceContext),
+    ("domain.authorization", AuthorizationContext),
+    ("domain.membership", MembershipContext),
+)
 registry.install(app)
 app.include_router(health.router, prefix="/api")
 

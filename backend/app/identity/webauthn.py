@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from app.core.database import transaction
+from app.core.observability.recorder import record_authenticated_user
 from app.identity.access import active_account, create_session
 from app.identity.config import BrowserIdentity
 from app.identity.errors import AuthenticationFailed, AuthenticationRequired, IdentityConflict
@@ -253,6 +254,7 @@ async def finish_assertion(
     except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
         raise AuthenticationFailed() from exc
 
+    record_authenticated_user(account_id, "passkey")
     passkey.sign_count = verified.new_sign_count
     if session is not None:
         # Keep the original absolute lifetime when renewing proof of presence.

@@ -6,15 +6,19 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from typing import Literal
+from uuid import UUID
 
 from app.core.observability.schema import (
     Database,
     Error,
     EventContext,
     Extensions,
+    Identity,
     Operation,
     Readiness,
     Scalar,
+    User,
 )
 from pydantic import ConfigDict, TypeAdapter
 
@@ -50,6 +54,8 @@ class Contributions:
 
     registry: Registry
     operation: Operation | None = None
+    principal: Identity | None = None
+    user: User | None = None
     database: Database | None = None
     error: Error | None = None
     domain: Extensions = field(default_factory=dict)
@@ -153,6 +159,14 @@ def current_recorder() -> EventRecorder | None:
     """Allow infrastructure outside a request to operate without telemetry."""
     state = _current.get()
     return state.recorder if state and not state.closed else None
+
+
+def record_authenticated_user(account_id: UUID, method: Literal["session", "passkey"]) -> None:
+    """Bind the first verified human principal for a direct browser request."""
+    state = _current.get()
+    if state and not state.closed and state.principal is None:
+        state.principal = Identity(type="user", id=str(account_id), authentication_method=method)
+        state.user = User(id=str(account_id))
 
 
 def record_error(error: Error) -> None:

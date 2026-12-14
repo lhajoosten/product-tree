@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from app.api.identity import Database, IdentityRoute, SessionToken, identity_responses
+from app.api.observability import operation
 from app.core.database import transaction
 from app.identity.access import (
     WorkspacePermission,
@@ -20,6 +21,7 @@ from app.identity.errors import (
     RequestOriginRejected,
     WorkspaceResourceNotFound,
 )
+from app.identity.events import record_workspace
 from app.identity.grants import current_grant, invite
 from app.identity.models import Account, GrantKind, Membership, Role, Workspace
 from app.identity.secrets import digest
@@ -46,6 +48,7 @@ _MEMBER_ERRORS = identity_responses(*_ADMIN, LastOwnerRequired, validation=True)
 
 @router.post(
     "/",
+    dependencies=[operation("workspace.create")],
     status_code=201,
     responses=identity_responses(AuthenticationRequired, RequestOriginRejected, validation=True),
 )
@@ -59,11 +62,14 @@ async def create_workspace(
         db.add(workspace)
         await db.flush()
         db.add(Membership(workspace_id=workspace.id, account_id=account.id, role=Role.OWNER))
-        return WorkspaceSummary(id=workspace.id, name=workspace.name, role=Role.OWNER)
+        summary = WorkspaceSummary(id=workspace.id, name=workspace.name, role=Role.OWNER)
+    record_workspace(summary.id, summary.role)
+    return summary
 
 
 @router.post(
     "/accept-invitation",
+    dependencies=[operation("workspace.invitation.accept")],
     status_code=204,
     responses=identity_responses(
         AuthenticationRequired,
@@ -84,10 +90,16 @@ async def accept_invitation(body: GrantToken, db: Database, token: SessionToken)
         if await db.get(Membership, (grant.workspace_id, account.id)) is not None:
             raise IdentityConflict()
         db.add(Membership(workspace_id=grant.workspace_id, account_id=account.id, role=grant.role))
+        workspace_id, role = grant.workspace_id, grant.role
         await db.delete(grant)
+    record_workspace(workspace_id, role)
 
 
-@router.get("/{workspace_id}", responses=identity_responses(*_RESOURCE, validation=True))
+@router.get(
+    "/{workspace_id}",
+    dependencies=[operation("workspace.read")],
+    responses=identity_responses(*_RESOURCE, validation=True),
+)
 async def get_workspace(workspace_id: UUID, db: Database, token: SessionToken) -> WorkspaceSummary:
     """Read workspace details only when the caller belongs to it."""
     async with workspace_operation(
@@ -98,7 +110,11 @@ async def get_workspace(workspace_id: UUID, db: Database, token: SessionToken) -
         )
 
 
-@router.patch("/{workspace_id}", responses=identity_responses(*_WRITE, validation=True))
+@router.patch(
+    "/{workspace_id}",
+    dependencies=[operation("workspace.rename")],
+    responses=identity_responses(*_WRITE, validation=True),
+)
 async def rename_workspace(
     workspace_id: UUID, body: WorkspaceName, db: Database, token: SessionToken
 ) -> WorkspaceSummary:
@@ -114,6 +130,7 @@ async def rename_workspace(
 
 @router.get(
     "/{workspace_id}/members",
+    dependencies=[operation("workspace.members.list")],
     responses=identity_responses(*_RESOURCE, PermissionDenied, validation=True),
 )
 async def list_members(
@@ -134,6 +151,7 @@ async def list_members(
 
 @router.post(
     "/{workspace_id}/invitations",
+    dependencies=[operation("workspace.invitation.issue")],
     status_code=201,
     responses=identity_responses(*_ADMIN, validation=True),
 )
@@ -149,6 +167,7 @@ async def issue_invitation(
 
 @router.patch(
     "/{workspace_id}/members/{member_id}",
+    dependencies=[operation("workspace.member.update")],
     status_code=204,
     responses=_MEMBER_ERRORS,
 )
@@ -168,6 +187,7 @@ async def update_member(
 
 @router.delete(
     "/{workspace_id}/members/{member_id}",
+    dependencies=[operation("workspace.member.remove")],
     status_code=204,
     responses=_MEMBER_ERRORS,
 )
