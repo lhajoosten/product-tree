@@ -1,10 +1,10 @@
 """SQLAlchemy sessions and transaction lifecycle."""
 
-from asyncio import timeout
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from time import perf_counter
 
+from anyio import fail_after
 from app.core.config import Settings, settings
 from app.core.exceptions import ApplicationException, Definition, FailureContext
 from app.core.observability.database import ObservedPool
@@ -65,11 +65,13 @@ async def is_database_ready() -> bool:
     """Check that the application can acquire a connection and run a query."""
     started = perf_counter()
     try:
-        async with (
-            timeout(settings.database_readiness_timeout_seconds),
-            engine.connect() as connection,
-        ):
-            await connection.execute(text("SELECT 1"))
+        # psycopg can await a server acknowledgement after the first cancellation.
+        # Keep cancelling subsequent waits once the probe budget has expired.
+        with fail_after(settings.database_readiness_timeout_seconds):
+            async with engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+                # SQLAlchemy shields close(), so finish the transaction inside the deadline.
+                await connection.rollback()
     except (DBAPIError, PoolTimeoutError, TimeoutError) as failure:
         timed_out = isinstance(failure, (PoolTimeoutError, TimeoutError))
         record_error(
