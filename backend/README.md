@@ -256,7 +256,22 @@ content and retention requirements.
 | `operation` | The route or application service that owns the behavior sets its stable name once. |
 | `database.readiness` | The PostgreSQL adapter records availability and elapsed milliseconds, including pool acquisition. A liveness request omits this section. |
 | `error` | The handling boundary supplies a safe code, category and handled flag. An unhandled exception is reported to the server even after an event is emitted. |
-| `initiator`, `actor`, `user` | Reserved for verified originating, executing and effective user identities. Absent until identity is established. |
+| `initiator`, `actor`, `user` | For direct browser requests, authentication records the same opaque account ID for the initiator, actor and effective user. The first verified session or passkey establishes the identity. Anonymous requests omit all three. |
+| `domain.workspace` | Workspace access supplies the verified workspace ID and acting role. Creation and invitation acceptance supply the new membership after commit. Missing and inaccessible workspaces omit this context. |
+| `domain.authorization` | The workspace permission check records the requested capability and a granted or denied outcome. Absent when authentication fails before the check. A later business failure leaves a granted decision intact. |
+| `domain.membership` | Membership administration records a verified target member ID separately from the actor. |
+
+Identity routes declare stable names with `dependencies=[operation("workspace.read")]`
+so origin and session rejections retain the operation. Account, member and
+workspace IDs stay in the event body. Never use them as metric labels. In
+Grafana Explore, select Loki and filter for denied workspace operations.
+
+```logql
+{service_name="product-tree-api"} | json | domain_authorization_outcome="denied"
+```
+
+Use the event's `correlation.trace_id` in Tempo to inspect the HTTP request
+and database spans. Treat these opaque identifiers as sensitive operational data.
 
 ### Enriching a request
 

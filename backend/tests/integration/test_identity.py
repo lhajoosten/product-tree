@@ -28,6 +28,8 @@ from cryptography.hazmat.primitives.asymmetric.ec import (
     EllipticCurvePrivateKey,
     generate_private_key,
 )
+from fastapi.testclient import TestClient
+from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -396,3 +398,149 @@ def test_identity_boundary(flow: str) -> None:
 
     with patch.object(settings, "auth_origin", ORIGIN):
         asyncio.run(verify())
+
+
+@pytest.mark.integration
+def test_identity_events(capsys: pytest.CaptureFixture[str]) -> None:
+    """Concurrent requests keep verified actors and workspace decisions isolated."""
+
+    async def verify() -> None:
+        await _clear_identity()
+        try:
+            async with _client() as owner, _client() as viewer, _client() as anonymous:
+                await _check_identity_events(owner, viewer, anonymous, capsys)
+        finally:
+            await _clear_identity()
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        asyncio.run(verify())
+
+
+async def _check_identity_events(
+    owner: httpx.AsyncClient,
+    viewer: httpx.AsyncClient,
+    anonymous: httpx.AsyncClient,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _, owner_id, workspace, cookie = await _bootstrap(owner)
+    path = f"/api/workspaces/{workspace}"
+    invitation = await owner.post(f"{path}/invitations", json={"role": "viewer"})
+    grant = invitation.json()["token"]
+    key = Authenticator()
+    await _enroll(viewer, grant, "private@example.test", key)
+    ceremony, options = await _start(viewer, "sign-in")
+    failed = await viewer.post(
+        "/api/auth/sign-in/verify",
+        json={"ceremony_id": ceremony, "credential_json": key.assertion(options, verified=False)},
+    )
+    assert failed.status_code == 400
+    signed_in = await _sign_in(viewer, key)
+    viewer_id = (await viewer.get("/api/auth/session")).json()["account"]["id"]
+    setup = capsys.readouterr().out
+    assert cookie not in setup
+    assert grant not in setup
+    assert "private@example.test" not in setup
+    assert _encode(key.identifier) not in setup
+    events = {e["correlation"]["request_id"]: e for e in map(json.loads, setup.splitlines())}
+    assert not {"initiator", "actor", "user"}.intersection(events[failed.headers["X-Request-ID"]])
+    sign_in = events[signed_in.headers["X-Request-ID"]]
+    assert sign_in["actor"]["id"] == viewer_id
+    assert sign_in["actor"]["authentication_method"] == "passkey"
+    allowed, denied, unsigned = await asyncio.gather(
+        owner.get(path),
+        viewer.patch(path, json={"name": "private-marker"}),
+        anonymous.get(path, headers={"X-User-ID": viewer_id}),
+    )
+    removed = await owner.delete(f"{path}/members/{viewer_id}")
+    hidden = await viewer.get(path)
+    output = capsys.readouterr().out
+    assert cookie not in output
+    assert "private-marker" not in output
+    lines = output.splitlines()
+    assert len(lines) == 5
+    events = {e["correlation"]["request_id"]: e for e in map(json.loads, lines)}
+    for response, account, operation in (
+        (allowed, str(owner_id), "workspace.read"),
+        (denied, viewer_id, "workspace.rename"),
+        (removed, str(owner_id), "workspace.member.remove"),
+        (hidden, viewer_id, "workspace.read"),
+    ):
+        event = events[response.headers["X-Request-ID"]]
+        assert event["operation"]["name"] == operation
+        for field_name in ("initiator", "actor", "user"):
+            assert event[field_name]["id"] == account
+    authorized = events[allowed.headers["X-Request-ID"]]["domain"]
+    assert authorized["workspace"] == {"id": workspace, "role": "owner"}
+    assert authorized["authorization"] == {
+        "permission": "read_content",
+        "outcome": "granted",
+    }
+    rejected = events[denied.headers["X-Request-ID"]]["domain"]
+    assert rejected["workspace"] == {"id": workspace, "role": "viewer"}
+    assert rejected["authorization"] == {
+        "permission": "edit_content",
+        "outcome": "denied",
+    }
+    assert events[removed.headers["X-Request-ID"]]["domain"]["membership"]["member_id"] == viewer_id
+    concealed = events[hidden.headers["X-Request-ID"]]
+    assert concealed["domain"] == {
+        "authorization": {"permission": "read_content", "outcome": "denied"}
+    }
+    unidentified = events[unsigned.headers["X-Request-ID"]]
+    assert unidentified["operation"]["name"] == "workspace.read"
+    assert not {"initiator", "actor", "user", "domain"}.intersection(unidentified)
+
+
+@pytest.mark.integration
+def test_workspace_export(collector: dict[str, list[bytes]]) -> None:
+    """Only the OTLP event body carries the verified high-cardinality identities."""
+
+    async def seed() -> tuple[UUID, str, str]:
+        await _clear_identity()
+        try:
+            async with _client() as owner:
+                _, account, workspace, token = await _bootstrap(owner)
+                return account, workspace, token
+        finally:
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        account, workspace, token = asyncio.run(seed())
+        with TestClient(app, base_url=ORIGIN) as client:
+            client.cookies.set(COOKIE, token)
+            assert client.portal is not None
+            try:
+                # The owner may manage members, but cannot remove the last owner.
+                response = client.delete(
+                    f"/api/workspaces/{workspace}/members/{account}", headers={"Origin": ORIGIN}
+                )
+                assert response.status_code == 409
+            finally:
+                client.portal.call(_clear_identity)
+    records = [
+        record
+        for data in collector["/v1/logs"]
+        for resource in ExportLogsServiceRequest.FromString(data).resource_logs
+        for scope in resource.scope_logs
+        for record in scope.log_records
+    ]
+    [record] = records
+    event = json.loads(record.body.string_value)
+    assert event["domain"]["authorization"] == {
+        "permission": "manage_members",
+        "outcome": "granted",
+    }
+    assert event["error"]["code"] == "last_owner_required"
+    assert event["actor"]["id"] == str(account)
+    assert event["domain"]["workspace"]["id"] == workspace
+    assert event["correlation"]["request_id"] == response.headers["X-Request-ID"]
+    assert event["correlation"]["trace_id"] == record.trace_id.hex()
+    assert event["correlation"]["span_id"] == record.span_id.hex()
+    for path in ("/v1/metrics", "/v1/traces"):
+        payload = b"".join(collector[path])
+        assert str(account).encode() not in payload
+        assert workspace.encode() not in payload
+    assert token.encode() not in b"".join(
+        batch for batches in collector.values() for batch in batches
+    )
