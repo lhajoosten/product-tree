@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { classifyFailure } from "./api/failure";
 import { healthApiGet } from "./api/generated/sdk.gen";
 import { zHealthStatus } from "./api/generated/zod.gen";
 
@@ -7,7 +8,10 @@ const healthMessages = {
   idle: "",
   checking: "Checking API health…",
   healthy: "API is healthy.",
-  unavailable: "API is unavailable.",
+  rejected: "The API rejected the health check.",
+  timeout: "The API request timed out.",
+  malformed: "The API returned an invalid response.",
+  network: "API is unavailable.",
 };
 
 export default function App() {
@@ -17,14 +21,22 @@ export default function App() {
     setHealth("checking");
 
     try {
-      const { data } = await healthApiGet({
-        throwOnError: true,
+      const { data, error, response } = await healthApiGet({
+        throwOnError: false,
         signal: AbortSignal.timeout(5000),
       });
-      const result = zHealthStatus.parse(data);
-      setHealth(result.code === 200 && result.status === "ok" ? "healthy" : "unavailable");
-    } catch {
-      setHealth("unavailable");
+      if (error !== undefined) {
+        setHealth(classifyFailure(error, response).kind);
+        return;
+      }
+      const result = zHealthStatus.safeParse(data);
+      setHealth(
+        result.success && result.data.code === 200 && result.data.status === "ok"
+          ? "healthy"
+          : "malformed",
+      );
+    } catch (error) {
+      setHealth(classifyFailure(error).kind);
     }
   }
 
