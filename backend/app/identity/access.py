@@ -1,39 +1,25 @@
 """Workspace permissions and browser-session lifecycle."""
 
-from enum import StrEnum
 from uuid import UUID
 
+from app.identity.errors import (
+    AuthenticationRequired,
+    FreshAuthenticationRequired,
+    LastOwnerRequired,
+    PermissionDenied,
+    WorkspaceResourceNotFound,
+)
 from app.identity.models import Account, Grant, Membership, Role, Session, Workspace
 from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, SESSION_LIMIT, digest, issue_secret, now
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-class Rejection(StrEnum):
-    """Expected identity and access rejections at the application boundary."""
-
-    INVALID = "invalid"
-    SIGN_IN = "sign_in"
-    FORBIDDEN = "forbidden"
-    NOT_FOUND = "not_found"
-    CONFLICT = "conflict"
-    RATE_LIMITED = "rate_limited"
-
-
-class AccessRejected(Exception):
-    """A denied operation. Its reason contains no account or credential data."""
-
-    def __init__(self, reason: Rejection) -> None:
-        """Keep private data out of the exception string."""
-        super().__init__(reason)
-        self.reason = reason
-
-
 async def active_account(db: AsyncSession, account_id: UUID) -> Account:
     """Lock the account before changing its credentials or sessions."""
     account = await db.get(Account, account_id, with_for_update=True)
     if account is None or account.disabled_at is not None:
-        raise AccessRejected(Rejection.SIGN_IN)
+        raise AuthenticationRequired()
     return account
 
 
@@ -43,11 +29,11 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[Account,
     Browser sessions are validated against account-wide revocation and individual logout.
     """
     if token is None:
-        raise AccessRejected(Rejection.SIGN_IN)
+        raise AuthenticationRequired()
     key = digest(token)
     account_id = await db.scalar(select(Session.account_id).where(Session.digest == key))
     if account_id is None:
-        raise AccessRejected(Rejection.SIGN_IN)
+        raise AuthenticationRequired()
 
     account = await active_account(db, account_id)
     session = await db.get(Session, key, with_for_update=True)
@@ -57,7 +43,7 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[Account,
         or timestamp >= session.created_at + SESSION_LIMIT
         or timestamp >= session.last_seen_at + IDLE_LIMIT
     ):
-        raise AccessRejected(Rejection.SIGN_IN)
+        raise AuthenticationRequired()
     session.last_seen_at = timestamp
     return account, session
 
@@ -65,7 +51,7 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[Account,
 def require_fresh(session: Session) -> None:
     """Gate sensitive operations on recent passkey verification."""
     if now() >= session.verified_at + FRESH_LIMIT:
-        raise AccessRejected(Rejection.FORBIDDEN)
+        raise FreshAuthenticationRequired()
 
 
 def create_session(db: AsyncSession, account_id: UUID) -> str:
@@ -91,14 +77,14 @@ async def workspace_membership(
     workspace = await db.get(Workspace, workspace_id, with_for_update=lock)
     membership = await db.get(Membership, (workspace_id, account_id))
     if workspace is None or membership is None:
-        raise AccessRejected(Rejection.NOT_FOUND)
+        raise WorkspaceResourceNotFound()
     return workspace, membership
 
 
 def require_role(membership: Membership, *allowed: Role) -> None:
     """Reject operations outside the current workspace role."""
     if membership.role not in allowed:
-        raise AccessRejected(Rejection.FORBIDDEN)
+        raise PermissionDenied()
 
 
 async def change_membership(
@@ -112,7 +98,7 @@ async def change_membership(
     """
     membership = await db.get(Membership, (workspace_id, member_id))
     if membership is None:
-        raise AccessRejected(Rejection.NOT_FOUND)
+        raise WorkspaceResourceNotFound()
 
     if membership.role == Role.OWNER and role != Role.OWNER:
         another_owner = await db.scalar(
@@ -125,7 +111,7 @@ async def change_membership(
             .limit(1)
         )
         if another_owner is None:
-            raise AccessRejected(Rejection.CONFLICT)
+            raise LastOwnerRequired()
         await db.execute(
             delete(Grant).where(Grant.workspace_id == workspace_id, Grant.issuer_id == member_id)
         )

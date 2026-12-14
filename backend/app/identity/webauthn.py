@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from app.core.database import transaction
-from app.identity.access import AccessRejected, Rejection, active_account, create_session
+from app.identity.access import active_account, create_session
 from app.identity.config import BrowserIdentity
+from app.identity.errors import AuthenticationFailed, AuthenticationRequired, IdentityConflict
 from app.identity.grants import current_grant
 from app.identity.models import (
     Account,
@@ -67,7 +68,7 @@ async def registration_options(
     else:
         account_id = uuid4()
     if name is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
 
     options = generate_registration_options(
         rp_id=config.rp_id,
@@ -136,13 +137,13 @@ async def consume_ceremony(db: AsyncSession, identifier: UUID, kind: CeremonyKin
         )
         ceremony = result.one_or_none()
     if ceremony is None or now() >= ceremony.expires_at:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     return ceremony
 
 
 def _check_top_level(data: bytes) -> None:
     if parse_client_data_json(data).cross_origin:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
 
 
 async def finish_registration(
@@ -154,7 +155,7 @@ async def finish_registration(
         or ceremony.account_id is None
         or ceremony.account_name is None
     ):
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     try:
         credential = parse_registration_credential_json(credential_json)
         _check_top_level(credential.response.client_data_json)
@@ -166,11 +167,11 @@ async def finish_registration(
             require_user_verification=True,
         )
     except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
-        raise AccessRejected(Rejection.INVALID) from exc
+        raise AuthenticationFailed() from exc
 
     grant = await current_grant(db, ceremony.grant_digest)
     if await db.get(Passkey, verified.credential_id) is not None:
-        raise AccessRejected(Rejection.CONFLICT)
+        raise IdentityConflict()
 
     if grant.kind == GrantKind.RECOVERY:
         await _replace_credentials(db, grant, ceremony.account_id)
@@ -198,13 +199,13 @@ async def _enroll_account(db: AsyncSession, grant: Grant, account_id: UUID, name
     elif grant.workspace_id is not None and grant.role is not None:
         workspace_id, role = grant.workspace_id, grant.role
     else:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     db.add(Membership(workspace_id=workspace_id, account_id=account_id, role=role))
 
 
 async def _replace_credentials(db: AsyncSession, grant: Grant, account_id: UUID) -> None:
     if grant.account_id != account_id or grant.notification_address is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     await db.execute(delete(Passkey).where(Passkey.account_id == account_id))
     await db.execute(delete(Session).where(Session.account_id == account_id))
     db.add(
@@ -226,19 +227,19 @@ async def finish_assertion(
         credential = parse_authentication_credential_json(credential_json)
         _check_top_level(credential.response.client_data_json)
     except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
-        raise AccessRejected(Rejection.INVALID) from exc
+        raise AuthenticationFailed() from exc
     account_id = await db.scalar(select(Passkey.account_id).where(Passkey.id == credential.raw_id))
     if account_id is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     _check_assertion_scope(account_id, credential.response.user_handle, ceremony, session)
 
     try:
         await active_account(db, account_id)
-    except AccessRejected as exc:
-        raise AccessRejected(Rejection.INVALID) from exc
+    except AuthenticationRequired as exc:
+        raise AuthenticationFailed() from exc
     passkey = await db.get(Passkey, credential.raw_id)
     if passkey is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     try:
         verified = verify_authentication_response(
             credential=credential,
@@ -250,7 +251,7 @@ async def finish_assertion(
             require_user_verification=True,
         )
     except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
-        raise AccessRejected(Rejection.INVALID) from exc
+        raise AuthenticationFailed() from exc
 
     passkey.sign_count = verified.new_sign_count
     if session is not None:
@@ -270,9 +271,9 @@ def _check_assertion_scope(
     if session is not None and (
         session.account_id != account_id or ceremony.session_digest != session.digest
     ):
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     if user_handle != account_id.bytes and (session is None or user_handle is not None):
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
 
 
 async def _rotate_session(db: AsyncSession, session: Session) -> str:

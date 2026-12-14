@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid7
 
+from app.core.exceptions import FailureCategory
 from pydantic import BaseModel, ConfigDict, Field
 
 type Scalar = str | int | float | bool
@@ -110,7 +111,7 @@ class Database(EventContext):
 class Error(EventContext):
     """Safe classification without exception text or driver parameters."""
 
-    category: Literal["validation", "conflict", "timeout", "dependency", "http", "internal"]
+    category: FailureCategory | Literal["http"]
     code: Identifier
     handled: bool
     retryable: bool | None = None

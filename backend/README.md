@@ -319,7 +319,7 @@ behavioral category and inherent retryability. Pass only occurrence data and
 chain infrastructure causes with `raise ... from ...`. Consumers own retry
 policy, HTTP status, event outcome and severity.
 
-Add a `Binding` to the composition in `app/api/errors.py`. Use a `Problem`
+Add a `Binding` to the composition in `app/api/registry.py`. Use a `Problem`
 subclass with a matching literal code and a fixed safe detail. For public
 context, declare a separate Pydantic model on the response's `context`
 field. Supply an independent scalar `EventContext` model for diagnostics.
@@ -412,3 +412,15 @@ Access and recovery expiry are enforced during requests, independent of cleanup.
 Browser sessions expire after 30 minutes idle or 12 hours total. Workspace
 role administration requires passkey verification within the last five
 minutes. Logout revokes the current session on the server.
+
+### Identity failures
+
+Authentication and workspace routes use `IdentityRoute` for no-store responses
+and `identity_responses` to include configuration and transaction failures.
+The shared handler returns `authentication_required` (401) for missing or
+expired sessions. A 403 distinguishes `fresh_authentication_required` (verify
+again), `permission_denied` and `request_origin_rejected`. Only the first
+calls for another passkey check. Invalid proofs and grants share
+`authentication_failed` (400). Missing and inaccessible workspaces share
+`workspace_resource_not_found` (404). Never include credential data in
+exception context, responses or event diagnostics.

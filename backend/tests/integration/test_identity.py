@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.database import Base, engine, transaction
 from app.identity.grants import bootstrap, deactivate, issue_recovery, restore
 from app.identity.models import Grant, RecoveryNotice, Session
-from app.identity.secrets import IDLE_LIMIT, RECOVERY_LIMIT, SESSION_LIMIT, digest, now
+from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, RECOVERY_LIMIT, SESSION_LIMIT, digest, now
 from app.main import app
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ec import (
@@ -179,15 +179,22 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     editor_session = (await editor.get("/api/auth/session")).json()
     assert [item["id"] for item in editor_session["workspaces"]] == [workspace]
     editor_id = editor_session["account"]["id"]
-    assert (await editor.get(f"/api/workspaces/{private}")).status_code == 404
+    for hidden in (private, str(UUID(int=0))):
+        denied = await editor.get(f"/api/workspaces/{hidden}")
+        assert denied.status_code == 404
+        assert denied.json()["code"] == "workspace_resource_not_found"
     assert (await editor.patch(path, json={"name": "Edited"})).status_code == 200
-    assert (await editor.get(f"{path}/members")).status_code == 403
+    denied = await editor.get(f"{path}/members")
+    assert denied.status_code == 403
+    assert denied.json()["code"] == "permission_denied"
 
     change = f"{path}/members/{editor_id}"
     assert (await owner.patch(change, json={"role": "viewer"})).status_code == 204
     assert (await editor.get(path)).json()["name"] == "Edited"
     assert (await editor.patch(path, json={"name": "Denied"})).status_code == 403
-    assert (await owner.delete(f"{path}/members/{account_id}")).status_code == 409
+    conflict = await owner.delete(f"{path}/members/{account_id}")
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "last_owner_required"
     assert (await owner.delete(change)).status_code == 204
     assert (await editor.get(path)).status_code == 404
 
@@ -211,7 +218,7 @@ async def _reauthenticate(
 
 
 async def _assertion_flow(client: httpx.AsyncClient) -> None:
-    authenticator, _, _, token = await _bootstrap(client)
+    authenticator, _, workspace, token = await _bootstrap(client)
     for origin, verified in ((ORIGIN, False), ("https://other.example.test", True)):
         ceremony, options = await _start(client, "sign-in")
         response = await client.post(
@@ -224,7 +231,18 @@ async def _assertion_flow(client: httpx.AsyncClient) -> None:
             },
         )
         assert response.status_code == 400
+        assert response.json()["code"] == "authentication_failed"
+
+    async with AsyncSession(engine) as db, transaction(db):
+        session = await db.get(Session, digest(token))
+        assert session is not None
+        session.verified_at = now() - FRESH_LIMIT
+    path = f"/api/workspaces/{workspace}/invitations"
+    stale = await client.post(path, json={"role": "viewer"})
+    assert stale.status_code == 403
+    assert stale.json()["code"] == "fresh_authentication_required"
     token = await _reauthenticate(client, authenticator, token)
+    assert (await client.post(path, json={"role": "viewer"})).status_code == 201
     assert (await client.delete("/api/auth/session")).status_code == 204
 
     async with _client() as attempt:

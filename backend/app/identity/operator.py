@@ -10,7 +10,7 @@ from uuid import UUID
 
 from app.core.config import settings
 from app.core.database import engine, get_session, transaction
-from app.identity.access import AccessRejected
+from app.identity.errors import AccessRejected
 from app.identity.grants import bootstrap, deactivate, issue_recovery, restore
 from app.identity.models import AttemptWindow, Ceremony, Grant, RecoveryNotice, Session
 from app.identity.secrets import IDLE_LIMIT, SESSION_LIMIT, now
@@ -164,7 +164,7 @@ def main() -> None:
     try:
         asyncio.run(_execute(args))
     except AccessRejected as exc:
-        parser.exit(1, f"Operator command rejected ({exc.reason}).\n")
+        parser.exit(1, f"Operator command rejected ({exc.definition.code}).\n")
     except OSError, CalledProcessError, TimeoutExpired:
         parser.exit(
             1, "The local mail transport rejected a notice. Check the transport and retry.\n"

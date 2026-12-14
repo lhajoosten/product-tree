@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
-from app.api.errors import registry as errors
 from app.api.observability import ObservedAPI, Recorder, RequestEvent, WideEventMiddleware
+from app.api.registry import registry as errors
 from app.core.config import settings
 from app.core.database import DatabaseContext, DataIntegrityError
 from app.core.observability.recorder import (
