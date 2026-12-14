@@ -93,6 +93,11 @@ class Binding:
             "dependency": 503,
             "timeout": 504,
             "validation": 422,
+            "invalid": 400,
+            "unauthenticated": 401,
+            "forbidden": 403,
+            "not_found": 404,
+            "rate_limited": 429,
         }[self.exception.definition.category]
 
 
@@ -289,4 +294,3 @@ database_bindings = (
     ),
     Binding(DatabaseError, DatabaseProblem, "The database operation failed.", DatabaseDiagnostics),
 )
-registry = ExceptionRegistry(*database_bindings)

@@ -1,53 +1,56 @@
 """Shared transport enforcement for browser identity and workspace routes."""
 
-from collections.abc import Callable, Coroutine
-from typing import Annotated, Any, override
+from typing import Annotated
 
+from app.api.registry import registry
 from app.core.config import settings
-from app.core.database import get_session
-from app.identity.access import AccessRejected, Rejection
+from app.core.database import DatabaseError, DataIntegrityError, get_session
 from app.identity.config import BrowserIdentity
-from fastapi import Depends, HTTPException, Request, Response
+from app.identity.errors import AccessRejected, AuthenticationUnavailable, RequestOriginRejected
+from fastapi import Depends, Request, Response
 from fastapi.routing import APIRoute
 from sqlalchemy.ext.asyncio import AsyncSession
-
-_STATUS = {
-    Rejection.INVALID: 400,
-    Rejection.SIGN_IN: 401,
-    Rejection.FORBIDDEN: 403,
-    Rejection.NOT_FOUND: 404,
-    Rejection.CONFLICT: 409,
-    Rejection.RATE_LIMITED: 429,
-}
-_NO_STORE = {"Cache-Control": "no-store"}
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
 class IdentityRoute(APIRoute):
-    """Keep identity responses private and translate expected access failures."""
+    """Mark private responses, including those produced by exception handlers."""
 
-    @override
-    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        handler = super().get_route_handler()
 
-        async def route(request: Request) -> Response:
-            try:
-                response = await handler(request)
-            except AccessRejected as exc:
-                raise HTTPException(_STATUS[exc.reason], headers=_NO_STORE) from exc
-            response.headers.update(_NO_STORE)
-            return response
+def private_responses(app: ASGIApp) -> ASGIApp:
+    """Apply cache policy outside Starlette's server error handler."""
 
-        return route
+    async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_private(message: Message) -> None:
+            if message["type"] == "http.response.start" and isinstance(
+                scope.get("route"), IdentityRoute
+            ):
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+            await send(message)
+
+        await app(scope, receive, send_private)
+
+    return dispatch
+
+
+def identity_responses(
+    *errors: type[AccessRejected], validation: bool = False
+) -> dict[int | str, dict[str, object]]:
+    """Every identity endpoint requires browser configuration and a transaction."""
+    return registry.responses(
+        AuthenticationUnavailable, DatabaseError, DataIntegrityError, *errors, validation=validation
+    )
 
 
 async def _configuration(request: Request) -> BrowserIdentity:
     config = settings.browser_identity
     if config is None:
-        raise HTTPException(503, headers=_NO_STORE)
+        raise AuthenticationUnavailable()
     if request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.getlist("origin") != [
         config.origin
     ]:
-        raise AccessRejected(Rejection.FORBIDDEN)
+        raise RequestOriginRejected()
     return config
 
 

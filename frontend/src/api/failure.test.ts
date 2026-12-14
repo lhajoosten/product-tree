@@ -12,6 +12,11 @@ async function failure(fetch: typeof globalThis.fetch) {
 }
 
 test.each([
+  [401, { code: "authentication_required", detail: "Sign in", request_id }],
+  [403, { code: "fresh_authentication_required", detail: "Verify again", request_id }],
+  [403, { code: "permission_denied", detail: "Denied", request_id }],
+  [403, { code: "request_origin_rejected", detail: "Invalid origin", request_id }],
+  [429, { code: "authentication_rate_limited", detail: "Too many attempts", request_id }],
   [409, { code: "data_integrity", detail: "Conflict", request_id }],
   [
     422,

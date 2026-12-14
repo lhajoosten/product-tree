@@ -4,8 +4,8 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
-from app.api.errors import registry
 from app.api.observability import ObservedAPI
+from app.api.registry import registry
 from app.core.config import Settings, settings
 from app.core.database import create_database_engine, transaction
 from app.core.observability.database import Measurement

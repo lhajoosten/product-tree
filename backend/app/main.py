@@ -2,15 +2,22 @@
 
 from typing import Any, override
 
-from app.api.errors import registry
+from app.api.identity import private_responses
 from app.api.observability import ObservedAPI
+from app.api.registry import registry
 from app.api.routes import authentication, health, workspaces
 from app.core.config import settings
 from app.hooks import lifespan
+from starlette.types import ASGIApp
 
 
 class ProductAPI(ObservedAPI):
     """Include the reusable failure union during offline client generation."""
+
+    @override
+    def build_middleware_stack(self) -> ASGIApp:
+        """Cover both handled failures and server-generated errors."""
+        return private_responses(super().build_middleware_stack())
 
     @override
     def openapi(self) -> dict[str, Any]:

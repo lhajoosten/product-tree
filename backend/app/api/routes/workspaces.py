@@ -2,17 +2,24 @@
 
 from uuid import UUID
 
-from app.api.errors import HTTPProblem, ValidationProblem
-from app.api.identity import Browser, Database, IdentityRoute, session_cookie
+from app.api.identity import Browser, Database, IdentityRoute, identity_responses, session_cookie
 from app.core.database import transaction
 from app.identity.access import (
-    AccessRejected,
-    Rejection,
     browser_session,
     change_membership,
     require_fresh,
     require_role,
     workspace_membership,
+)
+from app.identity.errors import (
+    AuthenticationFailed,
+    AuthenticationRequired,
+    FreshAuthenticationRequired,
+    IdentityConflict,
+    LastOwnerRequired,
+    PermissionDenied,
+    RequestOriginRejected,
+    WorkspaceResourceNotFound,
 )
 from app.identity.grants import current_grant, invite
 from app.identity.models import Account, GrantKind, Membership, Role, Workspace
@@ -31,19 +38,18 @@ router = APIRouter(
     prefix="/workspaces",
     tags=["Workspaces"],
     route_class=IdentityRoute,
-    responses={
-        401: {"model": HTTPProblem},
-        403: {"model": HTTPProblem},
-        503: {"model": HTTPProblem},
-    },
 )
-_RESOURCE_ERRORS: dict[int | str, dict[str, object]] = {
-    404: {"model": HTTPProblem},
-    422: {"model": ValidationProblem},
-}
+_RESOURCE = (AuthenticationRequired, WorkspaceResourceNotFound)
+_WRITE = (*_RESOURCE, PermissionDenied, RequestOriginRejected)
+_ADMIN = (*_WRITE, FreshAuthenticationRequired)
+_MEMBER_ERRORS = identity_responses(*_ADMIN, LastOwnerRequired, validation=True)
 
 
-@router.post("/", status_code=201, responses={422: {"model": ValidationProblem}})
+@router.post(
+    "/",
+    status_code=201,
+    responses=identity_responses(AuthenticationRequired, RequestOriginRejected, validation=True),
+)
 async def create_workspace(
     body: WorkspaceName, request: Request, db: Database, config: Browser
 ) -> WorkspaceSummary:
@@ -60,11 +66,14 @@ async def create_workspace(
 @router.post(
     "/accept-invitation",
     status_code=204,
-    responses={
-        400: {"model": HTTPProblem},
-        409: {"model": HTTPProblem},
-        422: {"model": ValidationProblem},
-    },
+    responses=identity_responses(
+        AuthenticationRequired,
+        RequestOriginRejected,
+        AuthenticationFailed,
+        IdentityConflict,
+        PermissionDenied,
+        validation=True,
+    ),
 )
 async def accept_invitation(
     body: GrantToken, request: Request, db: Database, config: Browser
@@ -74,14 +83,14 @@ async def accept_invitation(
         account, _ = await browser_session(db, request.cookies.get(session_cookie(config)))
         grant = await current_grant(db, digest(body.token))
         if grant.kind != GrantKind.INVITE or grant.workspace_id is None or grant.role is None:
-            raise AccessRejected(Rejection.INVALID)
+            raise AuthenticationFailed()
         if await db.get(Membership, (grant.workspace_id, account.id)) is not None:
-            raise AccessRejected(Rejection.CONFLICT)
+            raise IdentityConflict()
         db.add(Membership(workspace_id=grant.workspace_id, account_id=account.id, role=grant.role))
         await db.delete(grant)
 
 
-@router.get("/{workspace_id}", responses=_RESOURCE_ERRORS)
+@router.get("/{workspace_id}", responses=identity_responses(*_RESOURCE, validation=True))
 async def get_workspace(
     workspace_id: UUID, request: Request, db: Database, config: Browser
 ) -> WorkspaceSummary:
@@ -92,7 +101,7 @@ async def get_workspace(
         return WorkspaceSummary(id=workspace.id, name=workspace.name, role=member.role)
 
 
-@router.patch("/{workspace_id}", responses=_RESOURCE_ERRORS)
+@router.patch("/{workspace_id}", responses=identity_responses(*_WRITE, validation=True))
 async def rename_workspace(
     workspace_id: UUID, body: WorkspaceName, request: Request, db: Database, config: Browser
 ) -> WorkspaceSummary:
@@ -105,7 +114,10 @@ async def rename_workspace(
         return WorkspaceSummary(id=workspace.id, name=workspace.name, role=member.role)
 
 
-@router.get("/{workspace_id}/members", responses=_RESOURCE_ERRORS)
+@router.get(
+    "/{workspace_id}/members",
+    responses=identity_responses(*_RESOURCE, PermissionDenied, validation=True),
+)
 async def list_members(
     workspace_id: UUID, request: Request, db: Database, config: Browser
 ) -> list[MemberSummary]:
@@ -123,7 +135,11 @@ async def list_members(
         return [MemberSummary(id=user.id, name=user.name, role=role) for user, role in rows]
 
 
-@router.post("/{workspace_id}/invitations", status_code=201, responses=_RESOURCE_ERRORS)
+@router.post(
+    "/{workspace_id}/invitations",
+    status_code=201,
+    responses=identity_responses(*_ADMIN, validation=True),
+)
 async def issue_invitation(
     workspace_id: UUID, body: WorkspaceRole, request: Request, db: Database, config: Browser
 ) -> GrantToken:
@@ -139,7 +155,7 @@ async def issue_invitation(
 @router.patch(
     "/{workspace_id}/members/{member_id}",
     status_code=204,
-    responses={**_RESOURCE_ERRORS, 409: {"model": HTTPProblem}},
+    responses=_MEMBER_ERRORS,
 )
 async def update_member(
     workspace_id: UUID,
@@ -161,7 +177,7 @@ async def update_member(
 @router.delete(
     "/{workspace_id}/members/{member_id}",
     status_code=204,
-    responses={**_RESOURCE_ERRORS, 409: {"model": HTTPProblem}},
+    responses=_MEMBER_ERRORS,
 )
 async def remove_member(
     workspace_id: UUID, member_id: UUID, request: Request, db: Database, config: Browser

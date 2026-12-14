@@ -3,7 +3,8 @@
 from datetime import timedelta
 from uuid import UUID
 
-from app.identity.access import AccessRejected, Rejection, active_account, require_role
+from app.identity.access import active_account, require_role
+from app.identity.errors import AuthenticationFailed, AuthenticationRateLimited, IdentityConflict
 from app.identity.models import Account, Grant, GrantKind, Membership, Role, Session, Workspace
 from app.identity.secrets import BOOTSTRAP_LIMIT, INVITE_LIMIT, RECOVERY_LIMIT, issue_secret, now
 from sqlalchemy import delete, or_, select, text
@@ -17,7 +18,7 @@ async def require_empty_installation(db: AsyncSession) -> None:
     """Serialize first-account issuance and redemption across application workers."""
     await db.execute(text(f"SELECT pg_advisory_xact_lock({_BOOTSTRAP_LOCK})"))
     if await db.scalar(select(Account.id).limit(1)) is not None:
-        raise AccessRejected(Rejection.CONFLICT)
+        raise IdentityConflict()
 
 
 def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: object) -> str:
@@ -63,14 +64,14 @@ async def issue_recovery(db: AsyncSession, account_id: UUID, notification_addres
 async def current_grant(db: AsyncSession, key: bytes, *, start_ceremony: bool = False) -> Grant:
     """Check grant scope and expiry under a consistent account-to-workspace lock order.
 
-    Raises AccessRejected with Rejection.INVALID if the grant is not found or has expired.
-    Raises AccessRejected with Rejection.RATE_LIMITED if the grant has exceeded the maximum allowed ceremonies.
+    Raises AuthenticationFailed if the grant is not found or has expired.
+    Raises AuthenticationRateLimited if the grant has exceeded the maximum allowed ceremonies.
     The `key` parameter specifies the grant key.
     The `start_ceremony` parameter indicates whether to increment the ceremony attempt count.
     """
     grant = await db.get(Grant, key)
     if grant is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     if grant.kind == GrantKind.BOOTSTRAP:
         await require_empty_installation(db)
     elif grant.kind == GrantKind.RECOVERY and grant.account_id is not None:
@@ -80,10 +81,10 @@ async def current_grant(db: AsyncSession, key: bytes, *, start_ceremony: bool = 
 
     grant = await db.get(Grant, key, with_for_update=True, populate_existing=True)
     if grant is None or now() >= grant.expires_at:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     if start_ceremony:
         if grant.attempts >= _MAX_CEREMONIES_PER_GRANT:
-            raise AccessRejected(Rejection.RATE_LIMITED)
+            raise AuthenticationRateLimited()
         grant.attempts += 1
     return grant
 
@@ -91,20 +92,20 @@ async def current_grant(db: AsyncSession, key: bytes, *, start_ceremony: bool = 
 async def _check_inviter(db: AsyncSession, grant: Grant) -> None:
     """Verify the inviter's authority for an invite grant.
 
-    Raises AccessRejected with Rejection.INVALID if the inviter is not authorized or the grant is malformed.
+    Raises AuthenticationFailed if the inviter is not authorized or the grant is malformed.
     The `db` parameter is the database session.
     The `grant` parameter is the invite grant to check.
     """
     if grant.issuer_id is None or grant.workspace_id is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     # The issuer's authority is checked again after locking the workspace.
     await db.get(Workspace, grant.workspace_id, with_for_update=True)
     issuer = await db.get(Account, grant.issuer_id)
     if issuer is None or issuer.disabled_at is not None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     membership = await db.get(Membership, (grant.workspace_id, grant.issuer_id))
     if membership is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     require_role(membership, Role.OWNER)
 
 
@@ -122,5 +123,5 @@ async def restore(db: AsyncSession, account_id: UUID) -> None:
     """Restore a suspended account after the operator revalidates the owner."""
     account = await db.get(Account, account_id, with_for_update=True)
     if account is None or account.disabled_at is None:
-        raise AccessRejected(Rejection.INVALID)
+        raise AuthenticationFailed()
     account.disabled_at = None

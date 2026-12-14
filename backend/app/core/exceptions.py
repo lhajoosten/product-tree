@@ -11,11 +11,25 @@ class FailureContext(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid", hide_input_in_errors=True)
 
 
+type FailureCategory = Literal[
+    "conflict",
+    "internal",
+    "dependency",
+    "timeout",
+    "validation",
+    "invalid",
+    "unauthenticated",
+    "forbidden",
+    "not_found",
+    "rate_limited",
+]
+
+
 class Definition(FailureContext):
     """Stable semantics shared by all occurrences of an exception."""
 
     code: str = Field(pattern=r"^[a-z][a-z0-9_]{0,127}$")
-    category: Literal["conflict", "internal", "dependency", "timeout", "validation"]
+    category: FailureCategory
     retryable: bool
 
 

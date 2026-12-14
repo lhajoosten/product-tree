@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from app.core.database import transaction
-from app.identity.access import AccessRejected, Rejection
+from app.identity.errors import AuthenticationRateLimited
 from app.identity.models import AttemptWindow
 from app.identity.secrets import digest, now
 from sqlalchemy.dialects.postgresql import insert
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 async def limit_attempts(db: AsyncSession, kind: str, peer: str, *, limit: int) -> None:
     """Atomically count attempts, even if a subsequent operation rolls back.
 
-    Raises AccessRejected with Rejection.RATE_LIMITED if the limit is exceeded.
+    Raises AuthenticationRateLimited if the limit is exceeded.
     The `kind` parameter specifies the type of attempt (e.g., "login", "recovery").
     The `peer` parameter identifies the client connection source (e.g., IP address).
     The `limit` parameter sets the maximum allowed attempts within the time window.
@@ -32,4 +32,4 @@ async def limit_attempts(db: AsyncSession, kind: str, peer: str, *, limit: int) 
             ).returning(AttemptWindow.count)
         )
     if count is None:
-        raise AccessRejected(Rejection.RATE_LIMITED)
+        raise AuthenticationRateLimited()
