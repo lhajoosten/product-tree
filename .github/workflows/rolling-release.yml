@@ -23,7 +23,7 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: lhajoosten/rolling-release/.github/workflows/release-quality.yaml@292806fb6ee0799cbbdfc1fe15106ce1cc5938f7
     with:
-      bot: ${{ vars.ROLLING_RELEASE_BOT }}
+      bot: 'rolling-release-log[bot]'
 
   release:
     if: >-
@@ -39,7 +39,7 @@ jobs:
     with:
       retry-pr: ${{ inputs.retry-pr }}
       write-enabled: ${{ (github.event_name == 'push' || inputs.retry-pr != '') && 'true' || 'false' }}
-      bot: ${{ vars.ROLLING_RELEASE_BOT }}
-      app-id: ${{ vars.RELEASE_APP_ID }}
+      bot: 'rolling-release-log[bot]'
+      app-id: '5768204'
     secrets:
       app-private-key: ${{ (github.event_name == 'push' || inputs.retry-pr != '') && secrets.RELEASE_APP_PRIVATE_KEY || '' }}

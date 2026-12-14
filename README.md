@@ -21,11 +21,11 @@ example `task test`. A frontend Taskfile can be included when it is available.
   repository-root manifests or workspaces, so the standalone manifests and
   lockfiles under `frontend/` and `backend/` need separate version management.
 
-Before enabling release writes, install the release GitHub App with contents
-and pull request write access. Set the Actions variables `RELEASE_APP_ID` and
-`ROLLING_RELEASE_BOT` (the App login including `[bot]`) and the Actions secret
+Before enabling release writes, install the Rolling Release Log GitHub App
+with contents and pull request write access. Set the Actions secret
 `RELEASE_APP_PRIVATE_KEY`. Protect `main`, reserve writes to `release/next` for
-the App and verify the preview. Set `RELEASE_LOG_WRITE_ENABLED=true` to enable
-automatic proposals and publication after a release PR is merged. Publication
+the App and verify the preview. Set the Actions variable
+`RELEASE_LOG_WRITE_ENABLED=true` to enable automatic proposals and publication
+after a release PR is merged. Publication
 produces a Git tag and a GitHub Release. Use Conventional Commit PR titles
 to communicate the intended version bump.
