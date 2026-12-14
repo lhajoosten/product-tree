@@ -172,3 +172,94 @@ version updates. Resolve the cause and retry the explicit upgrade before
 restarting. Preserve the volume and applied history. Never stamp past a
 failed change. If a repair could affect existing data, verify a backup and
 rehearse the repair on a copy first.
+
+## HTTP wide events
+
+Each HTTP request produces one JSON line on stdout at completion. Use the
+response's server-generated `X-Request-ID` to find it. From the repository
+root, collect the events separately from server access logs and diagnostics.
+
+```bash
+docker compose logs --no-log-prefix backend |
+  jq -Rc 'fromjson? | select(.schema.name == "product-tree.wide-event")' > events.jsonl
+jq --arg id "REPLACE_WITH_REQUEST_ID" 'select(.correlation.request_id == $id)' events.jsonl
+```
+
+To count readiness failures by service version and route, run
+
+```bash
+jq -s '
+  [.[] | select(.http.status_code == 503 and .database.readiness.available == false)]
+  | group_by([.service.version, .http.route])
+  | map({version: .[0].service.version, route: .[0].http.route, count: length})
+' events.jsonl
+```
+
+Keep captured logs private and outside version control. The allowlist below
+applies to wide events. Server access logs and tracebacks have independent
+content and retention requirements.
+
+### Reading a version 1 event
+
+| Namespace | Meaning and owner |
+| --- | --- |
+| `schema`, `event` | The HTTP boundary generates a UUIDv7 event ID, event type, UTC completion time and monotonic elapsed milliseconds. Outcomes are success, rejected, failure or cancelled. Severity reflects operational impact. |
+| `service` | Worker configuration provides service name, API version, environment and optional build revision. |
+| `correlation`, `http` | The boundary generates a request ID, records method, protocol, matched route template and observed response status. Unmatched routes and unsent status codes are absent. |
+| `operation` | The route or application service that owns the behavior sets its stable name once. |
+| `database.readiness` | The PostgreSQL adapter records availability and elapsed milliseconds, including pool acquisition. A liveness request omits this section. |
+| `error` | The handling boundary supplies a safe code, category and handled flag. An unhandled exception is reported to the server even after an event is emitted. |
+| `initiator`, `actor`, `user` | Reserved for verified originating, executing and effective user identities. Absent until identity is established. |
+
+### Enriching a request
+
+Inject `Recorder` from `app.api.observability` into a FastAPI route and pass
+the resulting `EventRecorder` to the application service. Infrastructure
+can use `current_recorder()` from `app.core.observability.recorder`, which
+returns `None` outside an active request. Domain entities stay independent.
+For a working example, follow `health.readiness` from `api/routes/health.py`
+to `record_readiness` in `core/database.py`.
+
+Define a feature's approved Pydantic fields alongside that feature. Register
+each model once under `domain.<name>` or `dependencies.<name>` at application
+composition before the first request. For example, given this feature model
+
+```python
+from app.core.observability.recorder import Registry
+from app.core.observability.schema import EventContext
+
+
+class ItemContext(EventContext):
+    id: str
+    changed: bool | None = None
+    finished: bool = False
+
+
+app.event_registry = Registry(("domain.item", ItemContext))
+```
+
+the operation can submit a complete model with
+`recorder.add_context(ItemContext(id=item_id))` or enrich it progressively.
+
+```python
+with recorder.scope(ItemContext(id=item_id)) as item:
+    try:
+        item["changed"] = await update_item()
+    finally:
+        item.set(finished=True)
+```
+
+Pass a prevalidated model when the caller already has one. For fallible
+telemetry inputs use `recorder.scope(ItemContext, id=item_id)` so validation
+runs inside the recorder. Supply required fields together. Each valid patch immediately updates the
+active event. The last accepted value for a feature field wins. Unknown or
+invalid writes leave earlier values intact. Nested scopes close their writers
+without emitting. The HTTP boundary closes the shared state and restores
+the prior binding even on cancellation. Detached operations need their own
+lifecycle and must not reuse a parent's recorder.
+
+Use fixed field names and scalar values. Keep strings within 256 characters.
+Document the owner, units, sensitivity and meaning of absent fields. Omit
+unknown values and preserve measured zero and false. Only use trusted opaque
+identifiers. Never add raw paths, query strings, headers, credentials, payloads,
+SQL, exception text or private document content.
