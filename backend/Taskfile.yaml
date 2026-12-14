@@ -36,6 +36,11 @@ tasks:
     cmds:
       - uv run --no-sync pytest
 
+  test-integration:
+    desc: Run integration tests against disposable PostgreSQL 18
+    cmds:
+      - bash scripts/test-integration.sh
+
   check:
     desc: Run all backend checks
     cmds:

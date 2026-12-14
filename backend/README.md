@@ -58,3 +58,22 @@ database driver failures. Responses omit SQL and parameter values.
 
 Run `tmux new -s backend`, then `docker compose logs -f backend`. Detach with
 Ctrl+B, then D. Reconnect with `tmux attach -t backend`.
+
+## PostgreSQL integration tests
+
+From the repository root, run `task backend:sync` once to install the test
+dependencies. Use `task backend:test` for the fast suite without Docker and
+`task backend:test-integration` for the database suite. The latter requires
+Bash and a local Docker daemon. CI runs the same script from `backend/` with
+`bash scripts/test-integration.sh` after the fast tests.
+
+Each invocation starts a fresh `postgres:18` container on a Docker-assigned
+loopback port, waits for TCP readiness and sets `DATABASE_URL` for the test
+process. It uses its own database and anonymous volume, independent of the
+Compose development stack. The runner removes the container and volume on
+exit, including after test failures. An unavailable database fails the run.
+
+Put database tests in `backend/tests/integration/` and mark them with
+`@pytest.mark.integration`. The transaction test uses a test-only table to
+check commit visibility, rollback after a unique constraint violation and
+reuse of the same session after failure.

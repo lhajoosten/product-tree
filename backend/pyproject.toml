@@ -94,7 +94,8 @@ include = ["app", "tests"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-ra --strict-markers --strict-config"
+markers = ["integration: requires disposable PostgreSQL"]
+addopts = "-ra --strict-markers --strict-config -m 'not integration'"
 
 
 # ── Coverage ────────────────────────────────
