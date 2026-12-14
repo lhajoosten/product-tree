@@ -1,0 +1,4 @@
+{
+  "mode": "report-only",
+  "include": ["backend/app/**", "backend/tests/**", "frontend/src/**", "frontend/vite.config.ts"]
+}

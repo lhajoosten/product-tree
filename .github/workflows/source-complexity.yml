@@ -1,0 +1,15 @@
+name: Source complexity
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  complexity:
+    uses: lhajoosten/lint-gate/.github/workflows/source-complexity.yml@8809a56eb842949a75d1848eeca5c7e2e06411ae
