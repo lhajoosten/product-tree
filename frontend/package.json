@@ -10,9 +10,10 @@
   "scripts": {
     "dev": "vite",
     "generate:api": "openapi-ts",
-    "build": "tsc -b && vite build",
+    "generate:routes": "tsr generate",
+    "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b",
+    "typecheck": "pnpm generate:routes && tsc -b",
     "lint": "pnpx oxlint --type-aware",
     "lint:fix": "pnpx oxlint --type-aware --fix",
     "format": "oxfmt --write .",
@@ -23,6 +24,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {
+    "@tanstack/react-router": "^1.171.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
@@ -30,6 +32,8 @@
   "devDependencies": {
     "@hey-api/openapi-ts": "0.0.0-next-20260930190945",
     "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/router-cli": "^1.168.2",
+    "@tanstack/router-plugin": "^1.170.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
