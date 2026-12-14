@@ -22,6 +22,12 @@ tasks:
     cmds:
       - docker compose up --build -d frontend
 
+  app-up-telemetry:
+    desc: Start local Grafana and the application with HTTP telemetry enabled
+    cmds:
+      - task: grafana-up
+      - docker compose -f compose.yaml -f compose.telemetry.yaml up --build -d frontend
+
   app-stop:
     desc: Stop the application containers
     cmds:

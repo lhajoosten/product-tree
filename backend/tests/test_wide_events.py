@@ -160,7 +160,7 @@ def test_output_failure_preserves_exception() -> None:
     async def fail() -> None:
         raise RuntimeError("original")
 
-    with patch.object(RequestEvent, "serialize", side_effect=OSError):
+    with patch.object(RequestEvent, "snapshot", side_effect=OSError):
         client = TestClient(api)
         assert client.get("/openapi.json").status_code == 200
         with pytest.raises(RuntimeError, match="original"):

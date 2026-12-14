@@ -1,0 +1,12 @@
+# Opt in after starting the separate local Grafana project.
+services:
+  backend:
+    environment:
+      TELEMETRY_ENDPOINT: http://grafana:4318
+    networks:
+      - grafana
+
+networks:
+  grafana:
+    external: true
+    name: product-tree-grafana_default

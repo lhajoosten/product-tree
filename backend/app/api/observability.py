@@ -27,8 +27,11 @@ from app.core.observability.schema import (
     Severity,
     WideEvent,
 )
+from app.core.observability.telemetry import Telemetry
 from fastapi import Depends, FastAPI
-from starlette.datastructures import MutableHeaders
+from opentelemetry.trace import Span, SpanKind, format_span_id, format_trace_id
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
@@ -82,21 +85,26 @@ class RequestEvent:
             )
         return "success", "info", error
 
-    def serialize(self, scope: Scope) -> str:
+    def snapshot(self, scope: Scope, span: Span | None) -> WideEvent:
         """Snapshot trusted fields only. An unmatched URL never becomes a route."""
         outcome, severity, error = self.classify()
         # Included APIRouters expose a local path on scope["route"]. FastAPI
         # keeps the template with its include prefix on the effective route.
         effective = scope.get("fastapi", {}).get("effective_route_context")
         route = getattr(effective or scope.get("route"), "path", None)
-        snapshot = WideEvent(
+        context = span.get_span_context() if span else None
+        return WideEvent(
             event=Event(
                 timestamp=datetime.now(UTC),
                 duration_ms=(perf_counter() - self.started) * 1000,
                 outcome=outcome,
                 severity=severity,
             ),
-            correlation=Correlation(request_id=self.request_id),
+            correlation=Correlation(
+                request_id=self.request_id,
+                trace_id=format_trace_id(context.trace_id) if context else None,
+                span_id=format_span_id(context.span_id) if context else None,
+            ),
             service=Service(
                 name=settings.service_name[:256],
                 version=settings.app_version[:256],
@@ -115,15 +123,21 @@ class RequestEvent:
             domain=self.state.domain or None,
             dependencies=self.state.dependencies or None,
         )
-        return snapshot.model_dump_json(by_alias=True, exclude_none=True)
 
-    def emit(self, scope: Scope) -> None:
+    def emit(self, scope: Scope, telemetry: Telemetry | None, span: Span | None) -> None:
         """Write one complete JSON line without disrupting the original outcome."""
         try:
-            sys.stdout.write(self.serialize(scope) + "\n")
-            sys.stdout.flush()
+            event = self.snapshot(scope, span)
+            line = event.model_dump_json(by_alias=True, exclude_none=True)
+            try:
+                sys.stdout.write(line + "\n")
+                sys.stdout.flush()
+            except OSError, ValueError:
+                logger.error("Could not write HTTP event to stdout")
+            if telemetry and span:
+                telemetry.record(span, event, line)
         except Exception:
-            # Final serialization and output are best effort, including broken pipes.
+            # Serialization and SDK failures must not change the HTTP result.
             logger.error("Could not emit HTTP event")
 
 
@@ -140,6 +154,30 @@ class WideEventMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        telemetry = scope.get("state", {}).get("telemetry")
+        if not isinstance(telemetry, Telemetry):
+            await self._observe(scope, receive, send, None, None)
+            return
+        # Accept only W3C parent identifiers. Never copy baggage or vendor state.
+        parent = Headers(scope=scope).get("traceparent", "")
+        context = TraceContextTextMapPropagator().extract({"traceparent": parent})
+        with telemetry.tracer.start_as_current_span(
+            "HTTP",
+            context=context,
+            kind=SpanKind.SERVER,
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            await self._observe(scope, receive, send, telemetry, span)
+
+    async def _observe(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        telemetry: Telemetry | None,
+        span: Span | None,
+    ) -> None:
         event = RequestEvent(Contributions(self.registry))
         scope.setdefault("state", {})["request_id"] = event.request_id
 
@@ -159,7 +197,7 @@ class WideEventMiddleware:
             event.failed = True
             raise
         finally:
-            event.emit(scope)
+            event.emit(scope, telemetry, span)
 
 
 class ObservedAPI(FastAPI):
