@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "producer": "292806fb6ee0799cbbdfc1fe15106ce1cc5938f7",
+  "publishImage": false,
+  "repository": "lhajoosten/product-tree",
+  "branch": "main",
+  "baseline": "704c971146e8fdd96f560bf758f07c564d7f6ce0",
+  "source": "7fbbcacbea9e282b8c6b62daab744d0ec05360ff",
+  "previousVersion": null,
+  "changes": [
+    {
+      "number": 1,
+      "title": "feat(backend): initialize backend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 2,
+      "title": "feat(frontend): initialize frontend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 3,
+      "title": "ci(automation): add repository quality and release workflows",
+      "author": "lhajoosten",
+      "requiredAction": null
+    }
+  ],
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "51534b238fe27032f8e153f0c82b06dcb9faf1b91e56c1c81ac567ac49d397da"
+    }
+  ]
+}

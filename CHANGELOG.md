@@ -1,0 +1,12 @@
+# Changelog
+
+## v0.1.0
+
+### ✨ Features
+
+- initialize backend app ([#1](https://github.com/lhajoosten/product-tree/pull/1)) by [@lhajoosten](https://github.com/lhajoosten)
+- initialize frontend app ([#2](https://github.com/lhajoosten/product-tree/pull/2)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- add repository quality and release workflows ([#3](https://github.com/lhajoosten/product-tree/pull/3)) by [@lhajoosten](https://github.com/lhajoosten)
