@@ -7,6 +7,7 @@ from time import perf_counter
 
 from app.core.config import Settings, settings
 from app.core.exceptions import ApplicationException, Definition, FailureContext
+from app.core.observability.database import ObservedPool
 from app.core.observability.recorder import record_error, record_readiness
 from app.core.observability.schema import Error
 from sqlalchemy import text
@@ -21,6 +22,7 @@ def create_database_engine(config: Settings) -> AsyncEngine:
     try:
         return create_async_engine(
             config.database_url,
+            poolclass=ObservedPool,
             pool_pre_ping=True,
             hide_parameters=True,
             pool_size=config.database_pool_size,

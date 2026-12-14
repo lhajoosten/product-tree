@@ -1,0 +1,20 @@
+# Start explicitly after creating the local statistics login.
+services:
+  postgres-metrics:
+    profiles: [telemetry]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.postgres_metrics"]
+    secrets:
+      - metrics_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - product-tree-network
+      - grafana
+
+secrets:
+  metrics_password:
+    environment: PRODUCT_TREE_METRICS_PASSWORD

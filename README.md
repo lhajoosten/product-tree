@@ -55,7 +55,67 @@ select Loki, Prometheus or Tempo. Starting Grafana alone does not collect
 application logs or PostgreSQL metrics. Use `task app-up-telemetry` to
 start Grafana and the application with [HTTP telemetry](backend/README.md#local-http-telemetry).
 Use `task app-up` to return to the default application configuration.
-Database instrumentation and dashboards are tracked in [#51](https://github.com/lhajoosten/product-tree/issues/51).
+The [HTTP requests](http://127.0.0.1:3000/d/product-tree-http) and
+[Database](http://127.0.0.1:3000/d/product-tree-database) dashboards are
+provisioned from `observability/dashboards/`. The API exports SQLAlchemy
+measurements alongside HTTP telemetry. The lower database panels need the
+optional statistics collector below.
+
+### Local PostgreSQL monitoring
+
+Run `task app-up-telemetry` first. Use a dedicated, single-line password
+stored in your local password manager. From Bash in the repository root,
+set it without putting it into shell history.
+
+```bash
+read -rsp 'Local metrics password: ' PRODUCT_TREE_METRICS_PASSWORD
+export PRODUCT_TREE_METRICS_PASSWORD
+task postgres-monitor-create
+task postgres-metrics-up
+unset PRODUCT_TREE_METRICS_PASSWORD
+```
+
+Run `postgres-monitor-create` once per local database volume. It uses
+the existing PostgreSQL container's administrative session and refuses to
+replace an existing role. Subsequent starts need the same password and only
+`task postgres-metrics-up`. To stop collection, run
+`task postgres-metrics-stop` separately from `task app-stop`.
+Stopping the collector leaves the login in the database.
+
+The collector receives its own Compose secret and uses one connection as
+`product_tree_metrics`. It reads aggregate public PostgreSQL statistics.
+Setup grants no role memberships, application table privileges or
+`pg_monitor`. Normal PUBLIC permissions still apply. The session defaults
+to read-only with a 1.5 second statement timeout. Use this setup only for
+the local Compose database. Never reuse the application password.
+
+### Verify and interpret the dashboards
+
+1. Run `curl -i http://127.0.0.1:8000/api/ready` and copy the response's
+   `X-Request-ID`. Allow a few seconds for export. In HTTP requests, paste
+   the ID into Request ID and copy the event's `correlation.trace_id`
+   into the Tempo trace ID search in Explore. Expect the server span with
+   `postgresql.acquire` and `postgresql.query` children. The traffic selector
+   separates readiness and liveness probes from other requests in the charts.
+2. On Database, compare pool utilization and acquisition p95 with statement
+   p95. Acquisition includes queueing, connection setup and pre-ping. A
+   timeout means the pool deadline expired. Cancellation can mean the
+   request deadline expired first. Execution measures cursor calls and
+   excludes fetching deferred results. Histograms use seconds and two-minute
+   rates. Allow multiple samples for rates to appear.
+3. PostgreSQL reachability reports a successful statistics read as 1 and
+   connection or query failure as 0. Check the monitoring credentials if
+   the API is healthy but the collector reports 0. Missing samples can
+   indicate a stopped collector. Five-second polling can miss short spikes.
+   Sessions and transactions include monitoring traffic. Lock waits count
+   ungranted locks cluster-wide. Deadlocks are per database.
+4. Run `task backend:test-integration` to exercise a one-slot pool timeout,
+   recovery and a classified constraint failure against disposable PostgreSQL
+   with a test OTLP receiver. To test interruption manually, use only a
+   disposable Compose project. Stop its PostgreSQL container for at least 15
+   seconds and observe readiness 503 and reachability 0. Restart PostgreSQL
+   and verify both recover. A connection failure can leave just the
+   acquisition span because no statement ran.
 
 ## Local quality tools
 
