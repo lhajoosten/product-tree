@@ -20,10 +20,39 @@ services:
       dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://product_tree:product_tree@postgres:5432/product_tree
+    depends_on:
+      postgres:
+        condition: service_healthy
     profiles:
       - telemetry
     networks:
       - product-tree-network
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: product_tree
+      POSTGRES_USER: product_tree
+      POSTGRES_PASSWORD: product_tree
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    profiles:
+      - telemetry
+    networks:
+      - product-tree-network
+
+volumes:
+  postgres-data:
 
 networks:
   product-tree-network:

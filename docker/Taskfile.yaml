@@ -30,3 +30,13 @@ tasks:
     desc: Follow backend container logs
     cmds:
       - docker compose -f docker-compose.yaml logs -f backend
+
+  postgres:up:
+    desc: Start the development database and wait until it is ready
+    cmds:
+      - docker compose -f docker-compose.yaml up -d --wait postgres
+
+  postgres:stop:
+    desc: Stop the development database
+    cmds:
+      - docker compose -f docker-compose.yaml stop postgres
