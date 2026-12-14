@@ -23,7 +23,7 @@ example `task test`. A frontend Taskfile can be included when it is available.
 
 Before enabling release writes, install the Rolling Release Log GitHub App
 with contents and pull request write access. Set the Actions secret
-`RELEASE_APP_PRIVATE_KEY`. Protect `main`, reserve writes to `release/next` for
+`ROLLING_RELEASE_PRIVATE_KEY`. Protect `main`, reserve writes to `release/next` for
 the App and verify the preview. Set the Actions variable
 `RELEASE_LOG_WRITE_ENABLED=true` to enable automatic proposals and publication
 after a release PR is merged. Publication
