@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "producer": "292806fb6ee0799cbbdfc1fe15106ce1cc5938f7",
+  "publishImage": false,
+  "repository": "lhajoosten/product-tree",
+  "branch": "main",
+  "baseline": "704c971146e8fdd96f560bf758f07c564d7f6ce0",
+  "source": "3d3c35e400232ba6f7ff866907507f14559ad314",
+  "previousVersion": null,
+  "changes": [
+    {
+      "number": 1,
+      "title": "feat(backend): initialize backend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 2,
+      "title": "feat(frontend): initialize frontend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 3,
+      "title": "ci(automation): add repository quality and release workflows",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 5,
+      "title": "feat(backend): initialize PostgreSQL and SQLAlchemy",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 6,
+      "title": "feat(frontend): generate Fetch SDK and OpenAPI types",
+      "author": "lhajoosten",
+      "requiredAction": null
+    }
+  ],
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "9ef15bed6497ac6c52b1f7756c60c847852f209c68fb510a7e914163d044d97e"
+    }
+  ]
+}
