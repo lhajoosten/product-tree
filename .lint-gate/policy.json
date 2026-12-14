@@ -1,0 +1,5 @@
+{
+  "mode": "strict",
+  "include": ["backend/app/**", "backend/tests/**", "frontend/src/**", "frontend/vite.config.ts"],
+  "limits": { "python": 12, "typescript": 12, "tsx": 12 }
+}
