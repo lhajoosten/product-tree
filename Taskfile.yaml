@@ -46,8 +46,7 @@ tasks:
       - pnpm --dir frontend install --frozen-lockfile
 
   check:
-    desc: Run static analysis checks
+    desc: Run backend and frontend checks
     cmds:
       - task: backend:check
-      - task: frontend:generate:api
       - task: frontend:check
