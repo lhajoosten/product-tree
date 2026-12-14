@@ -9,6 +9,33 @@ The Compose project defaults to `docker`, preserving existing containers and
 the `docker_postgres-data` volume. Set `COMPOSE_PROJECT_NAME` or pass `-p` to
 Docker Compose to use a different project.
 
+## Check local startup and database recovery
+
+Run `task app-up`, then `docker compose ps -a`. PostgreSQL must become healthy
+before the API starts. The API applies migrations before serving requests.
+Once `/api/ready` succeeds, the frontend can fetch `/openapi.json` to generate
+its client. Use `task app-logs` for backend and frontend startup errors and
+`docker compose logs postgres` for database failures.
+
+Check the running API directly with `curl -i http://localhost:8000/api/ready`
+and `curl -i http://localhost:8000/api/live`. Readiness checks PostgreSQL
+within one second. The Compose probe allows two seconds for HTTP and three
+seconds for the whole command. Liveness only checks the API process.
+
+To verify recovery on a disposable stack with no other database users, follow these steps.
+
+1. Wait for a healthy backend and run `task postgres-stop`. Readiness should
+   return 503 while liveness and `/openapi.json` still return 200.
+2. Check `docker compose ps -a` after 15 consecutive failed probes. The backend
+   should be unhealthy. The two-second interval starts after each probe, so
+   detection can take longer than 30 seconds.
+3. Run `task postgres-up`. Readiness should return 200 and the next successful
+   probe should restore healthy status without restarting the API.
+
+If the backend exited during startup, inspect the logs and resolve the database
+or [migration failure](backend/README.md#recover-from-a-failed-upgrade) before
+running `task app-up` again.
+
 ## Local quality tools
 
 Run `task install-quality-tools` to install the backend and frontend
