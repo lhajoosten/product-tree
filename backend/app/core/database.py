@@ -5,18 +5,32 @@ from asyncio import timeout
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import ArgumentError, DBAPIError, IntegrityError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-engine = create_async_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
+
+def create_database_engine(config: Settings) -> AsyncEngine:
+    """Apply pool limits before startup without opening a connection."""
+    try:
+        return create_async_engine(
+            config.database_url,
+            pool_pre_ping=True,
+            hide_parameters=True,
+            pool_size=config.database_pool_size,
+            max_overflow=config.database_max_overflow,
+            pool_timeout=config.database_pool_timeout_seconds,
+        )
+    except ArgumentError, ValueError:
+        # Dialect-specific option errors can include the rejected URL parameters.
+        raise ValueError("Invalid DATABASE_URL connection options") from None
+
+
+engine = create_database_engine(settings)
 logger = logging.getLogger(__name__)
-
-
-READINESS_TIMEOUT_SECONDS = 1.0
 
 
 class DatabaseError(Exception):
@@ -34,7 +48,10 @@ class Base(DeclarativeBase):
 async def is_database_ready() -> bool:
     """Check that the application can acquire a connection and run a query."""
     try:
-        async with timeout(READINESS_TIMEOUT_SECONDS), engine.connect() as connection:
+        async with (
+            timeout(settings.database_readiness_timeout_seconds),
+            engine.connect() as connection,
+        ):
             await connection.execute(text("SELECT 1"))
     except DBAPIError, PoolTimeoutError, TimeoutError:
         return False

@@ -1,31 +1,65 @@
 """Configuration for the backend application."""
 
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, StringConstraints, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+type NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+type Seconds = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
 
 class Settings(BaseSettings):
-    """Settings for the backend application.
+    """Validate runtime inputs before constructing the engine or starting migrations."""
 
-    Attributes:
-        app_name (str): The name of the application.
-        app_version (str): The version of the application.
-        environment (str): The environment the application is running in.
-        debug (bool): Whether debug mode is enabled.
-        database_url (str): SQLAlchemy URL for the PostgreSQL database.
-
-    """
-
-    app_name: str = "Product Tree API"
-    app_version: str = "0.1.0"
-    environment: str = "development"
+    app_name: NonBlank = "Product Tree API"
+    app_version: NonBlank = "0.1.0"
+    service_name: NonBlank = "product-tree-api"
+    service_revision: NonBlank | None = None
+    environment: Literal["development", "test", "staging", "production"] = "development"
     debug: bool = False
-    database_url: str = "postgresql+psycopg://product_tree:product_tree@127.0.0.1:5432/product_tree"
+    database_url: str = Field(
+        default="postgresql+psycopg://product_tree:product_tree@127.0.0.1:5432/product_tree",
+        repr=False,
+    )
+
+    database_pool_size: int = Field(default=5, gt=0)
+    database_max_overflow: int = Field(default=10, ge=0)
+    database_pool_timeout_seconds: Seconds = 30.0
+    database_readiness_timeout_seconds: Seconds = 1.0
 
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: str) -> str:
+        """Use the same URL parser as the engine without exposing rejected input."""
+        try:
+            url = make_url(value)
+        except ArgumentError, ValueError:
+            raise ValueError("Invalid DATABASE_URL") from None
+        if url.drivername != "postgresql+psycopg" or not (url.database or "").strip():
+            raise ValueError("DATABASE_URL requires postgresql+psycopg and a database name")
+        if url.port is not None and not 1 <= url.port <= 65535:
+            raise ValueError("DATABASE_URL port must be between 1 and 65535")
+        return value
+
+    @model_validator(mode="after")
+    def validate_deployment(self) -> Self:
+        """Prevent local defaults from silently configuring a deployed service."""
+        if self.environment in ("staging", "production"):
+            if "database_url" not in self.model_fields_set:
+                raise ValueError("DATABASE_URL is required in staging and production")
+            if self.debug:
+                raise ValueError("DEBUG must be disabled in staging and production")
+        return self
 
 
 settings = Settings()

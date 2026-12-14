@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from app.core.config import settings
 from app.core.database import engine
 from app.main import app
 from fastapi.testclient import TestClient
@@ -59,13 +60,16 @@ def test_ready_when_database_connection_fails(client: TestClient) -> None:
     assert client.get("/api/live").status_code == 200
 
 
-def test_ready_when_database_query_times_out(client: TestClient) -> None:
+def test_ready_when_database_query_times_out(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A query exceeding the readiness deadline is cancelled and releases its connection."""
     connection = AsyncMock(spec=AsyncConnection)
 
     async def delayed_query(_: object) -> None:
-        await asyncio.sleep(2)
+        await asyncio.sleep(0.5)
 
+    monkeypatch.setattr(settings, "database_readiness_timeout_seconds", 0.05)
     connection.execute.side_effect = delayed_query
     with patch.object(AsyncEngine, "connect") as connect:
         context = connect.return_value

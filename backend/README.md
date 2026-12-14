@@ -11,7 +11,7 @@ at http://localhost:8000/docs. Use `docker compose logs -f backend` to follow
 the backend logs and `docker compose stop backend` to stop the backend. Press
 Ctrl+C to stop following logs without stopping the container.
 
-`GET /api/ready` runs a PostgreSQL query with a one-second deadline that includes
+`GET /api/ready` runs a PostgreSQL query with a configurable deadline (one second by default) that includes
 acquiring a connection. It returns HTTP 503 when the database is unavailable.
 `GET /api/live` reports whether the API process is responsive.
 
@@ -37,6 +37,42 @@ are for local development.
 
 Use `task postgres-stop` to stop PostgreSQL. The `postgres-data` volume
 keeps the database between container restarts and recreations.
+
+## Runtime settings
+
+Run backend commands from `backend/`. Settings load once at import, before
+the database engine is constructed or migrations can run. Explicit constructor
+arguments take precedence over process variables, then the working directory's
+`.env` file, then defaults. Names are case-insensitive. Restart the process
+after changes. The example file is for local use only. Compose supplies the
+backend's database URL directly and does not mount `backend/.env`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `ENVIRONMENT` | `development` | One of `development`, `test`, `staging` or `production` |
+| `DEBUG` | `false` | FastAPI debug responses, allowed only in development and test |
+| `APP_NAME`, `APP_VERSION` | `Product Tree API`, `0.1.0` | Public OpenAPI title and version |
+| `SERVICE_NAME` | `product-tree-api` | Stable service identity across deployments |
+| `SERVICE_REVISION` | Unset | Optional build identifier, such as a commit SHA |
+| `DATABASE_URL` | Local Compose database | SQLAlchemy `postgresql+psycopg` URL with a database name |
+| `DATABASE_POOL_SIZE` | `5` | Positive number of connections retained per worker |
+| `DATABASE_MAX_OVERFLOW` | `10` | Additional concurrent connections per worker, zero disables overflow |
+| `DATABASE_POOL_TIMEOUT_SECONDS` | `30` | Maximum wait for a free pool slot |
+| `DATABASE_READINESS_TIMEOUT_SECONDS` | `1` | Total readiness budget for acquiring a connection and running the query |
+
+Set `ENVIRONMENT` explicitly when deploying. Staging and production require
+an explicit `DATABASE_URL` and reject debug mode. Supply credentials at runtime.
+Keep names, versions and any supplied revision nonblank. Omit an unknown revision.
+
+Both timeouts accept positive, finite seconds. Keep the readiness budget below
+the HTTP probe timeout (two seconds in the local Compose stack). Pool wait time
+does not bound database queries or migration lock waits. Allow up to
+`workers × (pool size + overflow)` connections per replica, plus capacity for
+other database clients.
+
+Offline OpenAPI export and fast tests work with the defaults and do not open
+a database connection. Run them in a clean development or test environment.
+The integration runner selects test mode and supplies its own disposable URL.
 
 ## SQLAlchemy
 

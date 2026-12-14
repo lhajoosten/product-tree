@@ -19,7 +19,7 @@ its client. Use `task app-logs` for backend and frontend startup errors and
 
 Check the running API directly with `curl -i http://localhost:8000/api/ready`
 and `curl -i http://localhost:8000/api/live`. Readiness checks PostgreSQL
-within one second. The Compose probe allows two seconds for HTTP and three
+within one second by default. The Compose probe allows two seconds for HTTP and three
 seconds for the whole command. Liveness only checks the API process.
 
 To verify recovery on a disposable stack with no other database users, follow these steps.
