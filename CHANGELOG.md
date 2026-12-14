@@ -1,0 +1,23 @@
+# Changelog
+
+## v0.1.0
+
+### ✨ Features
+
+- initialize backend app ([#1](https://github.com/lhajoosten/product-tree/pull/1)) by [@lhajoosten](https://github.com/lhajoosten)
+- initialize frontend app ([#2](https://github.com/lhajoosten/product-tree/pull/2)) by [@lhajoosten](https://github.com/lhajoosten)
+- initialize PostgreSQL and SQLAlchemy ([#5](https://github.com/lhajoosten/product-tree/pull/5)) by [@lhajoosten](https://github.com/lhajoosten)
+- generate Fetch SDK and OpenAPI types ([#6](https://github.com/lhajoosten/product-tree/pull/6)) by [@lhajoosten](https://github.com/lhajoosten)
+- enhance quality checks and update Docker task management ([#7](https://github.com/lhajoosten/product-tree/pull/7)) by [@lhajoosten](https://github.com/lhajoosten)
+- apply serialized PostgreSQL migrations during startup ([#39](https://github.com/lhajoosten/product-tree/pull/39)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- migrate bot secrets and publish lint checks ([#8](https://github.com/lhajoosten/product-tree/pull/8)) by [@lhajoosten](https://github.com/lhajoosten)
+- check database readiness before starting the frontend ([#40](https://github.com/lhajoosten/product-tree/pull/40)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- add repository quality and release workflows ([#3](https://github.com/lhajoosten/product-tree/pull/3)) by [@lhajoosten](https://github.com/lhajoosten)
+- exercise transactions against isolated PostgreSQL ([#38](https://github.com/lhajoosten/product-tree/pull/38)) by [@lhajoosten](https://github.com/lhajoosten)
+- pin Rolling Release workflows to v0.12.1 ([#41](https://github.com/lhajoosten/product-tree/pull/41)) by [@lhajoosten](https://github.com/lhajoosten)

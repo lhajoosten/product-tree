@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "producer": "c596f6b0964957b0d01a9fd62cf9c3d1f802fba2",
+  "publishImage": false,
+  "repository": "lhajoosten/product-tree",
+  "branch": "main",
+  "baseline": "704c971146e8fdd96f560bf758f07c564d7f6ce0",
+  "source": "8265c44a4282a8656b3982f52022283de4f8153c",
+  "previousVersion": null,
+  "changes": [
+    {
+      "number": 1,
+      "title": "feat(backend): initialize backend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 2,
+      "title": "feat(frontend): initialize frontend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 3,
+      "title": "ci(automation): add repository quality and release workflows",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 5,
+      "title": "feat(backend): initialize PostgreSQL and SQLAlchemy",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 6,
+      "title": "feat(frontend): generate Fetch SDK and OpenAPI types",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 7,
+      "title": "feat(ci): enhance quality checks and update Docker task management",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 8,
+      "title": "fix(ci): migrate bot secrets and publish lint checks",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 38,
+      "title": "test(backend): exercise transactions against isolated PostgreSQL",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 39,
+      "title": "feat(backend): apply serialized PostgreSQL migrations during startup",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 40,
+      "title": "fix(compose): check database readiness before starting the frontend",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 41,
+      "title": "ci(release): pin Rolling Release workflows to v0.12.1",
+      "author": "lhajoosten",
+      "requiredAction": null
+    }
+  ],
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "81f28236a69a45c48312a0c53f4a2137b4814c780c09d0eefcbb96f650e47e7c"
+    }
+  ]
+}
