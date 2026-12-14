@@ -15,3 +15,13 @@ tasks:
     desc: Run static analysis checks for the frontend
     cmds:
       - pnpm check
+
+  lint:
+    desc: Run linting for the frontend
+    cmds:
+      - pnpm lint
+
+  generate:api:
+    desc: Generate API client from OpenAPI specification
+    cmds:
+      - pnpm generate:api

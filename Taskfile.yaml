@@ -52,5 +52,6 @@ tasks:
   check:
     desc: Run static analysis checks
     cmds:
-      - task: frontend:check
       - task: backend:check
+      - task: frontend:generate:api
+      - task: frontend:check
