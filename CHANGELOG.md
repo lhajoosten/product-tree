@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.2.0
+
+### ✨ Features
+
+- emit one contextual wide event per HTTP request ([#44](https://github.com/lhajoosten/product-tree/pull/44)) by [@lhajoosten](https://github.com/lhajoosten)
+- standardize typed application exceptions ([#46](https://github.com/lhajoosten/product-tree/pull/46)) by [@lhajoosten](https://github.com/lhajoosten)
+- establish the application shell ([#47](https://github.com/lhajoosten/product-tree/pull/47)) by [@lhajoosten](https://github.com/lhajoosten)
+- run Grafana LGTM locally ([#50](https://github.com/lhajoosten/product-tree/pull/50)) by [@lhajoosten](https://github.com/lhajoosten)
+- export correlated HTTP telemetry to Grafana ([#52](https://github.com/lhajoosten/product-tree/pull/52)) by [@lhajoosten](https://github.com/lhajoosten)
+- trace database work and provision Grafana dashboards ([#53](https://github.com/lhajoosten/product-tree/pull/53)) by [@lhajoosten](https://github.com/lhajoosten)
+- add passkey sign-in and workspace access ([#54](https://github.com/lhajoosten/product-tree/pull/54)) by [@lhajoosten](https://github.com/lhajoosten)
+- register typed authentication and workspace failures ([#61](https://github.com/lhajoosten/product-tree/pull/61)) by [@lhajoosten](https://github.com/lhajoosten)
+- centralize workspace permissions and transaction scope ([#62](https://github.com/lhajoosten/product-tree/pull/62)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- bound readiness when PostgreSQL stops responding ([#55](https://github.com/lhajoosten/product-tree/pull/55)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.1.0...v0.2.0](https://github.com/lhajoosten/product-tree/compare/v0.1.0...v0.2.0)
+
 ## v0.1.0
 
 ### ✨ Features
