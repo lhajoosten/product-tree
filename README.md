@@ -7,9 +7,10 @@ example `task test`. A frontend Taskfile can be included when it is available.
 
 ## Repository automation
 
-- **Source complexity** uses Lint Gate to report findings in Python, TypeScript,
-  and TSX. Pull requests use the policy on the base branch, so PR comparisons
-  start after the initial policy lands on `main`.
+- **Source complexity** fails when Python, TypeScript, or TSX exceeds the
+  cyclomatic complexity limit of 12. The same limit applies to cognitive
+  complexity in TypeScript and TSX. Pull requests use the policy on the base
+  branch, so PR comparisons start after the initial policy lands on `main`.
 - **Upkeep inventory** runs weekly and on demand. Download its Actions artifact
   for dependency and reusable-workflow inventory. A partial result points to
   diagnostics in the JSON report.
