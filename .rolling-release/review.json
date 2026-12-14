@@ -4,88 +4,88 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "704c971146e8fdd96f560bf758f07c564d7f6ce0",
-  "source": "5ae1a87bd7a07b4cd37c3bc33e0409d0d26f01a9",
-  "previousVersion": null,
+  "baseline": "ffe0d2b470b7a3848d3f7eb2bf4d6a63bd124694",
+  "source": "8e6106d3a73c58c1734834c3b371fa2e99a2a585",
+  "previousVersion": "0.1.0",
   "changes": [
     {
-      "number": 1,
-      "title": "feat(backend): initialize backend app",
+      "number": 44,
+      "title": "feat(observability): emit one contextual wide event per HTTP request",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 2,
-      "title": "feat(frontend): initialize frontend app",
+      "number": 46,
+      "title": "feat(api): standardize typed application exceptions",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 3,
-      "title": "ci(automation): add repository quality and release workflows",
+      "number": 47,
+      "title": "feat(frontend): establish the application shell",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 5,
-      "title": "feat(backend): initialize PostgreSQL and SQLAlchemy",
+      "number": 50,
+      "title": "feat(observability): run Grafana LGTM locally",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 6,
-      "title": "feat(frontend): generate Fetch SDK and OpenAPI types",
+      "number": 52,
+      "title": "feat(observability): export correlated HTTP telemetry to Grafana",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 7,
-      "title": "feat(ci): enhance quality checks and update Docker task management",
+      "number": 53,
+      "title": "feat(observability): trace database work and provision Grafana dashboards",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 8,
-      "title": "fix(ci): migrate bot secrets and publish lint checks",
+      "number": 54,
+      "title": "feat(identity): add passkey sign-in and workspace access",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 38,
-      "title": "test(backend): exercise transactions against isolated PostgreSQL",
+      "number": 55,
+      "title": "fix(database): bound readiness when PostgreSQL stops responding",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 39,
-      "title": "feat(backend): apply serialized PostgreSQL migrations during startup",
+      "number": 61,
+      "title": "feat(identity): register typed authentication and workspace failures",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 40,
-      "title": "fix(compose): check database readiness before starting the frontend",
+      "number": 62,
+      "title": "feat(identity): centralize workspace permissions and transaction scope",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 41,
-      "title": "ci(release): pin Rolling Release workflows to v0.12.1",
+      "number": 63,
+      "title": "feat(frontend): recover expired sessions and typed access failures",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 42,
-      "title": "feat(backend): validate runtime settings and configure database limits",
+      "number": 64,
+      "title": "feat(observability): enrich wide events with verified workspace access",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "e2da32525027141a6efe9667c1592cf09500e9e133baf546d73aa08152cc7c84"
+      "sha256": "779829280c24bc1e806396081bbad4c4009250016be357da3fee2bba95d2f253"
     }
   ]
 }
