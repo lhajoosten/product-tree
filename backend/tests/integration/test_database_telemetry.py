@@ -1,7 +1,6 @@
 """Verify acquisition, execution and failed requests with real PostgreSQL and OTLP."""
 
 import asyncio
-import json
 from unittest.mock import patch
 
 import pytest
@@ -10,6 +9,7 @@ from app.api.observability import ObservedAPI
 from app.core.config import Settings, settings
 from app.core.database import create_database_engine, transaction
 from app.core.observability.database import Measurement
+from app.core.observability.schema import Correlation
 from app.hooks import lifespan
 from app.main import app
 from fastapi.testclient import TestClient
@@ -17,7 +17,7 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.proto.trace.v1.trace_pb2 import Span, Status
-from pydantic import HttpUrl
+from pydantic import BaseModel, HttpUrl
 from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,9 +33,15 @@ def _spans(batches: list[bytes]) -> list[Span]:
     ]
 
 
-def _events(batches: list[bytes]) -> list[dict]:
+class RequestLog(BaseModel):
+    """Read the correlation fields from the exported event body."""
+
+    correlation: Correlation
+
+
+def _events(batches: list[bytes]) -> list[RequestLog]:
     return [
-        json.loads(record.body.string_value)
+        RequestLog.model_validate_json(record.body.string_value)
         for data in batches
         for resource in ExportLogsServiceRequest.FromString(data).resource_logs
         for scope in resource.scope_logs
@@ -80,27 +86,28 @@ def test_database_telemetry(collector: dict[str, list[bytes]]) -> None:
     assert ok.status_code == 200
     assert failed.status_code == 409
     assert failed.json()["code"] == "data_integrity"
+    _check_privacy(collector)
     _check_requests(collector, ok.headers["X-Request-ID"], failed.headers["X-Request-ID"])
     _check_metrics(collector["/v1/metrics"][-1])
 
 
+def _check_privacy(collector: dict[str, list[bytes]]) -> None:
+    payload = b"".join(data for batches in collector.values() for data in batches)
+    assert b"private_marker" not in payload
+    assert b"secret-value" not in payload
+
+
 def _check_requests(collector: dict[str, list[bytes]], success_id: str, failure_id: str) -> None:
-    assert b"private_marker" not in b"".join(
-        data for batches in collector.values() for data in batches
-    )
-    assert b"secret-value" not in b"".join(
-        data for batches in collector.values() for data in batches
-    )
     spans = _spans(collector["/v1/traces"])
     events = _events(collector["/v1/logs"])
     assert len(events) == 2
     for request_id, event in zip((success_id, failure_id), events, strict=True):
-        ids = event["correlation"]
-        assert ids["request_id"] == request_id
+        ids = event.correlation
+        assert str(ids.request_id) == request_id
         children = [
             s
             for s in spans
-            if s.parent_span_id.hex() == ids["span_id"] and s.trace_id.hex() == ids["trace_id"]
+            if s.parent_span_id.hex() == ids.span_id and s.trace_id.hex() == ids.trace_id
         ]
         assert {s.name for s in children} == {"postgresql.query", "postgresql.acquire"}
         errors = [s for s in children if s.status.code == Status.STATUS_CODE_ERROR]
