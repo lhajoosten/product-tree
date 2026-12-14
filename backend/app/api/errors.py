@@ -1,24 +1,285 @@
-"""HTTP responses for database failures."""
+"""Translate registered failures at the HTTP boundary."""
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import reduce
+from http import HTTPStatus
+from operator import or_
+from typing import Literal, get_args
+from uuid import UUID
+
+from app.core.database import DatabaseError, DataIntegrityError
+from app.core.exceptions import ApplicationException, Definition, FailureContext
 from app.core.observability.recorder import record_error
-from app.core.observability.schema import Error
-from fastapi import Request, status
+from app.core.observability.schema import Error, EventContext
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from fastapi.utils import is_body_allowed_for_status_code
+from pydantic import BaseModel, Field, RootModel, ValidationError, create_model
+from pydantic_core import ErrorType
+from starlette.exceptions import HTTPException
 
 
-async def handle_data_integrity_error(_: Request, __: Exception) -> JSONResponse:
-    """Return a conflict response when data violates a database constraint."""
-    record_error(Error(category="conflict", code="data_integrity", handled=True))
-    return JSONResponse(
-        status_code=status.HTTP_409_CONFLICT,
-        content={"detail": "The operation conflicts with a data constraint."},
+class Problem(BaseModel):
+    """Stable code and correlation alongside the existing human-readable detail."""
+
+    request_id: UUID
+    detail: str
+
+
+class IntegrityProblem(Problem):
+    """A transaction conflicted with a constraint."""
+
+    code: Literal["data_integrity"]
+
+
+class DatabaseProblem(Problem):
+    """A transaction failed."""
+
+    code: Literal["database_error"]
+
+
+class UnexpectedProblem(Problem):
+    """An unhandled server failure."""
+
+    code: Literal["unexpected"]
+
+
+class HTTPProblem(Problem):
+    """An HTTP rejection."""
+
+    code: Literal["http_error"]
+
+
+class FieldIssue(BaseModel):
+    """Field feedback without rejected values or validator messages."""
+
+    loc: list[str | int]
+    type: str
+    msg: str = "Invalid value"
+
+
+class ValidationProblem(BaseModel):
+    """Keep FastAPI's list-shaped validation detail."""
+
+    code: Literal["validation_error"]
+    request_id: UUID
+    detail: list[FieldIssue]
+
+
+class DatabaseDiagnostics(EventContext):
+    """Allowlisted driver-independent diagnostics."""
+
+    connection_invalidated: bool
+
+
+@dataclass(frozen=True)
+class Binding:
+    """Public response and independent event projection for a concrete failure."""
+
+    exception: type[ApplicationException]
+    response: type[Problem]
+    detail: str
+    diagnostics: type[EventContext] | None = None
+
+    @property
+    def status(self) -> int:
+        """Map application behavior to HTTP only here."""
+        return {
+            "conflict": 409,
+            "internal": 500,
+            "dependency": 503,
+            "timeout": 504,
+            "validation": 422,
+        }[self.exception.definition.category]
+
+
+def _render(
+    body: Problem | ValidationProblem,
+    status: int,
+    error: Error,
+    headers: Mapping[str, str] | None = None,
+) -> Response:
+    record_error(error)
+    if not is_body_allowed_for_status_code(status):
+        return Response(status_code=status, headers=headers)
+    return JSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
+
+
+def _location(request: Request, loc: tuple[str | int, ...]) -> list[str | int]:
+    # Only echo declared top-level fields. Deeper segments can contain arbitrary map keys.
+    route = request.scope.get("route")
+    if not isinstance(route, APIRoute) or not loc:
+        return []
+    params = route.dependant
+    sources = {
+        "body": params.body_params,
+        "query": params.query_params,
+        "path": params.path_params,
+        "header": params.header_params,
+        "cookie": params.cookie_params,
+    }
+    source = loc[0]
+    if not isinstance(source, str) or source not in sources:
+        return []
+    if len(loc) > 1:
+        for param in sources[source]:
+            model = param.field_info.annotation
+            if isinstance(model, type) and issubclass(model, BaseModel):
+                if any(
+                    loc[1] == (field.alias or name) for name, field in model.model_fields.items()
+                ):
+                    return [source, loc[1]]
+            elif source != "body" and param.alias == loc[1]:
+                return [source, loc[1]]
+    return [source]
+
+
+async def _validation(request: Request, exc: Exception) -> Response:
+    if not isinstance(exc, RequestValidationError):
+        raise exc
+    issues = []
+    for item in exc.errors():
+        kind = item["type"]
+        issues.append(
+            FieldIssue(
+                loc=_location(request, item["loc"]),
+                type=kind if kind in get_args(ErrorType) else "invalid",
+            )
+        )
+    body = ValidationProblem(
+        code="validation_error", request_id=request.state.request_id, detail=issues
+    )
+    return _render(body, 422, Error(category="validation", code=body.code, handled=True))
+
+
+async def _http(request: Request, exc: Exception) -> Response:
+    if not isinstance(exc, HTTPException):
+        raise exc
+    status = exc.status_code
+    detail = HTTPStatus(status).phrase if status in HTTPStatus else "HTTP error"
+    body = HTTPProblem(code="http_error", request_id=request.state.request_id, detail=detail)
+    return _render(body, status, Error(category="http", code=body.code, handled=True), exc.headers)
+
+
+async def _unexpected(request: Request, _: Exception) -> Response:
+    # Starlette's server error middleware re-raises after sending the response.
+    body = UnexpectedProblem(
+        code="unexpected", request_id=request.state.request_id, detail="Internal Server Error"
+    )
+    return _render(body, 500, Error(category="internal", code=body.code, handled=False))
+
+
+def _variant(models: list[type[BaseModel]]) -> type[BaseModel]:
+    if len(models) == 1:
+        return models[0]
+    return create_model(
+        "Or".join(model.__name__ for model in models),
+        __base__=RootModel,
+        root=(reduce(or_, models), Field(discriminator="code")),
     )
 
 
-async def handle_database_error(_: Request, __: Exception) -> JSONResponse:
-    """Return a generic response for an unexpected database failure."""
-    record_error(Error(category="internal", code="database_error", handled=True))
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "The database operation failed."},
-    )
+class ExceptionRegistry:
+    """Validate once at composition and share bindings with offline schema export."""
+
+    def __init__(self, *bindings: Binding) -> None:
+        """Reserve framework codes and reject ambiguous registration."""
+        self.bindings: dict[type[ApplicationException], Binding] = {}
+        self.models: list[type[BaseModel]] = [ValidationProblem, HTTPProblem, UnexpectedProblem]
+        codes = {"validation_error", "http_error", "unexpected"}
+        for binding in bindings:
+            definition = getattr(binding.exception, "definition", None)
+            if not isinstance(definition, Definition):
+                raise ValueError(f"Missing definition for {binding.exception.__name__}")
+            code = definition.code
+            if code in codes:
+                raise ValueError(f"Duplicate error code: {code}")
+            field = binding.response.model_fields.get("code")
+            if field is None or get_args(field.annotation) != (code,):
+                raise ValueError(f"Response must declare literal code {code}")
+            public = binding.response.model_fields.get("context")
+            if public is not None:
+                projection = public.annotation
+                if not (
+                    isinstance(projection, type)
+                    and issubclass(projection, BaseModel)
+                    and not issubclass(projection, FailureContext)
+                ):
+                    raise ValueError(f"Declare a separate public context model for {code}")
+            codes.add(code)
+            self.bindings[binding.exception] = binding
+            self.models.append(binding.response)
+
+    def install(self, app: FastAPI) -> None:
+        """Register one handler for the application hierarchy."""
+        app.add_exception_handler(ApplicationException, self.handle)
+        app.add_exception_handler(RequestValidationError, _validation)
+        app.add_exception_handler(HTTPException, _http)
+        app.add_exception_handler(Exception, _unexpected)
+
+    async def handle(self, request: Request, exc: Exception) -> Response:
+        """Project only explicitly declared attributes from private context."""
+        if not isinstance(exc, ApplicationException) or type(exc) not in self.bindings:
+            raise exc
+        binding = self.bindings[type(exc)]
+        definition = exc.definition
+        fields: dict[str, object] = {
+            "code": definition.code,
+            "request_id": request.state.request_id,
+            "detail": binding.detail,
+        }
+        if "context" in binding.response.model_fields:
+            fields["context"] = exc.context
+        body = binding.response.model_validate(fields, from_attributes=True)
+        error = Error(
+            category=definition.category,
+            code=definition.code,
+            retryable=definition.retryable,
+            handled=True,
+        )
+        if binding.diagnostics:
+            try:
+                diagnostics = binding.diagnostics.model_validate(exc.context, from_attributes=True)
+                error = Error(
+                    **error.model_dump(exclude_none=True),
+                    context=diagnostics.model_dump(exclude_none=True),
+                )
+            except ValidationError:
+                # A rejected telemetry contribution must never change the HTTP result.
+                pass
+        return _render(body, binding.status, error)
+
+    def responses(
+        self, *exceptions: type[ApplicationException], validation: bool = False
+    ) -> dict[int | str, dict[str, object]]:
+        """Group only applicable variants by status for a route."""
+        groups: dict[int, list[type[BaseModel]]] = {500: [UnexpectedProblem]}
+        if validation:
+            groups[422] = [ValidationProblem]
+        for exception in exceptions:
+            binding = self.bindings[exception]
+            groups.setdefault(binding.status, []).append(binding.response)
+        return {status: {"model": _variant(models)} for status, models in groups.items()}
+
+    def add_components(self, components: dict[str, object]) -> None:
+        """Expose a shared client decoder without claiming every endpoint raises every error."""
+        variant = _variant(self.models)
+        schema = variant.model_json_schema(ref_template="#/components/schemas/{model}")
+        components.update(schema.pop("$defs"))
+        schema["title"] = "ApiFailure"
+        components["ApiFailure"] = schema
+
+
+database_bindings = (
+    Binding(
+        DataIntegrityError,
+        IntegrityProblem,
+        "The operation conflicts with a data constraint.",
+        DatabaseDiagnostics,
+    ),
+    Binding(DatabaseError, DatabaseProblem, "The database operation failed.", DatabaseDiagnostics),
+)
+registry = ExceptionRegistry(*database_bindings)

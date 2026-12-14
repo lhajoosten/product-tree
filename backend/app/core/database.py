@@ -1,12 +1,12 @@
 """SQLAlchemy sessions and transaction lifecycle."""
 
-import logging
 from asyncio import timeout
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from time import perf_counter
 
 from app.core.config import Settings, settings
+from app.core.exceptions import ApplicationException, Definition, FailureContext
 from app.core.observability.recorder import record_error, record_readiness
 from app.core.observability.schema import Error
 from sqlalchemy import text
@@ -33,15 +33,26 @@ def create_database_engine(config: Settings) -> AsyncEngine:
 
 
 engine = create_database_engine(settings)
-logger = logging.getLogger(__name__)
 
 
-class DatabaseError(Exception):
+class DatabaseContext(FailureContext):
+    """Driver-independent state at the transaction boundary."""
+
+    connection_invalidated: bool
+
+
+class DatabaseError(ApplicationException[DatabaseContext]):
     """The database could not complete an operation."""
+
+    description = "Database transaction failed"
+    definition = Definition(code="database_error", category="internal", retryable=False)
 
 
 class DataIntegrityError(DatabaseError):
     """The transaction violated a database integrity constraint."""
+
+    description = "Database integrity constraint violated"
+    definition = Definition(code="data_integrity", category="conflict", retryable=False)
 
 
 class Base(DeclarativeBase):
@@ -86,12 +97,8 @@ async def transaction(session: AsyncSession) -> AsyncGenerator[None]:
         # Keep commit inside the exception boundary for deferred constraints.
         async with session.begin():
             yield
-    except IntegrityError as error:
-        raise DataIntegrityError("Database integrity constraint violated") from error
     except DBAPIError as error:
-        logger.error(
-            "Database transaction failed (driver error: %s, connection invalidated: %s)",
-            type(error.orig).__name__,
-            error.connection_invalidated,
-        )
-        raise DatabaseError("Database transaction failed") from error
+        failure = DataIntegrityError if isinstance(error, IntegrityError) else DatabaseError
+        raise failure(
+            DatabaseContext(connection_invalidated=error.connection_invalidated)
+        ) from error

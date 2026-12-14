@@ -263,3 +263,28 @@ Document the owner, units, sensitivity and meaning of absent fields. Omit
 unknown values and preserve measured zero and false. Only use trusted opaque
 identifiers. Never add raw paths, query strings, headers, credentials, payloads,
 SQL, exception text or private document content.
+
+## Application failures
+
+Raise a concrete `ApplicationException[Context]` with a validated
+`FailureContext`. Its immutable `Definition` declares a unique stable code,
+behavioral category and inherent retryability. Pass only occurrence data and
+chain infrastructure causes with `raise ... from ...`. Consumers own retry
+policy, HTTP status, event outcome and severity.
+
+Add a `Binding` to the composition in `app/api/errors.py`. Use a `Problem`
+subclass with a matching literal code and a fixed safe detail. For public
+context, declare a separate Pydantic model on the response's `context`
+field. Supply an independent scalar `EventContext` model for diagnostics.
+Both projections read explicitly named attributes. Omit either to disclose
+nothing on that channel. The single application handler enriches the current
+request event. Its request ID matches both `X-Request-ID` and `request_id`.
+
+Declare applicable responses on each route, for example
+`responses=registry.responses(DataIntegrityError, DatabaseError, validation=True)`.
+The generated `ApiFailure` union uses `code` to distinguish variants sharing
+a status. Validation keeps list-shaped `detail` with a source and declared
+top-level field where available. Other failures use a string. Readiness
+retains its own 503 health body. Local debug mode retains Starlette's
+tracebacks for unhandled failures and must stay disabled in deployments.
+See `tests/test_errors.py` for a feature registration and projection example.

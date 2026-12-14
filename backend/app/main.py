@@ -1,19 +1,34 @@
 """Main entry point for the backend application."""
 
-from app.api.errors import handle_data_integrity_error, handle_database_error
+from typing import Any, override
+
+from app.api.errors import registry
 from app.api.observability import ObservedAPI
 from app.api.routes import health
 from app.core.config import settings
-from app.core.database import DatabaseError, DataIntegrityError
 from app.hooks import lifespan
 
-app = ObservedAPI(
+
+class ProductAPI(ObservedAPI):
+    """Include the reusable failure union during offline client generation."""
+
+    @override
+    def openapi(self) -> dict[str, Any]:
+        """Extend FastAPI's cached schema once."""
+        schema = super().openapi()
+        components = schema["components"]["schemas"]
+        if "ApiFailure" not in components:
+            registry.add_components(components)
+        return schema
+
+
+app = ProductAPI(
+    responses=registry.responses(),
     title=settings.app_name,
     version=settings.app_version,
     debug=settings.debug,
     lifespan=lifespan,
 )
 
-app.add_exception_handler(DataIntegrityError, handle_data_integrity_error)
-app.add_exception_handler(DatabaseError, handle_database_error)
+registry.install(app)
 app.include_router(health.router, prefix="/api")
