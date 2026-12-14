@@ -1,0 +1,35 @@
+"""Bound challenge creation and recovery attempts per client connection source."""
+
+from datetime import timedelta
+
+from app.core.database import transaction
+from app.identity.access import AccessRejected, Rejection
+from app.identity.models import AttemptWindow
+from app.identity.secrets import digest, now
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+async def limit_attempts(db: AsyncSession, kind: str, peer: str, *, limit: int) -> None:
+    """Atomically count attempts, even if a subsequent operation rolls back.
+
+    Raises AccessRejected with Rejection.RATE_LIMITED if the limit is exceeded.
+    The `kind` parameter specifies the type of attempt (e.g., "login", "recovery").
+    The `peer` parameter identifies the client connection source (e.g., IP address).
+    The `limit` parameter sets the maximum allowed attempts within the time window.
+    """
+    window = now().replace(second=0, microsecond=0)
+    window -= timedelta(minutes=window.minute % 5)
+    statement = insert(AttemptWindow).values(
+        kind=kind, peer=digest(peer), window_start=window, count=1
+    )
+    async with transaction(db):
+        count = await db.scalar(
+            statement.on_conflict_do_update(
+                index_elements=[AttemptWindow.kind, AttemptWindow.peer, AttemptWindow.window_start],
+                set_={"count": AttemptWindow.count + 1},
+                where=AttemptWindow.count < limit,
+            ).returning(AttemptWindow.count)
+        )
+    if count is None:
+        raise AccessRejected(Rejection.RATE_LIMITED)

@@ -335,3 +335,80 @@ top-level field where available. Other failures use a string. Readiness
 retains its own 503 health body. Local debug mode retains Starlette's
 tracebacks for unhandled failures and must stay disabled in deployments.
 See `tests/test_errors.py` for a feature registration and projection example.
+
+
+## Passkeys and workspace access
+
+Use **http://localhost:5173** for local development. WebAuthn binds passkeys to
+the browser origin and relying party (RP) ID. Using a different hostname or
+port requires matching configuration and may require enrolling a new passkey.
+For staging or production, set `AUTH_ORIGIN` to the canonical HTTPS origin of
+the same-origin frontend and API. `AUTH_RP_ID` defaults to the origin hostname
+and must match it when explicitly set. An unconfigured deployment keeps the
+identity endpoints unavailable. Configure and verify the real origin before
+onboarding users. If a reverse proxy supplies client addresses, configure
+Uvicorn to trust forwarding headers only from that proxy. The auth attempt
+limits use the resolved client address.
+
+### First account
+
+Start the local app and let the API apply migrations. From a trusted deployment
+shell with access to the application database, issue the first enrollment code.
+
+```sh
+cd backend
+uv run python -m app.identity.operator bootstrap
+```
+
+With Compose, use `docker compose exec backend python -m app.identity.operator bootstrap`
+from the repository root. Deliver the code privately to the initial Owner. In
+the browser, choose **Use an enrollment or invitation code**, enter the code,
+register a passkey, then sign in. The code expires after 15 minutes. Issuing it
+again replaces the outstanding code. The command stops working after creating
+the first account. Do not copy enrollment or recovery codes into logs or issue
+trackers.
+
+A workspace Owner can issue a role-scoped invitation from the workspace page.
+Deliver it privately to the intended recipient. It can enroll a new account
+or be accepted from Home by a user who already has an account. It expires
+after 24 hours and can be redeemed once. Downgrading or removing an Owner
+invalidates that Owner's outstanding workspace invitations.
+
+### Operator recovery and suspension
+
+Before enrollment, establish an independently trusted contact or identity
+record for the account owner. Record the stable account ID from the protected
+session response or the owner's workspace membership view through the API. For
+recovery, use that existing record to verify the requester out of band. An
+email request or contact supplied during recovery is insufficient. Verify the
+notification address against the existing record before issuing the token.
+
+```sh
+uv run python -m app.identity.operator recover ACCOUNT_ID --verified-address OWNER_ADDRESS
+uv run python -m app.identity.operator deactivate ACCOUNT_ID
+uv run python -m app.identity.operator restore ACCOUNT_ID
+```
+
+Issue recovery immediately after verification and deliver the token through
+the verified channel. The owner selects **Replace a lost passkey**, enters the
+token within 15 minutes, registers a replacement, and signs in. Successful
+replacement revokes all old passkeys and sessions. The operator must revalidate
+identity before restoring a deactivated account. Restoration preserves
+workspace membership and requires a new sign-in.
+
+Schedule these commands on a trusted host using the same database configuration.
+Use a working local `sendmail`-compatible mail transport and an authorized
+sender address. Verify actual delivery before real enrollment. Recovery
+notifications are queued in the same transaction as credential replacement
+and stay queued if delivery to the local mail transport fails.
+
+```sh
+uv run python -m app.identity.operator deliver-notices --from-address SENDER_ADDRESS
+uv run python -m app.identity.operator prune
+```
+
+Run notification delivery regularly and prune expired identity records daily.
+Access and recovery expiry are enforced during requests, independent of cleanup.
+Browser sessions expire after 30 minutes idle or 12 hours total. Workspace
+role administration requires passkey verification within the last five
+minutes. Logout revokes the current session on the server.
