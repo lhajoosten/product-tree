@@ -54,6 +54,7 @@ backend's database URL directly and does not mount `backend/.env`.
 | `APP_NAME`, `APP_VERSION` | `Product Tree API`, `0.1.0` | Public OpenAPI title and version |
 | `SERVICE_NAME` | `product-tree-api` | Stable service identity across deployments |
 | `SERVICE_REVISION` | Unset | Optional build identifier, such as a commit SHA |
+| `TELEMETRY_ENDPOINT` | Unset | Local OTLP/HTTP collector origin, development and test only |
 | `DATABASE_URL` | Local Compose database | SQLAlchemy `postgresql+psycopg` URL with a database name |
 | `DATABASE_POOL_SIZE` | `5` | Positive number of connections retained per worker |
 | `DATABASE_MAX_OVERFLOW` | `10` | Additional concurrent connections per worker, zero disables overflow |
@@ -172,6 +173,47 @@ version updates. Resolve the cause and retry the explicit upgrade before
 restarting. Preserve the volume and applied history. Never stamp past a
 failed change. If a repair could affect existing data, verify a backup and
 rehearse the repair on a copy first.
+
+## Local HTTP telemetry
+
+Run `task app-up-telemetry` at the repository root. This starts Grafana,
+then adds the backend to the Grafana network with the OTLP/HTTP endpoint
+`http://grafana:4318`. For a host-run backend, start `task grafana-up` and
+set `TELEMETRY_ENDPOINT=http://127.0.0.1:4318` in `backend/.env` instead.
+Use a local origin without a path, query or credentials. The SDK appends
+the signal paths. Omit the setting to disable export. No SDK workers start
+during offline schema generation or migrations.
+
+1. Run `curl -i http://127.0.0.1:8000/api/` and copy the returned
+   `X-Request-ID`. Request a missing route to compare a rejection.
+2. Open [Explore](http://127.0.0.1:3000/explore) and select Loki. After a
+   few seconds, query `{service_name="product-tree-api"} |= "REQUEST_ID"`
+   with the copied ID. Expect the same JSON as the single stdout event.
+3. Copy `correlation.trace_id` into Tempo's trace ID search. The server
+   span carries `request.id`, the route template, status and outcome.
+   Only W3C `traceparent` is extracted. An upstream unsampled request
+   can have correlation IDs without a stored span.
+4. In Prometheus, query
+   `http_server_request_duration_seconds_count{service_name="product-tree-api"}`.
+   Inspect `http_route`, `http_response_status_code` and `request_outcome`.
+   Readiness and liveness have `http_probe="true"`. Generate repeated
+   requests across several five-second export intervals for rate and p95.
+
+```promql
+sum by (http_route, request_outcome) (
+  rate(http_server_request_duration_seconds_count{service_name="product-tree-api",http_probe="false"}[5m])
+)
+
+histogram_quantile(0.95, sum by (le, http_route) (
+  rate(http_server_request_duration_seconds_bucket{service_name="product-tree-api",http_probe="false"}[5m])
+))
+```
+
+Tracing and logging use bounded SDK queues. Export requests have a one-second
+timeout and the lifespan waits up to four seconds for shutdown. During an
+outage the SDK may report errors or drop batches. Requests and stdout events
+continue. Keep identifiers out of metric labels and Loki indexes. Do not
+also ship stdout to this collector. It would duplicate the same events.
 
 ## HTTP wide events
 

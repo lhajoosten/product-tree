@@ -52,8 +52,10 @@ These addresses are local to the host. A container has its own loopback.
 
 Check `curl -fsS http://127.0.0.1:3000/api/health` and open Explore to
 select Loki, Prometheus or Tempo. Starting Grafana alone does not collect
-application logs or PostgreSQL metrics. [Issue #49](https://github.com/lhajoosten/product-tree/issues/49)
-tracks API and database instrumentation.
+application logs or PostgreSQL metrics. Use `task app-up-telemetry` to
+start Grafana and the application with [HTTP telemetry](backend/README.md#local-http-telemetry).
+Use `task app-up` to return to the default application configuration.
+Database instrumentation and dashboards are tracked in [#51](https://github.com/lhajoosten/product-tree/issues/51).
 
 ## Local quality tools
 

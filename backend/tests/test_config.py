@@ -133,3 +133,29 @@ def test_runtime_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.service_revision == "abc123"
     assert settings.app_name == "Product Tree API"
     assert settings.database_readiness_timeout_seconds == 0.5
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://example.org:4318",
+        "http://private-marker@localhost:4318",
+        "http://localhost:4318/v1/logs",
+        "http://127.0.0.1:4318?token=private-marker",
+    ],
+)
+def test_collector_requires_local_origin(endpoint: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only enable an explicit local receiver without credentials."""
+    monkeypatch.setenv("TELEMETRY_ENDPOINT", endpoint)
+    with pytest.raises(ValidationError, match="TELEMETRY_ENDPOINT") as error:
+        Settings()
+    assert "private-marker" not in str(error.value)
+
+
+def test_deployment_rejects_local_telemetry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Require a separate decision for deployed telemetry."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DATABASE_URL", DATABASE)
+    monkeypatch.setenv("TELEMETRY_ENDPOINT", "http://grafana:4318")
+    with pytest.raises(ValidationError, match="TELEMETRY_ENDPOINT"):
+        Settings()
