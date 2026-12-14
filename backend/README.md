@@ -77,3 +77,62 @@ Put database tests in `backend/tests/integration/` and mark them with
 `@pytest.mark.integration`. The transaction test uses a test-only table to
 check commit visibility, rollback after a unique constraint violation and
 reuse of the same session after failure.
+
+## Schema migrations
+
+Starting the API applies pending Alembic revisions to the configured
+`DATABASE_URL` before FastAPI accepts requests. The database must already
+exist and the configured role needs permissions for the pending DDL. Importing
+the app or exporting OpenAPI does not open a database connection.
+
+Startup and online Alembic commands acquire the same PostgreSQL transaction
+advisory lock before inspecting the current revision. Concurrent workers wait
+for the previous transaction to finish and then check the version again.
+Commit or rollback releases the lock before the application starts serving.
+Keep revisions transactional. Explicit commits and autocommit blocks would
+release the lock early. Plan nontransactional operations separately.
+
+### Apply and inspect
+
+From the repository root, use `task backend:sync` after updating dependencies.
+Confirm the intended database before starting the API or running migrations.
+
+- `task backend:migration-status` shows the database revision and available heads.
+- `task backend:migrate` upgrades to the single head without starting the API.
+  Running it again at head leaves the schema and data unchanged.
+- `task backend:test-integration` applies the real history to disposable
+  PostgreSQL, checks the current revision and compares it with model metadata.
+  Temporary test revisions exercise data preservation, concurrent startup
+  and rollback independently of the application tables.
+
+The initial revision directory is empty. The first feature that needs a table
+owns its model and revision. Until then an empty head list is expected.
+
+### Author and review a revision
+
+Work from `backend/` against a local scratch database at the current head.
+Ensure model modules are imported when `app/migrations/env.py` loads so their
+tables are registered in `Base.metadata`, including for standalone commands.
+
+1. Run `uv run alembic upgrade head` and update the models.
+2. Run `uv run alembic revision --autogenerate -m "describe the change"`.
+   Omit `--autogenerate` for a hand-written revision.
+3. Review both directions in `app/migrations/versions/`. Check for unintended
+   drops, renames, missing backfills and compatibility with running workers.
+   Format with `uv run ruff format app/migrations/versions`.
+4. Inspect `uv run alembic history --verbose` and preview the SQL with
+   `uv run alembic upgrade base:head --sql`. For an incremental preview,
+   replace `base` with the previous revision ID.
+5. Apply on the scratch database, then run `uv run alembic current --check-heads`
+   and `uv run alembic check`. Test with representative existing rows and
+   commit the reviewed revision with its model changes.
+
+### Recover from a failed upgrade
+
+Startup fails on a database or migration error. Inspect the error, check the
+target and connection privileges, and compare the current revision with
+history. A failed transactional upgrade rolls back its schema changes and
+version updates. Resolve the cause and retry the explicit upgrade before
+restarting. Preserve the volume and applied history. Never stamp past a
+failed change. If a repair could affect existing data, verify a backup and
+rehearse the repair on a copy first.

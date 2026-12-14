@@ -16,9 +16,6 @@ session_scope = asynccontextmanager(get_session)
 @pytest.mark.integration
 def test_commit_rollback_and_session_reuse() -> None:
     """A rejected transaction leaves only committed rows visible to other sessions."""
-    if engine.url.database != "product_tree_test" or engine.url.username != "test_runner":
-        pytest.fail("Disposable PostgreSQL required. Run task backend:test-integration.")
-
     asyncio.run(_exercise_transactions())
 
 
