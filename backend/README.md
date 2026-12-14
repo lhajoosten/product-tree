@@ -424,3 +424,19 @@ calls for another passkey check. Invalid proofs and grants share
 `authentication_failed` (400). Missing and inaccessible workspaces share
 `workspace_resource_not_found` (404). Never include credential data in
 exception context, responses or event diagnostics.
+
+### Workspace access
+
+For an existing workspace, accept the `SessionToken` dependency and open
+`workspace_operation(db, token, workspace_id, permission)` as an async
+context manager. It owns the transaction, including session refresh and
+commit or rollback. Use the yielded `WorkspaceAccess` only within that
+operation. Scope resource lookups by `access.workspace_id` as well as their
+resource ID. Never reuse a previous operation's role.
+
+Owners, Editors and Viewers can read content. Owners and Editors can edit
+it. Only Owners can list or manage members. Managing members includes
+invitations and requires recent passkey verification. Writes lock the
+workspace before reading the current role and hold that lock through commit.
+Creating a workspace and redeeming a grant use their own signed-in
+transactions because membership does not yet exist.

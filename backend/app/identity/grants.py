@@ -3,7 +3,7 @@
 from datetime import timedelta
 from uuid import UUID
 
-from app.identity.access import active_account, require_role
+from app.identity.access import WorkspacePermission, active_account, require_permission
 from app.identity.errors import AuthenticationFailed, AuthenticationRateLimited, IdentityConflict
 from app.identity.models import Account, Grant, GrantKind, Membership, Role, Session, Workspace
 from app.identity.secrets import BOOTSTRAP_LIMIT, INVITE_LIMIT, RECOVERY_LIMIT, issue_secret, now
@@ -106,7 +106,7 @@ async def _check_inviter(db: AsyncSession, grant: Grant) -> None:
     membership = await db.get(Membership, (grant.workspace_id, grant.issuer_id))
     if membership is None:
         raise AuthenticationFailed()
-    require_role(membership, Role.OWNER)
+    require_permission(membership.role, WorkspacePermission.MANAGE_MEMBERS)
 
 
 async def deactivate(db: AsyncSession, account_id: UUID) -> None:

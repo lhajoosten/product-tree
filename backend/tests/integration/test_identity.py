@@ -16,8 +16,9 @@ import httpx
 import pytest
 from app.core.config import settings
 from app.core.database import Base, engine, transaction
+from app.identity.access import WorkspacePermission, workspace_operation
 from app.identity.grants import bootstrap, deactivate, issue_recovery, restore
-from app.identity.models import Grant, RecoveryNotice, Session
+from app.identity.models import Grant, RecoveryNotice, Role, Session, Workspace
 from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, RECOVERY_LIMIT, SESSION_LIMIT, digest, now
 from app.main import app
 from cryptography.hazmat.primitives import hashes
@@ -199,6 +200,57 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     assert (await editor.get(path)).status_code == 404
 
 
+async def _different_roles(owner: httpx.AsyncClient, collaborator: httpx.AsyncClient) -> None:
+    """One session can edit one workspace while retaining read-only access to another."""
+    _, _, workspace, _ = await _bootstrap(owner)
+    editable = f"/api/workspaces/{workspace}"
+    created = await owner.post("/api/workspaces/", json={"name": "Read only"})
+    readable = f"/api/workspaces/{created.json()['id']}"
+
+    key = Authenticator()
+    first = await owner.post(f"{editable}/invitations", json={"role": "editor"})
+    await _enroll(collaborator, first.json()["token"], "Collaborator", key)
+    assert (await _sign_in(collaborator, key)).status_code == 204
+    second = await owner.post(f"{readable}/invitations", json={"role": "viewer"})
+    accepted = await collaborator.post("/api/workspaces/accept-invitation", json=second.json())
+    assert accepted.status_code == 204
+
+    assert (await collaborator.get(readable)).json()["role"] == "viewer"
+    assert (await collaborator.patch(editable, json={"name": "Edited"})).status_code == 200
+    assert (await collaborator.patch(readable, json={"name": "Denied"})).status_code == 403
+    assert (await owner.get(readable)).json()["name"] == "Read only"
+    assert (
+        await collaborator.post(f"{editable}/invitations", json={"role": "owner"})
+    ).status_code == 403
+    member_id = (await collaborator.get("/api/auth/session")).json()["account"]["id"]
+    assert (await owner.delete(f"{editable}/members/{member_id}")).status_code == 204
+    assert (await collaborator.get(editable)).status_code == 404
+    assert (await collaborator.get(readable)).json()["role"] == "viewer"
+
+
+async def _workspace_transaction(client: httpx.AsyncClient) -> None:
+    """A second database connection can lock a workspace only outside a protected write."""
+    _, account_id, workspace, token = await _bootstrap(client)
+    workspace_id = UUID(workspace)
+    probe = (
+        select(Workspace.id).where(Workspace.id == workspace_id).with_for_update(skip_locked=True)
+    )
+    async with AsyncSession(engine) as db, AsyncSession(engine) as observer:
+        for permission in (WorkspacePermission.EDIT_CONTENT, WorkspacePermission.MANAGE_MEMBERS):
+            async with workspace_operation(db, token, workspace_id, permission) as access:
+                assert access.account_id == account_id
+                assert access.workspace_id == workspace_id
+                assert access.role is Role.OWNER
+                async with transaction(observer):
+                    assert await observer.scalar(probe) is None
+            assert not db.in_transaction()
+        async with (
+            workspace_operation(db, token, workspace_id, WorkspacePermission.READ_CONTENT),
+            transaction(observer),
+        ):
+            assert await observer.scalar(probe) == workspace_id
+
+
 async def _reauthenticate(
     client: httpx.AsyncClient, authenticator: Authenticator, token: str
 ) -> str:
@@ -319,7 +371,7 @@ async def _clear_identity() -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("flow", ["workspace", "assertion", "recovery"])
+@pytest.mark.parametrize("flow", ["workspace", "roles", "transaction", "assertion", "recovery"])
 def test_identity_boundary(flow: str) -> None:
     """Exercise one isolated authorization or account lifecycle scenario."""
 
@@ -330,6 +382,10 @@ def test_identity_boundary(flow: str) -> None:
                 match flow:
                     case "workspace":
                         await _workspace_flow(first, second)
+                    case "roles":
+                        await _different_roles(first, second)
+                    case "transaction":
+                        await _workspace_transaction(first)
                     case "assertion":
                         await _assertion_flow(first)
                     case "recovery":

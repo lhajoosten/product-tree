@@ -63,6 +63,14 @@ def session_cookie(config: BrowserIdentity) -> str:
     return "__Host-pt_session" if config.secure else "pt_session"
 
 
+async def _session_token(request: Request, config: Browser) -> str | None:
+    """Extract the cookie after origin checks without starting a database transaction."""
+    return request.cookies.get(session_cookie(config))
+
+
+type SessionToken = Annotated[str | None, Depends(_session_token)]
+
+
 def source(request: Request) -> str:
     """Use the ASGI peer, as resolved by the server's trusted proxy policy."""
     return request.client.host if request.client else "unknown"
