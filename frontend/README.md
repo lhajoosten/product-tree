@@ -1,22 +1,26 @@
-# React + TypeScript + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+# Product Tree frontend
 
 ## Docker development
 
 From the repository root, run `task app-up` to build and start the frontend and
 backend in the background. The frontend generates the SDK after the backend
-starts serving its OpenAPI contract. Open http://localhost:5173 and use
-**Check API health** to call FastAPI through the `/api` proxy.
+starts serving its OpenAPI contract. Open http://localhost:5173 for the app.
+Request http://localhost:5173/api/ready to check readiness through the `/api` proxy.
 
 Use `task app-logs` to follow logs and `task app-stop` to stop the frontend and
 backend containers. Re-run `task app-up` after changing frontend source files
 or dependencies so the image is rebuilt.
 
-Currently, two official plugins are available:
+## Routes
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+TanStack Router generates `src/routeTree.gen.ts` from `src/routes/`. The Vite
+plugin maintains it during development, and `pnpm typecheck` and `pnpm build`
+generate it before checking types. Run `pnpm generate:routes` to regenerate it
+on its own. The generated tree is ignored by Git.
+
+The root route renders the shared application shell. Use `PageHeading` for the
+main heading of each page so the shell can focus it after client-side navigation.
+`PageState` provides headings and feedback for loading, empty, and failed pages.
 
 ## Generate the API client
 

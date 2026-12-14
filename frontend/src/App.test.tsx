@@ -1,49 +1,53 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import App from "./App";
-import { healthApiGet } from "./api/generated/sdk.gen";
+import { createAppRouter } from "./router";
 
-vi.mock("./api/generated/sdk.gen", () => ({
-  healthApiGet: vi.fn<typeof healthApiGet>(),
-}));
-
-const healthyResponse = {
-  data: { code: 200, status: "ok" },
-  request: new Request("http://localhost/api/"),
-  response: new Response(),
-};
-
-test("renders the product tree heading", () => {
-  render(<App />);
-
-  expect(screen.getByRole("heading", { name: "Product Tree" })).toBeInTheDocument();
+beforeEach(() => {
+  // The router scrolls after navigation. jsdom has no layout or scroll implementation.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 
-test("displays the backend health status", async () => {
-  vi.mocked(healthApiGet).mockResolvedValueOnce(healthyResponse);
-  render(<App />);
-
-  await userEvent.click(screen.getByRole("button", { name: "Check API health" }));
-
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API is healthy."));
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-test("allows a failed health check to be retried", async () => {
-  vi.mocked(healthApiGet)
-    .mockRejectedValueOnce(new Error("Service unavailable"))
-    .mockResolvedValueOnce(healthyResponse);
-  render(<App />);
-  const button = screen.getByRole("button", { name: "Check API health" });
+function renderAt(pathname: string) {
+  const history = createMemoryHistory({ initialEntries: [pathname] });
+  const router = createAppRouter(history);
+  render(<RouterProvider router={router} />);
+  return history;
+}
+
+test("renders Home with product branding and current navigation", async () => {
+  renderAt("/");
+
+  const navigation = await screen.findByRole("navigation", { name: "Main" });
+  expect(screen.getByText("Product Tree")).toBeInTheDocument();
+  expect(within(navigation).getByRole("link", { name: "Home", current: "page" })).toBeVisible();
+  expect(within(screen.getByRole("main")).getByRole("heading", { name: "Home" })).toBeVisible();
+});
+
+test("returns home by keyboard and restores the route and heading focus through history", async () => {
   const user = userEvent.setup();
+  const history = renderAt("/missing");
+  await screen.findByRole("heading", { name: "Page not found" });
 
-  await user.click(button);
+  await user.tab();
+  await user.tab();
+  expect(screen.getByRole("link", { name: "Return home" })).toHaveFocus();
+  await user.keyboard("{Enter}");
 
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API is unavailable."));
-  expect(button).toBeEnabled();
+  expect(await screen.findByRole("heading", { name: "Home" })).toHaveFocus();
+  expect(history.location.pathname).toBe("/");
 
-  await user.click(button);
+  act(() => history.back());
+  expect(await screen.findByRole("heading", { name: "Page not found" })).toHaveFocus();
+  expect(history.location.pathname).toBe("/missing");
 
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API is healthy."));
+  act(() => history.forward());
+  expect(await screen.findByRole("heading", { name: "Home" })).toHaveFocus();
+  expect(history.location.pathname).toBe("/");
 });

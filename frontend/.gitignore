@@ -15,6 +15,10 @@ dist-ssr
 # Generated from the backend OpenAPI contract
 /src/api/generated/
 
+# Generated from file-based routes
+/src/routeTree.gen.ts
+/.tanstack/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
