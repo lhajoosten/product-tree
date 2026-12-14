@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "producer": "292806fb6ee0799cbbdfc1fe15106ce1cc5938f7",
+  "publishImage": false,
+  "repository": "lhajoosten/product-tree",
+  "branch": "main",
+  "baseline": "704c971146e8fdd96f560bf758f07c564d7f6ce0",
+  "source": "eebab8bec0e16c6aebb029aa34a76543677c2898",
+  "previousVersion": null,
+  "changes": [
+    {
+      "number": 1,
+      "title": "feat(backend): initialize backend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 2,
+      "title": "feat(frontend): initialize frontend app",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 3,
+      "title": "ci(automation): add repository quality and release workflows",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 6,
+      "title": "feat(frontend): generate Fetch SDK and OpenAPI types",
+      "author": "lhajoosten",
+      "requiredAction": null
+    }
+  ],
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "1d961819215776139c9cc9a3a31abc64a2ea059570859b33393c2a55c922a3ba"
+    }
+  ]
+}
