@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { ApiFailure } from "./generated/types.gen";
 import { zApiFailure } from "./generated/zod.gen";
 
@@ -15,4 +17,29 @@ export function classifyFailure(error: unknown, response?: Response): RequestFai
     return { kind: "rejected", problem: problem.data };
   }
   return { kind: "malformed" };
+}
+
+const requestIdSchema = z.uuid();
+
+export class ApiRequestError extends Error {
+  readonly failure: RequestFailure;
+  readonly requestId: string | undefined;
+
+  constructor(error: unknown, response?: Response) {
+    super("The API request could not be completed.");
+    this.failure = classifyFailure(error, response);
+    const header = requestIdSchema.safeParse(response?.headers.get("X-Request-ID"));
+    this.requestId =
+      this.failure.kind === "rejected" ? this.failure.problem.request_id : header.data;
+  }
+
+  get code() {
+    return this.failure.kind === "rejected" ? this.failure.problem.code : undefined;
+  }
+}
+
+export function requireSuccess(result: { error?: unknown; response?: Response }) {
+  if (result.response?.ok !== true || result.error !== undefined) {
+    throw new ApiRequestError(result.error, result.response);
+  }
 }

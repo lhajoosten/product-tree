@@ -1,40 +1,122 @@
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { IdentityRequestError } from "../api/identity";
+import { ApiRequestError } from "../api/failure";
+import type { ApiFailure } from "../api/generated/types.gen";
+import { signInWithPasskey } from "../api/identity";
+import { useIdentityRecovery } from "./recovery";
 
-function message(error: unknown, fallback: string) {
+type FeedbackKind = "error" | "sign-in" | "verify" | "access" | "notice";
+
+export type IdentityFeedback = {
+  kind: FeedbackKind;
+  message: string;
+  requestId?: string;
+};
+
+const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "requestId">>> = {
+  authentication_required: { kind: "sign-in", message: "Your session ended. Sign in again." },
+  fresh_authentication_required: {
+    kind: "verify",
+    message: "Verify your passkey, then submit your change again.",
+  },
+  permission_denied: { kind: "access", message: "You no longer have permission for this action." },
+  workspace_resource_not_found: {
+    kind: "access",
+    message: "This workspace or resource is unavailable.",
+  },
+  request_origin_rejected: {
+    kind: "error",
+    message: "Open the app using its configured address and try again.",
+  },
+  identity_conflict: {
+    kind: "error",
+    message:
+      "This change conflicts with the current account or membership. Review the current state and try again.",
+  },
+  last_owner_required: { kind: "error", message: "The workspace must have an Owner." },
+  data_integrity: {
+    kind: "error",
+    message:
+      "This change conflicts with existing data. Refresh the page and review the current state.",
+  },
+  authentication_rate_limited: {
+    kind: "error",
+    message: "Too many attempts. Wait a few minutes and try again.",
+  },
+  authentication_unavailable: {
+    kind: "error",
+    message: "Sign-in is currently unavailable. Try again later.",
+  },
+  validation_error: {
+    kind: "error",
+    message: "Check the form values and try again.",
+  },
+  database_error: {
+    kind: "error",
+    message: "The service could not complete the request. Try again later.",
+  },
+  unexpected: {
+    kind: "error",
+    message: "The service encountered an unexpected error. Try again or share the request ID.",
+  },
+};
+
+const transportMessages = {
+  network:
+    "The service could not be reached. Check the connection and review the current state before retrying.",
+  timeout: "The request timed out. Review the current state before retrying.",
+  malformed:
+    "The service returned an unexpected response. Review the current state before retrying.",
+};
+
+export function describeIdentityFailure(error: unknown, fallback: string): IdentityFeedback {
   if (error instanceof DOMException && error.name === "NotAllowedError") {
-    return "The passkey request was canceled or timed out.";
+    return { kind: "error", message: "The passkey request was canceled or timed out." };
   }
-  if (error instanceof IdentityRequestError) {
-    switch (error.status) {
-      case 401:
-        return "Your session has ended. Sign in again.";
-      case 403:
-      case 404:
-        return "You no longer have permission for this action. Reload to see your current access.";
-      case 429:
-        return "Too many attempts. Wait a few minutes and try again.";
-    }
+  if (!(error instanceof ApiRequestError)) return { kind: "error", message: fallback };
+
+  const { failure, requestId } = error;
+  if (failure.kind !== "rejected") {
+    return { kind: "error", message: transportMessages[failure.kind], requestId };
   }
-  return fallback;
+  const problem = problems[failure.problem.code];
+  return { ...(problem ?? { kind: "error", message: fallback }), requestId };
 }
 
 export function useIdentityAction() {
+  const router = useRouter();
+  const recovery = useIdentityRecovery();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState<IdentityFeedback | null>(null);
 
   async function run(action: () => Promise<void>, fallback: string) {
     setBusy(true);
-    setError("");
+    setFeedback(null);
+    if (recovery?.state.accessFeedback) recovery.showAccessFeedback();
     try {
       await action();
     } catch (failure) {
-      setError(message(failure, fallback));
+      const result = describeIdentityFailure(failure, fallback);
+      if (result.kind === "access" && recovery) recovery.showAccessFeedback(result);
+      else setFeedback(result);
+
+      if (result.kind === "sign-in") recovery?.expire(result.requestId);
+      if (result.kind === "sign-in" || result.kind === "access") {
+        await router.invalidate({ sync: true });
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  return { busy, error, run };
+  function verify() {
+    return run(async () => {
+      await signInWithPasskey(true);
+      await router.invalidate({ sync: true });
+      setFeedback({ kind: "notice", message: "Passkey verified. Submit your change again." });
+    }, "Could not verify your passkey. Try again.");
+  }
+
+  return { busy, feedback, run, verify };
 }

@@ -4,13 +4,13 @@ import { useId, useState } from "react";
 import { PageHeading } from "../PageHeading";
 import { registerPasskey } from "../api/identity";
 import { useIdentityAction } from "./action";
-import { ActionError, buttonClass, inputClass, linkClass } from "./controls";
+import { ActionFeedback, buttonClass, inputClass, linkClass } from "./controls";
 
 export function Enrollment({ recovery }: { recovery: boolean }) {
   const tokenId = useId();
   const nameId = useId();
   const [done, setDone] = useState(false);
-  const { busy, error, run } = useIdentityAction();
+  const { busy, feedback, run } = useIdentityAction();
   const heading = recovery ? "Replace a lost passkey" : "Set up your passkey";
 
   if (done) {
@@ -63,7 +63,7 @@ export function Enrollment({ recovery }: { recovery: boolean }) {
             required
           />
         </label>
-        {error && <ActionError message={error} />}
+        {feedback && <ActionFeedback feedback={feedback} />}
         <button type="submit" className={buttonClass} disabled={busy}>
           {busy ? "Waiting for passkey…" : "Create passkey"}
         </button>

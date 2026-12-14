@@ -4,11 +4,23 @@ import { PageHeading } from "../PageHeading";
 import { acceptInvitation, createWorkspace, logout } from "../api/identity";
 import type { SessionSummary } from "../api/generated/types.gen";
 import { useIdentityAction } from "./action";
-import { ActionError, buttonClass, field, inputClass, linkClass, secondaryClass } from "./controls";
+import {
+  AccessFeedback,
+  ActionFeedback,
+  buttonClass,
+  field,
+  inputClass,
+  linkClass,
+  secondaryClass,
+} from "./controls";
+import { useIdentityDraft, useIdentityRecovery } from "./recovery";
 
 export function WorkspaceList({ session }: { session: SessionSummary }) {
   const router = useRouter();
-  const { busy, error, run } = useIdentityAction();
+  const { busy, feedback, run } = useIdentityAction();
+  const workspaceName = useIdentityDraft("new-workspace");
+  const invitation = useIdentityDraft("workspace-invitation");
+  const recovery = useIdentityRecovery();
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -21,7 +33,8 @@ export function WorkspaceList({ session }: { session: SessionSummary }) {
           onClick={() =>
             void run(async () => {
               await logout();
-              await router.invalidate();
+              await router.invalidate({ sync: true });
+              recovery?.clear();
             }, "Could not sign out. Try again.")
           }
         >
@@ -52,6 +65,7 @@ export function WorkspaceList({ session }: { session: SessionSummary }) {
           const name = field(event, "name");
           void run(async () => {
             const workspace = await createWorkspace(name);
+            workspaceName.clear();
             await router.navigate({
               to: "/workspaces/$workspaceId",
               params: { workspaceId: workspace.id },
@@ -61,7 +75,14 @@ export function WorkspaceList({ session }: { session: SessionSummary }) {
       >
         <label className="block min-w-48 text-sm">
           Workspace name
-          <input name="name" className={inputClass} required maxLength={120} />
+          <input
+            name="name"
+            className={inputClass}
+            required
+            maxLength={120}
+            value={workspaceName.value}
+            onChange={(event) => workspaceName.set(event.currentTarget.value)}
+          />
         </label>
         <button type="submit" className={buttonClass} disabled={busy}>
           Create workspace
@@ -73,19 +94,29 @@ export function WorkspaceList({ session }: { session: SessionSummary }) {
           const token = field(event, "token");
           void run(async () => {
             await acceptInvitation(token);
-            await router.invalidate();
+            invitation.clear();
+            await router.invalidate({ sync: true });
           }, "Could not accept the invitation. Check the code or ask the workspace owner for a new one.");
         }}
       >
         <label className="block min-w-48 text-sm">
           Workspace invitation code
-          <input name="token" className={inputClass} type="password" autoComplete="off" required />
+          <input
+            name="token"
+            className={inputClass}
+            type="password"
+            autoComplete="off"
+            required
+            value={invitation.value}
+            onChange={(event) => invitation.set(event.currentTarget.value)}
+          />
         </label>
         <button type="submit" className={secondaryClass} disabled={busy}>
           Accept invitation
         </button>
       </form>
-      {error && <ActionError message={error} />}
+      <AccessFeedback />
+      {feedback && <ActionFeedback feedback={feedback} />}
     </div>
   );
 }

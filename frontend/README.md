@@ -90,3 +90,9 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Browser authentication regression
+
+Generate the API client, then run `pnpm build`, `pnpm exec playwright install --only-shell chromium`,
+and `pnpm test:browser`. The tests use Chromium virtual passkeys and controlled responses to exercise
+sign-in, session expiry, account changes, and workspace permissions through the generated client.

@@ -2,24 +2,39 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { PageHeading } from "../PageHeading";
-import {
-  changeMember,
-  getSession,
-  issueInvitation,
-  removeMember,
-  renameWorkspace,
-  signInWithPasskey,
-} from "../api/identity";
+import { changeMember, issueInvitation, removeMember, renameWorkspace } from "../api/identity";
 import type { MemberSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { zRole } from "../api/generated/zod.gen";
 import { useIdentityAction } from "./action";
-import { ActionError, buttonClass, field, inputClass, secondaryClass } from "./controls";
+import {
+  AccessFeedback,
+  ActionFeedback,
+  buttonClass,
+  field,
+  inputClass,
+  secondaryClass,
+} from "./controls";
+import { useIdentityDraft, useIdentityRecovery } from "./recovery";
 
-function RolePicker({ initial, label }: { initial: string; label: string }) {
+function RolePicker({
+  draftKey,
+  initial,
+  label,
+}: {
+  draftKey: string;
+  initial: string;
+  label: string;
+}) {
+  const draft = useIdentityDraft(draftKey, initial);
   return (
     <label className="block min-w-28 text-sm">
       {label}
-      <select name="role" className={inputClass} defaultValue={initial}>
+      <select
+        name="role"
+        className={inputClass}
+        value={draft.value}
+        onChange={(event) => draft.set(event.currentTarget.value)}
+      >
         <option value="viewer">Viewer</option>
         <option value="editor">Editor</option>
         <option value="owner">Owner</option>
@@ -30,13 +45,9 @@ function RolePicker({ initial, label }: { initial: string; label: string }) {
 
 function MemberManagement({ id, members }: { id: string; members: MemberSummary[] }) {
   const router = useRouter();
-  const { busy, error, run } = useIdentityAction();
+  const { busy, feedback, run, verify } = useIdentityAction();
   const [invitation, setInvitation] = useState("");
-
-  async function verifyOwner() {
-    const session = await getSession();
-    if (session?.freshly_verified !== true) await signInWithPasskey(true);
-  }
+  const recovery = useIdentityRecovery();
 
   return (
     <section className="space-y-4" aria-label="Workspace membership">
@@ -49,13 +60,17 @@ function MemberManagement({ id, members }: { id: string; members: MemberSummary[
               onSubmit={(event) => {
                 const role = field(event, "role");
                 void run(async () => {
-                  await verifyOwner();
                   await changeMember(id, member.id, zRole.parse(role));
-                  await router.invalidate();
+                  await router.invalidate({ sync: true });
+                  recovery?.clearField(`member-role-${member.id}`);
                 }, "Could not change the role. The workspace must have an Owner.");
               }}
             >
-              <RolePicker key={member.role} initial={member.role} label={member.name} />
+              <RolePicker
+                draftKey={`member-role-${member.id}`}
+                initial={member.role}
+                label={member.name}
+              />
               <button type="submit" className={secondaryClass} disabled={busy}>
                 Save role
               </button>
@@ -65,9 +80,9 @@ function MemberManagement({ id, members }: { id: string; members: MemberSummary[
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await verifyOwner();
                     await removeMember(id, member.id);
-                    await router.invalidate();
+                    await router.invalidate({ sync: true });
+                    recovery?.clearField(`member-role-${member.id}`);
                   }, "Could not remove the member. The workspace must have an Owner.")
                 }
               >
@@ -82,12 +97,11 @@ function MemberManagement({ id, members }: { id: string; members: MemberSummary[
         onSubmit={(event) => {
           const role = field(event, "role");
           void run(async () => {
-            await verifyOwner();
             setInvitation(await issueInvitation(id, zRole.parse(role)));
           }, "Could not issue the invitation. Try again.");
         }}
       >
-        <RolePicker initial="viewer" label="Invitation role" />
+        <RolePicker draftKey="invitation-role" initial="viewer" label="Invitation role" />
         <button type="submit" className={buttonClass} disabled={busy}>
           Issue invitation
         </button>
@@ -104,7 +118,7 @@ function MemberManagement({ id, members }: { id: string; members: MemberSummary[
           </p>
         </div>
       )}
-      {error && <ActionError message={error} />}
+      {feedback && <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />}
     </section>
   );
 }
@@ -117,7 +131,8 @@ export function Workspace({
   members: MemberSummary[];
 }) {
   const router = useRouter();
-  const { busy, error, run } = useIdentityAction();
+  const { busy, feedback, run } = useIdentityAction();
+  const nameDraft = useIdentityDraft("workspace-name", workspace.name);
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -132,16 +147,17 @@ export function Workspace({
             const name = field(event, "name");
             void run(async () => {
               await renameWorkspace(workspace.id, name);
-              await router.invalidate();
+              await router.invalidate({ sync: true });
+              nameDraft.clear();
             }, "Could not rename the workspace. Check the name and try again.");
           }}
         >
           <label className="block min-w-48 text-sm">
             Workspace name
             <input
-              key={workspace.name}
               name="name"
-              defaultValue={workspace.name}
+              value={nameDraft.value}
+              onChange={(event) => nameDraft.set(event.currentTarget.value)}
               className={inputClass}
               required
               maxLength={120}
@@ -152,7 +168,8 @@ export function Workspace({
           </button>
         </form>
       )}
-      {error && <ActionError message={error} />}
+      <AccessFeedback />
+      {feedback && <ActionFeedback feedback={feedback} />}
       {workspace.role === "owner" && <MemberManagement id={workspace.id} members={members} />}
     </div>
   );
