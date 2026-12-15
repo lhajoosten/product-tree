@@ -1,5 +1,5 @@
 import { BackgroundPicker } from "./CardBackground";
-import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, useRouterState, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeading } from "../PageHeading";
 import { changeTree, type TreeChange } from "../api/tree";
@@ -7,6 +7,7 @@ import type { Item, TreeSnapshot, WorkspaceSummary } from "../api/generated/type
 import { useIdentityAction } from "../identity/action";
 import { AccessFeedback, ActionFeedback, buttonClass, inputClass } from "../identity/controls";
 import { Explorer, Glyph, icons, SplitPane } from "./Explorer";
+import { Backlog } from "./Backlog";
 import { ReleasePlanner } from "./ReleasePlanner";
 import { hierarchy, trail, selectionKey, type Branch } from "./hierarchy";
 
@@ -216,13 +217,40 @@ function Details(props: DetailProps) {
   );
 }
 
-export function ProductTree(props: Props) {
-  const { tree, workspace, product } = props;
+const productRoute = "/workspaces/$workspaceId_/products/$productId";
+function ProductViews() {
+  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
+  const { view } = useSearch({ from: productRoute });
+  const style =
+    "px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-[#def1e7] aria-pressed:text-teal-900";
+  return (
+    <nav aria-label="Product views" className="mt-4 flex gap-1">
+      <button
+        className={style}
+        aria-pressed={!view}
+        onClick={() => void navigate({ search: {}, hash: true, resetScroll: false })}
+      >
+        Structure
+      </button>
+      <button
+        className={style}
+        aria-pressed={view === "backlog"}
+        onClick={() =>
+          void navigate({ search: { view: "backlog" }, hash: true, resetScroll: false })
+        }
+      >
+        Backlog
+      </button>
+    </nav>
+  );
+}
+
+function useTreeSelection(product: Item, tree: TreeSnapshot) {
   const bookmark = useRouterState({ select: (state) => state.location.hash });
   const navigate = useNavigate();
   const hash = selectionKey(tree, bookmark);
   useEffect(() => {
-    if (bookmark !== hash) void navigate({ hash, replace: true, resetScroll: false });
+    if (bookmark !== hash) void navigate({ search: true, hash, replace: true, resetScroll: false });
   }, [bookmark, hash, navigate]);
   const byProduct = hash.split("/")[0] === "product";
   const root = useMemo(() => hierarchy(product, tree, byProduct), [product, tree, byProduct]);
@@ -245,19 +273,34 @@ export function ProductTree(props: Props) {
   }
   function select(key: string) {
     if (key === hash) setOpened(new Set([...opened, ...path.map((item) => item.key)]));
-    else void navigate({ hash: key, resetScroll: false });
+    else void navigate({ search: true, hash: key, resetScroll: false });
   }
+  return {
+    root,
+    path,
+    current,
+    opened,
+    toggle,
+    select,
+    collapse: () => setOpened(new Set([root.key])),
+  };
+}
+
+export function ProductTree(props: Props) {
+  const { tree, workspace, product } = props;
+  const { view } = useSearch({ from: productRoute });
+  const { root, path, current, opened, toggle, select, collapse } = useTreeSelection(product, tree);
   const release = tree.releases.find((item) => item.id === current.release);
   return (
     <SplitPane
       explorer={
         <Explorer
           root={root}
-          nav={{ active: current.key, opened, toggle, select }}
+          nav={{ active: path.at(-1)?.key ?? "unavailable", opened, toggle, select }}
           background={tree.background}
           icon={tree.icon}
           subtitle={release ? "Draft " + release.name : "No releases published"}
-          collapse={() => setOpened(new Set([root.key]))}
+          collapse={collapse}
         />
       }
     >
@@ -284,13 +327,24 @@ export function ProductTree(props: Props) {
           ← All products
         </Link>
       </div>
-      {!path.length && <output>That path is unavailable. Showing the product.</output>}
-      <Details
-        key={current.kind === "pbi" ? current.id : current.key}
-        {...props}
-        current={current}
-        select={select}
-      />
+      <ProductViews />
+      {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
+      {view === "backlog" ? (
+        <Backlog
+          key={current.key}
+          workspace={workspace}
+          productId={product.id}
+          tree={tree}
+          scope={path.at(-1)}
+        />
+      ) : (
+        <Details
+          key={current.kind === "pbi" ? current.id : current.key}
+          {...props}
+          current={current}
+          select={select}
+        />
+      )}
     </SplitPane>
   );
 }

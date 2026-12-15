@@ -37,3 +37,9 @@ class AssignmentChanged(ApplicationException[FailureContext]):
     """Another edit changed the release reviewed by the planner."""
 
     definition = Definition(code="assignment_changed", category="conflict", retryable=False)
+
+
+class BacklogChanged(ApplicationException[FailureContext]):
+    """The reviewed positions or release assignments changed."""
+
+    definition = Definition(code="backlog_changed", category="conflict", retryable=False)

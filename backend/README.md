@@ -165,6 +165,10 @@ Revision `0005_release_changes` records each PBI reassignment with its prior
 and new release, actor and timestamp. Apply it before enabling moves. A
 downgrade discards the change history but retains the current assignment.
 
+Revision `0006_backlog_priority` initializes each product backlog in the previous
+name order. Apply it before serving the updated API and restart writers together.
+Downgrading drops priority data while retaining the PBIs.
+
 ### Author and review a revision
 
 Work from `backend/` against a local scratch database at the current head.
@@ -525,3 +529,14 @@ The operation returns 204 when the assignment changes or already matches.
 A different current assignment returns 409 with `assignment_changed`.
 Refresh the plan before retrying. Moving work includes the feature and epic
 in the destination and preserves explicit scope in the previous release.
+
+### Backlog order
+
+The tree response includes a numeric `priority` on each PBI. Larger values
+come first in the product backlog. The explorer retains its name order.
+New PBIs start at the top. An Owner or Editor can send
+`PUT /api/workspaces/{workspace_id}/products/{product_id}/tree/backlog`
+with `item` and `neighbor`, each containing the observed `id`, `priority`
+and `release_id` (nullable). The server swaps their saved priorities under
+the product lock and returns 204. A stale priority or release returns 409
+with `backlog_changed`. Refresh the tree before trying again.

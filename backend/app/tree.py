@@ -7,9 +7,10 @@ from app.identity.errors import WorkspaceResourceNotFound
 from app.identity.models import Account
 from app.platform.database import Base
 from app.platform.exceptions import FailureContext
-from app.products import AssignmentChanged, Product
+from app.products import AssignmentChanged, BacklogChanged, Product
 from app.schemas.products import CardBackground
 from app.schemas.tree import (
+    BacklogSwap,
     Draft,
     Item,
     NewEpic,
@@ -28,7 +29,16 @@ from app.schemas.tree import (
     TreeSnapshot,
 )
 from pydantic import TypeAdapter
-from sqlalchemy import BigInteger, DateTime, ForeignKey, ForeignKeyConstraint, String, func, select
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    String,
+    UniqueConstraint,
+    func,
+    select,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -92,9 +102,17 @@ class Pbi(NamedItem, Base):
     """A draft always has a feature and optionally one planned release."""
 
     __tablename__ = "pbis"
+    priority: Mapped[int]
     feature_id: Mapped[UUID]
     release_id: Mapped[UUID | None]
     __table_args__ = (
+        UniqueConstraint(
+            "product_id",
+            "priority",
+            name="uq_pbis_product_priority",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
         ForeignKeyConstraint(["product_id", "feature_id"], [Feature.product_id, Feature.id]),
         ForeignKeyConstraint(
             ["product_id", "release_id", "feature_id"],
@@ -162,7 +180,12 @@ async def apply_change(db: AsyncSession, product: Product, change: TreeChange) -
         feature = await _parent(db, Feature, product.id, change.feature_id)
         if change.release_id is not None:
             await _include(db, change.release_id, feature)
+        # Product writes are serialized. New work starts at the top.
+        highest = await db.scalar(
+            select(func.max(Pbi.priority)).where(Pbi.product_id == product.id)
+        )
         pbi = Pbi(
+            priority=(highest or 0) + 1,
             product_id=product.id,
             name=change.name,
             feature_id=feature.id,
@@ -259,3 +282,13 @@ async def assign_release(
         )
     )
     item.release_id = change.release_id
+
+
+async def swap_priority(db: AsyncSession, product_id: UUID, change: BacklogSwap) -> None:
+    """Compare both rows under the product lock. Only their priorities can change."""
+    item = await _parent(db, Pbi, product_id, change.item.id)
+    neighbor = await _parent(db, Pbi, product_id, change.neighbor.id)
+    for row, expected in ((item, change.item), (neighbor, change.neighbor)):
+        if row.priority != expected.priority or row.release_id != expected.release_id:
+            raise BacklogChanged(FailureContext())
+    item.priority, neighbor.priority = neighbor.priority, item.priority

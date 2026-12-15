@@ -92,3 +92,15 @@ export function selectionKey(tree: TreeSnapshot, hash: string) {
   const item = tree.pbis.find((p) => p.id === id);
   return item ? (item.release_id ?? "unscheduled") + "/pbi/" + item.id : hash;
 }
+
+// The same feature can occur in several release paths. Each PBI has one global priority.
+export function backlogItems(tree: TreeSnapshot, scope: Branch | undefined) {
+  if (!scope) return [];
+  const visible = new Set<string>();
+  function collect(branch: Branch) {
+    if (branch.kind === "pbi") visible.add(branch.id);
+    else branch.children.forEach(collect);
+  }
+  collect(scope);
+  return tree.pbis.filter((item) => visible.has(item.id)).sort((a, b) => b.priority - a.priority);
+}
