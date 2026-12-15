@@ -17,8 +17,17 @@ def serve(
 ) -> None:
     """Run the ASGI application using Uvicorn."""
     import uvicorn
+    from app.platform.observability.diagnostics import diagnostics
 
-    uvicorn.run("app.main:app", host=host, port=port)
+    with diagnostics():
+        uvicorn.run(
+            "app.main:app",
+            host=host,
+            port=port,
+            log_config=None,
+            access_log=False,
+            log_level="info",
+        )
 
 
 @app.command()
