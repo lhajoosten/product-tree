@@ -33,7 +33,10 @@ under `tests/integration/`.
 
 - The application entry point assembles routers, failure bindings, event contexts
   and startup hooks. Alembic registers metadata against one declarative base.
-  Keep both entry points outside business code.
+  Keep both entry points outside business code. Only `app.main.create_app`
+  assembles the complete exception registry. Routes use `route_responses` with
+  their own bindings and the bindings of their direct dependencies. Never import
+  the application or lifespan to describe an endpoint.
 - Inject the verified operation into a protected endpoint. Keep authorization,
   locks, writes and session refresh in its transaction. Finalize before sending
   success. Repositories never commit independently. Keep services and repositories

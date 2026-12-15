@@ -2,12 +2,10 @@
 
 from typing import Annotated
 
-from app.api.registry import registry
 from app.identity.config import BrowserIdentity, configured_browser_identity
 from app.identity.errors import AuthenticationUnavailable, RequestOriginRejected
 from app.platform.config import settings
-from app.platform.database import DatabaseError, DataIntegrityError, get_session
-from app.platform.exceptions import ApplicationException
+from app.platform.database import get_session
 from fastapi import Depends, Request, Response
 from fastapi.routing import APIRoute
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,15 +31,6 @@ def private_responses(app: ASGIApp) -> ASGIApp:
         await app(scope, receive, send_private)
 
     return dispatch
-
-
-def identity_responses(
-    *errors: type[ApplicationException], validation: bool = False
-) -> dict[int | str, dict[str, object]]:
-    """Every identity endpoint requires browser configuration and a transaction."""
-    return registry.responses(
-        AuthenticationUnavailable, DatabaseError, DataIntegrityError, *errors, validation=validation
-    )
 
 
 async def _configuration(request: Request) -> BrowserIdentity:

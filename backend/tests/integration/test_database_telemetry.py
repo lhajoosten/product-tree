@@ -4,11 +4,11 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
-from app.api.registry import registry
 from app.hooks import lifespan
 from app.main import app
 from app.platform.config import Settings, settings
 from app.platform.database import create_database_engine, transaction
+from app.platform.http.errors import ExceptionRegistry, database_bindings
 from app.platform.http.observability import ObservedAPI
 from app.platform.observability.database import Measurement
 from app.platform.observability.schema import Correlation
@@ -56,7 +56,7 @@ def test_database_telemetry(collector: dict[str, list[bytes]]) -> None:
         Settings(database_pool_size=1, database_max_overflow=0, database_pool_timeout_seconds=0.05)
     )
     api = ObservedAPI(lifespan=lifespan)
-    registry.install(api)
+    ExceptionRegistry(*database_bindings).install(api)
 
     @api.get("/contention")
     async def contention() -> None:

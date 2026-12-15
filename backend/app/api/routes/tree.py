@@ -2,7 +2,8 @@
 
 from uuid import UUID
 
-from app.api.identity import Database, IdentityRoute, SessionToken, identity_responses
+from app.api.identity import Database, IdentityRoute, SessionToken
+from app.api.product_errors import product_responses
 from app.identity.access import WorkspacePermission, workspace_operation
 from app.identity.errors import (
     AuthenticationRequired,
@@ -39,7 +40,7 @@ async def _product(db: Database, workspace_id: UUID, product_id: UUID, *, read: 
 @router.get(
     "",
     dependencies=[operation("tree.read")],
-    responses=identity_responses(*_RESOURCE, validation=True),
+    responses=product_responses(*_RESOURCE, validation=True),
 )
 async def read_tree(
     workspace_id: UUID, product_id: UUID, db: Database, token: SessionToken
@@ -52,7 +53,7 @@ async def read_tree(
 @router.post(
     "",
     dependencies=[operation("tree.change")],
-    responses=identity_responses(
+    responses=product_responses(
         *_RESOURCE, PermissionDenied, RequestOriginRejected, validation=True
     ),
 )
@@ -70,7 +71,7 @@ async def change_tree(
     "/pbis/{pbi_id}/release",
     status_code=204,
     dependencies=[operation("tree.assign_release")],
-    responses=identity_responses(
+    responses=product_responses(
         *_RESOURCE, PermissionDenied, RequestOriginRejected, AssignmentChanged, validation=True
     ),
 )
@@ -94,7 +95,7 @@ async def reschedule_pbi(
     "/backlog",
     status_code=204,
     dependencies=[operation("tree.reorder")],
-    responses=identity_responses(
+    responses=product_responses(
         *_RESOURCE, PermissionDenied, RequestOriginRejected, BacklogChanged, validation=True
     ),
 )

@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
-from app.api.registry import registry as errors
 from app.main import app
 from app.platform.config import settings
 from app.platform.database import DatabaseContext, DataIntegrityError
+from app.platform.http.errors import ExceptionRegistry, database_bindings
 from app.platform.http.observability import ObservedAPI, Recorder, RequestEvent, WideEventMiddleware
 from app.platform.observability.recorder import (
     Contributions,
@@ -63,7 +63,7 @@ def test_overlapping_operations(capsys: pytest.CaptureFixture[str]) -> None:
     """Each operation retains its context on success, rejection and unexpected failure."""
     api = ObservedAPI()
     api.event_registry = Registry(("domain.item", Item))
-    errors.install(api)
+    ExceptionRegistry(*database_bindings).install(api)
     barrier = asyncio.Barrier(3)
 
     @api.post("/items/{item_id}")

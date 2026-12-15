@@ -2,7 +2,8 @@
 
 from uuid import UUID
 
-from app.api.identity import Database, IdentityRoute, SessionToken, identity_responses
+from app.api.identity import Database, IdentityRoute, SessionToken
+from app.api.identity_errors import identity_responses
 from app.identity.access import (
     WorkspacePermission,
     browser_session,

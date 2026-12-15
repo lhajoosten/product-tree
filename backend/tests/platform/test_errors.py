@@ -6,7 +6,13 @@ from typing import Literal
 import pytest
 from app.platform.database import DatabaseContext, DatabaseError, DataIntegrityError
 from app.platform.exceptions import ApplicationException, Definition, FailureContext
-from app.platform.http.errors import Binding, ExceptionRegistry, Problem, database_bindings
+from app.platform.http.errors import (
+    Binding,
+    ExceptionRegistry,
+    Problem,
+    database_bindings,
+    route_responses,
+)
 from app.platform.http.observability import ObservedAPI
 from app.platform.observability.schema import EventContext
 from fastapi import HTTPException
@@ -59,8 +65,12 @@ def api() -> ObservedAPI:
 
     @api.get(
         "/record",
-        responses=registry.responses(
-            StaleRevision, DataIntegrityError, DatabaseError, validation=True
+        responses=route_responses(
+            StaleRevision,
+            DataIntegrityError,
+            DatabaseError,
+            bindings=(*database_bindings, binding),
+            validation=True,
         ),
     )
     async def record(version: int) -> None:
@@ -150,7 +160,7 @@ def test_openapi(api: ObservedAPI) -> None:
 def test_dynamic_keys_stay_private(api: ObservedAPI) -> None:
     """Only trusted field names belong in validation feedback."""
 
-    @api.post("/mapping", responses=ExceptionRegistry().responses(validation=True))
+    @api.post("/mapping", responses=route_responses(validation=True))
     async def mapping(values: dict[str, int]) -> None:
         pass
 
