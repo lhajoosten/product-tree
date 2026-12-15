@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.0
+
+### ✨ Features
+
+- clarify passkey sign-in and interrupted draft recovery ([#71](https://github.com/lhajoosten/product-tree/pull/71)) by [@lhajoosten](https://github.com/lhajoosten)
+- separate invitation acceptance from account enrollment ([#73](https://github.com/lhajoosten/product-tree/pull/73)) by [@lhajoosten](https://github.com/lhajoosten)
+- guide passkey recovery and validate registration purpose ([#74](https://github.com/lhajoosten/product-tree/pull/74)) by [@lhajoosten](https://github.com/lhajoosten)
+- create and reopen products within a workspace ([#79](https://github.com/lhajoosten/product-tree/pull/79)) by [@lhajoosten](https://github.com/lhajoosten)
+- add role-aware workspace navigation and switching ([#80](https://github.com/lhajoosten/product-tree/pull/80)) by [@lhajoosten](https://github.com/lhajoosten)
+- review member changes and confirm removals ([#81](https://github.com/lhajoosten/product-tree/pull/81)) by [@lhajoosten](https://github.com/lhajoosten)
+- bind invitation codes to the reviewed role ([#82](https://github.com/lhajoosten/product-tree/pull/82)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.2.0...v0.3.0](https://github.com/lhajoosten/product-tree/compare/v0.2.0...v0.3.0)
+
 ## v0.2.0
 
 ### ✨ Features
