@@ -1,4 +1,4 @@
-"""Approved identity feature contributions to the current HTTP event."""
+"""Workspace contributions to the current HTTP event."""
 
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -10,7 +10,7 @@ from app.platform.observability.recorder import current_recorder
 from app.platform.observability.schema import EventContext
 
 if TYPE_CHECKING:
-    from app.workspaces.access import WorkspacePermission
+    from app.modules.workspaces.access import WorkspacePermission
 
 
 class WorkspaceContext(EventContext):

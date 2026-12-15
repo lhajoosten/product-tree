@@ -5,30 +5,47 @@ from importlinter import Contract, ContractCheck, output
 
 MODULES = "app.modules"
 
-# Only these entry points and legacy HTTP adapters may bypass identity.public.
-_IDENTITY_IMPORTS = {
-    "app.main": {"config", "dependencies", "http_errors", "routers"},
-    "app.migrations.env": {"config", "entities"},
-    "app.identity.operator": {"operator"},
-    "app.api.routes.workspaces": {"dependencies", "http_errors", "schemas"},
-    "app.api.routes.products": {"dependencies"},
-    "app.api.routes.tree": {"dependencies"},
-    "app.api.product_errors": {"http_errors"},
-    "app.schemas.workspaces": {"schemas"},
+# Exact imports for application assembly, metadata, and HTTP adapters.
+_ALLOWED_IMPORTS = {
+    "app.main": {
+        "identity.config",
+        "identity.dependencies",
+        "identity.http_errors",
+        "identity.routers",
+        "workspaces.enrollment",
+        "workspaces.events",
+        "workspaces.routers",
+    },
+    "app.migrations.env": {"identity.config", "identity.entities", "workspaces.entities"},
+    "app.identity.operator": {"identity.operator", "workspaces.entities"},
+    "app.modules.workspaces.dependencies": {"identity.dependencies"},
+    "app.modules.workspaces.routers": {
+        "identity.dependencies",
+        "identity.http_errors",
+        "identity.schemas",
+    },
+    "app.modules.workspaces.schemas": {"identity.schemas"},
+    "app.api.routes.products": {"identity.dependencies", "workspaces.dependencies"},
+    "app.api.routes.tree": {"identity.dependencies", "workspaces.dependencies"},
+    "app.api.product_errors": {"identity.http_errors"},
 }
 
 
 def _allowed(source: str, target: str) -> bool:
-    owner, _, module = target.rpartition(".")
-    return owner == "app.modules.identity" and module in _IDENTITY_IMPORTS.get(source, set())
+    return target.removeprefix(f"{MODULES}.") in _ALLOWED_IMPORTS.get(source, set())
 
 
 def _boundary_violations(graph: ImportGraph, owner: str) -> list[str]:
     violations: list[str] = []
     public = f"{owner}.public"
-    if owner != "app.modules.identity" and public in graph.modules:
+    if public in graph.modules:
         for source in graph.find_modules_that_directly_import(public):
-            if source == "app.modules.identity" or source.startswith("app.modules.identity."):
+            consumer = ".".join(source.split(".")[:3])
+            if consumer == owner:
+                continue
+            if consumer == "app.modules.identity" or (
+                consumer == "app.modules.workspaces" and owner != "app.modules.identity"
+            ):
                 violations.append(f"reverse dependency {source} -> {public}")
     private = graph.find_descendants(owner) | {owner}
     private.discard(public)

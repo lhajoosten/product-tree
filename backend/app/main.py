@@ -3,18 +3,19 @@
 from typing import Any, override
 
 from app.api.product_errors import product_bindings
-from app.api.routes import health, products, tree, workspaces
+from app.api.routes import health, products, tree
 from app.hooks import lifespan
 from app.modules.identity.config import configured_browser_identity
 from app.modules.identity.dependencies import private_responses
 from app.modules.identity.http_errors import identity_bindings
 from app.modules.identity.routers import authentication_router
+from app.modules.workspaces import enrollment
+from app.modules.workspaces import routers as workspaces
+from app.modules.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext
 from app.platform.config import settings
 from app.platform.http.errors import ExceptionRegistry, database_bindings, route_responses
 from app.platform.http.observability import ObservedAPI
 from app.platform.observability.recorder import Registry
-from app.workspaces import enrollment
-from app.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext
 from starlette.types import ASGIApp
 
 
@@ -45,6 +46,17 @@ class ProductAPI(ObservedAPI):
         components = schema["components"]["schemas"]
         if "ApiFailure" not in components:
             self.failures.add_components(components)
+            # FastAPI lists direct parameters before dependencies. Preserve URL order for clients.
+            for path, operations in schema["paths"].items():
+                for operation in operations.values():
+                    if parameters := operation.get("parameters"):
+                        parameters.sort(
+                            key=lambda field: (
+                                path.index("{" + field["name"] + "}")
+                                if field["in"] == "path"
+                                else len(path)
+                            )
+                        )
         return schema
 
 

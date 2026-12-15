@@ -2,7 +2,7 @@
 
 import pytest
 from app.modules.identity.public import PermissionDenied, Role
-from app.workspaces.access import WorkspacePermission, require_permission
+from app.modules.workspaces.access import WorkspacePermission, require_permission
 
 
 @pytest.mark.parametrize(
