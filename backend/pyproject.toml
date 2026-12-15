@@ -126,25 +126,40 @@ name = "Capability interfaces and cycles"
 type = "capabilities"
 
 [[tool.importlinter.contracts]]
-name = "Application assembly stays outside business code"
+name = "Entry points are never imported"
+type = "protected"
+protected_modules = ["app.main", "app.migrations.env", "app.identity.operator", "app.postgres_metrics"]
+allowed_importers = []
+
+[[tool.importlinter.contracts]]
+name = "Only the application loads the lifespan"
+type = "protected"
+protected_modules = ["app.hooks"]
+allowed_importers = ["app.main"]
+
+[[tool.importlinter.contracts]]
+name = "Capabilities stay independent of application adapters"
 type = "forbidden"
-source_modules = ["app.api", "app.schemas", "app.migrations", "app.platform", "app.identity", "app.modules.*"]
-forbidden_modules = ["app.main", "app.hooks"]
+source_modules = ["app.modules"]
+forbidden_modules = ["app.main", "app.hooks", "app.identity", "app.migrations", "app.postgres_metrics"]
 
 [[tool.importlinter.contracts]]
 name = "Business logic and persistence stay independent of HTTP"
 type = "forbidden"
 source_modules = [
     "app.identity",
-    "app.modules.products.public", "app.modules.products.contracts",
-    "app.modules.workspaces.public", "app.modules.workspaces.access", "app.modules.workspaces.events", "app.modules.workspaces.enrollment",
-    "app.modules.identity.public", "app.modules.identity.grants", "app.modules.identity.webauthn",
-    "app.modules.identity.attempts", "app.modules.identity.operator", "app.modules.identity.config",
+    "app.modules.**.public", "app.modules.**.contracts",
+    "app.modules.workspaces.access", "app.modules.workspaces.events", "app.modules.workspaces.enrollment",
+    "app.modules.identity.grants", "app.modules.identity.webauthn",
+    "app.modules.identity.secrets", "app.modules.identity.attempts", "app.modules.identity.operator", "app.modules.identity.config",
     "app.platform.config", "app.platform.database", "app.platform.exceptions", "app.platform.observability",
     "app.modules.**.services", "app.modules.**.repositories",
     "app.modules.**.entities", "app.modules.**.exceptions",
 ]
-forbidden_modules = ["app.api", "app.modules.identity.dependencies", "app.modules.identity.http_errors", "app.platform.http", "app.modules.**.schemas", "fastapi", "starlette"]
+forbidden_modules = [
+    "app.modules.**.dependencies", "app.modules.**.http_errors", "app.modules.**.routers",
+    "app.modules.**.schemas", "app.platform.http", "fastapi", "starlette",
+]
 
 [[tool.importlinter.contracts]]
 name = "Persistence repositories cannot call services"
@@ -163,43 +178,4 @@ allow_indirect_imports = true
 name = "Infrastructure stays below capabilities"
 type = "forbidden"
 source_modules = ["app.platform"]
-forbidden_modules = ["app.modules.*", "app.identity", "app.api", "app.schemas", "app.migrations"]
-
-[[tool.importlinter.contracts]]
-name = "Identity stays independent"
-type = "forbidden"
-source_modules = ["app.modules.identity"]
-forbidden_modules = ["app.modules.products", "app.modules.workspaces", "app.identity", "app.api", "app.schemas"]
-
-[[tool.importlinter.contracts]]
-name = "Workspaces stay independent of products and application adapters"
-type = "forbidden"
-source_modules = ["app.modules.workspaces"]
-forbidden_modules = ["app.modules.products", "app.api", "app.schemas", "app.identity"]
-
-[[tool.importlinter.contracts]]
-name = "Products stay independent of legacy adapters"
-type = "forbidden"
-source_modules = ["app.modules.products"]
-forbidden_modules = ["app.api", "app.schemas", "app.identity"]
-
-[[tool.importlinter.contracts]]
-name = "Product management stays independent of the explorer"
-type = "forbidden"
-source_modules = [
-    "app.modules.products.public", "app.modules.products.contracts", "app.modules.products.entities",
-    "app.modules.products.repositories", "app.modules.products.routers", "app.modules.products.schemas",
-    "app.modules.products.exceptions", "app.modules.products.http_errors",
-]
-forbidden_modules = ["app.modules.products.tree"]
-
-[[tool.importlinter.contracts]]
-name = "Explorer accesses product data through the public interface"
-type = "forbidden"
-source_modules = ["app.modules.products.tree"]
-forbidden_modules = [
-    "app.modules.products.entities", "app.modules.products.repositories", "app.modules.products.routers",
-    "app.modules.products.schemas", "app.modules.products.exceptions", "app.modules.products.http_errors",
-    "app.modules.products.contracts",
-]
-allow_indirect_imports = true
+forbidden_modules = ["app.modules", "app.identity", "app.migrations", "app.main", "app.hooks", "app.postgres_metrics"]

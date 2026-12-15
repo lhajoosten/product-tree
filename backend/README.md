@@ -2,6 +2,15 @@
 
 See [Backend architecture](ARCHITECTURE.md) for capability boundaries, import checks and guidance on adding a use case.
 
+Start in `app/modules/identity`, `workspaces` or `products` for business changes.
+The explorer lives under `products/tree`. Health routes and shared HTTP plumbing
+live in `app/platform/http`. Run `task backend:architecture` from the repository
+root to check imports and `task backend:check` to include the boundary fixtures.
+
+The ASGI target is `app.main:app`. Alembic loads `app/migrations/env.py`.
+The operator and Compose collector still run as `python -m app.identity.operator`
+and `python -m app.postgres_metrics`.
+
 To start the backend and PostgreSQL containers from the repository root:
 
 ```bash

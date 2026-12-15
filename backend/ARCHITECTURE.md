@@ -2,8 +2,8 @@
 
 Look for the capability that owns a change in `app/modules/<capability>`. Keep the
 directory flat across capabilities. The import graph defines which capabilities
-may depend on others. Health routes still use `app/api`.
-Move code into the structure below as each capability migrates.
+may depend on others. Health checks live in `app/platform/http/health.py`.
+Keep entry points small and put changes in the owning capability.
 
 ## Adding a use case
 
@@ -135,9 +135,38 @@ contract in `architecture.py` checks private imports and capability cycles by
 ownership, including newly added capabilities. The architecture tests exercise
 the production configuration against temporary packages.
 
-Replace legacy contract targets as the corresponding packages move. Add explicit
-direction rules for real dependencies. Acyclic imports alone cannot tell whether
-an otherwise valid public dependency points the right way.
+## Extending the import contracts
+
+| Consumer | Allowed public providers |
+| --- | --- |
+| Identity | None |
+| Workspaces | Identity |
+| Products | Identity, Workspaces |
+| Products explorer | Identity, Workspaces, Products |
+
+The explorer is a private subtree. Its imports of product code must go through
+`products.public`, including when new product files appear. For a new capability
+such as Capacity, the checker automatically protects its implementation and
+rejects cycles. Initially it can consume other root public interfaces. Record
+its actual providers in `_PROVIDERS` to lock that direction. Existing capabilities
+cannot import Capacity without a deliberate change to that table.
+
+Use `_ALLOWED_IMPORTS` for exact exceptions. For example, to inject a verified
+workspace operation into a Capacity endpoint, grant only the Capacity router
+access to `workspaces.dependencies`. Test that import and the corresponding
+rejection from a repository in `tests/architecture/test_imports.py`. Unused
+grants fail the check. A file named `reporting.py` remains private.
+
+Only `app.main` loads the lifespan. Application code cannot import the ASGI,
+Alembic environment, operator or collector entry points. Alembic receives the
+entity imports required to register metadata. The operator also registers
+workspace entities for foreign keys. Keep other adapters out of these paths.
+
+The HTTP contract covers conventional module names at any depth and the
+specific business helpers listed in `pyproject.toml`. When adding a business
+helper with a new name, include it in that contract.
+
+## Code review
 
 Review SQL ownership and scope, transaction completion, mutable values returned
 across boundaries, dynamic imports and business decisions in routers separately.

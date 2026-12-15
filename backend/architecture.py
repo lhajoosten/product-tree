@@ -42,32 +42,44 @@ _ALLOWED_IMPORTS = {
 }
 
 
-def _allowed(source: str, target: str) -> bool:
-    return target.removeprefix(f"{MODULES}.") in _ALLOWED_IMPORTS.get(source, set())
+# New capabilities can use public interfaces. Existing ones cannot depend
+# back on new consumers, even if the resulting graph would still be acyclic.
+_PROVIDERS: dict[str, set[str]] = {
+    "identity": set(),
+    "workspaces": {"identity"},
+    "products": {"identity", "workspaces"},
+    "products.tree": {"identity", "workspaces", "products"},
+}
 
 
-def _boundary_violations(graph: ImportGraph, owner: str) -> list[str]:
+def _owner(module: str) -> str | None:
+    if not module.startswith(f"{MODULES}."):
+        return None
+    path = module.removeprefix(f"{MODULES}.")
+    if path == "products.tree" or path.startswith("products.tree."):
+        return "products.tree"
+    return path.partition(".")[0]
+
+
+def _boundary_violations(graph: ImportGraph) -> list[str]:
     violations: list[str] = []
-    public = f"{owner}.public"
-    if public in graph.modules:
-        for source in graph.find_modules_that_directly_import(public):
-            consumer = ".".join(source.split(".")[:3])
+    unused = {(source, path) for source, paths in _ALLOWED_IMPORTS.items() for path in paths}
+    for target in graph.find_descendants(MODULES):
+        owner = _owner(target)
+        path = target.removeprefix(f"{MODULES}.")
+        for source in graph.find_modules_that_directly_import(target):
+            consumer = _owner(source)
             if consumer == owner:
                 continue
-            if consumer == "app.modules.identity" or (
-                consumer == "app.modules.workspaces" and owner != "app.modules.identity"
-            ):
-                violations.append(f"reverse dependency {source} -> {public}")
-    private = graph.find_descendants(owner) | {owner}
-    private.discard(public)
-    for target in private:
-        for source in graph.find_modules_that_directly_import(target):
-            if (
-                source != owner
-                and not source.startswith(f"{owner}.")
-                and not _allowed(source, target)
-            ):
+            if (source, path) in unused:
+                unused.remove((source, path))
+                continue
+            if path != f"{owner}.public" or owner == "products.tree":
                 violations.append(f"private import {source} -> {target}")
+            elif consumer is None or (consumer in _PROVIDERS and owner not in _PROVIDERS[consumer]):
+                violations.append(f"reverse dependency {source} -> {target}")
+    for source, path in unused:
+        violations.append(f"unused grant {source} -> {MODULES}.{path}")
     return violations
 
 
@@ -81,8 +93,7 @@ class CapabilityBoundaries(Contract):
             for source, target in sorted(graph.nominate_cycle_breakers(MODULES)):
                 violations.append(f"cycle between capabilities via {source} -> {target}")
 
-            for owner in graph.find_children(MODULES):
-                violations.extend(_boundary_violations(graph, owner))
+            violations.extend(_boundary_violations(graph))
 
         return ContractCheck(kept=not violations, metadata={"violations": sorted(violations)})
 

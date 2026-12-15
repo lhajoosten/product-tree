@@ -2,7 +2,6 @@
 
 from typing import Any, override
 
-from app.api.routes import health
 from app.hooks import lifespan
 from app.modules.identity.config import configured_browser_identity
 from app.modules.identity.dependencies import private_responses
@@ -16,6 +15,7 @@ from app.modules.workspaces import enrollment
 from app.modules.workspaces import routers as workspaces
 from app.modules.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext
 from app.platform.config import settings
+from app.platform.http import health
 from app.platform.http.errors import ExceptionRegistry, database_bindings, route_responses
 from app.platform.http.observability import ObservedAPI
 from app.platform.observability.recorder import Registry
