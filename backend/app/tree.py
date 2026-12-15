@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from app.core.database import Base
 from app.identity.errors import WorkspaceResourceNotFound
 from app.products import Product
+from app.schemas.products import CardBackground
 from app.schemas.tree import (
     Draft,
     Item,
@@ -17,6 +18,7 @@ from app.schemas.tree import (
     ProductIcon,
     ScopedEpic,
     ScopedFeature,
+    SetBackground,
     SetIcon,
     TreeChange,
     TreeSnapshot,
@@ -139,6 +141,9 @@ async def _branch(
 
 async def apply_change(db: AsyncSession, product: Product, change: TreeChange) -> Item:
     """Resolve all submitted identities inside the locked workspace and product."""
+    if isinstance(change, SetBackground):
+        product.background = change.background
+        return Item.model_validate(product)
     if isinstance(change, SetIcon):
         product.icon = change.icon
         return Item.model_validate(product)
@@ -188,6 +193,7 @@ async def snapshot(db: AsyncSession, product: Product) -> TreeSnapshot:
         feature_scope.setdefault(scope.feature_id, []).append(scope.release_id)
     return TreeSnapshot(
         icon=TypeAdapter(ProductIcon).validate_python(product.icon),
+        background=TypeAdapter(CardBackground).validate_python(product.background),
         releases=[Item.model_validate(r) for r in await items(Release)],
         epics=[
             ScopedEpic(id=e.id, name=e.name, release_ids=epic_scope.get(e.id, []))

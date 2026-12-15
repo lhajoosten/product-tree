@@ -1,3 +1,4 @@
+import { zProductCreate } from "../src/api/generated/zod.gen";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { ProductSummary } from "../src/api/generated/types.gen";
@@ -13,15 +14,14 @@ async function products(page: Page, initial: ProductSummary[] = []) {
   const items = [...initial];
   const writes: string[] = [];
   let reads = 0;
+  let background = "mountains";
   await page.route(`**/api${path}`, async (route) => {
     if (!state.member) return problem(route, 404, "workspace_resource_not_found");
     if (route.request().method() === "GET") {
       reads++;
       return route.fulfill({ json: items });
     }
-    const body: unknown = route.request().postDataJSON();
-    if (!body || typeof body !== "object" || !("name" in body) || typeof body.name !== "string")
-      throw new Error("Missing product name");
+    const body = zProductCreate.parse(route.request().postDataJSON());
     const submitted = body.name;
     writes.push(submitted);
     if (!(await route.request().allHeaders()).cookie)
@@ -30,6 +30,7 @@ async function products(page: Page, initial: ProductSummary[] = []) {
     if (items.some((item) => item.name.toLowerCase() === submitted.toLowerCase()))
       return problem(route, 409, "product_name_taken");
     const product = { id: requestId, name: body.name };
+    background = body.background;
     items.push(product);
     return route.fulfill({ status: 201, json: product });
   });
@@ -44,7 +45,16 @@ async function products(page: Page, initial: ProductSummary[] = []) {
     return route.fulfill({ json: product });
   });
   await page.route(`**/api${path}/*/tree`, (route) =>
-    route.fulfill({ json: { icon: "box", releases: [], epics: [], features: [], pbis: [] } }),
+    route.fulfill({
+      json: {
+        background,
+        icon: "box",
+        releases: [],
+        epics: [],
+        features: [],
+        pbis: [],
+      },
+    }),
   );
   return { state, items, writes, reads: () => reads };
 }
@@ -170,6 +180,7 @@ for (const mode of ["same", "different", "viewer"] as const) {
     const { state, writes } = await products(page);
     await open(page);
     await start(page);
+    await page.getByText("Coast", { exact: true }).click();
     await page.context().clearCookies();
     await submit(page);
     await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
@@ -184,6 +195,7 @@ for (const mode of ["same", "different", "viewer"] as const) {
     expect(writes).toEqual([name]);
     if (mode === "same") {
       await expect(page.getByText(/Draft restored/)).toBeVisible();
+      await expect(page.getByRole("radio", { name: /coast/i })).toBeChecked();
       await expect(page.getByLabel("Product name")).toHaveValue(name);
       await submit(page);
       await expect(page).toHaveURL(detail);
@@ -258,4 +270,23 @@ test("retries only the read when the save and first refresh both fail", async ({
   await submit(page);
   await expect(page).toHaveURL(detail);
   expect(writes).toEqual([name]);
+});
+
+test("creates a plain card with the keyboard and resets cancelled choices", async ({ page }) => {
+  await products(page);
+  await open(page);
+  await start(page);
+  await page.getByText("Dunes", { exact: true }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await start(page);
+  const mountains = page.getByRole("radio", { name: /mountains/i });
+  await expect(mountains).toBeChecked();
+  await mountains.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: /blank/i })).toBeChecked();
+  await submit(page);
+  await expect(page).toHaveURL(detail);
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /blank/i })).toBeChecked();
+  await expect(page.locator(".banner")).toContainText(name);
+  await expect(page.locator(".banner .vista, .banner .landscape")).toHaveCount(0);
 });

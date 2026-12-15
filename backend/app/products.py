@@ -18,6 +18,7 @@ class Product(Base):
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey(Workspace.id))
     name: Mapped[str] = mapped_column(String(120))
     icon: Mapped[str] = mapped_column(String(24), server_default="box")
+    background: Mapped[str] = mapped_column(String(24), server_default="mountains")
 
     __table_args__ = (
         Index(
