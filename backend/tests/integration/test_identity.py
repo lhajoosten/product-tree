@@ -158,6 +158,7 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     _, account_id, workspace, _ = await _bootstrap(owner)
     initial = (await owner.get("/api/auth/session")).json()
     assert initial["account"]["id"] == str(account_id)
+    assert initial["workspaces"][0]["name"] == "Personal workspace"
     assert initial["workspaces"][0]["role"] == "owner"
     created = await owner.post("/api/workspaces/", json={"name": "Private"})
     assert created.status_code == 201
@@ -213,9 +214,16 @@ async def _different_roles(owner: httpx.AsyncClient, collaborator: httpx.AsyncCl
     first = await owner.post(f"{editable}/invitations", json={"role": "editor"})
     await _enroll(collaborator, first.json()["token"], "Collaborator", key)
     assert (await _sign_in(collaborator, key)).status_code == 204
+    before = (await collaborator.get("/api/auth/session")).json()
     second = await owner.post(f"{readable}/invitations", json={"role": "viewer"})
     accepted = await collaborator.post("/api/workspaces/accept-invitation", json=second.json())
     assert accepted.status_code == 204
+    after = (await collaborator.get("/api/auth/session")).json()
+    assert after["account"]["id"] == before["account"]["id"]
+    assert {item["id"]: item["role"] for item in after["workspaces"]} == {
+        workspace: "editor",
+        created.json()["id"]: "viewer",
+    }
 
     assert (await collaborator.get(readable)).json()["role"] == "viewer"
     assert (await collaborator.patch(editable, json={"name": "Edited"})).status_code == 200

@@ -74,7 +74,17 @@
       background: linear-gradient(130deg, #eff3e9, #dcece3);
     }
     .sign-in-panel {
-      margin: 100px 0;
+      margin: 96px 0 80px;
     }
+  }
+}
+
+.app:has(.picker) {
+  background: white;
+  color: #112d36;
+}
+@media (width < 920px) {
+  .sign-in:has(form) {
+    padding-top: 116px;
   }
 }
