@@ -54,6 +54,7 @@ test("clears the previous account's draft when a different account signs in", as
 test("offers fresh verification and refreshes access after a role change", async ({ page }) => {
   const state = await fixture(page);
   await openWorkspace(page, "Members");
+  await page.getByRole("button", { name: "Invite member" }).click();
   state.freshlyVerified = false;
   await page.getByLabel("Invitation role").selectOption("editor");
   await page.getByRole("button", { name: "Issue invitation" }).click();
@@ -155,6 +156,7 @@ test("keeps inaccessible deep links private", async ({ page }) => {
 test("offers no draft actions when edits are reverted before expiry", async ({ page }) => {
   const state = await fixture(page);
   await openWorkspace(page, "Members");
+  await page.getByRole("button", { name: "Invite member" }).click();
   await page.getByLabel("Invitation role").selectOption("editor");
   await page.getByLabel("Invitation role").selectOption("viewer");
   await page.context().clearCookies();

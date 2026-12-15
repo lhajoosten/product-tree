@@ -1,10 +1,11 @@
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { PageHeading } from "../PageHeading";
-import { changeMember, issueInvitation, removeMember, renameWorkspace } from "../api/identity";
+import { issueInvitation, renameWorkspace } from "../api/identity";
 import type { MemberSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { zRole } from "../api/generated/zod.gen";
+import { Roster } from "./Roster";
 import { useIdentityAction } from "./action";
 import {
   AccessFeedback,
@@ -43,56 +44,46 @@ function RolePicker({
   );
 }
 
-export function MemberManagement({ id, members }: { id: string; members: MemberSummary[] }) {
-  const router = useRouter();
+export function MemberManagement({
+  workspace,
+  members,
+  accountId,
+}: {
+  workspace: WorkspaceSummary;
+  members: MemberSummary[];
+  accountId: string;
+}) {
+  const recovery = useIdentityRecovery();
+  const [inviting, setInviting] = useState(Boolean(recovery?.state.fields["invitation-role"]));
+  const invite = useRef<HTMLButtonElement>(null);
+  return (
+    <section aria-label="Workspace membership" className="space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <PageHeading focus>Members</PageHeading>
+        <button
+          type="button"
+          ref={invite}
+          className={buttonClass}
+          aria-expanded={inviting}
+          onClick={() => setInviting(!inviting)}
+        >
+          <span aria-hidden="true">＋ </span>Invite member
+        </button>
+      </div>
+      <AccessFeedback />
+      <div hidden={!inviting}>
+        <InvitationForm id={workspace.id} />
+      </div>
+      <Roster workspace={workspace} members={members} accountId={accountId} fallback={invite} />
+    </section>
+  );
+}
+
+function InvitationForm({ id }: { id: string }) {
   const { busy, feedback, run, verify } = useIdentityAction();
   const [invitation, setInvitation] = useState("");
-  const recovery = useIdentityRecovery();
-
   return (
-    <section className="space-y-4" aria-label="Workspace membership">
-      <PageHeading focus>Members</PageHeading>
-      <AccessFeedback />
-      <ul className="divide-y divide-stone-200">
-        {members.map((member) => (
-          <li key={member.id} className="py-2">
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                const role = field(event, "role");
-                void run(async () => {
-                  await changeMember(id, member.id, zRole.parse(role));
-                  await router.invalidate({ sync: true });
-                  recovery?.clearField(`member-role-${member.id}`);
-                }, "Could not change the role. The workspace must have an Owner.");
-              }}
-            >
-              <RolePicker
-                draftKey={`member-role-${member.id}`}
-                initial={member.role}
-                label={member.name}
-              />
-              <button type="submit" className={secondaryClass} disabled={busy}>
-                Save role
-              </button>
-              <button
-                type="button"
-                className={secondaryClass}
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await removeMember(id, member.id);
-                    await router.invalidate({ sync: true });
-                    recovery?.clearField(`member-role-${member.id}`);
-                  }, "Could not remove the member. The workspace must have an Owner.")
-                }
-              >
-                Remove {member.name}
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-4">
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -120,7 +111,7 @@ export function MemberManagement({ id, members }: { id: string; members: MemberS
         </div>
       )}
       {feedback && <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />}
-    </section>
+    </div>
   );
 }
 

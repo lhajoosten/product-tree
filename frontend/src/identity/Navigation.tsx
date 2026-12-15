@@ -78,8 +78,7 @@ function Dropdown({
   );
 }
 
-function Account({ name }: { name: string }) {
-  const { busy, feedback, run } = useIdentityAction();
+export function Avatar({ name }: { name: string }) {
   const initials = name
     .split(/\s+/)
     .slice(0, 2)
@@ -87,18 +86,24 @@ function Account({ name }: { name: string }) {
     .join("")
     .toUpperCase();
   return (
+    <span
+      aria-hidden="true"
+      className="grid size-8 place-items-center rounded-full bg-[#e6efe9] text-xs"
+    >
+      {initials}
+    </span>
+  );
+}
+
+function Account({ name }: { name: string }) {
+  const { busy, feedback, run } = useIdentityAction();
+  return (
     <Dropdown
       account
       label={`Account, ${name}`}
       trigger={
         <>
-          <span
-            aria-hidden="true"
-            className="grid size-8 place-items-center rounded-full bg-[#e6efe9] text-xs"
-          >
-            {initials}
-          </span>
-          <span className="hidden max-w-48 truncate sm:block">{name}</span>
+          <Avatar name={name} /> <span className="hidden max-w-48 truncate sm:block">{name}</span>
           <span className="hidden sm:inline" aria-hidden="true">
             ⌄
           </span>

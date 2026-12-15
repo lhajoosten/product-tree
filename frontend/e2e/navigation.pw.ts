@@ -32,7 +32,7 @@ test("switches from Members and rechecks access on Back", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: /Northstar Studio.*owner/i }).click();
   await page.getByRole("link", { name: "Members" }).click();
-  await expect(page.getByLabel("Private member")).toBeVisible();
+  await expect(page.getByText("Private member")).toBeVisible();
   const current = page
     .getByRole("navigation", { name: "Workspace" })
     .locator('[aria-current="page"]');

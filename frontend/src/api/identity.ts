@@ -20,7 +20,7 @@ import {
   startSignInApiAuthSignInOptionsPost,
   updateMemberApiWorkspacesWorkspaceIdMembersMemberIdPatch,
 } from "./generated/sdk.gen";
-import type { Options, Role } from "./generated/types.gen";
+import type { MemberSummary, Options, Role } from "./generated/types.gen";
 import {
   zGrantToken,
   zMemberSummary,
@@ -169,19 +169,21 @@ export async function issueInvitation(workspaceId: string, role: Role) {
   return zGrantToken.parse(result.data).token;
 }
 
-export async function changeMember(workspaceId: string, memberId: string, role: Role) {
+export async function changeMember(workspaceId: string, member: MemberSummary, role: Role) {
   requireSuccess(
     await updateMemberApiWorkspacesWorkspaceIdMembersMemberIdPatch({
-      path: { workspace_id: workspaceId, member_id: memberId },
+      path: { workspace_id: workspaceId, member_id: member.id },
+      query: { expected_role: member.role },
       body: { role },
     }),
   );
 }
 
-export async function removeMember(workspaceId: string, memberId: string) {
+export async function removeMember(workspaceId: string, member: MemberSummary) {
   requireSuccess(
     await removeMemberApiWorkspacesWorkspaceIdMembersMemberIdDelete({
-      path: { workspace_id: workspaceId, member_id: memberId },
+      path: { workspace_id: workspaceId, member_id: member.id },
+      query: { expected_role: member.role },
     }),
   );
 }
