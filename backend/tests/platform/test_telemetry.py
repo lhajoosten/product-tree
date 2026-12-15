@@ -4,9 +4,9 @@ import json
 from unittest.mock import patch
 
 import pytest
-from app.core.config import settings
-from app.core.database import DatabaseContext, DatabaseError
 from app.main import app
+from app.platform.config import settings
+from app.platform.database import DatabaseContext, DatabaseError
 from fastapi.testclient import TestClient
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
@@ -122,7 +122,7 @@ def test_disabled(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
     """Offline export and normal disabled requests must not initialize providers."""
     monkeypatch.setattr(settings, "telemetry_endpoint", None)
     with (
-        patch("app.core.observability.telemetry.Telemetry") as pipeline,
+        patch("app.platform.observability.telemetry.Telemetry") as pipeline,
         patch("app.hooks.upgrade_database"),
         TestClient(app) as client,
     ):
@@ -136,7 +136,7 @@ def test_broken_stdout(collector: dict[str, list[bytes]]) -> None:
     with (
         patch("app.hooks.upgrade_database"),
         TestClient(app) as client,
-        patch("app.api.observability.sys.stdout.write", side_effect=BrokenPipeError),
+        patch("app.platform.http.observability.sys.stdout.write", side_effect=BrokenPipeError),
     ):
         assert client.get("/api/live").status_code == 200
     assert len(_logs(collector)) == 1

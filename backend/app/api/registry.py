@@ -2,8 +2,8 @@
 
 from typing import Literal
 
-from app.api.errors import Binding, ExceptionRegistry, Problem, database_bindings
 from app.identity import errors
+from app.platform.http.errors import Binding, ExceptionRegistry, Problem, database_bindings
 from app.products import AssignmentChanged, BacklogChanged, ProductNameTaken
 
 

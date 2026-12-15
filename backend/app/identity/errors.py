@@ -1,6 +1,6 @@
 """Identity failures contain no credentials, account identifiers or grant data."""
 
-from app.core.exceptions import ApplicationException, Definition, FailureContext
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
 
 
 class AccessRejected(ApplicationException[FailureContext]):

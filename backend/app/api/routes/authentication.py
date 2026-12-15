@@ -10,8 +10,6 @@ from app.api.identity import (
     set_session,
     source,
 )
-from app.api.observability import operation
-from app.core.database import transaction
 from app.identity.access import browser_session
 from app.identity.attempts import limit_attempts
 from app.identity.errors import (
@@ -32,6 +30,8 @@ from app.identity.webauthn import (
     finish_registration,
     registration_options,
 )
+from app.platform.database import transaction
+from app.platform.http.observability import operation
 from app.schemas.identity import (
     AccountSummary,
     CeremonyFinish,

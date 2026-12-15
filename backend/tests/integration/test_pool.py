@@ -3,8 +3,8 @@
 import asyncio
 
 import pytest
-from app.core.config import Settings
-from app.core.database import create_database_engine
+from app.platform.config import Settings
+from app.platform.database import create_database_engine
 from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 

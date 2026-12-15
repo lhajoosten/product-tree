@@ -5,8 +5,8 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import ExitStack, asynccontextmanager
 
-from app.core.config import Settings
-from app.core.observability.schema import WideEvent
+from app.platform.config import Settings
+from app.platform.observability.schema import WideEvent
 from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter

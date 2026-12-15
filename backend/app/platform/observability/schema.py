@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid7
 
-from app.core.exceptions import FailureCategory
+from app.platform.exceptions import FailureCategory
 from pydantic import BaseModel, ConfigDict, Field
 
 type Scalar = str | int | float | bool

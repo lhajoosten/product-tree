@@ -3,13 +3,14 @@
 from typing import Any, override
 
 from app.api.identity import private_responses
-from app.api.observability import ObservedAPI
 from app.api.registry import registry
 from app.api.routes import authentication, health, products, tree, workspaces
-from app.core.config import settings
-from app.core.observability.recorder import Registry
 from app.hooks import lifespan
+from app.identity.config import configured_browser_identity
 from app.identity.events import AuthorizationContext, MembershipContext, WorkspaceContext
+from app.platform.config import settings
+from app.platform.http.observability import ObservedAPI
+from app.platform.observability.recorder import Registry
 from starlette.types import ASGIApp
 
 
@@ -31,6 +32,7 @@ class ProductAPI(ObservedAPI):
         return schema
 
 
+configured_browser_identity(settings)
 app = ProductAPI(
     responses=registry.responses(),
     title=settings.app_name,

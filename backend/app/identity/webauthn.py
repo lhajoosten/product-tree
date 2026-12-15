@@ -4,8 +4,6 @@ from binascii import Error as Base64Error
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
-from app.core.database import transaction
-from app.core.observability.recorder import record_authenticated_user
 from app.identity.access import active_account, create_session
 from app.identity.config import BrowserIdentity
 from app.identity.errors import AuthenticationFailed, AuthenticationRequired, IdentityConflict
@@ -25,6 +23,8 @@ from app.identity.models import (
     Workspace,
 )
 from app.identity.secrets import CEREMONY_LIMIT, digest, issue_secret, now
+from app.platform.database import transaction
+from app.platform.observability.recorder import record_authenticated_user
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn import (

@@ -2,10 +2,10 @@
 
 from datetime import timedelta
 
-from app.core.database import transaction
 from app.identity.errors import AuthenticationRateLimited
 from app.identity.models import AttemptWindow
 from app.identity.secrets import digest, now
+from app.platform.database import transaction
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 

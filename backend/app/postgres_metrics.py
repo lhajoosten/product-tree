@@ -1,67 +1,6 @@
-"""Local PostgreSQL statistics collector, isolated from the application and its pool."""
+"""Stable Compose entry point for the standalone PostgreSQL collector."""
 
-import signal
-from pathlib import Path
-from threading import Event
-
-import psycopg
-from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
-from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
-from opentelemetry.sdk.resources import Resource
-
-# Only public aggregate counters and a cluster-wide count of ungranted locks.
-_STATISTICS = """
-    SELECT numbackends, xact_commit, xact_rollback, deadlocks,
-           (SELECT count(*) FROM pg_catalog.pg_locks WHERE NOT granted)
-    FROM pg_catalog.pg_stat_database WHERE datname = current_database()
-"""
-_FIELDS = ("connections", "commits", "rollbacks", "deadlocks", "lock_waits")
-
-
-def main() -> None:
-    """Poll every five seconds and reconnect independently after a database outage."""
-    stop = Event()
-    signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    password = Path("/run/secrets/metrics_password").read_text()
-    reader = PeriodicExportingMetricReader(
-        OTLPMetricExporter(endpoint="http://grafana:4318/v1/metrics", timeout=1),
-        export_interval_millis=5000,
-    )
-    provider = MeterProvider(
-        resource=Resource({"service.name": "product-tree-postgres"}),
-        metric_readers=[reader],
-        shutdown_on_exit=False,
-    )
-    meter = provider.get_meter("product_tree.postgres")
-    available = meter.create_gauge("postgres.up")
-    gauges = [meter.create_gauge("postgres." + name) for name in _FIELDS]
-    try:
-        while not stop.is_set():
-            try:
-                with psycopg.connect(
-                    host="postgres",
-                    dbname="product_tree",
-                    user="product_tree_metrics",
-                    password=password,
-                    autocommit=True,
-                    connect_timeout=2,
-                    application_name="product-tree-metrics",
-                ) as connection:
-                    while not stop.is_set():
-                        row = connection.execute(_STATISTICS).fetchone()
-                        if row is None:
-                            raise RuntimeError("Missing current database statistics")
-                        for gauge, value in zip(gauges, row, strict=True):
-                            gauge.set(value)
-                        available.set(1)
-                        stop.wait(5)
-            except psycopg.Error:
-                available.set(0)
-                stop.wait(5)
-    finally:
-        provider.shutdown(timeout_millis=2000)
-
+from app.platform.observability.postgres_metrics import main
 
 if __name__ == "__main__":
     main()

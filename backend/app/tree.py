@@ -3,10 +3,10 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from app.core.database import Base
-from app.core.exceptions import FailureContext
 from app.identity.errors import WorkspaceResourceNotFound
 from app.identity.models import Account
+from app.platform.database import Base
+from app.platform.exceptions import FailureContext
 from app.products import AssignmentChanged, BacklogChanged, Product
 from app.schemas.products import CardBackground
 from app.schemas.tree import (

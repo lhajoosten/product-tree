@@ -3,11 +3,11 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from app.core.config import settings
-from app.core.database import engine
-from app.core.observability.database import observe_database
-from app.core.observability.telemetry import Telemetry, telemetry_lifespan
 from app.migrations.runner import upgrade_database
+from app.platform.config import settings
+from app.platform.database import engine
+from app.platform.observability.database import observe_database
+from app.platform.observability.telemetry import Telemetry, telemetry_lifespan
 from fastapi import FastAPI
 
 

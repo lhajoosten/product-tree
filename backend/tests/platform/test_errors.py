@@ -4,11 +4,11 @@ import json
 from typing import Literal
 
 import pytest
-from app.api.errors import Binding, ExceptionRegistry, Problem, database_bindings
-from app.api.observability import ObservedAPI
-from app.core.database import DatabaseContext, DatabaseError, DataIntegrityError
-from app.core.exceptions import ApplicationException, Definition, FailureContext
-from app.core.observability.schema import EventContext
+from app.platform.database import DatabaseContext, DatabaseError, DataIntegrityError
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from app.platform.http.errors import Binding, ExceptionRegistry, Problem, database_bindings
+from app.platform.http.observability import ObservedAPI
+from app.platform.observability.schema import EventContext
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel

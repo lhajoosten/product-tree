@@ -8,10 +8,10 @@ from operator import or_
 from typing import Literal, get_args
 from uuid import UUID
 
-from app.core.database import DatabaseError, DataIntegrityError
-from app.core.exceptions import ApplicationException, Definition, FailureContext
-from app.core.observability.recorder import record_error
-from app.core.observability.schema import Error, EventContext
+from app.platform.database import DatabaseError, DataIntegrityError
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from app.platform.observability.recorder import record_error
+from app.platform.observability.schema import Error, EventContext
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse

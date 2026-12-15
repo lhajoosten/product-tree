@@ -3,8 +3,6 @@
 from uuid import UUID
 
 from app.api.identity import Database, IdentityRoute, SessionToken, identity_responses
-from app.api.observability import operation
-from app.core.database import transaction
 from app.identity.access import (
     WorkspacePermission,
     browser_session,
@@ -25,6 +23,8 @@ from app.identity.events import record_workspace
 from app.identity.grants import current_grant, invite
 from app.identity.models import Account, GrantKind, Membership, Role, Workspace
 from app.identity.secrets import digest
+from app.platform.database import transaction
+from app.platform.http.observability import operation
 from app.schemas.identity import (
     GrantToken,
     MemberSummary,

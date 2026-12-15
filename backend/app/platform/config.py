@@ -2,7 +2,6 @@
 
 from typing import Annotated, Literal, Self
 
-from app.identity.config import BrowserIdentity, browser_identity
 from pydantic import Field, HttpUrl, StringConstraints, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
@@ -81,22 +80,7 @@ class Settings(BaseSettings):
                 raise ValueError("TELEMETRY_ENDPOINT is for local development and tests only")
             if self.debug:
                 raise ValueError("DEBUG must be disabled in staging and production")
-        # Deployments can stage migrations before configuring public authentication.
-        if self.auth_origin is not None or self.auth_rp_id is not None:
-            _ = self.browser_identity
         return self
-
-    @property
-    def browser_identity(self) -> BrowserIdentity | None:
-        """Return the browser configuration, leaving unconfigured deployments closed."""
-        deployed = self.environment in ("staging", "production")
-        if deployed and self.auth_origin is None:
-            if self.auth_rp_id is not None:
-                raise ValueError("AUTH_ORIGIN is required with AUTH_RP_ID")
-            return None
-        return browser_identity(
-            self.auth_origin or "http://localhost:5173", self.auth_rp_id, deployed=deployed
-        )
 
 
 settings = Settings()

@@ -2,8 +2,8 @@
 
 Look for the capability that owns a change in `app/modules/<capability>`. Keep the
 directory flat across capabilities. The import graph defines which capabilities
-may depend on others. The scaffold still uses `app/api`, `app/core` and
-`app/identity`. Move code into the structure below as each capability migrates.
+may depend on others. The scaffold still uses `app/api` and `app/identity`.
+Move code into the structure below as each capability migrates.
 
 ## Adding a use case
 
@@ -49,6 +49,15 @@ under `tests/integration/`.
   fields and allow only the named reporting repository to import that interface.
   No reporting module or access grant is created by default.
 
+## Platform
+
+`app/platform` owns technical settings, the SQLAlchemy base, engine, session and
+transaction helpers, failure primitives and observability. Its `http/` package
+translates failures and records requests. Keep business-specific bindings in
+the application. Platform code cannot import business modules or startup code,
+even indirectly. Identity interprets the browser settings at the API, migration
+and operator entry points. Compose continues to run `python -m app.postgres_metrics`.
+
 ## Verification
 
 Run `task backend:sync` after dependency changes, then `task backend:architecture`
@@ -61,8 +70,6 @@ contract in `architecture.py` checks private imports and capability cycles by
 ownership, including newly added capabilities. The architecture tests exercise
 the production configuration against temporary packages.
 
-During migration, the existing core settings still consume identity configuration.
-Move that interpretation out of infrastructure when introducing the platform.
 Replace legacy contract targets as the corresponding packages move. Add explicit
 direction rules for real dependencies. Acyclic imports alone cannot tell whether
 an otherwise valid public dependency points the right way.

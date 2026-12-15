@@ -8,12 +8,13 @@ from email.message import EmailMessage
 from subprocess import DEVNULL, CalledProcessError, TimeoutExpired, run
 from uuid import UUID
 
-from app.core.config import settings
-from app.core.database import engine, get_session, transaction
+from app.identity.config import configured_browser_identity
 from app.identity.errors import AccessRejected
 from app.identity.grants import bootstrap, deactivate, issue_recovery, restore
 from app.identity.models import AttemptWindow, Ceremony, Grant, RecoveryNotice, Session
 from app.identity.secrets import IDLE_LIMIT, SESSION_LIMIT, now
+from app.platform.config import settings
+from app.platform.database import engine, get_session, transaction
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -159,7 +160,8 @@ def main() -> None:
     """Run an operator command without logging bearer tokens to the server."""
     parser = _parser()
     args = parser.parse_args()
-    if args.action in {"bootstrap", "recover"} and settings.browser_identity is None:
+    browser = configured_browser_identity(settings)
+    if args.action in {"bootstrap", "recover"} and browser is None:
         parser.error("Configure AUTH_ORIGIN before issuing enrollment or recovery tokens.")
     try:
         asyncio.run(_execute(args))

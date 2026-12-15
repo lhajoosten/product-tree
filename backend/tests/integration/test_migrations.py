@@ -6,9 +6,9 @@ from shutil import copyfile
 from unittest.mock import patch
 
 import pytest
-from app.core.database import engine
 from app.hooks import migration_lifespan
 from app.migrations import runner
+from app.platform.database import engine
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
