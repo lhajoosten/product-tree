@@ -5,11 +5,11 @@ from app.api.identity import (
     Database,
     IdentityRoute,
     clear_session,
-    identity_responses,
     session_cookie,
     set_session,
     source,
 )
+from app.api.identity_errors import identity_responses
 from app.identity.access import browser_session
 from app.identity.attempts import limit_attempts
 from app.identity.errors import (

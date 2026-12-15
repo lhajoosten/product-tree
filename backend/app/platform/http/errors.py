@@ -194,6 +194,22 @@ def _variant(models: list[type[BaseModel]]) -> type[BaseModel]:
     )
 
 
+def route_responses(
+    *exceptions: type[ApplicationException],
+    bindings: tuple[Binding, ...] = (),
+    validation: bool = False,
+) -> dict[int | str, dict[str, object]]:
+    """Group only applicable variants by status for a route."""
+    groups: dict[int, list[type[BaseModel]]] = {500: [UnexpectedProblem]}
+    if validation:
+        groups[422] = [ValidationProblem]
+    by_exception = {binding.exception: binding for binding in bindings}
+    for exception in exceptions:
+        binding = by_exception[exception]
+        groups.setdefault(binding.status, []).append(binding.response)
+    return {status: {"model": _variant(models)} for status, models in groups.items()}
+
+
 class ExceptionRegistry:
     """Validate once at composition and share bindings with offline schema export."""
 
@@ -263,18 +279,6 @@ class ExceptionRegistry:
                 # A rejected telemetry contribution must never change the HTTP result.
                 pass
         return _render(body, binding.status, error)
-
-    def responses(
-        self, *exceptions: type[ApplicationException], validation: bool = False
-    ) -> dict[int | str, dict[str, object]]:
-        """Group only applicable variants by status for a route."""
-        groups: dict[int, list[type[BaseModel]]] = {500: [UnexpectedProblem]}
-        if validation:
-            groups[422] = [ValidationProblem]
-        for exception in exceptions:
-            binding = self.bindings[exception]
-            groups.setdefault(binding.status, []).append(binding.response)
-        return {status: {"model": _variant(models)} for status, models in groups.items()}
 
     def add_components(self, components: dict[str, object]) -> None:
         """Expose a shared client decoder without claiming every endpoint raises every error."""

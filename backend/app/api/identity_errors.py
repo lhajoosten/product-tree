@@ -1,10 +1,11 @@
-"""Compose feature-owned failures with the shared API contract."""
+"""HTTP projections of browser identity and workspace failures."""
 
 from typing import Literal
 
 from app.identity import errors
-from app.platform.http.errors import Binding, ExceptionRegistry, Problem, database_bindings
-from app.products import AssignmentChanged, BacklogChanged, ProductNameTaken
+from app.platform.database import DatabaseError, DataIntegrityError
+from app.platform.exceptions import ApplicationException
+from app.platform.http.errors import Binding, Problem, database_bindings, route_responses
 
 
 class AuthenticationFailedProblem(Problem):
@@ -67,37 +68,7 @@ class AuthenticationUnavailableProblem(Problem):
     code: Literal["authentication_unavailable"]
 
 
-class BacklogChangedProblem(Problem):
-    """Review the saved order before trying again."""
-
-    code: Literal["backlog_changed"]
-
-
-class AssignmentChangedProblem(Problem):
-    """The reviewed release is no longer current."""
-
-    code: Literal["assignment_changed"]
-
-
-class ProductNameTakenProblem(Problem):
-    """The name is already in use in this workspace."""
-
-    code: Literal["product_name_taken"]
-
-
-registry = ExceptionRegistry(
-    *database_bindings,
-    Binding(BacklogChanged, BacklogChangedProblem, "Review the updated backlog before reordering."),
-    Binding(
-        AssignmentChanged,
-        AssignmentChangedProblem,
-        "Review the current release assignment before rescheduling.",
-    ),
-    Binding(
-        ProductNameTaken,
-        ProductNameTakenProblem,
-        "This workspace already has a product with that name.",
-    ),
+identity_bindings = (
     Binding(
         errors.AuthenticationFailed,
         AuthenticationFailedProblem,
@@ -143,3 +114,19 @@ registry = ExceptionRegistry(
         "Browser authentication is unavailable.",
     ),
 )
+
+
+def identity_responses(
+    *exceptions: type[ApplicationException],
+    additional: tuple[Binding, ...] = (),
+    validation: bool = False,
+) -> dict[int | str, dict[str, object]]:
+    """Every private route requires browser configuration and a transaction."""
+    return route_responses(
+        errors.AuthenticationUnavailable,
+        DatabaseError,
+        DataIntegrityError,
+        *exceptions,
+        bindings=(*database_bindings, *identity_bindings, *additional),
+        validation=validation,
+    )

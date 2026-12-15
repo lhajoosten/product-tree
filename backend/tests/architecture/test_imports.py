@@ -14,6 +14,12 @@ BACKEND = Path(__file__).resolve().parents[2]
     ("source", "target", "failure"),
     [
         ("orders.services", "catalog.public", None),
+        ("app.api.identity", "app.main", "Application assembly stays outside business code BROKEN"),
+        (
+            "app.api.routes.products",
+            "app.hooks",
+            "Application assembly stays outside business code BROKEN",
+        ),
         ("orders.services", "orders.repositories", None),
         ("orders.services", "catalog.entities", "private import"),
         ("orders.services", "catalog", "private import"),

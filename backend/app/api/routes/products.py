@@ -2,7 +2,8 @@
 
 from uuid import UUID
 
-from app.api.identity import Database, IdentityRoute, SessionToken, identity_responses
+from app.api.identity import Database, IdentityRoute, SessionToken
+from app.api.product_errors import product_responses
 from app.identity.access import WorkspacePermission, workspace_operation
 from app.identity.errors import (
     AuthenticationRequired,
@@ -22,7 +23,7 @@ router = APIRouter(
     prefix="/workspaces/{workspace_id}/products", tags=["Products"], route_class=IdentityRoute
 )
 _RESOURCE = (AuthenticationRequired, WorkspaceResourceNotFound)
-_READ = identity_responses(*_RESOURCE, validation=True)
+_READ = product_responses(*_RESOURCE, validation=True)
 
 
 @router.get("", dependencies=[operation("product.list")], responses=_READ)
@@ -63,7 +64,7 @@ async def get_product(
     "",
     dependencies=[operation("product.create")],
     status_code=201,
-    responses=identity_responses(
+    responses=product_responses(
         *_RESOURCE, PermissionDenied, RequestOriginRejected, ProductNameTaken, validation=True
     ),
 )

@@ -353,7 +353,9 @@ behavioral category and inherent retryability. Pass only occurrence data and
 chain infrastructure causes with `raise ... from ...`. Consumers own retry
 policy, HTTP status, event outcome and severity.
 
-Add a `Binding` to the composition in `app/api/registry.py`. Use a `Problem`
+Keep each `Binding` with its capability’s HTTP adapter. See
+`app/api/identity_errors.py` and `app/api/product_errors.py`. Include the
+capability’s bindings in `create_app()` in `app/main.py`. Use a `Problem`
 subclass with a matching literal code and a fixed safe detail. For public
 context, declare a separate Pydantic model on the response's `context`
 field. Supply an independent scalar `EventContext` model for diagnostics.
@@ -362,13 +364,13 @@ nothing on that channel. The single application handler enriches the current
 request event. Its request ID matches both `X-Request-ID` and `request_id`.
 
 Declare applicable responses on each route, for example
-`responses=registry.responses(DataIntegrityError, DatabaseError, validation=True)`.
+`responses=route_responses(DatabaseError, bindings=database_bindings, validation=True)`.
 The generated `ApiFailure` union uses `code` to distinguish variants sharing
 a status. Validation keeps list-shaped `detail` with a source and declared
 top-level field where available. Other failures use a string. Readiness
 retains its own 503 health body. Local debug mode retains Starlette's
 tracebacks for unhandled failures and must stay disabled in deployments.
-See `tests/test_errors.py` for a feature registration and projection example.
+See `tests/platform/test_errors.py` for a feature registration and projection example.
 
 
 ## Passkeys and workspace access
