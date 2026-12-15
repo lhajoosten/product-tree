@@ -88,3 +88,16 @@
     padding-top: 116px;
   }
 }
+
+.app:has(.product-page) {
+  background: white;
+  color: #112d36;
+  main {
+    padding-top: 20px;
+  }
+  h1 {
+    font-size: clamp(24px, 6.6vw, 28px);
+    letter-spacing: -0.04em;
+    overflow-wrap: anywhere;
+  }
+}

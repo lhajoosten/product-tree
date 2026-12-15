@@ -6,6 +6,9 @@ async function openWorkspace(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await page.getByRole("link", { name: "Design workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+  await expect(page.getByText("Design workspace", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Workspace administration" }).click();
   await expect(page.getByRole("heading", { name: "Design workspace" })).toBeVisible();
 }
 
@@ -94,7 +97,8 @@ for (const width of [320, 1000]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Design workspace" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+    await expect(page.getByText("Design workspace", { exact: true })).toBeVisible();
   });
 }
 
@@ -173,9 +177,13 @@ test("discards a draft and replaces the protected history entry", async ({ page 
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
   await page.goBack();
+  await expect(page).toHaveURL(`/workspaces/${workspaceId}`);
+  await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
+  await page.goBack();
   await expect(page).toHaveURL("/");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await page.getByRole("link", { name: state.name }).click();
+  await page.getByRole("link", { name: "Workspace administration" }).click();
   await expect(page.getByLabel("Workspace name")).toHaveValue(state.name);
   expect(state.renames).toEqual(["Private draft"]);
 });

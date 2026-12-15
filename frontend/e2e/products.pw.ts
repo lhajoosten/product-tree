@@ -1,0 +1,258 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import type { ProductSummary } from "../src/api/generated/types.gen";
+import { fixture, problem, requestId, secondAccount, workspaceId } from "./identity";
+
+const home = `/workspaces/${workspaceId}`;
+const path = `${home}/products`;
+const name = "Northstar Labs";
+const detail = `${path}/${requestId}`;
+
+async function products(page: Page, initial: ProductSummary[] = []) {
+  const state = await fixture(page);
+  const items = [...initial];
+  const writes: string[] = [];
+  let reads = 0;
+  await page.route(`**/api${path}`, async (route) => {
+    if (!state.member) return problem(route, 404, "workspace_resource_not_found");
+    if (route.request().method() === "GET") {
+      reads++;
+      return route.fulfill({ json: items });
+    }
+    const body: unknown = route.request().postDataJSON();
+    if (!body || typeof body !== "object" || !("name" in body) || typeof body.name !== "string")
+      throw new Error("Missing product name");
+    const submitted = body.name;
+    writes.push(submitted);
+    if (!(await route.request().allHeaders()).cookie)
+      return problem(route, 401, "authentication_required");
+    if (state.role === "viewer") return problem(route, 403, "permission_denied");
+    if (items.some((item) => item.name.toLowerCase() === submitted.toLowerCase()))
+      return problem(route, 409, "product_name_taken");
+    const product = { id: requestId, name: body.name };
+    items.push(product);
+    return route.fulfill({ status: 201, json: product });
+  });
+  await page.route(`**/api${path}/*`, (route) => {
+    const product = items.find((item) =>
+      route
+        .request()
+        .url()
+        .endsWith("/" + item.id),
+    );
+    if (!product || !state.member) return problem(route, 404, "workspace_resource_not_found");
+    return route.fulfill({ json: product });
+  });
+  return { state, items, writes, reads: () => reads };
+}
+
+async function open(page: Page) {
+  await page.goto(home);
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+}
+
+async function start(page: Page) {
+  await page.getByRole("button", { name: "Create product" }).click();
+  await page.getByLabel("Product name").fill(name);
+}
+function submit(page: Page) {
+  return page.getByRole("dialog").getByRole("button", { name: "Create product" }).click();
+}
+
+test("creates, reloads and reopens a product with keyboard focus", async ({ page }) => {
+  const { writes } = await products(page);
+  await open(page);
+  const trigger = page.getByRole("button", { name: "Create product" });
+  await expect(page.getByRole("heading", { name: "No products yet" })).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Product name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  const input = page.getByLabel("Product name");
+  await input.fill("   ");
+  await submit(page);
+  await expect(input).toHaveAccessibleDescription(/Enter a product name/);
+  expect(writes).toEqual([]);
+  await input.fill("  " + name + "  ");
+  await page.route(
+    `**/api${path}`,
+    async (route) => {
+      await expect(
+        page.getByRole("dialog").getByRole("button", { name: /Creating/ }),
+      ).toBeDisabled();
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  await submit(page);
+  await expect(page).toHaveURL(detail);
+  await expect(page.getByRole("heading", { name })).toBeFocused();
+  await page.reload();
+  await expect(page.getByText("This product has no releases yet")).toBeVisible();
+  await page.getByRole("link", { name: "All products" }).click();
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeFocused();
+  await page.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(detail);
+  expect(writes).toEqual([name]);
+});
+
+test("viewers see read-only states and can open long names at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 764 });
+  const { state, items } = await products(page);
+  state.role = "viewer";
+  await open(page);
+  await expect(page.getByText(/read.only/i)).toBeVisible();
+  items.push({ id: requestId, name: "P".repeat(120) });
+  await page.reload();
+  const link = page.getByRole("link", { name: "P".repeat(120) });
+  await expect(link).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByText(/Members|administration/i)).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await link.click();
+  await expect(page.getByRole("heading", { name: "P".repeat(120) })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  state.member = false;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeVisible();
+  await expect(page.getByText("P".repeat(120))).toHaveCount(0);
+});
+
+test("keeps a failed save editable and rejects duplicate names", async ({ page }) => {
+  const { state } = await products(page, [{ id: secondAccount, name: "Atlas" }]);
+  state.role = "editor";
+  await open(page);
+  await page.getByRole("button", { name: "New product" }).click();
+  const input = page.getByLabel("Product name");
+  await input.fill("atlas");
+  await submit(page);
+  await expect(page.getByRole("alert")).toContainText(/already/);
+  await input.fill(name);
+  await page.route(`**/api${path}`, (r) => problem(r, 500, "database_error"), { times: 1 });
+  await submit(page);
+  await expect(page.getByRole("alert")).toContainText(/could not/i);
+  await expect(input).toHaveValue(name);
+  await expect(page.getByRole("link", { name, includeHidden: true })).toHaveCount(0);
+  await submit(page);
+  await expect(page).toHaveURL(detail);
+});
+
+test("refreshes after a lost response and never repeats a write", async ({ page }) => {
+  const { items, reads, writes } = await products(page);
+  await open(page);
+  await start(page);
+  const before = reads();
+  await page.route(
+    `**/api${path}`,
+    (route) => {
+      items.push({ id: requestId, name });
+      return route.abort();
+    },
+    { times: 1 },
+  );
+  await submit(page);
+  await expect.poll(reads).toBeGreaterThan(before);
+  await expect(page.getByRole("dialog").getByRole("link", { name })).toBeVisible();
+  await expect(page.getByLabel("Product name")).toHaveValue(name);
+  await page.getByRole("dialog").getByRole("link", { name }).click();
+  await expect(page).toHaveURL(detail);
+  expect(writes).toHaveLength(0);
+});
+
+for (const mode of ["same", "different", "viewer"] as const) {
+  test(`limits expired draft restoration to authorized account: ${mode}`, async ({ page }) => {
+    const { state, writes } = await products(page);
+    await open(page);
+    await start(page);
+    await page.context().clearCookies();
+    await submit(page);
+    await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
+    await expect(page.getByText(state.name)).toHaveCount(0);
+    await expect(page.getByLabel("Product name")).toHaveCount(0);
+    if (mode === "different") state.account = secondAccount;
+    if (mode === "viewer") state.role = "viewer";
+    await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Products", exact: true, includeHidden: true }),
+    ).toBeAttached();
+    expect(writes).toEqual([name]);
+    if (mode === "same") {
+      await expect(page.getByText(/Draft restored/)).toBeVisible();
+      await expect(page.getByLabel("Product name")).toHaveValue(name);
+      await submit(page);
+      await expect(page).toHaveURL(detail);
+      expect(writes).toEqual([name, name]);
+    } else {
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      if (mode === "different") {
+        await page.getByRole("button", { name: "Create product" }).click();
+        await expect(page.getByLabel("Product name")).toHaveValue("");
+      } else await expect(page.getByRole("button", { name: "Create product" })).toHaveCount(0);
+    }
+  });
+}
+
+test("refreshes permissions after a denied save and conceals mismatched links", async ({
+  page,
+}) => {
+  const { state } = await products(page);
+  await open(page);
+  await start(page);
+  state.role = "viewer";
+  await submit(page);
+  await expect(page.getByText("viewer", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto(detail);
+  await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeVisible();
+  await expect(page.getByText(state.name)).toHaveCount(0);
+});
+
+test("waits for current authorization before showing a previously opened tree", async ({
+  page,
+}) => {
+  const { state } = await products(page, [{ id: requestId, name }]);
+  await open(page);
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  const loaded = page.waitForResponse((response) => response.url().endsWith(path));
+  await page.getByRole("link", { name: "All products" }).click();
+  await loaded;
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  state.member = false;
+  await page.route(`**/api/workspaces/${workspaceId}`, async (route) => {
+    await expect(page.getByRole("heading", { name })).toHaveCount(0);
+    await route.fallback();
+  });
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+});
+
+test("retries only the read when the save and first refresh both fail", async ({ page }) => {
+  const { writes } = await products(page);
+  await open(page);
+  await start(page);
+  const methods: string[] = [];
+  await page.route(
+    `**/api${path}`,
+    (r) => {
+      methods.push(r.request().method());
+      return r.abort();
+    },
+    { times: 2 },
+  );
+  await submit(page);
+  const refresh = page.getByRole("button", { name: "Refresh list" });
+  await expect(refresh).toBeEnabled();
+  expect(methods).toEqual(["POST", "GET"]);
+  await refresh.click();
+  await expect(page.getByText(/refreshed list has no product/)).toBeVisible();
+  await expect(page.getByLabel("Product name")).toHaveValue(name);
+  expect(writes).toEqual([]);
+  await submit(page);
+  await expect(page).toHaveURL(detail);
+  expect(writes).toEqual([name]);
+});

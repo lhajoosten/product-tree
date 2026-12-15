@@ -150,6 +150,8 @@ export async function fixture(page: Page, existing = true) {
     return route.fulfill({ json: workspace() });
   });
 
+  await page.route(`**${workspacePath}/products`, (route) => route.fulfill({ json: [] }));
+
   await page.route(`**${workspacePath}/members`, async (route) => {
     if (state.role !== "owner") return problem(route, 403, "permission_denied");
     return route.fulfill({ json: [] });
