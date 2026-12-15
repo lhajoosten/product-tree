@@ -109,13 +109,9 @@ function AddItem({ parent, save, tree }: { parent: Branch; save: Save; tree: Tre
   );
 }
 
-function Details({
-  workspace,
-  product,
-  tree,
-  current,
-  select,
-}: { current: Branch; select: (key: string) => void } & Props) {
+type DetailProps = { current: Branch; select: (key: string) => void } & Props;
+
+function BranchEditor({ workspace, product, tree, current, select }: DetailProps) {
   const router = useRouter();
   const action = useIdentityAction();
   function save(change: TreeChange) {
@@ -131,6 +127,42 @@ function Details({
       select(scope + "/" + change.kind.replace("plan_", "") + "/" + item.id);
     }, "Could not save this change. Check the tree before retrying.");
   }
+  return (
+    <fieldset disabled={action.busy} className="mt-7 min-w-0 space-y-5">
+      <AddItem parent={current} save={save} tree={tree} />
+      {current.kind === "product" && (
+        <fieldset aria-label="Product icon">
+          <p className="mb-2 text-sm font-medium">Product icon</p>
+          <div className="flex flex-wrap gap-2">
+            {icons.map((icon) => (
+              <button
+                key={icon}
+                type="button"
+                className="rounded-lg border border-[#d1ded7] p-2.5 hover:bg-emerald-50 aria-pressed:border-teal-700 aria-pressed:bg-[#dcf3e8] aria-pressed:text-teal-900"
+                aria-label={icon}
+                title={icon}
+                aria-pressed={icon === tree.icon}
+                onClick={() => save({ kind: "icon", icon })}
+              >
+                <Glyph icon={icon} />
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {current.kind === "product" && (
+        <BackgroundPicker
+          value={tree.background}
+          choose={(background) => save({ kind: "background", background })}
+        />
+      )}
+      {action.feedback && <ActionFeedback feedback={action.feedback} />}
+    </fieldset>
+  );
+}
+
+function Details(props: DetailProps) {
+  const { workspace, product, tree, current, select } = props;
   return (
     <div className="max-w-3xl">
       <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-teal-800 uppercase">
@@ -151,7 +183,7 @@ function Details({
         </p>
       )}
       <AccessFeedback />
-      {current.kind === "pbi" && (
+      {current.kind === "pbi" ? (
         <ReleasePlanner
           workspaceId={workspace.id}
           productId={product.id}
@@ -159,38 +191,8 @@ function Details({
           releases={tree.releases}
           editable={workspace.role !== "viewer"}
         />
-      )}
-      {current.kind !== "pbi" && workspace.role !== "viewer" && (
-        <fieldset disabled={action.busy} className="mt-7 min-w-0 space-y-5">
-          <AddItem parent={current} save={save} tree={tree} />
-          {current.kind === "product" && (
-            <fieldset aria-label="Product icon">
-              <p className="mb-2 text-sm font-medium">Product icon</p>
-              <div className="flex flex-wrap gap-2">
-                {icons.map((icon) => (
-                  <button
-                    key={icon}
-                    type="button"
-                    className="rounded-lg border border-[#d1ded7] p-2.5 hover:bg-emerald-50 aria-pressed:border-teal-700 aria-pressed:bg-[#dcf3e8] aria-pressed:text-teal-900"
-                    aria-label={icon}
-                    title={icon}
-                    aria-pressed={icon === tree.icon}
-                    onClick={() => save({ kind: "icon", icon })}
-                  >
-                    <Glyph icon={icon} />
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {current.kind === "product" && (
-            <BackgroundPicker
-              value={tree.background}
-              choose={(background) => save({ kind: "background", background })}
-            />
-          )}
-          {action.feedback && <ActionFeedback feedback={action.feedback} />}
-        </fieldset>
+      ) : (
+        workspace.role !== "viewer" && <BranchEditor {...props} />
       )}
       {current.children.length > 0 && (
         <ul className="mt-8 divide-y divide-[#d7e4dc] border-y border-[#d7e4dc]">
