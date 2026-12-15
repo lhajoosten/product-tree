@@ -1,9 +1,11 @@
 """Typed mechanics for caller-scoped statements in an existing transaction."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
 
 from app.platform.database import Base
 from sqlalchemy import Select, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -54,3 +56,19 @@ class Writer(Reader):
     async def _refresh[T: Base](self, entity: T) -> T:
         await self._session.refresh(entity)
         return entity
+
+
+@contextmanager
+def translate_unique(constraint: str, failure: Callable[[], Exception]) -> Generator[None]:
+    """Translate only the named immediate PostgreSQL violation before transaction exit."""
+    try:
+        yield
+    except IntegrityError as error:
+        original = error.orig
+        diagnostic = getattr(original, "diag", None)
+        if (
+            getattr(original, "sqlstate", None) != "23505"
+            or getattr(diagnostic, "constraint_name", None) != constraint
+        ):
+            raise
+        raise failure() from error

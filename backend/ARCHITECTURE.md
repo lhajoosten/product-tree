@@ -123,6 +123,11 @@ explicit. A generic ID lookup cannot express ownership or composite keys.
 Only writers stage, delete, flush and refresh entities. Transaction control
 belongs to the operation.
 
+Use `translate_unique` only around a write that can fail immediately on a
+known unique index. It matches SQLSTATE and the exact diagnostic name, chains
+the original error and leaves rollback to the caller. Deferred constraints
+stay at the transaction boundary.
+
 ## Product tree
 
 The explorer lives in `app/modules/products/tree`. Its routers obtain the
