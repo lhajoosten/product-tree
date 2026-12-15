@@ -4,136 +4,88 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "9c0afa3ef85b0e54aeb4595995b818731391dfe4",
-  "source": "df2a882d558d126181b50a064577f5e094de4351",
-  "previousVersion": "0.3.0",
+  "baseline": "e1296811e03557901ff1b5d713965d000707ee3e",
+  "source": "cd2f20fec1785f3df6baf6343a029049750450f5",
+  "previousVersion": "0.4.0",
   "changes": [
     {
-      "number": 97,
-      "title": "feat(products): build a release-aware product explorer",
+      "number": 141,
+      "title": "refactor(backend): centralize Alembic entity registration",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 100,
-      "title": "feat(products): let planners choose a card background",
+      "number": 142,
+      "title": "refactor(backend): isolate command database lifetimes",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 105,
-      "title": "feat(products): reschedule PBIs across releases",
+      "number": 143,
+      "title": "refactor(backend): own database resources in the web lifespan",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 110,
-      "title": "ci(backend): enforce capability import boundaries",
+      "number": 144,
+      "title": "refactor(backend): compose a reusable HTTP application",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 111,
-      "title": "feat(products): prioritize backlog items within a selected branch",
+      "number": 145,
+      "title": "refactor(backend): stabilize failure schemas and response metadata",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 113,
-      "title": "refactor(backend): isolate shared infrastructure in app.platform",
+      "number": 146,
+      "title": "refactor(products): inject authorized readers and writers",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 114,
-      "title": "fix(frontend): align workspace navigation and share typed controls",
+      "number": 147,
+      "title": "refactor(workspaces): scope persistence to authorized operations",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 115,
-      "title": "feat(frontend): inspect PBIs from the backlog",
+      "number": 148,
+      "title": "fix(backend): map the sprint name index to a domain conflict",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 116,
-      "title": "refactor(backend): compose FastAPI routes and error bindings explicitly",
+      "number": 150,
+      "title": "refactor(products): bind explorer persistence to the locked product",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 118,
-      "title": "fix(frontend): keep workspace navigation visible while scrolling",
+      "number": 151,
+      "title": "refactor(identity): use typed session and credential persistence",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 119,
-      "title": "refactor(backend): isolate account and passkey flows in identity",
+      "number": 152,
+      "title": "feat(backend): unify operational commands under python -m app",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 120,
-      "title": "refactor(backend): inject authorized workspace operations",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 121,
-      "title": "feat(products): add PBI specifications and optional tasks",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 122,
-      "title": "refactor(backend): isolate workspace-scoped product management",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 123,
-      "title": "feat(products): plan sprint work across releases",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 124,
-      "title": "refactor(backend): separate product tree persistence and planning rules",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 125,
-      "title": "refactor(backend): enforce final capability boundaries",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 126,
-      "title": "refactor(backend)!: move the operator CLI to app.operator",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 127,
-      "title": "refactor(products): derive API failures from dependency declarations",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 128,
-      "title": "refactor(backend): derive failure contracts for all capability routes",
+      "number": 153,
+      "title": "feat(backend): correlate bounded diagnostics with request events",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.4.0",
+  "version": "0.5.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "58997d817fe37bb92c85f649d7c8a6dd227ea988ae22a9fc14ae737784a44a8a"
+      "sha256": "12ff16532a7a7b00fb2f5fea8beb9b30ea62375de3762353d83f6fa9f1d5fd35"
     }
   ]
 }
