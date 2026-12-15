@@ -67,10 +67,18 @@ export async function loadWorkspacePage(id: string, view: View, signal: AbortSig
   }
 }
 
-function Content({ data }: { data: Awaited<ReturnType<typeof loadContent>> }) {
+function Content({
+  data,
+  accountId,
+}: {
+  accountId: string;
+  data: Awaited<ReturnType<typeof loadContent>>;
+}) {
   switch (data.kind) {
     case "members":
-      return <MemberManagement id={data.workspace.id} members={data.members} />;
+      return (
+        <MemberManagement accountId={accountId} workspace={data.workspace} members={data.members} />
+      );
     case "settings":
       return <WorkspaceSettings workspace={data.workspace} />;
     case "products":
@@ -137,7 +145,7 @@ export function WorkspacePage({
           }
         >
           <div className="mx-auto max-w-[784px]">
-            <Content data={result.data} />
+            <Content accountId={result.session.account.id} data={result.data} />
           </div>
         </Page>
       ) : (

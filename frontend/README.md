@@ -56,6 +56,18 @@ rename the workspace. The current role determines the available destinations
 on each visit. Older `?admin=true` links open Members for Owners, Settings
 for Editors and Products for Viewers.
 
+### Manage members
+
+In **Members**, choose **Manage** beside a person. The list marks your account
+with **You** and shows account IDs when names match. Select a proposed role
+and choose **Save role**, or choose **Remove member** and review the separate
+confirmation. Cancel or press Escape to leave without saving.
+
+Assign a second Owner before demoting or removing the only Owner. Demoting
+or removing an Owner invalidates their outstanding workspace invitations.
+If prompted, verify your passkey, review the choice again and submit it
+explicitly. A role change during review requires a fresh decision.
+
 ## Products
 
 Selecting a workspace opens its Products page. Owners and Editors can choose
