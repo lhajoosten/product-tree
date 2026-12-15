@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 from app.hooks import migration_lifespan
 from app.migrations import runner
-from app.platform.database import engine
+from app.platform.http.database import engine
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
@@ -75,7 +75,7 @@ def test_startup_upgrades_and_rolls_back(tmp_path: Path) -> None:
         try:
             with (
                 patch.object(runner, "SCRIPT_LOCATION", tmp_path),
-                patch.object(runner, "engine", database),
+                patch("app.hooks.engine", database),
             ):
                 await _check_upgrade(tmp_path, database)
         finally:

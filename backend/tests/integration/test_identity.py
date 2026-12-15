@@ -28,7 +28,8 @@ from app.modules.workspaces import enrollment
 from app.modules.workspaces.access import WorkspacePermission, workspace_operation
 from app.modules.workspaces.entities import Membership, Workspace
 from app.platform.config import settings
-from app.platform.database import engine, transaction
+from app.platform.database import transaction
+from app.platform.http.database import engine
 from fastapi.testclient import TestClient
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from sqlalchemy import select, text

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from app.migrations.runner import upgrade_database
 from app.platform.config import settings
-from app.platform.database import engine
+from app.platform.http.database import engine
 from app.platform.observability.database import observe_database
 from app.platform.observability.telemetry import Telemetry, telemetry_lifespan
 from fastapi import FastAPI
@@ -14,7 +14,7 @@ from fastapi import FastAPI
 @asynccontextmanager
 async def migration_lifespan() -> AsyncGenerator[None]:
     """Gate application startup on a committed schema upgrade."""
-    await upgrade_database()
+    await upgrade_database(engine)
     yield
 
 

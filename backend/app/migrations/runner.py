@@ -6,15 +6,14 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from app.platform.database import engine
 from sqlalchemy import Connection, text
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 SCRIPT_LOCATION = Path(__file__).parent
 
 
 @asynccontextmanager
-async def migration_connection() -> AsyncGenerator[AsyncConnection]:
+async def migration_connection(engine: AsyncEngine) -> AsyncGenerator[AsyncConnection]:
     """Lock before reading Alembic state. Commit or rollback releases the lock."""
     async with engine.begin() as connection:
         await connection.execute(
@@ -30,7 +29,7 @@ def _upgrade(connection: Connection) -> None:
     command.upgrade(config, "head")
 
 
-async def upgrade_database() -> None:
+async def upgrade_database(engine: AsyncEngine) -> None:
     """Finish the upgrade transaction before serving any requests."""
-    async with migration_connection() as connection:
+    async with migration_connection(engine) as connection:
         await connection.run_sync(_upgrade)

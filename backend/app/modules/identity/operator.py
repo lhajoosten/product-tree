@@ -14,7 +14,7 @@ from app.modules.identity.exceptions import AccessRejected
 from app.modules.identity.grants import bootstrap, deactivate, issue_recovery, restore
 from app.modules.identity.secrets import IDLE_LIMIT, SESSION_LIMIT, now
 from app.platform.config import settings
-from app.platform.database import engine, get_session, transaction
+from app.platform.database import database_engine, session_factory, transaction
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -140,20 +140,17 @@ async def _apply(db: AsyncSession, args: argparse.Namespace) -> str | None:
 
 
 async def _execute(args: argparse.Namespace) -> None:
-    try:
-        async for db in get_session():
-            token = await _apply(db, args)
-            if args.action in {"bootstrap", "recover"}:
-                summary = (
-                    "First-account enrollment"
-                    if args.action == "bootstrap"
-                    else (f"Recovery for account {args.account_id}")
-                )
-                print(f"{summary} authorized by the deployment operator.", file=sys.stderr)
-            if token is not None:
-                print(token)
-    finally:
-        await engine.dispose()
+    async with database_engine(settings) as engine, session_factory(engine)() as db:
+        token = await _apply(db, args)
+        if args.action in {"bootstrap", "recover"}:
+            summary = (
+                "First-account enrollment"
+                if args.action == "bootstrap"
+                else (f"Recovery for account {args.account_id}")
+            )
+            print(f"{summary} authorized by the deployment operator.", file=sys.stderr)
+        if token is not None:
+            print(token)
 
 
 def main() -> None:

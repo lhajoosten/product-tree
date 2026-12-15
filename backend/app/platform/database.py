@@ -6,14 +6,19 @@ from time import perf_counter
 
 from anyio import fail_after
 from app.platform.config import Settings, settings
-from app.platform.exceptions import ApplicationException, Definition, FailureContext, raises
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
 from app.platform.observability.database import ObservedPool
 from app.platform.observability.recorder import record_error, record_readiness
 from app.platform.observability.schema import Error
 from sqlalchemy import text
 from sqlalchemy.exc import ArgumentError, DBAPIError, IntegrityError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase
 
 
@@ -34,7 +39,19 @@ def create_database_engine(config: Settings) -> AsyncEngine:
         raise ValueError("Invalid DATABASE_URL connection options") from None
 
 
-engine = create_database_engine(settings)
+@asynccontextmanager
+async def database_engine(config: Settings) -> AsyncGenerator[AsyncEngine]:
+    """Dispose only the pool created for this invocation."""
+    engine = create_database_engine(config)
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    """Leave transaction control to the operation using each session."""
+    return async_sessionmaker(engine, expire_on_commit=False)
 
 
 class DatabaseContext(FailureContext):
@@ -61,7 +78,7 @@ class Base(DeclarativeBase):
     """Base class for application ORM models."""
 
 
-async def is_database_ready() -> bool:
+async def is_database_ready(engine: AsyncEngine) -> bool:
     """Check that the application can acquire a connection and run a query."""
     started = perf_counter()
     try:
@@ -86,13 +103,6 @@ async def is_database_ready() -> bool:
 
     record_readiness(available=True, duration_ms=(perf_counter() - started) * 1000)
     return True
-
-
-@raises(DatabaseError, DataIntegrityError)
-async def get_session() -> AsyncGenerator[AsyncSession]:
-    """Yield a session and return its connection to the pool on exit."""
-    async with AsyncSession(engine, expire_on_commit=False) as session:
-        yield session
 
 
 @asynccontextmanager

@@ -7,7 +7,7 @@ from app.migrations.metadata import metadata
 from app.migrations.runner import migration_connection
 from app.modules.identity.config import configured_browser_identity
 from app.platform.config import settings
-from app.platform.database import engine
+from app.platform.database import database_engine
 from sqlalchemy import Connection
 
 
@@ -18,11 +18,8 @@ def _run(connection: Connection) -> None:
 
 
 async def _run_cli() -> None:
-    try:
-        async with migration_connection() as connection:
-            await connection.run_sync(_run)
-    finally:
-        await engine.dispose()
+    async with database_engine(settings) as engine, migration_connection(engine) as connection:
+        await connection.run_sync(_run)
 
 
 configured_browser_identity(settings)

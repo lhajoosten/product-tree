@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from app.main import app
 from app.platform.config import settings
-from app.platform.database import engine
+from app.platform.http.database import engine
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
