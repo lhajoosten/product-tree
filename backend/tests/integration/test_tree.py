@@ -286,7 +286,9 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
     precheck = await owner.post(endpoint, json={"name": "first"})
     assert precheck.status_code == 409
     # Force the actual PostgreSQL index to reject a normalized duplicate.
-    with patch("app.modules.products.tree.repositories.sprint_name_taken", return_value=False):
+    with patch(
+        "app.modules.products.tree.repositories.TreeReader.sprint_name_taken", return_value=False
+    ):
         rejected = await owner.post(endpoint, json={"name": "  FIRST "})
     assert rejected.status_code == 409
     assert rejected.json()["code"] == precheck.json()["code"] == "sprint_name_taken"
@@ -376,6 +378,22 @@ async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> 
 
     before = await order()
     assert [row.name for row in before] == list("ABCD")
+    # Simulate a stale priority calculation. The deferred index fails at commit.
+    with patch(
+        "app.modules.products.tree.repositories.TreeReader.highest_priority", return_value=0
+    ):
+        conflict = await owner.post(
+            tree,
+            json={
+                "kind": "pbi",
+                "name": "Duplicate priority",
+                "feature_id": first,
+                "release_id": None,
+            },
+        )
+    assert conflict.status_code == 409
+    assert conflict.json()["code"] == "data_integrity"
+    assert await order() == before
 
     def swap(rows: list[Draft], x: int, y: int) -> dict[str, object]:
         return {

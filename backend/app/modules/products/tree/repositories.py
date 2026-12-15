@@ -4,6 +4,13 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.modules.identity.public import WorkspaceResourceNotFound
+from app.modules.products.public import (
+    CardBackground,
+    ProductIcon,
+    ProductView,
+    set_background,
+    set_icon,
+)
 from app.modules.products.tree.entities import (
     Criterion,
     Epic,
@@ -21,62 +28,10 @@ from app.modules.products.tree.entities import (
     TaskCriterion,
 )
 from app.modules.products.tree.exceptions import SprintNameTaken
-from app.platform.persistence import translate_unique
+from app.modules.workspaces.public import WorkspaceOperation
+from app.platform.persistence import Reader, Writer, translate_unique
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession
-
-
-async def require_item[T: NamedItem](
-    db: AsyncSession, model: type[T], product: UUID, item: UUID
-) -> T:
-    """Reject missing and cross-product references alike."""
-    row = await db.get(model, (product, item))
-    if row is None:
-        raise WorkspaceResourceNotFound()
-    return row
-
-
-async def include(db: AsyncSession, release: UUID, item: Epic | Feature) -> None:
-    """Plan a branch and its ancestors, even before the first PBI exists."""
-    epic = item.id if isinstance(item, Epic) else item.epic_id
-    await db.execute(
-        insert(ReleaseEpic)
-        .values(product_id=item.product_id, release_id=release, epic_id=epic)
-        .on_conflict_do_nothing()
-    )
-    if isinstance(item, Feature):
-        await db.execute(
-            insert(ReleaseFeature)
-            .values(product_id=item.product_id, release_id=release, feature_id=item.id)
-            .on_conflict_do_nothing()
-        )
-
-
-async def add[T: NamedItem](db: AsyncSession, item: T) -> T:
-    """Flush the generated identity before creating scope links."""
-    db.add(item)
-    await db.flush()
-    return item
-
-
-async def highest_priority(db: AsyncSession, product_id: UUID) -> int:
-    """Read the highest existing position under the product lock."""
-    return await db.scalar(select(func.max(Pbi.priority)).where(Pbi.product_id == product_id)) or 0
-
-
-def move(db: AsyncSession, item: Pbi, release_id: UUID | None, account_id: UUID) -> None:
-    """Stage an assignment and its history entry together."""
-    db.add(
-        ReleaseChange(
-            product_id=item.product_id,
-            pbi_id=item.id,
-            previous_release_id=item.release_id,
-            release_id=release_id,
-            changed_by=account_id,
-        )
-    )
-    item.release_id = release_id
 
 
 @dataclass(frozen=True)
@@ -103,72 +58,6 @@ class TreeRows:
     sprint_members: dict[UUID, list[UUID]]
 
 
-async def snapshot(db: AsyncSession, product_id: UUID) -> TreeRows:
-    """Fetch each collection once, including empty planned branches."""
-
-    async def items[T: NamedItem](model: type[T]) -> list[T]:
-        return list(
-            await db.scalars(
-                select(model)
-                .where(model.product_id == product_id)
-                .order_by(func.lower(model.name), model.id)
-            )
-        )
-
-    epic_scope: dict[UUID, list[UUID]] = {}
-    for link in await db.scalars(select(ReleaseEpic).where(ReleaseEpic.product_id == product_id)):
-        epic_scope.setdefault(link.epic_id, []).append(link.release_id)
-    feature_scope: dict[UUID, list[UUID]] = {}
-    for scope in await db.scalars(
-        select(ReleaseFeature).where(ReleaseFeature.product_id == product_id)
-    ):
-        feature_scope.setdefault(scope.feature_id, []).append(scope.release_id)
-    tasks = await db.execute(
-        select(Task.id, Task.name, PbiSpecification.pbi_id)
-        .join(PbiSpecification)
-        .where(PbiSpecification.product_id == product_id)
-        .order_by(func.lower(Task.name), Task.id)
-    )
-    memberships = await db.scalars(
-        select(SprintMembership)
-        .where(SprintMembership.product_id == product_id)
-        .order_by(SprintMembership.pbi_id)
-    )
-    members: dict[UUID, list[UUID]] = {}
-    for row in memberships:
-        members.setdefault(row.sprint_id, []).append(row.pbi_id)
-    return TreeRows(
-        sprints=await items(Sprint),
-        sprint_members=members,
-        releases=await items(Release),
-        epics=await items(Epic),
-        features=await items(Feature),
-        pbis=await items(Pbi),
-        epic_scope=epic_scope,
-        feature_scope=feature_scope,
-        tasks=[TaskRow(identifier, name, pbi) for identifier, name, pbi in tasks],
-    )
-
-
-async def find_specification(db: AsyncSession, product: UUID, pbi: UUID) -> PbiSpecification | None:
-    """Check PBI ownership before looking up its optional draft."""
-    await require_item(db, Pbi, product, pbi)
-    return await db.scalar(
-        select(PbiSpecification).where(
-            PbiSpecification.product_id == product, PbiSpecification.pbi_id == pbi
-        )
-    )
-
-
-async def criteria(db: AsyncSession, spec: UUID) -> list[Criterion]:
-    """Read criteria by their stable position."""
-    return list(
-        await db.scalars(
-            select(Criterion).where(Criterion.spec_id == spec).order_by(Criterion.position)
-        )
-    )
-
-
 @dataclass(frozen=True)
 class SpecificationRows:
     """One revision of a draft, including criteria and task links."""
@@ -179,103 +68,244 @@ class SpecificationRows:
     links: dict[UUID, list[UUID]]
 
 
-async def read_specification(
-    db: AsyncSession, product: UUID, pbi: UUID
-) -> SpecificationRows | None:
-    """Read all fields in the current transaction."""
-    spec = await find_specification(db, product, pbi)
-    if spec is None:
-        return None
-    return await load_specification(db, spec)
+class TreeReader(Reader):
+    """Queries on a product already locked in the authorized workspace."""
 
+    def __init__(self, op: WorkspaceOperation, product: ProductView) -> None:
+        """Bind the authorized session to the locked product."""
+        super().__init__(op.db)
+        self.product = product
 
-async def load_specification(db: AsyncSession, spec: PbiSpecification) -> SpecificationRows:
-    """Load children of a verified specification in display order."""
-    links: dict[UUID, list[UUID]] = {}
-    for link in await db.scalars(
-        select(TaskCriterion)
-        .where(TaskCriterion.spec_id == spec.id)
-        .order_by(TaskCriterion.criterion_id)
-    ):
-        links.setdefault(link.task_id, []).append(link.criterion_id)
-    tasks = await db.scalars(
-        select(Task).where(Task.spec_id == spec.id).order_by(Task.name, Task.id)
-    )
-    return SpecificationRows(spec, await criteria(db, spec.id), list(tasks), links)
+    async def require_item[T: NamedItem](self, model: type[T], item: UUID) -> T:
+        """Reject missing and cross-product references alike."""
+        row = await self._session.get(model, (self.product.id, item))
+        if row is None:
+            raise WorkspaceResourceNotFound()
+        return row
 
+    async def highest_priority(self) -> int:
+        """Read the highest existing position under the product lock."""
+        return (
+            await self._session.scalar(
+                select(func.max(Pbi.priority)).where(Pbi.product_id == self.product.id)
+            )
+            or 0
+        )
 
-async def create_specification(db: AsyncSession, product: UUID, pbi: UUID) -> PbiSpecification:
-    """Create the draft before binding its children."""
-    spec = PbiSpecification(
-        product_id=product,
-        pbi_id=pbi,
-        revision=0,
-        goal="",
-        scope="",
-        rules="",
-        examples="",
-        questions="",
-    )
-    db.add(spec)
-    await db.flush()
-    return spec
+    async def snapshot(self) -> TreeRows:
+        """Fetch each collection once, including empty planned branches."""
 
+        async def items[T: NamedItem](model: type[T]) -> list[T]:
+            return await self._list(
+                select(model)
+                .where(model.product_id == self.product.id)
+                .order_by(func.lower(model.name), model.id)
+            )
 
-def append_criterion(db: AsyncSession, spec: UUID, position: int, text: str) -> None:
-    """Append a criterion without replacing any existing IDs."""
-    db.add(Criterion(spec_id=spec, position=position, text=text))
+        epic_scope: dict[UUID, list[UUID]] = {}
+        for link in await self._session.scalars(
+            select(ReleaseEpic).where(ReleaseEpic.product_id == self.product.id)
+        ):
+            epic_scope.setdefault(link.epic_id, []).append(link.release_id)
+        feature_scope: dict[UUID, list[UUID]] = {}
+        for scope in await self._session.scalars(
+            select(ReleaseFeature).where(ReleaseFeature.product_id == self.product.id)
+        ):
+            feature_scope.setdefault(scope.feature_id, []).append(scope.release_id)
+        tasks = await self._session.execute(
+            select(Task.id, Task.name, PbiSpecification.pbi_id)
+            .join(PbiSpecification)
+            .where(PbiSpecification.product_id == self.product.id)
+            .order_by(func.lower(Task.name), Task.id)
+        )
+        memberships = await self._session.scalars(
+            select(SprintMembership)
+            .where(SprintMembership.product_id == self.product.id)
+            .order_by(SprintMembership.pbi_id)
+        )
+        members: dict[UUID, list[UUID]] = {}
+        for row in memberships:
+            members.setdefault(row.sprint_id, []).append(row.pbi_id)
+        return TreeRows(
+            sprints=await items(Sprint),
+            sprint_members=members,
+            releases=await items(Release),
+            epics=await items(Epic),
+            features=await items(Feature),
+            pbis=await items(Pbi),
+            epic_scope=epic_scope,
+            feature_scope=feature_scope,
+            tasks=[TaskRow(identifier, name, pbi) for identifier, name, pbi in tasks],
+        )
 
-
-async def save_task(
-    db: AsyncSession,
-    spec: UUID,
-    task: Task | None,
-    name: str,
-    change: str,
-    limits: str,
-    criterion_ids: tuple[UUID, ...],
-) -> None:
-    """Replace the links of exactly one task within its draft."""
-    if task is None:
-        task = Task(spec_id=spec)
-        db.add(task)
-    else:
-        await db.execute(
-            delete(TaskCriterion).where(
-                TaskCriterion.spec_id == spec, TaskCriterion.task_id == task.id
+    async def find_specification(self, pbi: UUID) -> PbiSpecification | None:
+        """Check PBI ownership before looking up its optional draft."""
+        await self.require_item(Pbi, pbi)
+        return await self._optional(
+            select(PbiSpecification).where(
+                PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id == pbi
             )
         )
-    task.name, task.change, task.limits = name, change, limits
-    await db.flush()
-    db.add_all(TaskCriterion(spec_id=spec, task_id=task.id, criterion_id=c) for c in criterion_ids)
 
-
-async def find_task(db: AsyncSession, spec: UUID, identifier: UUID) -> Task | None:
-    """Look up a task only within the reviewed draft."""
-    return await db.get(Task, (spec, identifier))
-
-
-async def sprint_name_taken(db: AsyncSession, product_id: UUID, name: str) -> bool:
-    """Compare names with the same normalization as the unique index."""
-    existing = await db.scalar(
-        select(Sprint.id).where(
-            Sprint.product_id == product_id, func.lower(func.btrim(Sprint.name)) == func.lower(name)
+    async def criteria(self, spec: UUID) -> list[Criterion]:
+        """Read criteria by their stable position."""
+        return await self._list(
+            select(Criterion).where(Criterion.spec_id == spec).order_by(Criterion.position)
         )
-    )
-    return existing is not None
+
+    async def read_specification(self, pbi: UUID) -> SpecificationRows | None:
+        """Read all fields in the current transaction."""
+        spec = await self.find_specification(pbi)
+        if spec is None:
+            return None
+        return await self.load_specification(spec)
+
+    async def load_specification(self, spec: PbiSpecification) -> SpecificationRows:
+        """Load children of a verified specification in display order."""
+        links: dict[UUID, list[UUID]] = {}
+        for link in await self._session.scalars(
+            select(TaskCriterion)
+            .where(TaskCriterion.spec_id == spec.id)
+            .order_by(TaskCriterion.criterion_id)
+        ):
+            links.setdefault(link.task_id, []).append(link.criterion_id)
+        tasks = await self._session.scalars(
+            select(Task).where(Task.spec_id == spec.id).order_by(Task.name, Task.id)
+        )
+        return SpecificationRows(spec, await self.criteria(spec.id), list(tasks), links)
+
+    async def find_task(self, spec: UUID, identifier: UUID) -> Task | None:
+        """Look up a task only within the reviewed draft."""
+        return await self._session.get(Task, (spec, identifier))
+
+    async def sprint_name_taken(self, name: str) -> bool:
+        """Compare names with the same normalization as the unique index."""
+        return await self._exists(
+            select(Sprint.id).where(
+                Sprint.product_id == self.product.id,
+                func.lower(func.btrim(Sprint.name)) == func.lower(name),
+            )
+        )
+
+    async def sprint_membership(self, pbi: UUID) -> SprintMembership | None:
+        """Find the PBI's single optional sprint within this product."""
+        return await self._session.get(SprintMembership, (self.product.id, pbi))
 
 
-async def sprint_membership(db: AsyncSession, product: UUID, pbi: UUID) -> SprintMembership | None:
-    """Find the PBI's single optional sprint within this product."""
-    return await db.get(SprintMembership, (product, pbi))
+class TreeWriter(TreeReader, Writer):
+    """Stage changes against the exclusively locked product."""
 
+    def __init__(self, op: WorkspaceOperation, product: ProductView) -> None:
+        """Bind the authorized session to the locked product."""
+        super().__init__(op, product)
+        self._op = op
 
-def add_to_sprint(db: AsyncSession, product: UUID, pbi: UUID, sprint: UUID) -> None:
-    """Stage membership without touching the PBI's release."""
-    db.add(SprintMembership(product_id=product, pbi_id=pbi, sprint_id=sprint))
+    async def change_background(self, value: CardBackground) -> None:
+        """Delegate changes to Products."""
+        await set_background(self._op, self.product.id, value)
 
+    async def change_icon(self, value: ProductIcon) -> None:
+        """Delegate changes to Products."""
+        await set_icon(self._op, self.product.id, value)
 
-async def insert_sprint(db: AsyncSession, product_id: UUID, name: str) -> Sprint:
-    """Map the unique index race to the same failure as the locked precheck."""
-    with translate_unique("uq_sprints_product_name", SprintNameTaken):
-        return await add(db, Sprint(product_id=product_id, name=name))
+    async def remove_sprint_membership(self, membership: SprintMembership) -> None:
+        """Remove the reviewed sprint membership."""
+        await self._delete(membership)
+
+    async def flush_specification(self) -> None:
+        """Flush before reading back the updated specification."""
+        await self._flush()
+
+    async def include(self, release: UUID, item: Epic | Feature) -> None:
+        """Plan a branch and its ancestors, even before the first PBI exists."""
+        if item.product_id != self.product.id:
+            raise WorkspaceResourceNotFound()
+        epic = item.id if isinstance(item, Epic) else item.epic_id
+        await self._session.execute(
+            insert(ReleaseEpic)
+            .values(product_id=item.product_id, release_id=release, epic_id=epic)
+            .on_conflict_do_nothing()
+        )
+        if isinstance(item, Feature):
+            await self._session.execute(
+                insert(ReleaseFeature)
+                .values(product_id=item.product_id, release_id=release, feature_id=item.id)
+                .on_conflict_do_nothing()
+            )
+
+    async def add[T: NamedItem](self, item: T) -> T:
+        """Flush the generated identity before creating scope links."""
+        if item.product_id != self.product.id:
+            raise WorkspaceResourceNotFound()
+        self._session.add(item)
+        await self._flush()
+        return item
+
+    def move(self, item: Pbi, release_id: UUID | None) -> None:
+        """Stage an assignment and its history entry together."""
+        if item.product_id != self.product.id:
+            raise WorkspaceResourceNotFound()
+        self._add(
+            ReleaseChange(
+                product_id=item.product_id,
+                pbi_id=item.id,
+                previous_release_id=item.release_id,
+                release_id=release_id,
+                changed_by=self._op.access.account_id,
+            )
+        )
+        item.release_id = release_id
+
+    async def create_specification(self, pbi: UUID) -> PbiSpecification:
+        """Create the draft before binding its children."""
+        spec = PbiSpecification(
+            product_id=self.product.id,
+            pbi_id=pbi,
+            revision=0,
+            goal="",
+            scope="",
+            rules="",
+            examples="",
+            questions="",
+        )
+        self._add(spec)
+        await self._flush()
+        return spec
+
+    def append_criterion(self, spec: UUID, position: int, text: str) -> None:
+        """Append a criterion without replacing any existing IDs."""
+        self._add(Criterion(spec_id=spec, position=position, text=text))
+
+    async def save_task(
+        self,
+        spec: UUID,
+        task: Task | None,
+        name: str,
+        change: str,
+        limits: str,
+        criterion_ids: tuple[UUID, ...],
+    ) -> None:
+        """Replace the links of exactly one task within its draft."""
+        if task is None:
+            task = Task(spec_id=spec)
+            self._add(task)
+        else:
+            await self._session.execute(
+                delete(TaskCriterion).where(
+                    TaskCriterion.spec_id == spec, TaskCriterion.task_id == task.id
+                )
+            )
+        task.name, task.change, task.limits = name, change, limits
+        await self._flush()
+        self._add_all(
+            TaskCriterion(spec_id=spec, task_id=task.id, criterion_id=c) for c in criterion_ids
+        )
+
+    def add_to_sprint(self, pbi: UUID, sprint: UUID) -> None:
+        """Stage membership without touching the PBI's release."""
+        self._add(SprintMembership(product_id=self.product.id, pbi_id=pbi, sprint_id=sprint))
+
+    async def insert_sprint(self, name: str) -> Sprint:
+        """Map the unique index race to the same failure as the locked precheck."""
+        with translate_unique("uq_sprints_product_name", SprintNameTaken):
+            return await self.add(Sprint(product_id=self.product.id, name=name))
