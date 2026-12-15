@@ -15,13 +15,13 @@ from app.modules.identity.schemas import (
     GrantToken,
     WorkspaceSummary,
 )
-from app.modules.workspaces import repositories, services
+from app.modules.workspaces import services
 from app.modules.workspaces.dependencies import (
-    EditContent,
+    AdministerMembers,
+    EditWorkspace,
     Joining,
-    ListMembers,
-    ManageMembers,
-    ReadContent,
+    ReadDirectory,
+    ReadWorkspace,
 )
 from app.modules.workspaces.schemas import MemberSummary, WorkspaceName, WorkspaceRole
 from app.platform.exceptions import raises
@@ -61,7 +61,7 @@ def workspace_router() -> APIRouter:
         "/{workspace_id}",
         dependencies=[operation("workspace.read")],
     )
-    async def get_workspace(op: ReadContent) -> WorkspaceSummary:
+    async def get_workspace(op: ReadWorkspace) -> WorkspaceSummary:
         """Read workspace details only when the caller belongs to it."""
         access = op.access
         return WorkspaceSummary(
@@ -72,18 +72,18 @@ def workspace_router() -> APIRouter:
         "/{workspace_id}",
         dependencies=[operation("workspace.rename")],
     )
-    async def rename_workspace(body: WorkspaceName, op: EditContent) -> WorkspaceSummary:
+    async def rename_workspace(body: WorkspaceName, op: EditWorkspace) -> WorkspaceSummary:
         """Update workspace content as an Owner or Editor."""
-        await repositories.rename(op, body.name)
+        await op.rename(body.name)
         return WorkspaceSummary(id=op.access.workspace_id, name=body.name, role=op.access.role)
 
     @router.get(
         "/{workspace_id}/members",
         dependencies=[operation("workspace.members.list")],
     )
-    async def list_members(op: ListMembers) -> list[MemberSummary]:
+    async def list_members(op: ReadDirectory) -> list[MemberSummary]:
         """List current members as a workspace Owner."""
-        rows = await repositories.members(op)
+        rows = await op.members()
         return [
             MemberSummary(id=identifier, name=name, role=role) for identifier, name, role in rows
         ]
@@ -93,9 +93,9 @@ def workspace_router() -> APIRouter:
         dependencies=[operation("workspace.invitation.issue")],
         status_code=201,
     )
-    async def issue_invitation(body: WorkspaceRole, op: ManageMembers) -> GrantToken:
+    async def issue_invitation(body: WorkspaceRole, op: AdministerMembers) -> GrantToken:
         """Issue a role-scoped invitation with recent Owner verification."""
-        return GrantToken(token=services.issue_invitation(op, body.role))
+        return GrantToken(token=op.issue_invitation(body.role))
 
     @router.patch(
         "/{workspace_id}/members/{member_id}",
@@ -104,7 +104,10 @@ def workspace_router() -> APIRouter:
     )
     @raises(WorkspaceResourceNotFound, LastOwnerRequired, IdentityConflict)
     async def update_member(
-        member_id: UUID, body: WorkspaceRole, op: ManageMembers, expected_role: Role | None = None
+        member_id: UUID,
+        body: WorkspaceRole,
+        op: AdministerMembers,
+        expected_role: Role | None = None,
     ) -> None:
         """Apply a new role under the workspace membership lock."""
         await services.change_membership(op, member_id, body.role, expected_role)
@@ -116,7 +119,7 @@ def workspace_router() -> APIRouter:
     )
     @raises(WorkspaceResourceNotFound, LastOwnerRequired, IdentityConflict)
     async def remove_member(
-        member_id: UUID, op: ManageMembers, expected_role: Role | None = None
+        member_id: UUID, op: AdministerMembers, expected_role: Role | None = None
     ) -> None:
         """Remove membership and immediately deny further access to that workspace."""
         await services.change_membership(op, member_id, None, expected_role)

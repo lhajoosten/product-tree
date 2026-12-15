@@ -31,7 +31,7 @@ async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -
     """Lock the workspace before checking the issuer and their current authority."""
     await db.get(Workspace, workspace_id, with_for_update=True)
     await check_issuer(db, issuer_id)
-    membership = await repositories.membership(db, workspace_id, issuer_id)
+    membership = await repositories.MembershipReader(db).membership(workspace_id, issuer_id)
     if membership is None:
         raise AuthenticationFailed()
     require_permission(membership.role, WorkspacePermission.MANAGE_MEMBERS)
