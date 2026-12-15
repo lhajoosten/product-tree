@@ -5,7 +5,7 @@ from uuid import UUID
 
 from app.schemas.identity import Name
 from app.schemas.products import CardBackground
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 type ProductIcon = Literal["box", "chef", "leaf", "star", "code", "book"]
 
@@ -100,6 +100,7 @@ class ScopedFeature(ScopedEpic):
 class Draft(Item):
     """The release is optional, the feature is required."""
 
+    priority: int
     feature_id: UUID
     release_id: UUID | None
 
@@ -120,3 +121,25 @@ class ReleaseAssignment(BaseModel, extra="forbid"):
 
     expected_release_id: UUID | None
     release_id: UUID | None
+
+
+class BacklogPosition(BaseModel, extra="forbid"):
+    """An observed position and release, never a requested assignment."""
+
+    id: UUID
+    priority: int = Field(gt=0)
+    release_id: UUID | None
+
+
+class BacklogSwap(BaseModel, extra="forbid"):
+    """Exchange two visible positions without shifting hidden work."""
+
+    item: BacklogPosition
+    neighbor: BacklogPosition
+
+    @model_validator(mode="after")
+    def distinct_items(self) -> BacklogSwap:
+        """Require two distinct PBIs."""
+        if self.item.id == self.neighbor.id:
+            raise ValueError("Choose two different items.")
+        return self

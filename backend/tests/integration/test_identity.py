@@ -21,6 +21,7 @@ from app.identity.grants import bootstrap, deactivate, issue_recovery, restore
 from app.identity.models import Grant, RecoveryNotice, Role, Session, Workspace
 from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, RECOVERY_LIMIT, SESSION_LIMIT, digest, now
 from app.main import app
+from app.schemas.tree import Draft, TreeSnapshot
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ec import (
     ECDSA,
@@ -541,6 +542,7 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
     assert saved["pbis"][0] == {
         "name": "Pay",
         "id": draft,
+        "priority": 1,
         "feature_id": feature,
         "release_id": None,
     }
@@ -630,6 +632,78 @@ async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) 
         ]
 
 
+async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def product(name: str) -> str:
+        result = await owner.post(f"{root}/products", json={"name": name})
+        return f"{root}/products/{result.json()['id']}"
+
+    url = await product("Shop")
+    other = await product("Office")
+    tree = f"{url}/tree"
+    endpoint = f"{tree}/backlog"
+
+    async def create(kind: str, name: str, **fields: str | None) -> str:
+        result = await owner.post(tree, json={"kind": kind, "name": name, **fields})
+        assert result.status_code == 200, result.text
+        return result.json()["id"]
+
+    release = await create("release", "First")
+
+    async def branch(name: str) -> str:
+        epic = await create("epic", name, release_id=release)
+        return await create("feature", "Checkout", release_id=release, epic_id=epic)
+
+    first = await branch("Store")
+    second = await branch("Delivery")
+    for title, feature, scope in (
+        ("D", second, None),
+        ("C", first, release),
+        ("B", second, release),
+        ("A", first, release),
+    ):
+        await create("pbi", title, feature_id=feature, release_id=scope)
+
+    async def order() -> list[Draft]:
+        rows = TreeSnapshot.model_validate((await owner.get(tree)).json()).pbis
+        return sorted(rows, key=lambda row: row.priority, reverse=True)
+
+    before = await order()
+    assert [row.name for row in before] == list("ABCD")
+
+    def swap(rows: list[Draft], x: int, y: int) -> dict[str, object]:
+        return {
+            key: rows[index].model_dump(mode="json", include={"id", "priority", "release_id"})
+            for key, index in (("item", x), ("neighbor", y))
+        }
+
+    change = swap(before, 0, 2)
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    assert (await viewer.put(endpoint, json=change)).status_code == 403
+    assert (await owner.put(f"{other}/tree/backlog", json=change)).status_code == 404
+    assert (await owner.put(endpoint, json=swap(before, 0, 0))).status_code == 422
+    assert await order() == before
+    assert (await owner.put(endpoint, json=change)).status_code == 204
+    moved = await order()
+    assert [r.name for r in moved] == list("CBAD")
+    assert moved[1] == before[1]
+    assert moved[3] == before[3]
+    assert (await owner.put(endpoint, json=change)).status_code == 409
+    assert await order() == moved
+    assert (await owner.put(endpoint, json=swap(moved, 3, 2))).status_code == 204
+    final = await order()
+    assert [r.name for r in final] == list("CBDA")
+    assert final[2].release_id is None
+    assert {r.id: (r.feature_id, r.release_id) for r in final} == {
+        r.id: (r.feature_id, r.release_id) for r in before
+    }
+
+
 async def _clear_identity() -> None:
     async with engine.begin() as connection:
         tables = ", ".join(sorted(Base.metadata.tables))
@@ -645,6 +719,7 @@ async def _clear_identity() -> None:
         "background",
         "tree",
         "assignment",
+        "backlog",
         "roles",
         "transaction",
         "assertion",
@@ -669,6 +744,8 @@ def test_identity_boundary(flow: str) -> None:
                         await _tree_flow(first, second)
                     case "assignment":
                         await _assignment_flow(first, second)
+                    case "backlog":
+                        await _backlog_flow(first, second)
                     case "roles":
                         await _different_roles(first, second)
                     case "transaction":

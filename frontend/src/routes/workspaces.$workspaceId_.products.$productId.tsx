@@ -8,6 +8,8 @@ function TreeRoute() {
 }
 
 export const Route = createFileRoute("/workspaces/$workspaceId_/products/$productId")({
+  validateSearch: (search): { view?: "backlog" } =>
+    search.view === "backlog" ? { view: "backlog" } : {},
   loader: {
     handler: ({ params, abortController }) =>
       loadWorkspacePage(

@@ -2,10 +2,12 @@ import { requireSuccess } from "./failure";
 import {
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
   readTreeApiWorkspacesWorkspaceIdProductsProductIdTreeGet,
+  reorderBacklogApiWorkspacesWorkspaceIdProductsProductIdTreeBacklogPut,
   reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
 import type {
   ReleaseAssignment,
+  Draft,
   ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData,
 } from "./generated/types.gen";
 import { zTreeSnapshot, zItem } from "./generated/zod.gen";
@@ -41,5 +43,22 @@ export async function reschedulePbi(
       path: { workspace_id, product_id, pbi_id },
       body,
     });
+  requireSuccess(result);
+}
+
+function position({ id, priority, release_id }: Draft) {
+  return { id, priority, release_id };
+}
+
+export async function swapPriority(
+  workspace_id: string,
+  product_id: string,
+  item: Draft,
+  neighbor: Draft,
+) {
+  const result = await reorderBacklogApiWorkspacesWorkspaceIdProductsProductIdTreeBacklogPut({
+    path: { workspace_id, product_id },
+    body: { item: position(item), neighbor: position(neighbor) },
+  });
   requireSuccess(result);
 }

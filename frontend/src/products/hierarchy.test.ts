@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { TreeSnapshot } from "../api/generated/types.gen";
-import { hierarchy, trail, selectionKey } from "./hierarchy";
+import { backlogItems, hierarchy, trail, selectionKey } from "./hierarchy";
 
 const product = { id: "p", name: "Kitchen" };
 const tree: TreeSnapshot = {
@@ -13,8 +13,8 @@ const tree: TreeSnapshot = {
   epics: [{ id: "e", name: "Orders", release_ids: ["a", "b"] }],
   features: [{ id: "f", name: "Checkout", epic_id: "e", release_ids: ["a", "b"] }],
   pbis: [
-    { id: "paid", name: "Pay", feature_id: "f", release_id: "a" },
-    { id: "later", name: "Refund", feature_id: "f", release_id: null },
+    { id: "paid", priority: 1, name: "Pay", feature_id: "f", release_id: "a" },
+    { id: "later", priority: 2, name: "Refund", feature_id: "f", release_id: null },
   ],
 };
 
@@ -47,4 +47,15 @@ test("old PBI bookmarks follow the item while scoped queries stay strict", () =>
   expect(selectionKey(tree, "product/pbi/paid")).toBe("product/pbi/paid");
   expect(selectionKey(tree, "b/feature/f")).toBe("b/feature/f");
   expect(selectionKey(tree, "a/pbi/missing")).toBe("a/pbi/missing");
+});
+
+test("backlog filters before ranking and keeps zero-count branches empty", () => {
+  const root = hierarchy(product, tree, false);
+  const scoped = trail(root, "a/epic/e").at(-1);
+  const empty = trail(root, "b/feature/f").at(-1);
+  if (!scoped || !empty) throw new Error("Missing branch");
+  expect(backlogItems(tree, root).map((p) => p.id)).toEqual(["later", "paid"]);
+  expect(backlogItems(tree, scoped).map((p) => p.id)).toEqual(["paid"]);
+  expect(backlogItems(tree, empty)).toEqual([]);
+  expect(backlogItems(tree, undefined)).toEqual([]);
 });

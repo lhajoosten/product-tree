@@ -29,6 +29,10 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     kind: "error",
     message: "Open the app using its configured address and try again.",
   },
+  backlog_changed: {
+    kind: "error",
+    message: "The backlog changed. Review the saved order before moving an item again.",
+  },
   assignment_changed: {
     kind: "error",
     message: "The planned release changed. Review the current assignment before saving again.",
