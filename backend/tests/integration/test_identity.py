@@ -4,23 +4,17 @@ import asyncio
 import json
 import subprocess
 import sys
-from base64 import urlsafe_b64encode
-from dataclasses import dataclass, field
 from datetime import timedelta
-from hashlib import sha256
-from os import urandom
-from typing import Any
 from unittest.mock import patch
 from uuid import UUID
 
-import cbor2
 import httpx
 import pytest
 from app.main import app
 from app.modules.identity.contracts import Invitation
 from app.modules.identity.entities import Grant, RecoveryNotice, Session
 from app.modules.identity.exceptions import IdentityConflict
-from app.modules.identity.grants import bootstrap, deactivate, issue_recovery, restore
+from app.modules.identity.grants import deactivate, issue_recovery, restore
 from app.modules.identity.public import Role
 from app.modules.identity.secrets import (
     FRESH_LIMIT,
@@ -34,141 +28,25 @@ from app.modules.workspaces import enrollment
 from app.modules.workspaces.access import WorkspacePermission, workspace_operation
 from app.modules.workspaces.entities import Membership, Workspace
 from app.platform.config import settings
-from app.platform.database import Base, engine, transaction
+from app.platform.database import engine, transaction
 from app.schemas.tree import Draft, TreeSnapshot
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric.ec import (
-    ECDSA,
-    SECP256R1,
-    EllipticCurvePrivateKey,
-    generate_private_key,
-)
 from fastapi.testclient import TestClient
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-ORIGIN = "https://product-tree.example.test"
-RP_ID = "product-tree.example.test"
-COOKIE = "__Host-pt_session"
-
-
-def _encode(data: bytes) -> str:
-    return urlsafe_b64encode(data).rstrip(b"=").decode()
-
-
-def _client_data(kind: str, challenge: str, origin: str) -> bytes:
-    return json.dumps({"type": kind, "challenge": challenge, "origin": origin}).encode()
-
-
-@dataclass
-class Authenticator:
-    """One discoverable P-256 credential with a WebAuthn-compatible wire format."""
-
-    identifier: bytes = field(default_factory=lambda: urandom(32))
-    key: EllipticCurvePrivateKey = field(default_factory=lambda: generate_private_key(SECP256R1()))
-    user_handle: str = ""
-    counter: int = 0
-
-    def _identity(self) -> dict[str, str]:
-        encoded = _encode(self.identifier)
-        return {"id": encoded, "rawId": encoded, "type": "public-key"}
-
-    def attestation(self, options: dict[str, Any]) -> str:
-        """Create a valid none-format registration attestation."""
-        self.user_handle = options["user"]["id"]
-        public = self.key.public_key().public_numbers()
-        cose = cbor2.dumps(
-            {1: 2, 3: -7, -1: 1, -2: public.x.to_bytes(32, "big"), -3: public.y.to_bytes(32, "big")}
-        )
-        attested = bytes(16) + len(self.identifier).to_bytes(2, "big") + self.identifier + cose
-        auth_data = sha256(RP_ID.encode()).digest() + b"\x45" + bytes(4) + attested
-        attestation = cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": auth_data})
-        client = _client_data("webauthn.create", options["challenge"], ORIGIN)
-        return json.dumps(
-            {
-                **self._identity(),
-                "response": {
-                    "clientDataJSON": _encode(client),
-                    "attestationObject": _encode(attestation),
-                },
-            }
-        )
-
-    def assertion(
-        self, options: dict[str, Any], *, origin: str = ORIGIN, verified: bool = True
-    ) -> str:
-        """Sign the challenge with the authenticator's private key."""
-        self.counter += 1
-        flags = b"\x05" if verified else b"\x01"
-        auth_data = sha256(RP_ID.encode()).digest() + flags + self.counter.to_bytes(4, "big")
-        client = _client_data("webauthn.get", options["challenge"], origin)
-        signature = self.key.sign(auth_data + sha256(client).digest(), ECDSA(hashes.SHA256()))
-        return json.dumps(
-            {
-                **self._identity(),
-                "response": {
-                    "clientDataJSON": _encode(client),
-                    "authenticatorData": _encode(auth_data),
-                    "signature": _encode(signature),
-                    "userHandle": self.user_handle,
-                },
-            }
-        )
-
-
-def _client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers={"Origin": ORIGIN}
-    )
-
-
-async def _start(
-    client: httpx.AsyncClient, path: str, body: dict[str, str] | None = None
-) -> tuple[str, dict[str, Any]]:
-    response = await client.post(f"/api/auth/{path}/options", json=body)
-    assert response.status_code == 200, response.text
-    data = response.json()
-    return data["ceremony_id"], json.loads(data["public_key_json"])
-
-
-async def _enroll(
-    client: httpx.AsyncClient, token: str, name: str, authenticator: Authenticator
-) -> None:
-    ceremony, options = await _start(
-        client, "registration", {"token": token, "name": name, "purpose": "enrollment"}
-    )
-    response = await client.post(
-        "/api/auth/registration/verify",
-        json={"ceremony_id": ceremony, "credential_json": authenticator.attestation(options)},
-    )
-    assert response.status_code == 204, response.text
-
-
-async def _sign_in(client: httpx.AsyncClient, authenticator: Authenticator) -> httpx.Response:
-    ceremony, options = await _start(client, "sign-in")
-    return await client.post(
-        "/api/auth/sign-in/verify",
-        json={"ceremony_id": ceremony, "credential_json": authenticator.assertion(options)},
-    )
-
-
-async def _bootstrap(client: httpx.AsyncClient) -> tuple[Authenticator, UUID, str, str]:
-    async with AsyncSession(engine) as db, transaction(db):
-        grant = await bootstrap(db)
-    authenticator = Authenticator()
-    await _enroll(client, grant, "Owner", authenticator)
-    response = await _sign_in(client, authenticator)
-    assert response.status_code == 204, response.text
-    cookie = response.headers["Set-Cookie"]
-    assert all(
-        attribute in cookie for attribute in ("Secure", "HttpOnly", "SameSite=lax", "Path=/")
-    )
-    assert "Domain=" not in cookie
-    session = (await client.get("/api/auth/session")).json()
-    token = client.cookies.get(COOKIE)
-    assert token is not None
-    return authenticator, UUID(session["account"]["id"]), session["workspaces"][0]["id"], token
+from .browser import (
+    COOKIE,
+    ORIGIN,
+    Authenticator,
+    _bootstrap,
+    _clear_identity,
+    _client,
+    _encode,
+    _enroll,
+    _sign_in,
+    _start,
+)
 
 
 async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
@@ -238,63 +116,6 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     assert conflict.json()["code"] == "last_owner_required"
     assert (await owner.delete(change)).status_code == 204
     assert (await editor.get(path)).status_code == 404
-
-
-async def _product_flow(owner: httpx.AsyncClient, collaborator: httpx.AsyncClient) -> None:
-    """A stable product URL always requires current access to the matching workspace."""
-    _, _, workspace, _ = await _bootstrap(owner)
-    root = f"/api/workspaces/{workspace}"
-    products = f"{root}/products"
-    assert (await collaborator.get(products)).status_code == 401
-    assert (await collaborator.post(products, json={"name": "Private"})).status_code == 401
-    assert (await owner.get(products)).json() == []
-    for invalid in ("   ", "a" * 121):
-        assert (await owner.post(products, json={"name": invalid})).status_code == 422
-    created = await owner.post(products, json={"name": "  Northstar Labs  "})
-    assert created.status_code == 201
-    product = created.json()
-    assert product["name"] == "Northstar Labs"
-    duplicate = await owner.post(products, json={"name": "  NORTHSTAR labs  "})
-    assert duplicate.status_code == 409
-    assert duplicate.json()["code"] == "product_name_taken"
-    url = f"{products}/{product['id']}"
-    assert (await collaborator.get(url)).status_code == 401
-    assert (await owner.get(url)).json() == product
-    assert (await owner.get(products)).json() == [product]
-    assert created.headers["Cache-Control"] == "no-store"
-
-    other = await owner.post("/api/workspaces/", json={"name": "Other"})
-    second = f"/api/workspaces/{other.json()['id']}"
-    other_products = f"{second}/products"
-    assert (await owner.post(other_products, json={"name": product["name"]})).status_code == 201
-    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
-    key = Authenticator()
-    await _enroll(collaborator, invite.json()["token"], "Collaborator", key)
-    assert (await _sign_in(collaborator, key)).status_code == 204
-    assert (await collaborator.get(other_products)).status_code == 404
-    assert (await collaborator.post(other_products, json={"name": "Hidden"})).status_code == 404
-    assert (await collaborator.post(products, json={"name": "Atlas"})).status_code == 201
-    invite = await owner.post(f"{second}/invitations", json={"role": "viewer"})
-    joined = await collaborator.post("/api/workspaces/accept-invitation", json=invite.json())
-    assert joined.status_code == 204
-    assert (await collaborator.post(other_products, json={"name": "Denied"})).status_code == 403
-    assert (await collaborator.post(products, json={"name": "Beacon"})).status_code == 201
-    for missing in (f"{other_products}/{product['id']}", f"{products}/{UUID(int=0)}"):
-        denied = await collaborator.get(missing)
-        assert denied.status_code == 404
-        assert denied.json()["code"] == "workspace_resource_not_found"
-
-    account = (await collaborator.get("/api/auth/session")).json()["account"]["id"]
-    membership = f"{root}/members/{account}"
-    assert (await owner.patch(membership, json={"role": "viewer"})).status_code == 204
-    assert (await collaborator.post(products, json={"name": "Denied"})).status_code == 403
-    assert (await collaborator.get(url)).json() == product
-    items = (await collaborator.get(products)).json()
-    assert [item["name"] for item in items] == ["Atlas", "Beacon", "Northstar Labs"]
-    assert (await owner.delete(membership)).status_code == 204
-    assert (await collaborator.get(url)).status_code == 404
-    assert (await collaborator.get(products)).status_code == 404
-    assert (await collaborator.post(products, json={"name": "Denied"})).status_code == 404
 
 
 async def _different_roles(owner: httpx.AsyncClient, collaborator: httpx.AsyncClient) -> None:
@@ -556,42 +377,6 @@ async def _recovery_flow(client: httpx.AsyncClient) -> None:
     assert (await client.get(f"/api/workspaces/{workspace}")).json()["role"] == "owner"
 
 
-async def _background_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
-    _, _, workspace, _ = await _bootstrap(owner)
-    root = f"/api/workspaces/{workspace}"
-    products = f"{root}/products"
-
-    async def create(name: str, **fields: str) -> str:
-        result = await owner.post(products, json={"name": name, **fields})
-        assert result.status_code == 201
-        return f"{products}/{result.json()['id']}/tree"
-
-    assert (
-        await owner.post(products, json={"name": "Plain", "background": "invalid"})
-    ).status_code == 422
-    plain = await create("Plain", background="blank")
-    original = await create("Original")
-    assert (await owner.get(original)).json()["background"] == "mountains"
-    assert (await owner.get(plain)).json()["background"] == "blank"
-    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
-    key = Authenticator()
-    await _enroll(viewer, invite.json()["token"], "Viewer", key)
-    assert (await _sign_in(viewer, key)).status_code == 204
-    assert (await owner.post(plain, json={"kind": "icon", "icon": "chef"})).status_code == 200
-    for preset in ("coast", "dunes", "blank"):
-        body = {"kind": "background", "background": preset}
-        assert (await viewer.post(plain, json=body)).status_code == 403
-        assert (await owner.post(plain, json=body)).status_code == 200
-        current = (await viewer.get(plain)).json()
-        assert current["background"] == preset
-        assert current["icon"] == "chef"
-    assert (
-        await owner.post(plain, json={"kind": "background", "background": "bad"})
-    ).status_code == 422
-    assert (await owner.get(plain)).json()["background"] == "blank"
-    assert (await owner.get(original)).json()["background"] == "mountains"
-
-
 async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
     _, _, workspace, _ = await _bootstrap(owner)
     root = f"/api/workspaces/{workspace}"
@@ -846,19 +631,11 @@ def test_operator_enrollment_rollback() -> None:
         asyncio.run(verify())
 
 
-async def _clear_identity() -> None:
-    async with engine.begin() as connection:
-        tables = ", ".join(sorted(Base.metadata.tables))
-        await connection.execute(text(f"TRUNCATE {tables}"))
-
-
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "flow",
     [
         "workspace",
-        "products",
-        "background",
         "tree",
         "assignment",
         "backlog",
@@ -878,10 +655,6 @@ def test_identity_boundary(flow: str) -> None:
                 match flow:
                     case "workspace":
                         await _workspace_flow(first, second)
-                    case "products":
-                        await _product_flow(first, second)
-                    case "background":
-                        await _background_flow(first, second)
                     case "tree":
                         await _tree_flow(first, second)
                     case "assignment":
