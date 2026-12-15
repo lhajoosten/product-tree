@@ -12,7 +12,12 @@ from app.modules.identity.contracts import (
     WorkspaceView,
 )
 from app.modules.identity.exceptions import AuthenticationRequired
-from app.modules.identity.repositories import browser_session, remove_session, verify_session
+from app.modules.identity.repositories import (
+    IdentityWriter,
+    browser_session,
+    remove_session,
+    verify_session,
+)
 from app.modules.identity.secrets import FRESH_LIMIT, now
 from app.modules.identity.webauthn import (
     Options,
@@ -43,7 +48,7 @@ async def logout(db: AsyncSession, token: str | None) -> None:
             _, session = await browser_session(db, token)
         except AuthenticationRequired:
             return
-        await db.delete(session)
+        await IdentityWriter(db).discard(session)
 
 
 async def start_registration(

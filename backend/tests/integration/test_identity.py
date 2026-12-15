@@ -609,3 +609,44 @@ def test_workspace_export(collector: dict[str, list[bytes]]) -> None:
     assert token.encode() not in b"".join(
         batch for batches in collector.values() for batch in batches
     )
+
+
+@pytest.mark.integration
+def test_operator_recovery() -> None:
+    """Issue a one-use recovery token through the deployed operator process."""
+
+    def recover(account: UUID) -> str:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "app.operator",
+                "recover",
+                str(account),
+                "--verified-address",
+                "owner@example.com",
+            ],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=15,
+        )
+        (token,) = result.stdout.splitlines()
+        assert token
+        if token in result.stderr:
+            pytest.fail("Recovery token leaked to diagnostics")
+        return token
+
+    async def verify() -> None:
+        await _clear_identity()
+        try:
+            async with _client() as client:
+                _, account, _, _ = await _bootstrap(client)
+                token = await asyncio.to_thread(recover, account)
+                await _start(client, "registration", {"token": token, "purpose": "recovery"})
+        finally:
+            await _clear_identity()
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        asyncio.run(verify())

@@ -4,13 +4,13 @@ from datetime import timedelta
 from uuid import UUID
 
 from app.modules.identity.contracts import GrantKind, Invitation, Role, WorkspaceOperations
-from app.modules.identity.entities import Account, Grant, Session
+from app.modules.identity.entities import Grant
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRateLimited,
     IdentityConflict,
 )
-from app.modules.identity.repositories import active_account
+from app.modules.identity.repositories import IdentityReader, IdentityWriter, active_account
 from app.modules.identity.secrets import (
     BOOTSTRAP_LIMIT,
     INVITE_LIMIT,
@@ -19,7 +19,7 @@ from app.modules.identity.secrets import (
     issue_secret,
     now,
 )
-from sqlalchemy import delete, or_, select, text
+from sqlalchemy import delete, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _BOOTSTRAP_LOCK = 693425182845
@@ -29,13 +29,13 @@ _MAX_CEREMONIES_PER_GRANT = 8
 async def require_empty_installation(db: AsyncSession) -> None:
     """Serialize first-account issuance and redemption across application workers."""
     await db.execute(text(f"SELECT pg_advisory_xact_lock({_BOOTSTRAP_LOCK})"))
-    if await db.scalar(select(Account.id).limit(1)) is not None:
+    if await IdentityReader(db).has_accounts():
         raise IdentityConflict()
 
 
 def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: object) -> str:
     token, key = issue_secret()
-    db.add(Grant(digest=key, kind=kind, expires_at=now() + lifetime, **scope))
+    IdentityWriter(db).stage(Grant(digest=key, kind=kind, expires_at=now() + lifetime, **scope))
     return token
 
 
@@ -83,7 +83,8 @@ async def current_grant(
     The `key` parameter specifies the grant key.
     The `start_ceremony` parameter indicates whether to increment the ceremony attempt count.
     """
-    grant = await db.get(Grant, key)
+    writer = IdentityWriter(db)
+    grant = await writer.grant(key)
     if grant is None:
         raise AuthenticationFailed()
     if grant.kind == GrantKind.BOOTSTRAP:
@@ -95,7 +96,7 @@ async def current_grant(
             raise AuthenticationFailed()
         await workspaces.check_inviter(db, grant.workspace_id, grant.issuer_id)
 
-    grant = await db.get(Grant, key, with_for_update=True, populate_existing=True)
+    grant = await writer.lock_grant(key)
     if grant is None or now() >= grant.expires_at:
         raise AuthenticationFailed()
     if start_ceremony:
@@ -112,7 +113,7 @@ async def consume_invitation(
     grant = await current_grant(db, digest(token), workspaces)
     if grant.kind != GrantKind.INVITE or grant.workspace_id is None or grant.role is None:
         raise AuthenticationFailed()
-    await db.delete(grant)
+    await IdentityWriter(db).discard(grant)
     return Invitation(grant.workspace_id, grant.role)
 
 
@@ -127,7 +128,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
     """Disable the account without removing workspace ownership or work."""
     account = await active_account(db, account_id)
     account.disabled_at = now()
-    await db.execute(delete(Session).where(Session.account_id == account_id))
+    await IdentityWriter(db).revoke_sessions(account_id)
     await db.execute(
         delete(Grant).where(or_(Grant.account_id == account_id, Grant.issuer_id == account_id))
     )
@@ -135,7 +136,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
 
 async def restore(db: AsyncSession, account_id: UUID) -> None:
     """Restore a suspended account after the operator revalidates the owner."""
-    account = await db.get(Account, account_id, with_for_update=True)
+    account = await IdentityWriter(db).lock_account(account_id)
     if account is None or account.disabled_at is None:
         raise AuthenticationFailed()
     account.disabled_at = None

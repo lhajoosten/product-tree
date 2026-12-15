@@ -2,8 +2,8 @@
 
 from uuid import UUID
 
-from app.modules.identity.contracts import Principal
-from app.modules.identity.entities import Account, Session
+from app.modules.identity.contracts import CeremonyKind, Principal
+from app.modules.identity.entities import Account, Ceremony, Grant, Passkey, Session
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRequired,
@@ -18,14 +18,89 @@ from app.modules.identity.secrets import (
     now,
 )
 from app.platform.observability.recorder import record_authenticated_user
+from app.platform.persistence import Reader, Writer
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Subquery
 
 
+class IdentityReader(Reader):
+    """Fetch only the identifiers required before account locking."""
+
+    async def has_accounts(self) -> bool:
+        """Check the installation under the bootstrap advisory lock."""
+        return await self._exists(select(Account.id))
+
+    async def session_owner(self, key: bytes) -> UUID:
+        """Resolve the digest before acquiring the account and session locks."""
+        return await self._required(
+            select(Session.account_id).where(Session.digest == key), AuthenticationRequired
+        )
+
+    async def credential_owner(self, identifier: bytes) -> UUID:
+        """Look up credential ownership before serializing authentication."""
+        return await self._required(
+            select(Passkey.account_id).where(Passkey.id == identifier), AuthenticationFailed
+        )
+
+    async def credential_ids(self, account_id: UUID) -> list[bytes]:
+        """Restrict the challenge to the signed-in account."""
+        return await self._list(select(Passkey.id).where(Passkey.account_id == account_id))
+
+    async def credential(self, identifier: bytes) -> Passkey | None:
+        """Read the credential again under the account lock."""
+        return await self._session.get(Passkey, identifier)
+
+    async def grant(self, key: bytes) -> Grant | None:
+        """Inspect the grant to determine which resource must be locked first."""
+        return await self._session.get(Grant, key)
+
+
+class IdentityWriter(IdentityReader, Writer):
+    """Use the caller's transaction for locking and staging identity records."""
+
+    async def lock_account(self, account_id: UUID) -> Account | None:
+        """Always lock the account before changing its sessions."""
+        return await self._session.get(Account, account_id, with_for_update=True)
+
+    async def lock_session(self, key: bytes) -> Session | None:
+        """Read the current session after serializing on the account."""
+        return await self._session.get(Session, key, with_for_update=True)
+
+    async def lock_grant(self, key: bytes) -> Grant | None:
+        """Refresh the earlier unlocked read after waiting for the resource lock."""
+        return await self._session.get(Grant, key, with_for_update=True, populate_existing=True)
+
+    async def take_ceremony(self, identifier: UUID, kind: CeremonyKind) -> Ceremony | None:
+        """Atomically consume the challenge once."""
+        result = await self._session.scalars(
+            delete(Ceremony)
+            .where(Ceremony.id == identifier, Ceremony.kind == kind)
+            .returning(Ceremony)
+        )
+        return result.one_or_none()
+
+    async def enroll_account(self, account_id: UUID, name: str) -> None:
+        """Materialize the new account before the workspace callback."""
+        self._add(Account(id=account_id, name=name))
+        await self._flush()
+
+    def stage(self, record: Grant | Passkey | Session | Ceremony) -> None:
+        """Stage a record constructed by the owning identity operation."""
+        self._add(record)
+
+    async def discard(self, record: Grant | Session) -> None:
+        """Remove a consumed grant or invalidated session."""
+        await self._delete(record)
+
+    async def revoke_sessions(self, account_id: UUID) -> None:
+        """Revoke every session on recovery or deactivation."""
+        await self._session.execute(delete(Session).where(Session.account_id == account_id))
+
+
 async def active_account(db: AsyncSession, account_id: UUID) -> Account:
     """Lock the account before changing its credentials or sessions."""
-    account = await db.get(Account, account_id, with_for_update=True)
+    account = await IdentityWriter(db).lock_account(account_id)
     if account is None or account.disabled_at is not None:
         raise AuthenticationRequired()
     return account
@@ -39,12 +114,11 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[Account,
     if token is None:
         raise AuthenticationRequired()
     key = digest(token)
-    account_id = await db.scalar(select(Session.account_id).where(Session.digest == key))
-    if account_id is None:
-        raise AuthenticationRequired()
+    writer = IdentityWriter(db)
+    account_id = await writer.session_owner(key)
 
     account = await active_account(db, account_id)
-    session = await db.get(Session, key, with_for_update=True)
+    session = await writer.lock_session(key)
     timestamp = now()
     if (
         session is None
@@ -67,7 +141,7 @@ def create_session(db: AsyncSession, account_id: UUID) -> str:
     """Issue a new browser session after a valid assertion."""
     token, key = issue_secret()
     timestamp = now()
-    db.add(
+    IdentityWriter(db).stage(
         Session(
             digest=key,
             account_id=account_id,

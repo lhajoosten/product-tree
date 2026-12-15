@@ -13,7 +13,6 @@ from app.modules.identity.contracts import (
     WorkspaceOperations,
 )
 from app.modules.identity.entities import (
-    Account,
     Ceremony,
     Grant,
     Passkey,
@@ -26,11 +25,16 @@ from app.modules.identity.exceptions import (
     IdentityConflict,
 )
 from app.modules.identity.grants import current_grant
-from app.modules.identity.repositories import active_account, create_session
+from app.modules.identity.repositories import (
+    IdentityReader,
+    IdentityWriter,
+    active_account,
+    create_session,
+)
 from app.modules.identity.secrets import CEREMONY_LIMIT, digest, issue_secret, now
 from app.platform.database import transaction
 from app.platform.observability.recorder import record_authenticated_user
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn import (
     generate_authentication_options,
@@ -103,7 +107,7 @@ async def registration_options(
         timeout=int(CEREMONY_LIMIT.total_seconds() * 1000),
     )
     ceremony_id = uuid4()
-    db.add(
+    IdentityWriter(db).stage(
         Ceremony(
             id=ceremony_id,
             kind=CeremonyKind.REGISTER,
@@ -123,9 +127,7 @@ async def assertion_options(
     """Create a sign-in or session-bound reauthentication challenge."""
     allowed: list[PublicKeyCredentialDescriptor] | None = None
     if session is not None:
-        passkey_ids = await db.scalars(
-            select(Passkey.id).where(Passkey.account_id == session.account_id)
-        )
+        passkey_ids = await IdentityReader(db).credential_ids(session.account_id)
         allowed = [PublicKeyCredentialDescriptor(id=key) for key in passkey_ids]
     options = generate_authentication_options(
         rp_id=config.rp_id,
@@ -134,7 +136,7 @@ async def assertion_options(
         timeout=int(CEREMONY_LIMIT.total_seconds() * 1000),
     )
     ceremony_id = uuid4()
-    db.add(
+    IdentityWriter(db).stage(
         Ceremony(
             id=ceremony_id,
             kind=CeremonyKind.SIGN_IN if session is None else CeremonyKind.REAUTHENTICATE,
@@ -150,12 +152,7 @@ async def assertion_options(
 async def consume_ceremony(db: AsyncSession, identifier: UUID, kind: CeremonyKind) -> Ceremony:
     """Consume before parsing untrusted credentials, including on rejected verification."""
     async with transaction(db):
-        result = await db.scalars(
-            delete(Ceremony)
-            .where(Ceremony.id == identifier, Ceremony.kind == kind)
-            .returning(Ceremony)
-        )
-        ceremony = result.one_or_none()
+        ceremony = await IdentityWriter(db).take_ceremony(identifier, kind)
     if ceremony is None or now() >= ceremony.expires_at:
         raise AuthenticationFailed()
     return ceremony
@@ -194,7 +191,7 @@ async def finish_registration(
         raise AuthenticationFailed() from exc
 
     grant = await current_grant(db, ceremony.grant_digest, workspaces)
-    if await db.get(Passkey, verified.credential_id) is not None:
+    if await IdentityReader(db).credential(verified.credential_id) is not None:
         raise IdentityConflict()
 
     if grant.kind == GrantKind.RECOVERY:
@@ -202,7 +199,7 @@ async def finish_registration(
     else:
         await _enroll_account(db, grant, ceremony.account_id, ceremony.account_name, workspaces)
 
-    db.add(
+    IdentityWriter(db).stage(
         Passkey(
             id=verified.credential_id,
             account_id=ceremony.account_id,
@@ -210,14 +207,13 @@ async def finish_registration(
             sign_count=verified.sign_count,
         )
     )
-    await db.delete(grant)
+    await IdentityWriter(db).discard(grant)
 
 
 async def _enroll_account(
     db: AsyncSession, grant: Grant, account_id: UUID, name: str, workspaces: WorkspaceOperations
 ) -> None:
-    db.add(Account(id=account_id, name=name))
-    await db.flush()
+    await IdentityWriter(db).enroll_account(account_id, name)
     if grant.kind == GrantKind.BOOTSTRAP:
         invitation = None
     elif (
@@ -233,7 +229,7 @@ async def _replace_credentials(db: AsyncSession, grant: Grant, account_id: UUID)
     if grant.account_id != account_id or grant.notification_address is None:
         raise AuthenticationFailed()
     await db.execute(delete(Passkey).where(Passkey.account_id == account_id))
-    await db.execute(delete(Session).where(Session.account_id == account_id))
+    await IdentityWriter(db).revoke_sessions(account_id)
     db.add(
         RecoveryNotice(
             account_id=account_id, recipient=grant.notification_address, created_at=now()
@@ -254,16 +250,14 @@ async def finish_assertion(
         _check_top_level(credential.response.client_data_json)
     except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
         raise AuthenticationFailed() from exc
-    account_id = await db.scalar(select(Passkey.account_id).where(Passkey.id == credential.raw_id))
-    if account_id is None:
-        raise AuthenticationFailed()
+    account_id = await IdentityReader(db).credential_owner(credential.raw_id)
     _check_assertion_scope(account_id, credential.response.user_handle, ceremony, session)
 
     try:
         await active_account(db, account_id)
     except AuthenticationRequired as exc:
         raise AuthenticationFailed() from exc
-    passkey = await db.get(Passkey, credential.raw_id)
+    passkey = await IdentityReader(db).credential(credential.raw_id)
     if passkey is None:
         raise AuthenticationFailed()
     try:
@@ -305,7 +299,7 @@ def _check_assertion_scope(
 
 async def _rotate_session(db: AsyncSession, session: Session) -> str:
     token, key = issue_secret()
-    db.add(
+    IdentityWriter(db).stage(
         Session(
             digest=key,
             account_id=session.account_id,
@@ -314,5 +308,5 @@ async def _rotate_session(db: AsyncSession, session: Session) -> str:
             verified_at=now(),
         )
     )
-    await db.delete(session)
+    await IdentityWriter(db).discard(session)
     return token

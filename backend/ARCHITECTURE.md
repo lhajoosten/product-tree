@@ -97,6 +97,12 @@ entities stay private. The application supplies `app/modules/workspaces/enrollme
 to the authentication router through the `WorkspaceOperations` protocol.
 Identity cannot import the workspace implementation or other capabilities.
 
+Identity readers resolve credential and session ownership before locking.
+Identity writers acquire the account lock before credential changes or session
+refresh. Grant consumption rereads the locked grant after the workspace or
+account check. The ceremony operation commits its own atomic delete before
+verification to prevent replay. Repositories never start these transactions.
+
 Keep session refresh and membership changes in the caller's transaction.
 Lock the account and session before workspace access. For invitations, lock
 the workspace and recheck the issuer before locking the grant. Registering
