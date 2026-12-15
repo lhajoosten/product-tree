@@ -99,6 +99,20 @@ another submission. A matching name links to the existing product. If the
 check fails, **Refresh list** repeats only the read. After session expiry,
 a restored draft still requires an explicit save.
 
+## Explorer
+
+Select a product to create a release or pick its shared icon. Under a release,
+create or include an epic, then create or include a feature. Adding an existing
+branch preserves its identity. Select a feature to create a draft PBI with
+just a title. Use **Unscheduled** to start without a release. **By product**
+shows the complete structure and creates unscheduled work.
+
+The card labels the selected release as a draft. Publishing is not available
+yet. Bookmark a specific selection using the URL, including its fragment.
+Use Tab and Enter or Space on the separate disclosure and selection buttons.
+Choose an ancestor in the breadcrumb to return to it. Drag the divider or
+focus it and use the arrow keys to resize the explorer on larger screens.
+
 ## Generate the API client
 
 For local development outside Docker, start the backend, install the frontend

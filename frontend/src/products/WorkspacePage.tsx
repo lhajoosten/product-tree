@@ -13,7 +13,9 @@ import { Navigation } from "../identity/Navigation";
 import { MemberManagement, WorkspaceSettings } from "../identity/Workspace";
 import { RequestReference } from "../identity/controls";
 import { IdentityRecovery, useIdentityRecovery } from "../identity/recovery";
-import { ProductHome, ProductTree } from "./ProductHome";
+import { ProductTree } from "./ProductTree";
+import { readTree } from "../api/tree";
+import { ProductHome } from "./ProductHome";
 
 type View = "products" | "members" | "settings" | "admin" | { productId: string };
 
@@ -40,6 +42,7 @@ async function loadContent(id: string, view: View, signal: AbortSignal) {
       kind: "tree",
       workspace,
       product: await readProduct(id, view.productId, signal),
+      tree: await readTree(id, view.productId, signal),
     } as const;
 
   if ((view === "members" || view === "admin") && workspace.role === "owner") {
@@ -155,7 +158,7 @@ export function WorkspacePage({
             />
           }
         >
-          <div className="mx-auto max-w-[784px]">
+          <div className={result.data.kind === "tree" ? "tree-layout" : "mx-auto max-w-[784px]"}>
             <Content accountId={result.session.account.id} data={result.data} />
           </div>
         </Page>

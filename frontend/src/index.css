@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./products/explorer.css";
 
 @layer base {
   :focus-visible {

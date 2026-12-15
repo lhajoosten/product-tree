@@ -4,6 +4,7 @@ import asyncio
 
 from alembic import context
 from app import products as products
+from app import tree as tree
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.identity import models as models
