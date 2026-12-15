@@ -15,14 +15,8 @@ class BrowserIdentity:
     secure: bool
 
 
-def browser_identity(origin: str, rp_id: str | None, *, deployed: bool) -> BrowserIdentity:
-    """Accept an exact HTTPS origin, with localhost HTTP for local development.
-
-    Raises ValueError if the origin is not valid or does not meet the security requirements.
-    The `origin` parameter specifies the full browser origin.
-    The `rp_id` parameter specifies the relying party ID, which must match the host of the origin.
-    The `deployed` parameter indicates whether the application is running in a deployed environment.
-    """
+def _parse_origin(origin: str) -> tuple[str, str]:
+    """Return the scheme and host of an exact origin without disclosing invalid input."""
     try:
         parsed = urlsplit(origin)
         host = parsed.hostname
@@ -34,8 +28,20 @@ def browser_identity(origin: str, rp_id: str | None, *, deployed: bool) -> Brows
         raise ValueError("AUTH_ORIGIN must be an exact browser origin")
     if port is not None and not 1 <= port <= 65535:
         raise ValueError("AUTH_ORIGIN has an invalid port")
-    secure = parsed.scheme == "https"
-    if not secure and (deployed or parsed.scheme != "http" or host != "localhost"):
+    return parsed.scheme, host
+
+
+def browser_identity(origin: str, rp_id: str | None, *, deployed: bool) -> BrowserIdentity:
+    """Accept an exact HTTPS origin, with localhost HTTP for local development.
+
+    Raises ValueError if the origin is not valid or does not meet the security requirements.
+    The `origin` parameter specifies the full browser origin.
+    The `rp_id` parameter specifies the relying party ID, which must match the host of the origin.
+    The `deployed` parameter indicates whether the application is running in a deployed environment.
+    """
+    scheme, host = _parse_origin(origin)
+    secure = scheme == "https"
+    if not secure and (deployed or scheme != "http" or host != "localhost"):
         raise ValueError("AUTH_ORIGIN requires HTTPS outside localhost development")
     if rp_id is not None and rp_id != host:
         raise ValueError("AUTH_RP_ID must match the browser origin host")
