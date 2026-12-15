@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.4.0
+
+### ✨ Features
+
+- build a release-aware product explorer ([#97](https://github.com/lhajoosten/product-tree/pull/97)) by [@lhajoosten](https://github.com/lhajoosten)
+- let planners choose a card background ([#100](https://github.com/lhajoosten/product-tree/pull/100)) by [@lhajoosten](https://github.com/lhajoosten)
+- reschedule PBIs across releases ([#105](https://github.com/lhajoosten/product-tree/pull/105)) by [@lhajoosten](https://github.com/lhajoosten)
+- prioritize backlog items within a selected branch ([#111](https://github.com/lhajoosten/product-tree/pull/111)) by [@lhajoosten](https://github.com/lhajoosten)
+- inspect PBIs from the backlog ([#115](https://github.com/lhajoosten/product-tree/pull/115)) by [@lhajoosten](https://github.com/lhajoosten)
+- add PBI specifications and optional tasks ([#121](https://github.com/lhajoosten/product-tree/pull/121)) by [@lhajoosten](https://github.com/lhajoosten)
+- plan sprint work across releases ([#123](https://github.com/lhajoosten/product-tree/pull/123)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- align workspace navigation and share typed controls ([#114](https://github.com/lhajoosten/product-tree/pull/114)) by [@lhajoosten](https://github.com/lhajoosten)
+- keep workspace navigation visible while scrolling ([#118](https://github.com/lhajoosten/product-tree/pull/118)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- enforce capability import boundaries ([#110](https://github.com/lhajoosten/product-tree/pull/110)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate shared infrastructure in app.platform ([#113](https://github.com/lhajoosten/product-tree/pull/113)) by [@lhajoosten](https://github.com/lhajoosten)
+- compose FastAPI routes and error bindings explicitly ([#116](https://github.com/lhajoosten/product-tree/pull/116)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate account and passkey flows in identity ([#119](https://github.com/lhajoosten/product-tree/pull/119)) by [@lhajoosten](https://github.com/lhajoosten)
+- inject authorized workspace operations ([#120](https://github.com/lhajoosten/product-tree/pull/120)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate workspace-scoped product management ([#122](https://github.com/lhajoosten/product-tree/pull/122)) by [@lhajoosten](https://github.com/lhajoosten)
+- separate product tree persistence and planning rules ([#124](https://github.com/lhajoosten/product-tree/pull/124)) by [@lhajoosten](https://github.com/lhajoosten)
+- enforce final capability boundaries ([#125](https://github.com/lhajoosten/product-tree/pull/125)) by [@lhajoosten](https://github.com/lhajoosten)
+- **Breaking:** move the operator CLI to app.operator ([#126](https://github.com/lhajoosten/product-tree/pull/126)) by [@lhajoosten](https://github.com/lhajoosten)
+- derive API failures from dependency declarations ([#127](https://github.com/lhajoosten/product-tree/pull/127)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.3.0...v0.4.0](https://github.com/lhajoosten/product-tree/compare/v0.3.0...v0.4.0)
+
 ## v0.3.0
 
 ### ✨ Features
