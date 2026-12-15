@@ -148,9 +148,11 @@ export function Explorer({
 }
 
 export function SplitPane({
+  contentKey,
   explorer,
   children,
 }: {
+  contentKey: string;
   explorer: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -197,7 +199,13 @@ export function SplitPane({
           }
         }}
       />
-      <section className="min-w-0 wrap-anywhere px-5 py-5 lg:px-10">{children}</section>
+      <section
+        key={contentKey}
+        aria-label="Product content"
+        className="min-w-0 wrap-anywhere px-5 py-5 lg:px-10"
+      >
+        {children}
+      </section>
     </div>
   );
 }

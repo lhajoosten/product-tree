@@ -290,3 +290,20 @@ test("creates a plain card with the keyboard and resets cancelled choices", asyn
   await expect(page.locator(".banner")).toContainText(name);
   await expect(page.locator(".banner .vista, .banner .landscape")).toHaveCount(0);
 });
+
+test("long product lists scroll below workspace navigation", async ({ page }) => {
+  await products(
+    page,
+    Array.from({ length: 40 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      name: "Product " + index,
+    })),
+  );
+  await open(page);
+  const last = page.getByRole("link", { name: "Product 39" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  expect(await page.getByRole("main").evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

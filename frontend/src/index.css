@@ -90,6 +90,18 @@
   }
 }
 
+.app:has(.workspace-page, .tree-layout) {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100dvh;
+
+  main {
+    width: 100%;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+}
+
 .app:has(.workspace-page) {
   background: white;
   color: #112d36;
