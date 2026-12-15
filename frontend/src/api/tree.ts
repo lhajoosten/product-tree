@@ -1,12 +1,15 @@
 import { requireSuccess } from "./failure";
 import {
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
+  planSprintApiWorkspacesWorkspaceIdProductsProductIdTreeSprintsPost,
+  planPbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSprintPut,
   readTreeApiWorkspacesWorkspaceIdProductsProductIdTreeGet,
   reorderBacklogApiWorkspacesWorkspaceIdProductsProductIdTreeBacklogPut,
   reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
 import type {
   ReleaseAssignment,
+  SprintAssignment,
   Draft,
   ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData,
 } from "./generated/types.gen";
@@ -59,6 +62,28 @@ export async function swapPriority(
   const result = await reorderBacklogApiWorkspacesWorkspaceIdProductsProductIdTreeBacklogPut({
     path: { workspace_id, product_id },
     body: { item: position(item), neighbor: position(neighbor) },
+  });
+  requireSuccess(result);
+}
+
+export async function createSprint(workspace_id: string, product_id: string, name: string) {
+  const result = await planSprintApiWorkspacesWorkspaceIdProductsProductIdTreeSprintsPost({
+    path: { workspace_id, product_id },
+    body: { name },
+  });
+  requireSuccess(result);
+  return zItem.parse(result.data);
+}
+
+export async function assignSprint(
+  workspace_id: string,
+  product_id: string,
+  pbi_id: string,
+  body: SprintAssignment,
+) {
+  const result = await planPbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSprintPut({
+    path: { workspace_id, product_id, pbi_id },
+    body,
   });
   requireSuccess(result);
 }

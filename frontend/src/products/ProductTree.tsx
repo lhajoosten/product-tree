@@ -9,6 +9,7 @@ import { useIdentityAction } from "../identity/action";
 import { AccessFeedback, ActionFeedback, buttonClass, inputClass } from "../identity/controls";
 import { Explorer, Glyph, icons, SplitPane } from "./Explorer";
 import { DraftPanel } from "./DraftPanel";
+import { Sprint } from "./Sprint";
 import { Backlog } from "./Backlog";
 import { ReleasePlanner } from "./ReleasePlanner";
 import { hierarchy, trail, selectionKey, type Branch } from "./hierarchy";
@@ -247,22 +248,28 @@ function ProductViews() {
     "px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-[#def1e7] aria-pressed:text-teal-900";
   return (
     <nav aria-label="Product views" className="mt-4 flex gap-1">
-      <button
-        className={style}
-        aria-pressed={!view}
-        onClick={() => void navigate({ search: {}, hash: true, resetScroll: false })}
-      >
-        Structure
-      </button>
-      <button
-        className={style}
-        aria-pressed={view === "backlog"}
-        onClick={() =>
-          void navigate({ search: { view: "backlog" }, hash: true, resetScroll: false })
-        }
-      >
-        Backlog
-      </button>
+      {(
+        [
+          ["Structure", undefined],
+          ["Backlog", "backlog"],
+          ["Sprint", "sprint"],
+        ] as const
+      ).map(([name, value]) => (
+        <button
+          key={name}
+          className={style}
+          aria-pressed={view === value}
+          onClick={() =>
+            void navigate({
+              search: ({ sprint }) => ({ view: value, sprint }),
+              hash: true,
+              resetScroll: false,
+            })
+          }
+        >
+          {name}
+        </button>
+      ))}{" "}
     </nav>
   );
 }
@@ -317,7 +324,7 @@ export function ProductTree(props: Props) {
   const detailKey = current.kind === "pbi" ? current.id : current.key;
   return (
     <SplitPane
-      contentKey={view === "backlog" ? "backlog/" + current.key : detailKey}
+      contentKey={view ? view + "/" + current.key : detailKey}
       explorer={
         <Explorer
           root={root}
@@ -354,7 +361,9 @@ export function ProductTree(props: Props) {
       </div>
       <ProductViews />
       {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
-      {view === "backlog" ? (
+      {view === "sprint" ? (
+        <Sprint workspace={workspace} productId={product.id} tree={tree} scope={path.at(-1)} />
+      ) : view === "backlog" ? (
         <Backlog workspace={workspace} productId={product.id} tree={tree} scope={path.at(-1)} />
       ) : (
         <Details {...props} current={current} select={select} />

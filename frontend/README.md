@@ -157,6 +157,19 @@ Owners and Editors can move an item up or down by one visible row. Hidden
 items keep their positions in the product order. A move never assigns a
 release. If a save fails, review the refreshed list before retrying.
 
+## Sprint planning
+
+Open **Sprint** to see planned PBIs in backlog order for the selected branch.
+Choose the product to include every release and unscheduled work. Switch
+between Structure, Backlog and Sprint without losing the branch or selected
+sprint. Viewers can inspect the plan.
+
+Owners and Editors can create a named sprint and choose **Plan from backlog**.
+Use **Add** or **Remove** on a row, then **View sprint** to see planned work
+only. A PBI already planned elsewhere shows that sprint's name. Open that
+sprint and remove the PBI before adding it to another one. Removal preserves
+the PBI, its tasks, specification, release and priority.
+
 ## Generate the API client
 
 For local development outside Docker, start the backend, install the frontend
