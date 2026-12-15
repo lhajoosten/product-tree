@@ -174,6 +174,10 @@ tasks and task links. Apply it before the updated tree API reads task summaries.
 Existing PBIs start at revision zero. Downgrading discards specification and
 task data while preserving the original PBIs and their planning history.
 
+Revision `0008_sprint_planning` adds product sprints and a membership table
+keyed by product and PBI. Apply it before serving the updated tree API.
+Downgrading drops sprint plans and leaves the original backlog intact.
+
 ### Author and review a revision
 
 Work from `backend/` against a local scratch database at the current head.
@@ -564,3 +568,17 @@ A successful edit returns the complete new draft. The product lock serializes
 revision checks with writes. Stale revisions and mismatched references return
 409 with `specification_changed`. Refresh before retrying. These endpoints
 only edit draft content and never grant execution rights.
+
+### Sprint planning
+
+Each entry in the tree response's `sprints` array contains an ID, a name and
+`pbi_ids`. An Owner or Editor can POST a `name` to
+`/api/workspaces/{workspace_id}/products/{product_id}/tree/sprints`.
+Names are unique within the product after trimming and ignoring case.
+A duplicate returns 409 with `sprint_name_taken`.
+
+Send `sprint_id` and an `included` boolean to
+`PUT /api/workspaces/{workspace_id}/products/{product_id}/tree/pbis/{pbi_id}/sprint`.
+Repeat additions or removals return 204. A PBI in a different sprint returns
+409 with `sprint_conflict`. Remove it from that sprint explicitly before adding
+it elsewhere. Membership survives release changes and backlog reordering.

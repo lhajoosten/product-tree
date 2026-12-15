@@ -8,8 +8,22 @@ from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
     SpecificationChanged,
+    SprintConflict,
+    SprintNameTaken,
 )
 from app.platform.http.errors import Binding, Problem
+
+
+class SprintConflictProblem(Problem):
+    """The PBI belongs to another sprint."""
+
+    code: Literal["sprint_conflict"]
+
+
+class SprintNameTakenProblem(Problem):
+    """A plan already uses this name."""
+
+    code: Literal["sprint_name_taken"]
 
 
 class SpecificationChangedProblem(Problem):
@@ -31,6 +45,10 @@ class AssignmentChangedProblem(Problem):
 
 
 tree_bindings = (
+    Binding(SprintConflict, SprintConflictProblem, "Remove the PBI from its current sprint first."),
+    Binding(
+        SprintNameTaken, SprintNameTakenProblem, "This product already has a sprint with that name."
+    ),
     Binding(
         SpecificationChanged,
         SpecificationChangedProblem,

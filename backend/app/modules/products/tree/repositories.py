@@ -15,6 +15,8 @@ from app.modules.products.tree.entities import (
     ReleaseChange,
     ReleaseEpic,
     ReleaseFeature,
+    Sprint,
+    SprintMembership,
     Task,
     TaskCriterion,
 )
@@ -95,6 +97,8 @@ class TreeRows:
     epic_scope: dict[UUID, list[UUID]]
     feature_scope: dict[UUID, list[UUID]]
     tasks: list[TaskRow]
+    sprints: list[Sprint]
+    sprint_members: dict[UUID, list[UUID]]
 
 
 async def snapshot(db: AsyncSession, product_id: UUID) -> TreeRows:
@@ -123,7 +127,17 @@ async def snapshot(db: AsyncSession, product_id: UUID) -> TreeRows:
         .where(PbiSpecification.product_id == product_id)
         .order_by(func.lower(Task.name), Task.id)
     )
+    memberships = await db.scalars(
+        select(SprintMembership)
+        .where(SprintMembership.product_id == product_id)
+        .order_by(SprintMembership.pbi_id)
+    )
+    members: dict[UUID, list[UUID]] = {}
+    for row in memberships:
+        members.setdefault(row.sprint_id, []).append(row.pbi_id)
     return TreeRows(
+        sprints=await items(Sprint),
+        sprint_members=members,
         releases=await items(Release),
         epics=await items(Epic),
         features=await items(Feature),
@@ -237,3 +251,23 @@ async def save_task(
 async def find_task(db: AsyncSession, spec: UUID, identifier: UUID) -> Task | None:
     """Look up a task only within the reviewed draft."""
     return await db.get(Task, (spec, identifier))
+
+
+async def sprint_name_taken(db: AsyncSession, product_id: UUID, name: str) -> bool:
+    """Compare names with the same normalization as the unique index."""
+    existing = await db.scalar(
+        select(Sprint.id).where(
+            Sprint.product_id == product_id, func.lower(func.btrim(Sprint.name)) == func.lower(name)
+        )
+    )
+    return existing is not None
+
+
+async def sprint_membership(db: AsyncSession, product: UUID, pbi: UUID) -> SprintMembership | None:
+    """Find the PBI's single optional sprint within this product."""
+    return await db.get(SprintMembership, (product, pbi))
+
+
+def add_to_sprint(db: AsyncSession, product: UUID, pbi: UUID, sprint: UUID) -> None:
+    """Stage membership without touching the PBI's release."""
+    db.add(SprintMembership(product_id=product, pbi_id=pbi, sprint_id=sprint))

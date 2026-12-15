@@ -11,11 +11,14 @@ from app.modules.products.tree.entities import (
     Pbi,
     PbiSpecification,
     Release,
+    Sprint,
 )
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
     SpecificationChanged,
+    SprintConflict,
+    SprintNameTaken,
 )
 from app.platform.exceptions import FailureContext
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -203,3 +206,27 @@ async def save_specification(
     spec.revision += 1
     await db.flush()
     return await repo.load_specification(db, spec)
+
+
+async def create_sprint(db: AsyncSession, product_id: UUID, name: str) -> Sprint:
+    """Check the normalized name while holding the product write lock."""
+    if await repo.sprint_name_taken(db, product_id, name):
+        raise SprintNameTaken(FailureContext())
+    return await repo.add(db, Sprint(product_id=product_id, name=name))
+
+
+async def assign_sprint(
+    db: AsyncSession, product_id: UUID, pbi_id: UUID, sprint_id: UUID, included: bool
+) -> None:
+    """Repeat requests safely and never overwrite another plan under the product lock."""
+    await repo.require_item(db, Sprint, product_id, sprint_id)
+    await repo.require_item(db, Pbi, product_id, pbi_id)
+    current = await repo.sprint_membership(db, product_id, pbi_id)
+    if current is None:
+        if included:
+            repo.add_to_sprint(db, product_id, pbi_id, sprint_id)
+        return
+    if current.sprint_id != sprint_id:
+        raise SprintConflict(FailureContext())
+    if not included:
+        await db.delete(current)

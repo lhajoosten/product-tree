@@ -11,6 +11,7 @@ from app.modules.products.tree.schemas import (
     ScopedFeature,
     Specification,
     SpecificationEdit,
+    SprintPlan,
     TaskDetail,
     TaskEdit,
     TaskSummary,
@@ -59,6 +60,10 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
             for f in rows.features
         ],
         pbis=[Draft.model_validate(p) for p in rows.pbis],
+        sprints=[
+            SprintPlan(id=s.id, name=s.name, pbi_ids=rows.sprint_members.get(s.id, []))
+            for s in rows.sprints
+        ],
         tasks=[TaskSummary.model_validate(task) for task in rows.tasks],
     )
 

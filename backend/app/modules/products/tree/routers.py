@@ -16,6 +16,8 @@ from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
     SpecificationChanged,
+    SprintConflict,
+    SprintNameTaken,
 )
 from app.modules.products.tree.http_errors import tree_responses
 from app.modules.products.tree.schemas import (
@@ -25,6 +27,7 @@ from app.modules.products.tree.schemas import (
     NewFeature,
     NewPbi,
     NewRelease,
+    NewSprint,
     PlanEpic,
     PlanFeature,
     ReleaseAssignment,
@@ -32,6 +35,7 @@ from app.modules.products.tree.schemas import (
     SetIcon,
     Specification,
     SpecificationEdit,
+    SprintAssignment,
     TaskEdit,
     TreeChange,
     TreeSnapshot,
@@ -162,3 +166,30 @@ async def edit_specification(
         op.db, product.id, pbi_id, body.revision, mapping.specification_change(body)
     )
     return mapping.specification(rows)
+
+
+@router.post(
+    "/sprints",
+    dependencies=[operation("tree.create_sprint")],
+    responses=tree_responses(
+        *_RESOURCE, PermissionDenied, RequestOriginRejected, SprintNameTaken, validation=True
+    ),
+)
+async def plan_sprint(product_id: UUID, body: NewSprint, op: EditContent) -> Item:
+    """Create an empty sprint for this product."""
+    product = await lock_product(op, product_id, read=False)
+    return Item.model_validate(await services.create_sprint(op.db, product.id, body.name))
+
+
+@router.put(
+    "/pbis/{pbi_id}/sprint",
+    status_code=204,
+    dependencies=[operation("tree.assign_sprint")],
+    responses=tree_responses(
+        *_RESOURCE, PermissionDenied, RequestOriginRejected, SprintConflict, validation=True
+    ),
+)
+async def plan_pbi(product_id: UUID, pbi_id: UUID, body: SprintAssignment, op: EditContent) -> None:
+    """Include or remove one PBI without changing release or backlog position."""
+    product = await lock_product(op, product_id, read=False)
+    await services.assign_sprint(op.db, product.id, pbi_id, body.sprint_id, body.included)

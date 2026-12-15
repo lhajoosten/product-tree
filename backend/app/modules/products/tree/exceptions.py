@@ -19,3 +19,15 @@ class SpecificationChanged(ApplicationException[FailureContext]):
     """The revision or referenced children no longer match the reviewed draft."""
 
     definition = Definition(code="specification_changed", category="conflict", retryable=False)
+
+
+class SprintNameTaken(ApplicationException[FailureContext]):
+    """Sprint names distinguish plans within a product."""
+
+    definition = Definition(code="sprint_name_taken", category="conflict", retryable=False)
+
+
+class SprintConflict(ApplicationException[FailureContext]):
+    """A PBI cannot be moved out of a different sprint implicitly."""
+
+    definition = Definition(code="sprint_conflict", category="conflict", retryable=False)

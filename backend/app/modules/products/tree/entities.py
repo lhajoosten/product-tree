@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -167,4 +168,28 @@ class TaskCriterion(Base):
     __table_args__ = (
         ForeignKeyConstraint(["spec_id", "task_id"], [Task.spec_id, Task.id]),
         ForeignKeyConstraint(["spec_id", "criterion_id"], [Criterion.spec_id, Criterion.id]),
+    )
+
+
+class Sprint(NamedItem, Base):
+    """A named selection of work across product branches."""
+
+    __tablename__ = "sprints"
+
+
+Index(
+    "uq_sprints_product_name", Sprint.product_id, func.lower(func.btrim(Sprint.name)), unique=True
+)
+
+
+class SprintMembership(Base):
+    """A PBI can belong to at most one planned sprint."""
+
+    __tablename__ = "sprint_memberships"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    pbi_id: Mapped[UUID] = mapped_column(primary_key=True)
+    sprint_id: Mapped[UUID]
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+        ForeignKeyConstraint(["product_id", "sprint_id"], [Sprint.product_id, Sprint.id]),
     )
