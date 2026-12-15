@@ -1,0 +1,77 @@
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+
+import { PageHeading } from "../PageHeading";
+import type { AccountSummary } from "../api/generated/types.gen";
+import { acceptInvitation, getSession } from "../api/identity";
+import { GrantCode, useGrantCode } from "./GrantCode";
+import { useIdentityAction } from "./action";
+import { ActionFeedback, AccessFeedback, buttonClass, secondaryClass } from "./controls";
+import { useIdentityDraft, useIdentityRecovery } from "./recovery";
+
+export function JoinWorkspace({
+  account,
+  onAccepted,
+}: {
+  account: AccountSummary;
+  onAccepted: () => void;
+}) {
+  const router = useRouter();
+  const recovery = useIdentityRecovery();
+  const draft = useIdentityDraft("workspace-invitation");
+  const code = useGrantCode(draft.value, draft.set);
+  const { busy, feedback, run } = useIdentityAction();
+  const [refreshing, setRefreshing] = useState(false);
+  function leave() {
+    draft.clear();
+    return router.navigate({ to: "/", replace: true });
+  }
+  if (refreshing) return <output>Invitation accepted. Refreshing workspaces…</output>;
+  return (
+    <div className="mx-auto max-w-sm space-y-5">
+      <PageHeading focus>Join with a code</PageHeading>
+      <p className="wrap-anywhere text-slate-600">Signed in as {account.name}</p>
+      <form
+        className="space-y-5"
+        autoComplete="off"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(
+            () =>
+              code.submit(async (token) => {
+                // Another tab may have replaced the session since the account was displayed.
+                const current = await getSession();
+                if (current?.account.id !== account.id) {
+                  if (current === null) recovery?.expire();
+                  await router.invalidate({ sync: true });
+                  return;
+                }
+                await acceptInvitation(token);
+                setRefreshing(true);
+                onAccepted();
+                await leave();
+              }),
+            "Could not accept the invitation. Try again.",
+          );
+        }}
+      >
+        <GrantCode label="Invitation code" code={code} disabled={busy} />
+        <AccessFeedback />
+        {feedback && <ActionFeedback feedback={feedback} />}
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" disabled={busy} className={buttonClass}>
+            Accept invitation
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className={secondaryClass}
+            onClick={() => void leave()}
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

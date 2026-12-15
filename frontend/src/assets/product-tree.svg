@@ -26,12 +26,12 @@
     <use href="#branch" x="271" y="-36"/><use href="#branch" x="271" y="100"/>
     <use href="#leaves" x="347" y="252"/><use href="#branch" x="271" y="355"/>
     <use href="#leaves" x="347" y="446"/><use href="#leaves" x="347" y="490"/>
-    <path fill="none" d="M271 444h76M289 444q19 0 19 19v8q0 19 19 19h20" fill="none"/>
+    <path d="M271 444h76M289 444q19 0 19 19v8q0 19 19 19h20" fill="none"/>
     <use href="#branch" x="271" y="585"/>
   </g>
-  <path fill="none" d="M42 343h18q19 0 19-19v-40q0-19 19-19h36q19 0 19 17t19 17h39q19 0 19-19v-47q0-19 19-19h40q19 0 19-18t19-18h51q8 0 8 7t8 7h32" fill="none" stroke="#057351" stroke-width="2.5"/>
+  <path d="M42 343h18q19 0 19-19v-40q0-19 19-19h36q19 0 19 17t19 17h39q19 0 19-19v-47q0-19 19-19h40q19 0 19-18t19-18h51q8 0 8 7t8 7h32" fill="none" stroke="#057351" stroke-width="2.5"/>
   <rect x="28" y="329" width="28" height="28" rx="8" fill="#075e48"/>
-  <path fill="none" d="m42 336 7 7-7 7-7-7z" fill="none" stroke="white" stroke-width="2"/>
+  <path d="m42 336 7 7-7 7-7-7z" fill="none" stroke="white" stroke-width="2"/>
   <use href="#node" x="117" y="265"/><use href="#node" x="191" y="299"/>
   <use href="#node" x="271" y="214"/><use href="#node" x="347" y="178"/><use href="#node" x="426" y="192"/>
   <g font-family="system-ui,sans-serif" font-size="12" font-weight="500" text-anchor="middle" fill="#063e38">

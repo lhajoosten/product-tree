@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Enrollment } from "../identity/Enrollment";
+import { PasskeyRecovery } from "../identity/PasskeyRecovery";
 
 function RecoveryPage() {
-  return <Enrollment recovery />;
+  return <PasskeyRecovery />;
 }
 
 export const Route = createFileRoute("/recover")({ component: RecoveryPage });

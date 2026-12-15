@@ -30,8 +30,16 @@ in with the same account restores pending edits in the current page. Review
 and submit them again to save, or choose **Discard draft and leave** to
 return home. Drafts are held in memory and do not survive a reload.
 
-The browser
-must support WebAuthn JSON options. First-account setup and operator recovery
+If you already have a passkey, follow **Use an invitation or setup code** →
+**Sign in to join**, or choose **Join with a code** in the workspace picker.
+Confirm the displayed account before accepting. A successful invitation
+returns you to the workspace list so you can choose which workspace to open.
+
+For a new account, paste the full 43-character invitation or operator setup
+code and enter your display name. After saving your passkey, sign in with
+it to open the workspace picker.
+
+The browser must support WebAuthn JSON options. First-account setup and operator recovery
 are documented in the [backend guide](../backend/README.md#passkeys-and-workspace-access).
 The app keeps the session cookie on the same origin as the browser and sends
 identity requests through the existing `/api` proxy.
