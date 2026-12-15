@@ -4,58 +4,76 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "28d8a3fcf936313440cd388b3ffd83994e5ecb6b",
-  "source": "2c8d1c714228e3f745365c64b082fff232d3dc1c",
-  "previousVersion": "0.2.0",
+  "baseline": "9c0afa3ef85b0e54aeb4595995b818731391dfe4",
+  "source": "716027d15af34423616f11be3f2d325659043229",
+  "previousVersion": "0.3.0",
   "changes": [
     {
-      "number": 71,
-      "title": "feat(auth): clarify passkey sign-in and interrupted draft recovery",
+      "number": 97,
+      "title": "feat(products): build a release-aware product explorer",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 73,
-      "title": "feat(auth): separate invitation acceptance from account enrollment",
+      "number": 100,
+      "title": "feat(products): let planners choose a card background",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 74,
-      "title": "feat(auth): guide passkey recovery and validate registration purpose",
+      "number": 105,
+      "title": "feat(products): reschedule PBIs across releases",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 79,
-      "title": "feat(products): create and reopen products within a workspace",
+      "number": 110,
+      "title": "ci(backend): enforce capability import boundaries",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 80,
-      "title": "feat(frontend): add role-aware workspace navigation and switching",
+      "number": 111,
+      "title": "feat(products): prioritize backlog items within a selected branch",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 81,
-      "title": "feat(workspaces): review member changes and confirm removals",
+      "number": 113,
+      "title": "refactor(backend): isolate shared infrastructure in app.platform",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 82,
-      "title": "feat(frontend): bind invitation codes to the reviewed role",
+      "number": 114,
+      "title": "fix(frontend): align workspace navigation and share typed controls",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 115,
+      "title": "feat(frontend): inspect PBIs from the backlog",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 116,
+      "title": "refactor(backend): compose FastAPI routes and error bindings explicitly",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 118,
+      "title": "fix(frontend): keep workspace navigation visible while scrolling",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.3.0",
+  "version": "0.4.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "c3d22d501a1339c7f8965dbc08751c5767eb00bae1c6eca8d0691898dfabd94c"
+      "sha256": "7243a6b7d6715874c35a766a670112b65cbdeacc7e6263c4f232bab36606d5ae"
     }
   ]
 }
