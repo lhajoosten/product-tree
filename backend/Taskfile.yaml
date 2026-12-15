@@ -16,6 +16,11 @@ tasks:
     cmds:
       - uv run --no-sync ruff check .
 
+  architecture:
+    desc: Check backend import boundaries
+    cmds:
+      - uv run --no-sync lint-imports --no-cache
+
   format:
     desc: Format code with Ruff
     cmds:
@@ -58,4 +63,5 @@ tasks:
       - task: lint
       - task: format-check
       - task: typecheck
+      - task: architecture
       - task: test

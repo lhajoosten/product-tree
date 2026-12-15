@@ -1,0 +1,89 @@
+"""Exercise the actual Import Linter configuration against isolated capabilities."""
+
+import shutil
+import subprocess
+import sysconfig
+from pathlib import Path
+
+import pytest
+
+BACKEND = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "failure"),
+    [
+        ("orders.services", "catalog.public", None),
+        ("orders.services", "orders.repositories", None),
+        ("orders.services", "catalog.entities", "private import"),
+        ("orders.services", "catalog", "private import"),
+        ("app.core.database", "catalog.public", "Infrastructure stays below capabilities BROKEN"),
+        ("orders.services", "catalog.tree.helpers", "private import"),
+        ("catalog.public", "orders.public", "cycle between capabilities"),
+        (
+            "orders.tree.services",
+            "fastapi",
+            "Business logic and persistence stay independent of HTTP BROKEN",
+        ),
+        (
+            "orders.repositories",
+            "orders.schemas",
+            "Business logic and persistence stay independent of HTTP BROKEN",
+        ),
+        (
+            "orders.repositories",
+            "orders.services",
+            "Persistence repositories cannot call services BROKEN",
+        ),
+        (
+            "orders.routers",
+            "orders.entities",
+            "HTTP routers do not import entities directly BROKEN",
+        ),
+    ],
+)
+def test_capability_imports(tmp_path: Path, source: str, target: str, failure: str | None) -> None:
+    """A newly added capability must be covered without registering its name."""
+    shutil.copytree(BACKEND / "app", tmp_path / "app", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(BACKEND / "architecture.py", tmp_path)
+    modules = tmp_path / "app/modules"
+    for package in ("", "orders", "catalog", "orders/tree", "catalog/tree"):
+        directory = modules / package
+        directory.mkdir(exist_ok=True)
+        (directory / "__init__.py").touch()
+    for module in (
+        "orders.public",
+        "catalog.public",
+        "catalog.entities",
+        "catalog.tree.helpers",
+        "orders.repositories",
+        "orders.schemas",
+        "orders.entities",
+        "orders.services",
+    ):
+        (modules / (module.replace(".", "/") + ".py")).touch()
+    (modules / "orders/public.py").write_text("import app.modules.catalog.public\n")
+    imported = target if target == "fastapi" else f"app.modules.{target}"
+    importer = source if source.startswith("app.") else f"app.modules.{source}"
+    with (tmp_path / (importer.replace(".", "/") + ".py")).open("a") as file:
+        file.write(f"import {imported}\n")
+
+    result = subprocess.run(
+        [
+            Path(sysconfig.get_path("scripts")) / "lint-imports",
+            "--no-cache",
+            "--no-logo",
+            BACKEND / "pyproject.toml",
+        ],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    report = result.stdout + result.stderr
+    if failure is None:
+        assert result.returncode == 0, report
+    else:
+        assert result.returncode == 1, report
+        assert failure in report, report
+        assert "BROKEN" in report, report
