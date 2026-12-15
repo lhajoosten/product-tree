@@ -65,11 +65,13 @@ test("offers fresh verification and refreshes access after a role change", async
   await page.getByRole("button", { name: "Issue invitation" }).click();
   await expect(page.getByLabel("Invitation code", { exact: true })).toBeVisible();
 
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Invite member" }).click();
   state.role = "viewer";
   await page.getByRole("button", { name: "Issue invitation" }).click();
   await expect(page.getByText("viewer", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText(
-    "You no longer have permission for this action.",
+    "Your access changed. You can still read products, but only Owners can invite people.",
   );
   await expect(page.getByText(`Request ID ${requestId}`)).toBeVisible();
   await expect(page.getByRole("button", { name: "Issue invitation" })).toHaveCount(0);

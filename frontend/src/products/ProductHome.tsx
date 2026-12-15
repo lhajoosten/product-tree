@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { PageHeading } from "../PageHeading";
 import type { ProductSummary, WorkspaceSummary } from "../api/generated/types.gen";
-import { AccessFeedback, secondaryClass } from "../identity/controls";
-import { useIdentityDraft } from "../identity/recovery";
+import { AccessFeedback, RequestReference, secondaryClass } from "../identity/controls";
+import { useIdentityDraft, useIdentityRecovery } from "../identity/recovery";
 import { CreateProduct, productButtonClass } from "./CreateProduct";
 
 function ProductIcon({ tree = false }: { tree?: boolean }) {
@@ -86,12 +86,69 @@ function ProductList({
   );
 }
 
+function ProductAccess({
+  viewer,
+  empty,
+  invitationDenied,
+}: {
+  viewer: boolean;
+  empty: boolean;
+  invitationDenied: boolean;
+}) {
+  const recovery = useIdentityRecovery();
+  if (!invitationDenied)
+    return (
+      <>
+        {viewer && !empty && (
+          <p className="-mt-2 mb-6 flex items-start gap-2 text-sm text-slate-600">
+            <svg
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <path d="M1 12Q12 -5 23 12Q12 29 1 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            You can open products and read their trees.
+          </p>
+        )}
+        <AccessFeedback />
+      </>
+    );
+  return (
+    <div className="mb-6 space-y-2 rounded-lg bg-[#f0f5f0] p-4 text-sm">
+      <p role="alert" className="flex items-start gap-2">
+        <svg
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        >
+          <path d="M5 10h14v12H5zM8 10V6a4 4 0 0 1 8 0v4M12 15v3" />
+        </svg>
+        <span>
+          Your access changed. You can still {viewer ? "read products" : "create and edit products"}
+          , but only Owners can invite people.
+        </span>
+      </p>
+      <RequestReference requestId={recovery?.state.accessFeedback?.requestId} />
+    </div>
+  );
+}
+
 export function ProductHome({
+  invitationDenied,
   workspace,
   products,
 }: {
   workspace: WorkspaceSummary;
   products: ProductSummary[];
+  invitationDenied: boolean;
 }) {
   const viewer = workspace.role === "viewer";
   const draft = useIdentityDraft("product-name");
@@ -123,23 +180,7 @@ export function ProductHome({
         <PageHeading focus>Products</PageHeading>
         {!empty && create}
       </div>
-      {viewer && !empty && (
-        <p className="-mt-2 mb-6 flex items-start gap-2 text-sm text-slate-600">
-          <svg
-            className="mt-0.5 size-4 shrink-0"
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-          >
-            <path d="M1 12Q12 -5 23 12Q12 29 1 12Z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-          You can open products and read their trees.
-        </p>
-      )}
-      <AccessFeedback />
+      <ProductAccess viewer={viewer} empty={empty} invitationDenied={invitationDenied} />
       {empty ? (
         <EmptyState viewer={viewer}>{create}</EmptyState>
       ) : (
