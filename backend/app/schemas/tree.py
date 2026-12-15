@@ -104,6 +104,12 @@ class Draft(Item):
     release_id: UUID | None
 
 
+class TaskSummary(Item):
+    """Only the structural reference and title travel with the explorer."""
+
+    pbi_id: UUID
+
+
 class TreeSnapshot(BaseModel):
     """Structural items appear once, including unscheduled work."""
 
@@ -113,6 +119,7 @@ class TreeSnapshot(BaseModel):
     epics: list[ScopedEpic]
     features: list[ScopedFeature]
     pbis: list[Draft]
+    tasks: list[TaskSummary] = Field(default_factory=list)
 
 
 class ReleaseAssignment(BaseModel, extra="forbid"):

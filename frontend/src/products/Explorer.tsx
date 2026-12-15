@@ -14,6 +14,7 @@ const paths = {
   book: "M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15",
   epic: "M14 2 3 14h8l-1 8 11-13h-8z",
   feature: "m12 2 10 5-10 5L2 7z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  task: "M4 4h16v16H4z M8 12l3 3 5-6",
   pbi: "M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3",
   unscheduled: "M3 4h18v16H3z M7 2v4 M17 2v4 M3 9h18 M9 15h6",
   right: "m9 6 6 6-6 6",
@@ -26,6 +27,7 @@ const marks: Record<Level, keyof typeof paths> = {
   epic: "epic",
   feature: "feature",
   pbi: "pbi",
+  task: "task",
 };
 
 export function Glyph({ icon }: { icon: keyof typeof paths }) {

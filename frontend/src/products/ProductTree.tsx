@@ -8,6 +8,7 @@ import type { Item, TreeSnapshot, WorkspaceSummary } from "../api/generated/type
 import { useIdentityAction } from "../identity/action";
 import { AccessFeedback, ActionFeedback, buttonClass, inputClass } from "../identity/controls";
 import { Explorer, Glyph, icons, SplitPane } from "./Explorer";
+import { DraftPanel } from "./DraftPanel";
 import { Backlog } from "./Backlog";
 import { ReleasePlanner } from "./ReleasePlanner";
 import { hierarchy, trail, selectionKey, type Branch } from "./hierarchy";
@@ -157,15 +158,48 @@ function BranchEditor({ workspace, product, tree, current, select }: DetailProps
   );
 }
 
+function WorkDetails({ current, tree, workspace, product }: DetailProps) {
+  const editable = workspace.role !== "viewer";
+  const pbi =
+    current.kind === "pbi" ? current.id : tree.tasks?.find((t) => t.id === current.id)?.pbi_id;
+  if (!pbi) return null;
+  return (
+    <>
+      {current.kind === "pbi" && (
+        <ReleasePlanner
+          workspaceId={workspace.id}
+          productId={product.id}
+          current={current}
+          releases={tree.releases}
+          editable={editable}
+        />
+      )}
+      <DraftPanel
+        key={pbi}
+        path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
+        taskId={current.kind === "task" ? current.id : undefined}
+        editable={editable}
+      />
+    </>
+  );
+}
+
+function childrenLabel(item: Branch) {
+  if (item.kind === "task") return "Task";
+  if (item.kind === "pbi") return "Draft";
+  return item.count + (item.count === 1 ? " PBI" : " PBIs");
+}
+
 function Details(props: DetailProps) {
-  const { workspace, product, tree, current, select } = props;
+  const { workspace, tree, current, select } = props;
+  const work = current.kind === "pbi" || current.kind === "task";
   return (
     <div className="max-w-3xl">
       <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-teal-800 uppercase">
         {current.kind === "pbi" ? "Draft PBI" : current.kind}
       </p>
       <PageHeading focus>{current.name}</PageHeading>
-      {current.kind !== "pbi" && (
+      {!work && (
         <p className="mt-2 text-sm text-slate-600">
           {current.count} {current.count === 1 ? "PBI" : "PBIs"}
         </p>
@@ -179,14 +213,8 @@ function Details(props: DetailProps) {
         </p>
       )}
       <AccessFeedback />
-      {current.kind === "pbi" ? (
-        <ReleasePlanner
-          workspaceId={workspace.id}
-          productId={product.id}
-          current={current}
-          releases={tree.releases}
-          editable={workspace.role !== "viewer"}
-        />
+      {work ? (
+        <WorkDetails {...props} />
       ) : (
         workspace.role !== "viewer" && <BranchEditor {...props} />
       )}
@@ -200,8 +228,7 @@ function Details(props: DetailProps) {
               >
                 <span>{c.name}</span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-slate-600">
-                  {c.kind === "pbi" ? "Draft" : c.count + (c.count === 1 ? " PBI" : " PBIs")}{" "}
-                  <Glyph icon="right" />
+                  {childrenLabel(c)} <Glyph icon="right" />
                 </span>
               </button>
             </li>
