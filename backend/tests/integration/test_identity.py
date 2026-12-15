@@ -464,6 +464,69 @@ async def _recovery_flow(client: httpx.AsyncClient) -> None:
     assert (await client.get(f"/api/workspaces/{workspace}")).json()["role"] == "owner"
 
 
+async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def create_tree(name: str) -> str:
+        product = (await owner.post(f"{root}/products", json={"name": name})).json()
+        return f"{root}/products/{product['id']}/tree"
+
+    url = await create_tree("Kitchen")
+    other = await create_tree("Office")
+    assert (await viewer.get(url)).status_code == 401
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    assert (await viewer.post(url, json={"kind": "icon", "icon": "chef"})).status_code == 403
+
+    async def change(kind: str, **fields: str | None) -> str:
+        response = await owner.post(url, json={"kind": kind, **fields})
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    await change("icon", icon="chef")
+    first = await change("release", name="v1")
+    second = await change("release", name="v2")
+    epic = await change("epic", name="Ordering", release_id=first)
+    feature = await change("feature", name="Checkout", epic_id=epic, release_id=first)
+    for _ in range(2):
+        assert await change("plan_feature", feature_id=feature, release_id=second) == feature
+    empty = (await viewer.get(url)).json()
+    assert empty["icon"] == "chef"
+    assert empty["pbis"] == []
+    for collection in ("epics", "features"):
+        (branch,) = empty[collection]
+        assert sorted(branch["release_ids"]) == sorted([first, second])
+    draft = await change("pbi", name="  Pay  ", feature_id=feature, release_id=None)
+    await change("pbi", name="Ship", feature_id=feature, release_id=first)
+    saved = (await owner.get(url)).json()
+    assert saved["pbis"][0] == {
+        "name": "Pay",
+        "id": draft,
+        "feature_id": feature,
+        "release_id": None,
+    }
+    assert saved["pbis"][1]["release_id"] == first
+    foreign = (await owner.post(other, json={"kind": "release", "name": "Private"})).json()["id"]
+    for body in (
+        {"kind": "pbi", "name": "Skip", "release_id": first},
+        {"kind": "epic", "name": "Invalid", "feature_id": feature, "release_id": first},
+        {"kind": "icon", "icon": "unknown"},
+    ):
+        assert (await owner.post(url, json=body)).status_code == 422
+    for target, body in (
+        (url, {"kind": "feature", "name": "Wrong", "epic_id": epic, "release_id": foreign}),
+        (url, {"kind": "pbi", "name": "Wrong", "feature_id": epic, "release_id": first}),
+        (other, {"kind": "plan_epic", "epic_id": epic, "release_id": foreign}),
+        (other, {"kind": "pbi", "name": "Hidden", "feature_id": feature, "release_id": foreign}),
+    ):
+        assert (await owner.post(target, json=body)).status_code == 404
+    assert (await viewer.get(url)).json() == saved
+    assert (await owner.get(other)).json()["pbis"] == []
+
+
 async def _clear_identity() -> None:
     async with engine.begin() as connection:
         tables = ", ".join(sorted(Base.metadata.tables))
@@ -472,7 +535,7 @@ async def _clear_identity() -> None:
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    "flow", ["workspace", "products", "roles", "transaction", "assertion", "recovery"]
+    "flow", ["workspace", "products", "tree", "roles", "transaction", "assertion", "recovery"]
 )
 def test_identity_boundary(flow: str) -> None:
     """Exercise one isolated authorization or account lifecycle scenario."""
@@ -486,6 +549,8 @@ def test_identity_boundary(flow: str) -> None:
                         await _workspace_flow(first, second)
                     case "products":
                         await _product_flow(first, second)
+                    case "tree":
+                        await _tree_flow(first, second)
                     case "roles":
                         await _different_roles(first, second)
                     case "transaction":

@@ -151,6 +151,10 @@ Revision `0002_workspace_products` adds the products table and its unique
 workspace/name index. Apply it before serving product requests. Downgrading
 this revision drops all product data.
 
+Revision `0003_product_tree` adds the product icon, structural items, releases
+and release membership. Apply it before serving product requests. Downgrading
+drops those tables and the icon column.
+
 ### Author and review a revision
 
 Work from `backend/` against a local scratch database at the current head.
@@ -489,3 +493,13 @@ parameter. A mismatch under the workspace lock returns 409 with
 `identity_conflict`. Refresh the roster and review the change again.
 Clients that omit this parameter retain the previous behavior. The API
 always rejects removal or demotion of the last Owner with `last_owner_required`.
+
+### Product explorer
+
+Append `/tree` to a product URL. GET returns the structure once per item with
+explicit release IDs. POST requires edit access and accepts one change as
+described in OpenAPI. Create a release, epic, feature or PBI, include an
+existing branch with `plan_epic` or `plan_feature`, or set the product icon.
+Use a null release ID for unscheduled work. Including a feature adds its
+parent epic to the scope. Including an epic alone leaves its children out.
+A draft requires a feature. The write and any new memberships commit together.

@@ -1,0 +1,104 @@
+"""Creation and planning contracts for the product explorer."""
+
+from typing import Literal
+from uuid import UUID
+
+from app.schemas.identity import Name
+from pydantic import BaseModel
+
+type ProductIcon = Literal["box", "chef", "leaf", "star", "code", "book"]
+
+
+class SetIcon(BaseModel, extra="forbid"):
+    """Choose a shared product icon."""
+
+    kind: Literal["icon"]
+    icon: ProductIcon
+
+
+class NewRelease(BaseModel, extra="forbid"):
+    """Create an empty planning scope."""
+
+    kind: Literal["release"]
+    name: Name
+
+
+class NewEpic(BaseModel, extra="forbid"):
+    """Create a structural epic with optional initial scope."""
+
+    kind: Literal["epic"]
+    name: Name
+    release_id: UUID | None
+
+
+class NewFeature(BaseModel, extra="forbid"):
+    """Add a feature to an existing epic."""
+
+    kind: Literal["feature"]
+    name: Name
+    epic_id: UUID
+    release_id: UUID | None
+
+
+class NewPbi(BaseModel, extra="forbid"):
+    """A title is enough to start a draft."""
+
+    kind: Literal["pbi"]
+    name: Name
+    feature_id: UUID
+    release_id: UUID | None
+
+
+class PlanEpic(BaseModel, extra="forbid"):
+    """Include an existing epic without copying work."""
+
+    kind: Literal["plan_epic"]
+    release_id: UUID
+    epic_id: UUID
+
+
+class PlanFeature(BaseModel, extra="forbid"):
+    """Include an existing feature and its parent."""
+
+    kind: Literal["plan_feature"]
+    release_id: UUID
+    feature_id: UUID
+
+
+type TreeChange = NewRelease | NewEpic | NewFeature | NewPbi | PlanEpic | PlanFeature | SetIcon
+
+
+class Item(BaseModel, from_attributes=True):
+    """Stable identity and display name."""
+
+    id: UUID
+    name: str
+
+
+class ScopedEpic(Item):
+    """One epic regardless of its release count."""
+
+    release_ids: list[UUID]
+
+
+class ScopedFeature(ScopedEpic):
+    """One feature regardless of its release count."""
+
+    epic_id: UUID
+
+
+class Draft(Item):
+    """The release is optional, the feature is required."""
+
+    feature_id: UUID
+    release_id: UUID | None
+
+
+class TreeSnapshot(BaseModel):
+    """Structural items appear once, including unscheduled work."""
+
+    icon: ProductIcon
+    releases: list[Item]
+    epics: list[ScopedEpic]
+    features: list[ScopedFeature]
+    pbis: list[Draft]

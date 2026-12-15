@@ -43,6 +43,9 @@ async function products(page: Page, initial: ProductSummary[] = []) {
     if (!product || !state.member) return problem(route, 404, "workspace_resource_not_found");
     return route.fulfill({ json: product });
   });
+  await page.route(`**/api${path}/*/tree`, (route) =>
+    route.fulfill({ json: { icon: "box", releases: [], epics: [], features: [], pbis: [] } }),
+  );
   return { state, items, writes, reads: () => reads };
 }
 
