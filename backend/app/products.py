@@ -43,3 +43,9 @@ class BacklogChanged(ApplicationException[FailureContext]):
     """The reviewed positions or release assignments changed."""
 
     definition = Definition(code="backlog_changed", category="conflict", retryable=False)
+
+
+class SpecificationChanged(ApplicationException[FailureContext]):
+    """The revision or referenced children no longer match the reviewed draft."""
+
+    definition = Definition(code="specification_changed", category="conflict", retryable=False)

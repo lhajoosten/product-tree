@@ -24,6 +24,7 @@ from app.schemas.tree import (
     ScopedFeature,
     SetBackground,
     SetIcon,
+    TaskSummary,
     TreeChange,
     TreeSnapshot,
 )
@@ -34,6 +35,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     String,
+    Text,
     UniqueConstraint,
     func,
     select,
@@ -232,6 +234,15 @@ async def snapshot(db: AsyncSession, product: Product) -> TreeSnapshot:
             for f in await items(Feature)
         ],
         pbis=[Draft.model_validate(p) for p in await items(Pbi)],
+        tasks=[
+            TaskSummary.model_validate(row)
+            for row in await db.execute(
+                select(Task.id, Task.name, PbiSpecification.pbi_id)
+                .join(PbiSpecification)
+                .where(PbiSpecification.product_id == product.id)
+                .order_by(func.lower(Task.name), Task.id)
+            )
+        ],
     )
 
 
@@ -291,3 +302,57 @@ async def swap_priority(db: AsyncSession, product_id: UUID, change: BacklogSwap)
         if row.priority != expected.priority or row.release_id != expected.release_id:
             raise BacklogChanged(FailureContext())
     item.priority, neighbor.priority = neighbor.priority, item.priority
+
+
+class PbiSpecification(Base):
+    """The revision covers the entire specification including task links."""
+
+    __tablename__ = "pbi_specifications"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    product_id: Mapped[UUID]
+    pbi_id: Mapped[UUID]
+    revision: Mapped[int]
+    goal: Mapped[str] = mapped_column(Text)
+    scope: Mapped[str] = mapped_column(Text)
+    rules: Mapped[str] = mapped_column(Text)
+    examples: Mapped[str] = mapped_column(Text)
+    questions: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        UniqueConstraint("product_id", "pbi_id"),
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+    )
+
+
+class Criterion(Base):
+    """Position provides a readable number, while links always use the ID."""
+
+    __tablename__ = "pbi_criteria"
+    spec_id: Mapped[UUID] = mapped_column(ForeignKey(PbiSpecification.id), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    position: Mapped[int]
+    text: Mapped[str] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("spec_id", "position"),)
+
+
+class Task(Base):
+    """An optional decomposition that inherits its parent's release."""
+
+    __tablename__ = "pbi_tasks"
+    spec_id: Mapped[UUID] = mapped_column(ForeignKey(PbiSpecification.id), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(120))
+    change: Mapped[str] = mapped_column(Text)
+    limits: Mapped[str] = mapped_column(Text)
+
+
+class TaskCriterion(Base):
+    """Both ends of a link must belong to this specification."""
+
+    __tablename__ = "task_criteria"
+    spec_id: Mapped[UUID] = mapped_column(primary_key=True)
+    task_id: Mapped[UUID] = mapped_column(primary_key=True)
+    criterion_id: Mapped[UUID] = mapped_column(primary_key=True)
+    __table_args__ = (
+        ForeignKeyConstraint(["spec_id", "task_id"], [Task.spec_id, Task.id]),
+        ForeignKeyConstraint(["spec_id", "criterion_id"], [Criterion.spec_id, Criterion.id]),
+    )

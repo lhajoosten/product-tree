@@ -577,6 +577,97 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
         assert (await owner.post(target, json=body)).status_code == 404
     assert (await viewer.get(url)).json() == saved
     assert (await owner.get(other)).json()["pbis"] == []
+    await _specification_flow(owner, viewer, url, other, draft, saved["pbis"][1]["id"])
+
+
+async def _specification_flow(
+    owner: httpx.AsyncClient,
+    viewer: httpx.AsyncClient,
+    tree: str,
+    other: str,
+    pbi: str,
+    sibling: str,
+) -> None:
+    path = f"/pbis/{pbi}/specification"
+    url = tree + path
+    assert (await owner.get(other + path)).status_code == 404
+    empty = (await viewer.get(url)).json()
+    assert empty["revision"] == 0
+    assert empty["tasks"] == []
+    spec = {
+        "kind": "specification",
+        "revision": 0,
+        "goal": "Prevent overselling",
+        "scope": "",
+        "rules": "One portion",
+        "examples": "One success. One conflict.",
+        "questions": "",
+        "criteria": [
+            {"id": None, "text": "Return success"},
+            {"id": None, "text": "Return conflict"},
+        ],
+    }
+    assert (await viewer.put(url, json=spec)).status_code == 403
+    assert (await owner.put(other + path, json=spec)).status_code == 404
+    assert (await owner.put(url, json={**spec, "status": "ready"})).status_code == 422
+    saved = (await owner.put(url, json=spec)).json()
+    assert saved["revision"] == 1
+    assert saved["tasks"] == []
+    assert saved["examples"] == spec["examples"]
+    first, second = saved["criteria"]
+    assert first["id"] != second["id"]
+    task = {
+        "kind": "task",
+        "revision": 1,
+        "id": None,
+        "name": "Reserve",
+        "change": "Reserve once",
+        "limits": "No billing",
+        "criterion_ids": [first["id"]],
+    }
+    assert (await viewer.put(url, json=task)).status_code == 403
+    assert (
+        await owner.put(f"{tree}/pbis/{sibling}/specification", json={**task, "revision": 0})
+    ).status_code == 409
+    created = (await owner.put(url, json=task)).json()
+    task_id = created["tasks"][0]["id"]
+    assert (await owner.put(url, json=task)).status_code == 409
+    assert (
+        await owner.put(
+            url, json={**task, "revision": 2, "name": "Reject", "criterion_ids": [second["id"]]}
+        )
+    ).status_code == 200
+    assert (
+        await owner.put(url, json={**task, "revision": 3, "id": task_id, "limits": "Keep receipts"})
+    ).status_code == 200
+    assert (
+        await owner.put(url, json={**spec, "revision": 4, "criteria": [first, first]})
+    ).status_code == 409
+    assert (
+        await owner.put(
+            url,
+            json={
+                **spec,
+                "revision": 4,
+                "criteria": [{**first, "text": "Return conflict"}, second],
+            },
+        )
+    ).status_code == 200
+    current = (await viewer.get(url)).json()
+    assert current["revision"] == 5
+    assert current["criteria"] == [{**first, "text": "Return conflict"}, second]
+    tasks = {item["id"]: item for item in current["tasks"]}
+    a = tasks.pop(task_id)
+    (b,) = tasks.values()
+    assert a["name"] == "Reserve"
+    assert b["name"] == "Reject"
+    assert a["limits"] == "Keep receipts"
+    assert a["criterion_ids"] == [first["id"]]
+    assert b["criterion_ids"] == [second["id"]]
+    snapshot = (await viewer.get(tree)).json()
+    assert {t["id"]: t["pbi_id"] for t in snapshot["tasks"]} == {task_id: pbi, b["id"]: pbi}
+    assert snapshot["pbis"][0]["id"] == pbi
+    assert snapshot["pbis"][0]["priority"] == 1
 
 
 async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
