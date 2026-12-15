@@ -103,7 +103,7 @@ def test_failure_classification(collector: dict[str, list[bytes]], failure: Exce
     """Keep 500 classifications without automatically recording exception messages or stacks."""
     with (
         patch("app.hooks.upgrade_database"),
-        patch("app.api.routes.health.is_database_ready", side_effect=failure),
+        patch("app.platform.http.health.is_database_ready", side_effect=failure),
         TestClient(app, raise_server_exceptions=False) as client,
     ):
         response = client.get("/api/ready")
