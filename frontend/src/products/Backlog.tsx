@@ -1,5 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { PbiInspector } from "./PbiInspector";
 import { PageHeading } from "../PageHeading";
 import type { Draft, TreeSnapshot, WorkspaceSummary } from "../api/generated/types.gen";
 import { swapPriority } from "../api/tree";
@@ -61,11 +62,28 @@ function locations(tree: TreeSnapshot) {
   return { features, releases };
 }
 
+function useInspection(items: Draft[]) {
+  const [selection, select] = useState<{ id: string; opener: HTMLButtonElement }>();
+  if (!selection) return { select };
+  // Resolve the current row again after a priority save refreshes the snapshot.
+  const index = items.findIndex((item) => item.id === selection.id);
+  if (index === -1) {
+    select(undefined);
+    return { select };
+  }
+  function dismiss() {
+    selection?.opener.focus({ preventScroll: true });
+    select(undefined);
+  }
+  return { select, inspection: { item: items[index], position: index + 1, onDismiss: dismiss } };
+}
+
 export function Backlog({ workspace, productId, tree, scope }: Props) {
   const router = useRouter();
   const action = useIdentityAction();
   const items = useMemo(() => backlogItems(tree, scope), [tree, scope]);
   const { features, releases } = useMemo(() => locations(tree), [tree]);
+  const { select, inspection } = useInspection(items);
   function move(item: Draft, neighbor: Draft) {
     void action.run(async () => {
       // Keep displaying the last confirmed order until we can read the committed snapshot.
@@ -107,13 +125,22 @@ export function Backlog({ workspace, productId, tree, scope }: Props) {
               {items.map((item, index) => (
                 <li
                   key={item.id}
-                  className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 py-4 sm:flex"
+                  className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 py-4 has-[button[aria-expanded=true]]:bg-emerald-50 sm:flex"
                 >
                   <span className="row-span-2 min-w-5 text-center text-sm font-medium text-slate-500 tabular-nums">
                     {index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-semibold">{item.name}</h2>
+                    <h2 className="font-semibold">
+                      <button
+                        className="cursor-pointer rounded-sm text-left wrap-anywhere hover:text-teal-800 hover:underline aria-expanded:text-teal-800"
+                        aria-haspopup="dialog"
+                        aria-expanded={inspection?.item.id === item.id}
+                        onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
+                      >
+                        {item.name}
+                      </button>
+                    </h2>
                     <p className="mt-1 text-xs text-slate-600">{features.get(item.feature_id)}</p>
                   </div>
                   <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-[#e8f3ec] px-2 py-1 text-xs font-medium text-teal-900">
@@ -138,6 +165,15 @@ export function Backlog({ workspace, productId, tree, scope }: Props) {
                 </li>
               ))}
             </ol>
+          )}
+          {inspection && (
+            <PbiInspector
+              key={inspection.item.id}
+              {...inspection}
+              tree={tree}
+              byProduct={scope.key.split("/")[0] === "product"}
+              count={items.length}
+            />
           )}
         </>
       )}
