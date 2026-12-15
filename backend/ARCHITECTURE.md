@@ -130,9 +130,11 @@ stay at the transaction boundary.
 
 ## Product tree
 
-The explorer lives in `app/modules/products/tree`. Its routers obtain the
+The explorer lives in `app/modules/products/tree`. Its providers acquire the
 workspace operation and lock the product through `products.public` before
-reading or changing the tree. The router dispatches each request variant.
+injecting a `TreeReader` or `TreeWriter`. The locked root supplies the
+product key for every query. Tasks and criteria use the verified specification
+key. Composite lookups preserve SQLAlchemy identity-map semantics. The router dispatches each request variant.
 `mapping.py` translates snapshot rows and specification edits at the HTTP
 boundary. Services use typed values and product-local IDs to coordinate
 mutations. Repositories own queries and writes in the existing transaction.

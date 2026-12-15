@@ -33,7 +33,8 @@ _ALLOWED_IMPORTS = {
     "app.modules.workspaces.schemas": {"identity.schemas"},
     "app.modules.products.routers": {"identity.dependencies"},
     "app.modules.products.dependencies": {"workspaces.dependencies"},
-    "app.modules.products.tree.routers": {"identity.dependencies", "workspaces.dependencies"},
+    "app.modules.products.tree.routers": {"identity.dependencies"},
+    "app.modules.products.tree.dependencies": {"workspaces.dependencies"},
 }
 
 
