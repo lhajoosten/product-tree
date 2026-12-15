@@ -165,3 +165,42 @@ export async function fixture(page: Page, existing = true) {
 
   return state;
 }
+
+export async function registration(
+  page: Page,
+  expected: { token: string; name?: string; purpose: "recovery" | "enrollment" },
+) {
+  const state = await fixture(page, false);
+  let prompts = 0;
+  await page.route("**/api/auth/sign-in/options", (route) => {
+    prompts++;
+    return route.fallback();
+  });
+  await page.route("**/api/auth/registration/options", (route) => {
+    expect(route.request().postDataJSON()).toEqual(expected);
+    return route.fulfill({
+      json: {
+        ceremony_id: requestId,
+        public_key_json: JSON.stringify({
+          challenge: randomBytes(32).toString("base64url"),
+          rp: { id: "localhost", name: "Product Tree" },
+          user: {
+            id: randomBytes(16).toString("base64url"),
+            name: "Maya",
+            displayName: "Maya Chen",
+          },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        }),
+      },
+    });
+  });
+  await page.route("**/api/auth/registration/verify", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      ceremony_id: requestId,
+      credential_json: expect.any(String),
+    });
+    return route.fulfill({ status: 204 });
+  });
+  return { state, prompts: () => prompts };
+}

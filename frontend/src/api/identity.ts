@@ -73,9 +73,13 @@ function requireBrowserPasskeys() {
   }
 }
 
-export async function registerPasskey(token: string, name?: string) {
+type Registration =
+  | { purpose: "enrollment"; token: string; name: string }
+  | { purpose: "recovery"; token: string };
+
+export async function registerPasskey(body: Registration) {
   requireBrowserPasskeys();
-  const start = await startRegistrationApiAuthRegistrationOptionsPost({ body: { token, name } });
+  const start = await startRegistrationApiAuthRegistrationOptionsPost({ body });
   requireSuccess(start);
   const options = zOptions.parse(start.data);
   const json: unknown = JSON.parse(options.public_key_json);

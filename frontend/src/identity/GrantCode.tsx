@@ -8,7 +8,23 @@ export const accountInput =
 
 type CodeError = { message: string; requestId?: string };
 
-export function useGrantCode(value: string, setValue: (value: string) => void) {
+const messages = {
+  code: {
+    incomplete: "Paste the full 43-character code.",
+    rejected: "We couldn’t use this code. Paste the full code or ask the sender for a new one.",
+  },
+  token: {
+    incomplete: "Paste the full 43-character token.",
+    rejected:
+      "We couldn’t use this token. Check the full token or ask the person who runs Product Tree for a new one.",
+  },
+};
+
+export function useGrantCode(
+  value: string,
+  setValue: (value: string) => void,
+  kind: keyof typeof messages = "code",
+) {
   const [error, setError] = useState<CodeError>();
   function change(next: string) {
     setError(undefined);
@@ -17,7 +33,7 @@ export function useGrantCode(value: string, setValue: (value: string) => void) {
   async function submit(action: (token: string) => Promise<void>) {
     const token = zToken.safeParse(value.trim());
     if (!token.success) {
-      setError({ message: "Paste the full 43-character code." });
+      setError({ message: messages[kind].incomplete });
       return;
     }
     setError(undefined);
@@ -27,22 +43,24 @@ export function useGrantCode(value: string, setValue: (value: string) => void) {
       if (!(failure instanceof ApiRequestError) || failure.code !== "authentication_failed")
         throw failure;
       setError({
-        message: "We couldn’t use this code. Paste the full code or ask the sender for a new one.",
+        message: messages[kind].rejected,
         requestId: failure.requestId,
       });
     }
   }
-  return { value, change, error, submit };
+  return { kind, value, change, error, submit };
 }
 
 export function GrantCode({
   label,
   code,
   disabled,
+  hint,
 }: {
   label: string;
   code: ReturnType<typeof useGrantCode>;
   disabled: boolean;
+  hint?: string;
 }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
@@ -60,18 +78,21 @@ export function GrantCode({
           autoCapitalize="none"
           spellCheck={false}
           autoCorrect="off"
-          placeholder="Paste your code"
+          placeholder={`Paste your ${code.kind}`}
           value={code.value}
           disabled={disabled}
           onChange={(event) => code.change(event.currentTarget.value)}
           aria-required="true"
           aria-invalid={!!code.error}
-          aria-describedby={code.error ? id + "-error" : undefined}
+          aria-describedby={
+            [hint && id + "-hint", code.error && id + "-error"].filter(Boolean).join(" ") ||
+            undefined
+          }
         />
         <button
           type="button"
           className="absolute inset-y-0 right-0 grid w-11 place-items-center text-[#526c5f]"
-          aria-label={visible ? "Hide code" : "Show code"}
+          aria-label={`${visible ? "Hide" : "Show"} ${code.kind}`}
           onClick={() => setVisible(!visible)}
         >
           <svg
@@ -88,6 +109,11 @@ export function GrantCode({
           </svg>
         </button>
       </div>
+      {hint && (
+        <p id={id + "-hint"} className="mt-1.5 text-[13px] text-slate-600">
+          {hint}
+        </p>
+      )}
       {code.error && (
         <>
           <p role="alert" id={id + "-error"} className="mt-2 text-sm text-red-700">

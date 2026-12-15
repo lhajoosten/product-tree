@@ -377,7 +377,7 @@ uv run python -m app.identity.operator bootstrap
 
 With Compose, use `docker compose exec backend python -m app.identity.operator bootstrap`
 from the repository root. Deliver the code privately to the initial Owner. In
-the browser, choose **Use an enrollment or invitation code**, enter the code,
+the browser, choose **Use an invitation or setup code**, enter the code,
 register a passkey, then sign in. The code expires after 15 minutes. Issuing it
 again replaces the outstanding code. The command stops working after creating
 the first account. Do not copy enrollment or recovery codes into logs or issue
@@ -388,6 +388,11 @@ Deliver it privately to the intended recipient. It can enroll a new account
 or be accepted from Home by a user who already has an account. It expires
 after 24 hours and can be redeemed once. Downgrading or removing an Owner
 invalidates that Owner's outstanding workspace invitations.
+
+The browser sends `purpose` with `POST /api/auth/registration/options`.
+Use `enrollment` for setup and invitations and `recovery` for replacement.
+A mismatch returns the same rejection as an invalid grant before the device
+prompt opens. Older clients that omit the field retain grant-based behavior.
 
 ### Operator recovery and suspension
 
@@ -405,11 +410,19 @@ uv run python -m app.identity.operator restore ACCOUNT_ID
 ```
 
 Issue recovery immediately after verification and deliver the token through
-the verified channel. The owner selects **Replace a lost passkey**, enters the
-token within 15 minutes, registers a replacement, and signs in. Successful
-replacement revokes all old passkeys and sessions. The operator must revalidate
-identity before restoring a deactivated account. Restoration preserves
-workspace membership and requires a new sign-in.
+the verified channel. Direct the owner to **Can’t use your passkey?** on the
+sign-in page. On **Replace your passkey**, paste the single-use token into
+**Recovery token** and choose **Create replacement passkey**. Complete the
+device prompt within 15 minutes of issuance. Opening the page does not
+restart the time limit. If the token expires, repeat verification before
+issuing a new one.
+
+Successful replacement revokes all previous passkeys and ends every session.
+On **Passkey replaced**, choose **Sign in with a passkey**. If the sign-in
+prompt is canceled, retry sign-in with the new passkey.
+
+The operator must revalidate identity before restoring a deactivated account.
+Restoration preserves workspace membership and requires a new sign-in.
 
 Schedule these commands on a trusted host using the same database configuration.
 Use a working local `sendmail`-compatible mail transport and an authorized

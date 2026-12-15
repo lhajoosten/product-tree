@@ -1,7 +1,6 @@
-import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { fixture, problem, requestId, secondAccount } from "./identity";
+import { fixture, registration, problem, requestId, secondAccount } from "./identity";
 
 const code = "Ab_-" + "x".repeat(39);
 const accepted = "Invitation accepted. Choose a workspace to open.";
@@ -75,48 +74,16 @@ test("retries only the membership read after acceptance", async ({ page }) => {
   verify();
 });
 
-async function registration(page: Page) {
-  const state = await fixture(page, false);
-  let prompts = 0;
-  await page.route("**/api/auth/sign-in/options", (route) => {
-    prompts++;
-    return route.fallback();
-  });
-  await page.route("**/api/auth/registration/options", (route) => {
-    expect(route.request().postDataJSON()).toEqual({ token: code, name: "Maya Chen" });
-    return route.fulfill({
-      json: {
-        ceremony_id: requestId,
-        public_key_json: JSON.stringify({
-          challenge: randomBytes(32).toString("base64url"),
-          rp: { id: "localhost", name: "Product Tree" },
-          user: {
-            id: randomBytes(16).toString("base64url"),
-            name: "Maya",
-            displayName: "Maya Chen",
-          },
-          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-          authenticatorSelection: { residentKey: "required", userVerification: "required" },
-        }),
-      },
-    });
-  });
-  await page.route("**/api/auth/registration/verify", (route) => {
-    expect(route.request().postDataJSON()).toEqual({
-      ceremony_id: requestId,
-      credential_json: expect.any(String),
-    });
-    return route.fulfill({ status: 204 });
-  });
-  return { state, prompts: () => prompts };
-}
-
 for (const [width, name, role] of [
   [1000, "Personal workspace", "owner"],
   [390, "Cedar Collective", "editor"],
 ] as const) {
   test(`creates a passkey and waits for explicit sign-in as ${role}`, async ({ page }) => {
-    const { state, prompts } = await registration(page);
+    const { state, prompts } = await registration(page, {
+      token: code,
+      name: "Maya Chen",
+      purpose: "enrollment",
+    });
     state.name = name;
     state.role = role;
     await page.setViewportSize({ width, height: 764 });
@@ -158,7 +125,7 @@ for (const [width, name, role] of [
 test("distinguishes incomplete and rejected codes, throttling, network failure and cancellation", async ({
   page,
 }) => {
-  await registration(page);
+  await registration(page, { token: code, name: "Maya Chen", purpose: "enrollment" });
   await page.addInitScript(() => {
     navigator.credentials.create = async () => {
       throw new DOMException("Canceled", "NotAllowedError");

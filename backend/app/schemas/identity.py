@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from app.identity.models import Role
+from app.identity.models import RegistrationPurpose, Role
 from pydantic import BaseModel, Field, StringConstraints
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -17,8 +17,9 @@ class GrantToken(BaseModel):
 
 
 class RegistrationStart(GrantToken):
-    """A grant and the display name for a new account."""
+    """A grant, intended operation and display name for new accounts."""
 
+    purpose: RegistrationPurpose | None = None
     name: Name | None = None
 
 

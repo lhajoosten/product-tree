@@ -3,63 +3,83 @@ import { useId, useState } from "react";
 
 import { PageHeading } from "../PageHeading";
 import { registerPasskey } from "../api/identity";
+import { AccountLayout } from "./AccountLayout";
+import { GrantCode, useGrantCode } from "./GrantCode";
+import { PasskeySaved } from "./PasskeySaved";
+import { PasskeyIcon, passkeyButtonClass } from "./SignIn";
 import { useIdentityAction } from "./action";
-import { ActionFeedback, buttonClass, inputClass, linkClass } from "./controls";
+import { ActionFeedback } from "./controls";
 
 export function PasskeyRecovery() {
-  const tokenId = useId();
-
-  const [done, setDone] = useState(false);
+  const warning = useId();
+  const [replaced, setReplaced] = useState(false);
+  const [token, setToken] = useState("");
+  const code = useGrantCode(token, setToken, "token");
   const { busy, feedback, run } = useIdentityAction();
 
-  if (done) {
-    return (
-      <div className="space-y-4">
-        <PageHeading>Passkey ready</PageHeading>
-        <Link to="/" className={linkClass}>
-          Continue to sign in
-        </Link>
-      </div>
-    );
-  }
+  if (replaced) return <PasskeySaved replacement />;
 
   return (
-    <div className="max-w-lg space-y-4">
-      <PageHeading>Replace a lost passkey</PageHeading>
-
-      <p className="text-stone-700">
-        Use the recovery token issued by your deployment operator. It expires after 15 minutes.
+    <AccountLayout>
+      <Link to="/" className="mb-5 inline-block text-sm font-medium text-teal-900 hover:underline">
+        ← Back to sign in
+      </Link>
+      <PageHeading>Replace your passkey</PageHeading>
+      <p className="mt-3 text-[15px] leading-relaxed text-slate-600">
+        Contact the person who runs Product Tree for your team. They’ll verify your identity outside
+        the app and send a single-use token.
       </p>
       <form
-        className="space-y-3"
+        aria-label="Passkey replacement"
+        className="mt-5 space-y-5"
+        autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          const token = data.get("token");
-
-          if (typeof token !== "string") return;
-          void run(async () => {
-            await registerPasskey(token.trim());
-            setDone(true);
-          }, "Passkey setup failed. Check whether the code is valid and try again.");
+          void run(
+            () =>
+              code.submit(async (grant) => {
+                await registerPasskey({ purpose: "recovery", token: grant });
+                setToken("");
+                setReplaced(true);
+              }),
+            "Could not replace your passkey. Try again with a supported browser.",
+          );
         }}
       >
-        <label className="block text-sm" htmlFor={tokenId}>
-          Recovery token
-          <input
-            id={tokenId}
-            name="token"
-            className={inputClass}
-            type="password"
-            autoComplete="off"
-            required
-          />
-        </label>
+        <GrantCode
+          label="Recovery token"
+          code={code}
+          disabled={busy}
+          hint="Expires 15 minutes after it’s issued."
+        />
+        <p
+          id={warning}
+          className="flex items-start gap-2 rounded-lg bg-[#f2f6f1] p-4 text-sm leading-5 text-slate-700"
+        >
+          <svg
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            viewBox="0 0 24 24"
+          >
+            <rect x="5" y="10" width="14" height="12" rx="1" />
+            <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3" />
+          </svg>
+          Replacing your passkey disables all previous passkeys and signs you out on all devices.
+        </p>
         {feedback && <ActionFeedback feedback={feedback} />}
-        <button type="submit" className={buttonClass} disabled={busy}>
-          {busy ? "Waiting for passkey…" : "Create passkey"}
+        <button
+          type="submit"
+          className={passkeyButtonClass + " mt-7"}
+          aria-describedby={warning}
+          disabled={busy}
+        >
+          <PasskeyIcon />
+          {busy ? "Waiting for passkey…" : "Create replacement passkey"}
         </button>
       </form>
-    </div>
+    </AccountLayout>
   );
 }

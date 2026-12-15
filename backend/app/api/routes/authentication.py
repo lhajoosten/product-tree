@@ -108,7 +108,7 @@ async def start_registration(
     """Start passkey enrollment or replacement using an authorized grant."""
     await limit_attempts(db, "registration_options", source(request), limit=20)
     async with transaction(db):
-        return await registration_options(db, config, body.token, body.name)
+        return await registration_options(db, config, body.token, body.name, body.purpose)
 
 
 @router.post(
