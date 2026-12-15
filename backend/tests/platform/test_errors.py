@@ -6,6 +6,7 @@ from typing import Literal
 import pytest
 from app.platform.database import DatabaseContext, DatabaseError, DataIntegrityError
 from app.platform.exceptions import ApplicationException, Definition, FailureContext, raises
+from app.platform.http.application import Application
 from app.platform.http.errors import (
     ApplicationRoute,
     Binding,
@@ -15,7 +16,6 @@ from app.platform.http.errors import (
     declare_responses,
     route_responses,
 )
-from app.platform.http.observability import ObservedAPI
 from app.platform.observability.schema import EventContext
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.testclient import TestClient
@@ -59,11 +59,10 @@ binding = Binding(StaleRevision, RevisionProblem, "Reload the record.", Diagnost
 
 
 @pytest.fixture
-def api() -> ObservedAPI:
+def api() -> Application:
     """Exercise all translations without adding artificial production routes."""
     registry = ExceptionRegistry(*database_bindings, binding)
-    api = ObservedAPI()
-    registry.install(api)
+    api = Application(failures=registry)
 
     @api.get(
         "/record",
@@ -103,7 +102,7 @@ def api() -> ObservedAPI:
     ],
 )
 def test_failure(
-    api: ObservedAPI, capsys: pytest.CaptureFixture[str], version: int | str, status: int, code: str
+    api: Application, capsys: pytest.CaptureFixture[str], version: int | str, status: int, code: str
 ) -> None:
     """Correlate one filtered event with one safe response."""
     response = TestClient(api, raise_server_exceptions=False).get(
@@ -135,7 +134,7 @@ def test_failure(
         assert body["detail"][0]["type"] == "int_parsing"
 
 
-def test_unexpected_propagates(api: ObservedAPI) -> None:
+def test_unexpected_propagates(api: Application) -> None:
     """Preserve server reporting after rendering."""
     with pytest.raises(RuntimeError, match="secret"):
         TestClient(api).get("/record?version=5")
@@ -149,7 +148,7 @@ def test_registry() -> None:
         declare_responses((), binding, binding)
 
 
-def test_openapi(api: ObservedAPI) -> None:
+def test_openapi(api: Application) -> None:
     """Only declared failures appear in the operation."""
     responses = api.openapi()["paths"]["/record"]["get"]["responses"]
     for status, codes in [
@@ -161,7 +160,7 @@ def test_openapi(api: ObservedAPI) -> None:
         assert set(variant["discriminator"]["mapping"]) == codes
 
 
-def test_dynamic_keys_stay_private(api: ObservedAPI) -> None:
+def test_dynamic_keys_stay_private(api: Application) -> None:
     """Only trusted field names belong in validation feedback."""
 
     @api.post("/mapping", responses=route_responses(validation=True))
@@ -195,10 +194,11 @@ def test_reject_private_projection() -> None:
 
 def test_bad_diagnostics_preserve_response(capsys: pytest.CaptureFixture[str]) -> None:
     """Telemetry validation is best effort even for application rejections."""
-    api = ObservedAPI()
-    ExceptionRegistry(
-        Binding(DataIntegrityError, database_bindings[0].response, "Conflict", Diagnostics)
-    ).install(api)
+    api = Application(
+        failures=ExceptionRegistry(
+            Binding(DataIntegrityError, database_bindings[0].response, "Conflict", Diagnostics)
+        )
+    )
 
     @api.get("/")
     async def conflict() -> None:
@@ -214,7 +214,7 @@ def test_bad_diagnostics_preserve_response(capsys: pytest.CaptureFixture[str]) -
     }
 
 
-def test_body_feedback(api: ObservedAPI) -> None:
+def test_body_feedback(api: Application) -> None:
     """Retain the declared field while dropping dynamic nested keys and rejected values."""
 
     @api.post("/revision")
@@ -260,7 +260,7 @@ def test_dependency_declarations() -> None:
         pass
 
     declare_responses((router,), binding, *database_bindings)
-    api = ObservedAPI()
+    api = Application(failures=ExceptionRegistry())
     api.include_router(router)
     responses = api.openapi()["paths"]["/check"]["get"]["responses"]
     assert responses.keys() == {"200", "409", "500"}

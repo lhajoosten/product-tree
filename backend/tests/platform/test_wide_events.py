@@ -14,9 +14,10 @@ from app.platform.database import (
     database_engine,
     session_factory,
 )
+from app.platform.http.application import Application
 from app.platform.http.database import Database, get_database
 from app.platform.http.errors import ExceptionRegistry, database_bindings
-from app.platform.http.observability import ObservedAPI, Recorder, RequestEvent, WideEventMiddleware
+from app.platform.http.observability import Recorder, RequestEvent, WideEventMiddleware
 from app.platform.observability.recorder import (
     Contributions,
     EventRecorder,
@@ -67,9 +68,9 @@ class Item(EventContext):
 
 def test_overlapping_operations(capsys: pytest.CaptureFixture[str]) -> None:
     """Each operation retains its context on success, rejection and unexpected failure."""
-    api = ObservedAPI()
-    api.event_registry = Registry(("domain.item", Item))
-    ExceptionRegistry(*database_bindings).install(api)
+    api = Application(
+        failures=ExceptionRegistry(*database_bindings), events=Registry(("domain.item", Item))
+    )
     barrier = asyncio.Barrier(3)
 
     @api.post("/items/{item_id}")
@@ -160,7 +161,7 @@ def test_cancellation_restores_binding(capsys: pytest.CaptureFixture[str]) -> No
 
 def test_output_failure_preserves_exception() -> None:
     """Output failure cannot hide an unexpected exception or change a success."""
-    api = ObservedAPI()
+    api = Application(failures=ExceptionRegistry())
 
     @api.get("/failure")
     async def fail() -> None:

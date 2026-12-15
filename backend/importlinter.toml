@@ -14,6 +14,12 @@ protected_modules = ["app.main", "app.migrations.env", "app.operator", "app.post
 allowed_importers = []
 
 [[tool.importlinter.contracts]]
+name = "Only composition builds the HTTP application"
+type = "protected"
+protected_modules = ["app.platform.http.application"]
+allowed_importers = ["app.main"]
+
+[[tool.importlinter.contracts]]
 name = "Only Alembic loads migration metadata"
 type = "protected"
 protected_modules = ["app.migrations.metadata"]

@@ -66,3 +66,26 @@ def test_offline_export_requires_no_engine() -> None:
         ],
         check=True,
     )
+
+
+def test_documentation_routes() -> None:
+    """Serve the offline contract and both documentation UIs without a database."""
+    from app.main import create_app
+    from fastapi.testclient import TestClient
+
+    api = create_app()
+    client = TestClient(api)
+    assert client.get("/openapi.json").json() == api.openapi()
+    for path in ("/docs", "/redoc"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "/openapi.json" in response.text
+
+
+def test_minimal_application() -> None:
+    """An application without capability routes still has an offline failure contract."""
+    from app.platform.http.application import Application
+    from app.platform.http.errors import ExceptionRegistry
+
+    api = Application(failures=ExceptionRegistry())
+    assert "ApiFailure" in api.openapi()["components"]["schemas"]

@@ -8,8 +8,8 @@ from app.hooks import lifespan
 from app.main import app
 from app.platform.config import Settings, settings
 from app.platform.database import create_database_engine, transaction
+from app.platform.http.application import Application
 from app.platform.http.errors import ExceptionRegistry, database_bindings
-from app.platform.http.observability import ObservedAPI
 from app.platform.observability.database import Measurement
 from app.platform.observability.schema import Correlation
 from fastapi.testclient import TestClient
@@ -55,8 +55,7 @@ def test_database_telemetry(collector: dict[str, list[bytes]]) -> None:
     database = create_database_engine(
         Settings(database_pool_size=1, database_max_overflow=0, database_pool_timeout_seconds=0.05)
     )
-    api = ObservedAPI(lifespan=lifespan)
-    ExceptionRegistry(*database_bindings).install(api)
+    api = Application(lifespan=lifespan, failures=ExceptionRegistry(*database_bindings))
 
     @api.get("/contention")
     async def contention() -> None:

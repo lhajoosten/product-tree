@@ -49,6 +49,17 @@ BACKEND = Path(__file__).resolve().parents[2]
         ("app.extra", "app.operator", "Entry points are never imported BROKEN"),
         ("app.extra", "app.migrations.env", "Entry points are never imported BROKEN"),
         ("app.main", "identity.routers", None),
+        ("app.main", "app.platform.http.application", None),
+        (
+            "orders.routers",
+            "app.platform.http.application",
+            "Only composition builds the HTTP application BROKEN",
+        ),
+        (
+            "app.platform.http.application",
+            "app.hooks",
+            "Infrastructure stays below capabilities BROKEN",
+        ),
         ("app.main", "identity.http_errors", "private import"),
         ("app.main", "identity.config", None),
         ("orders.services", "identity.config", "private import"),
