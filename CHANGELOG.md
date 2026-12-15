@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.0
+
+### ✨ Features
+
+- unify operational commands under python -m app ([#152](https://github.com/lhajoosten/product-tree/pull/152)) by [@lhajoosten](https://github.com/lhajoosten)
+- correlate bounded diagnostics with request events ([#153](https://github.com/lhajoosten/product-tree/pull/153)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- map the sprint name index to a domain conflict ([#148](https://github.com/lhajoosten/product-tree/pull/148)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- centralize Alembic entity registration ([#141](https://github.com/lhajoosten/product-tree/pull/141)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate command database lifetimes ([#142](https://github.com/lhajoosten/product-tree/pull/142)) by [@lhajoosten](https://github.com/lhajoosten)
+- own database resources in the web lifespan ([#143](https://github.com/lhajoosten/product-tree/pull/143)) by [@lhajoosten](https://github.com/lhajoosten)
+- compose a reusable HTTP application ([#144](https://github.com/lhajoosten/product-tree/pull/144)) by [@lhajoosten](https://github.com/lhajoosten)
+- stabilize failure schemas and response metadata ([#145](https://github.com/lhajoosten/product-tree/pull/145)) by [@lhajoosten](https://github.com/lhajoosten)
+- inject authorized readers and writers ([#146](https://github.com/lhajoosten/product-tree/pull/146)) by [@lhajoosten](https://github.com/lhajoosten)
+- scope persistence to authorized operations ([#147](https://github.com/lhajoosten/product-tree/pull/147)) by [@lhajoosten](https://github.com/lhajoosten)
+- bind explorer persistence to the locked product ([#150](https://github.com/lhajoosten/product-tree/pull/150)) by [@lhajoosten](https://github.com/lhajoosten)
+- use typed session and credential persistence ([#151](https://github.com/lhajoosten/product-tree/pull/151)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.4.0...v0.5.0](https://github.com/lhajoosten/product-tree/compare/v0.4.0...v0.5.0)
+
 ## v0.4.0
 
 ### ✨ Features
