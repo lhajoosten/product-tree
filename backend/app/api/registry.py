@@ -4,7 +4,7 @@ from typing import Literal
 
 from app.api.errors import Binding, ExceptionRegistry, Problem, database_bindings
 from app.identity import errors
-from app.products import AssignmentChanged, ProductNameTaken
+from app.products import AssignmentChanged, BacklogChanged, ProductNameTaken
 
 
 class AuthenticationFailedProblem(Problem):
@@ -67,6 +67,12 @@ class AuthenticationUnavailableProblem(Problem):
     code: Literal["authentication_unavailable"]
 
 
+class BacklogChangedProblem(Problem):
+    """Review the saved order before trying again."""
+
+    code: Literal["backlog_changed"]
+
+
 class AssignmentChangedProblem(Problem):
     """The reviewed release is no longer current."""
 
@@ -81,6 +87,7 @@ class ProductNameTakenProblem(Problem):
 
 registry = ExceptionRegistry(
     *database_bindings,
+    Binding(BacklogChanged, BacklogChangedProblem, "Review the updated backlog before reordering."),
     Binding(
         AssignmentChanged,
         AssignmentChangedProblem,

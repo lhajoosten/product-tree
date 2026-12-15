@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TreeSnapshot } from "../src/api/generated/types.gen";
 import {
   zReleaseAssignment,
+  zBacklogSwap,
   zChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostBody as change,
 } from "../src/api/generated/zod.gen";
 import { fixture, problem, requestId, workspaceId } from "./identity";
@@ -43,7 +44,12 @@ async function open(page: Page, tree: TreeSnapshot, hash = "") {
         });
         break;
       case "pbi":
-        tree.pbis.push({ ...item, feature_id: body.feature_id, release_id: body.release_id });
+        tree.pbis.push({
+          ...item,
+          priority: tree.pbis.length + 1,
+          feature_id: body.feature_id,
+          release_id: body.release_id,
+        });
         break;
       case "background":
         tree.background = body.background;
@@ -184,7 +190,8 @@ test("changes and clears the shared card without changing its icon", async ({ pa
 });
 
 function plan() {
-  const pbis = ["Card", "Cash", "Invoice"].map((name) => ({
+  const pbis = ["Card", "Cash", "Invoice"].map((name, index) => ({
+    priority: 3 - index,
     id: crypto.randomUUID(),
     name,
     feature_id: checkout.id,
@@ -267,4 +274,96 @@ test("reviews the latest assignment after a stale save without replaying it", as
   await expect(page).toHaveURL(url + link("unscheduled"));
   await expect(picker).toHaveValue("");
   expect(attempts).toBe(1);
+});
+
+function backlog() {
+  const { tree } = plan();
+  const delivery = { id: crypto.randomUUID(), name: "Delivery", release_ids: [first.id] };
+  const shipping = {
+    id: crypto.randomUUID(),
+    name: "Shipping",
+    epic_id: delivery.id,
+    release_ids: [first.id],
+  };
+  tree.epics.push(delivery);
+  tree.features.push(shipping);
+  tree.pbis[1] = { ...tree.pbis[1], name: "Address", feature_id: shipping.id };
+  tree.pbis.push({
+    id: crypto.randomUUID(),
+    name: "Refund",
+    priority: 4,
+    release_id: null,
+    feature_id: checkout.id,
+  });
+  return tree;
+}
+
+const backlogApi = "**/api" + url + "/tree/backlog";
+const epicLink = "#" + first.id + "/epic/" + ordering.id;
+function titles(page: Page) {
+  return page.getByRole("list", { name: "Prioritized PBIs" }).getByRole("heading");
+}
+
+test("swaps visible priorities, keeping hidden slots, selection and release membership", async ({
+  page,
+}) => {
+  const tree = backlog();
+  await page.route(backlogApi, (route) => {
+    expect(route.request().method()).toBe("PUT");
+    const { item, neighbor } = zBacklogSwap.parse(route.request().postDataJSON());
+    const a = tree.pbis.find((p) => p.id === item.id);
+    const b = tree.pbis.find((p) => p.id === neighbor.id);
+    if (!a || !b) throw new Error("Missing PBI");
+    expect(a).toMatchObject(item);
+    expect(b).toMatchObject(neighbor);
+    [a.priority, b.priority] = [b.priority, a.priority];
+    return route.fulfill({ status: 204 });
+  });
+  const state = await open(page, tree, epicLink);
+  const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+  await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  await expect(crumbs).toContainText("v1.0.0Ordering");
+  await expect(titles(page)).toHaveText(["Card", "Invoice"]);
+  await page.getByRole("button", { name: "Move Invoice up" }).press("Enter");
+  await expect(titles(page)).toHaveText(["Invoice", "Card"]);
+  await crumbs.getByRole("button", { name: first.name }).click();
+  await page.reload();
+  await expect(titles(page)).toHaveText(["Invoice", "Address", "Card"]);
+  await nav.getByRole("button", { name: second.name, exact: true }).click();
+  await expect(page.getByText("No PBIs in this selection.")).toBeVisible();
+  await expect(crumbs).toContainText(second.name);
+  await expect(titles(page)).toHaveCount(0);
+  await crumbs.getByRole("button", { name: product.name }).click();
+  await expect(titles(page)).toHaveText(["Refund", "Invoice", "Address", "Card"]);
+  await page.getByRole("button", { name: "Move Refund down" }).click();
+  await expect(titles(page)).toHaveText(["Invoice", "Refund", "Address", "Card"]);
+  state.role = "viewer";
+  await page.reload();
+  await expect(titles(page)).toHaveText(["Invoice", "Refund", "Address", "Card"]);
+  await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(0);
+  await nav.getByRole("button", { name: "Unscheduled", exact: true }).click();
+  await expect(titles(page)).toHaveText(["Refund"]);
+  await page.getByRole("button", { name: "Structure" }).click();
+  await expect(page.getByRole("heading", { name: "Unscheduled" })).toBeVisible();
+});
+
+test("rejected priority changes refresh the saved order without widening the scope", async ({
+  page,
+}) => {
+  const tree = backlog();
+  let writes = 0;
+  await page.route(backlogApi, (route) => {
+    writes++;
+    tree.pbis[0].priority = 1;
+    tree.pbis[2].priority = 3;
+    return problem(route, 409, "backlog_changed");
+  });
+  await open(page, tree, epicLink);
+  await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  await expect(titles(page)).toHaveText(["Card", "Invoice"]);
+  await page.getByRole("button", { name: "Move Card down" }).click();
+  await expect(page.getByRole("alert")).toContainText("backlog changed");
+  await expect(titles(page)).toHaveText(["Invoice", "Card"]);
+  expect(writes).toBe(1);
 });

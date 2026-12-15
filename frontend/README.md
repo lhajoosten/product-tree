@@ -124,6 +124,16 @@ The PBI keeps its feature and earlier bookmarks follow it. An empty branch
 stays in the original release. If another planner changes the assignment,
 review the refreshed plan before making a new choice.
 
+## Backlog
+
+Switch between **Structure** and **Backlog** to keep the current selection.
+Choose the product to see all PBIs, including unscheduled work. New items
+start at the top. The numbers show positions within the visible list.
+
+Owners and Editors can move an item up or down by one visible row. Hidden
+items keep their positions in the product order. A move never assigns a
+release. If a save fails, review the refreshed list before retrying.
+
 ## Generate the API client
 
 For local development outside Docker, start the backend, install the frontend

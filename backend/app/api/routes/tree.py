@@ -11,9 +11,9 @@ from app.identity.errors import (
     RequestOriginRejected,
     WorkspaceResourceNotFound,
 )
-from app.products import AssignmentChanged, Product
-from app.schemas.tree import Item, ReleaseAssignment, TreeChange, TreeSnapshot
-from app.tree import apply_change, assign_release, snapshot
+from app.products import AssignmentChanged, BacklogChanged, Product
+from app.schemas.tree import BacklogSwap, Item, ReleaseAssignment, TreeChange, TreeSnapshot
+from app.tree import apply_change, assign_release, snapshot, swap_priority
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -88,3 +88,20 @@ async def reschedule_pbi(
     ) as access:
         product = await _product(db, workspace_id, product_id, read=False)
         await assign_release(db, product.id, pbi_id, body, access.account_id)
+
+
+@router.put(
+    "/backlog",
+    status_code=204,
+    dependencies=[operation("tree.reorder")],
+    responses=identity_responses(
+        *_RESOURCE, PermissionDenied, RequestOriginRejected, BacklogChanged, validation=True
+    ),
+)
+async def reorder_backlog(
+    workspace_id: UUID, product_id: UUID, body: BacklogSwap, db: Database, token: SessionToken
+) -> None:
+    """Swap two product backlog positions, preserving scheduling and ownership."""
+    async with workspace_operation(db, token, workspace_id, WorkspacePermission.EDIT_CONTENT):
+        product = await _product(db, workspace_id, product_id, read=False)
+        await swap_priority(db, product.id, body)
