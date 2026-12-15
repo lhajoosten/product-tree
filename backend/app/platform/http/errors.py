@@ -95,6 +95,19 @@ class Binding:
     response: type[Problem]
     detail: str
     diagnostics: type[EventContext] | None = None
+    headers: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        """Only explicit static challenges and retry delays may cross this boundary."""
+        if len(dict(self.headers)) != len(self.headers):
+            raise ValueError("Duplicate response header")
+        for name, value in self.headers:
+            if name not in {"Retry-After", "WWW-Authenticate"}:
+                raise ValueError("Unsupported response header")
+            if not value.strip() or not value.isascii() or not value.isprintable():
+                raise ValueError("Invalid response header")
+            if name == "Retry-After" and not value.isdecimal():
+                raise ValueError("Invalid retry delay")
 
     @property
     def status(self) -> int:
@@ -196,9 +209,15 @@ async def _unexpected(request: Request, _: Exception) -> Response:
     return _render(body, 500, Error(category="internal", code=body.code, handled=False))
 
 
+def _variant_key(model: type[BaseModel]) -> tuple[bool, str]:
+    """Keep framework failures first, then sort by stable component name."""
+    return model not in (UnexpectedProblem, ValidationProblem, IntegrityProblem), model.__name__
+
+
 def _variant(models: list[type[BaseModel]]) -> type[BaseModel]:
     if len(models) == 1:
         return models[0]
+    models = sorted(models, key=_variant_key)
     return create_model(
         "Or".join(model.__name__ for model in models),
         __base__=RootModel,
@@ -216,10 +235,24 @@ def route_responses(
     if validation:
         groups[422] = [ValidationProblem]
     by_exception = {binding.exception: binding for binding in bindings}
-    for exception in exceptions:
+    headers: dict[int, set[str]] = {}
+    for exception in dict.fromkeys(exceptions):
         binding = by_exception[exception]
+        for name, _ in binding.headers:
+            headers.setdefault(binding.status, set()).add(name)
         groups.setdefault(binding.status, []).append(binding.response)
-    return {status: {"model": _variant(models)} for status, models in groups.items()}
+    responses: dict[int | str, dict[str, object]] = {}
+    for status, models in sorted(groups.items()):
+        response: dict[str, object] = {
+            "model": _variant(models),
+            "description": HTTPStatus(status).phrase,
+        }
+        if status in headers:
+            response["headers"] = {
+                name: {"schema": {"type": "string"}} for name in sorted(headers[status])
+            }
+        responses[status] = response
+    return responses
 
 
 def _nodes(node: Dependant) -> Iterator[Dependant]:
@@ -263,13 +296,16 @@ class ApplicationRoute(APIRoute):
         for failure in self.failures:
             if failure not in known:
                 known[failure] = _public_binding(failure, self.path)
-        self.responses.update(
-            route_responses(
-                *self.failures,
-                bindings=tuple(known.values()),
-                validation=any(_has_inputs(node) for node in nodes),
-            )
+        generated = route_responses(
+            *self.failures,
+            bindings=tuple(known.values()),
+            validation=any(_has_inputs(node) for node in nodes),
         )
+        for status, response in generated.items():
+            existing = self.responses.pop(str(status), {}) | self.responses.get(status, {})
+            if isinstance(headers := response.get("headers"), dict):
+                response["headers"] = headers | existing.get("headers", {})
+            self.responses[status] = existing | response
 
     def check_failure(self, exc: ApplicationException) -> None:
         """Surface contract drift locally while preserving registered responses in deployments."""
@@ -379,7 +415,7 @@ class ExceptionRegistry:
             except ValidationError:
                 # A rejected telemetry contribution must never change the HTTP result.
                 pass
-        return _render(body, binding.status, error)
+        return _render(body, binding.status, error, dict(binding.headers))
 
     def add_components(self, components: dict[str, object]) -> None:
         """Expose a shared client decoder without claiming every endpoint raises every error."""

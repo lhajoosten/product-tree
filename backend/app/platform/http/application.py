@@ -20,6 +20,7 @@ class Application(FastAPI):
         failures: ExceptionRegistry,
         events: Registry | None = None,
         lifespan: Lifespan[FastAPI] | None = None,
+        schema_aliases: tuple[tuple[str, str], ...] = (),
         response_policy: Callable[[ASGIApp], ASGIApp] | None = None,
     ) -> None:
         """Install the same failure definitions for HTTP and offline export."""
@@ -32,6 +33,7 @@ class Application(FastAPI):
         )
         self.event_registry = events if events is not None else Registry()
         self.failures = failures
+        self.schema_aliases = schema_aliases
         self.response_policy = response_policy
         failures.install(self)
 
@@ -48,6 +50,9 @@ class Application(FastAPI):
         components = schema.setdefault("components", {}).setdefault("schemas", {})
         if "ApiFailure" not in components:
             self.failures.add_components(components)
+            for original, alias in self.schema_aliases:
+                if original in components:
+                    components.setdefault(alias, {**components[original], "title": alias})
             # FastAPI lists direct parameters before dependencies. Preserve URL order for clients.
             for path, operations in schema["paths"].items():
                 for operation in operations.values():

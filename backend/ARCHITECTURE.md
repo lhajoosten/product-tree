@@ -142,6 +142,13 @@ the application. Platform code cannot import business modules or startup code,
 even indirectly. Identity interprets the browser settings at the API, migration
 and operator entry points. Compose continues to run `python -m app.postgres_metrics`.
 
+Failure unions now place framework variants first and sort the remainder by
+component name. This changes the generated union order once. Composition keeps
+the previous 403 and 409 component names available as aliases. Each endpoint
+retains its own response examples and headers. A binding can explicitly declare
+static `Retry-After` delay seconds or a `WWW-Authenticate` challenge. These
+headers apply only to that exception. No delay is inferred from retryability.
+
 ## Verification
 
 Run `task backend:sync` after dependency changes, then `task backend:architecture`
