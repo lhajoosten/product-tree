@@ -15,7 +15,6 @@ _ALLOWED_IMPORTS = {
         "products.routers",
         "products.tree.routers",
         "products.tree.http_errors",
-        "products.http_errors",
         "workspaces.enrollment",
         "workspaces.events",
         "workspaces.routers",
@@ -38,7 +37,6 @@ _ALLOWED_IMPORTS = {
     "app.modules.products.routers": {"identity.dependencies", "workspaces.dependencies"},
     "app.modules.products.tree.routers": {"identity.dependencies", "workspaces.dependencies"},
     "app.modules.products.tree.http_errors": {"identity.http_errors"},
-    "app.modules.products.http_errors": {"identity.http_errors"},
 }
 
 

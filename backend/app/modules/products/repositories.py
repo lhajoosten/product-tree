@@ -7,7 +7,6 @@ from app.modules.products.contracts import CardBackground, ProductIcon, ProductV
 from app.modules.products.entities import Product
 from app.modules.products.exceptions import ProductNameTaken
 from app.modules.workspaces.public import WorkspaceOperation
-from app.platform.exceptions import FailureContext
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
@@ -49,7 +48,7 @@ async def create_product(op: WorkspaceOperation, name: str, background: CardBack
     )
     product_id = await db.scalar(statement)
     if product_id is None:
-        raise ProductNameTaken(FailureContext())
+        raise ProductNameTaken()
     return product_id
 
 
