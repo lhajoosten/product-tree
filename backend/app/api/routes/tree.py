@@ -13,7 +13,9 @@ from app.modules.identity.public import (
 from app.modules.products.public import lock_product
 from app.modules.workspaces.dependencies import EditContent, ReadContent
 from app.platform.http.observability import operation
+from app.schemas.specification import Specification, SpecificationEdit, TaskEdit
 from app.schemas.tree import BacklogSwap, Item, ReleaseAssignment, TreeChange, TreeSnapshot
+from app.specifications import SpecificationChanged, read_specification, save_specification
 from app.tree import (
     AssignmentChanged,
     BacklogChanged,
@@ -86,3 +88,29 @@ async def reorder_backlog(product_id: UUID, body: BacklogSwap, op: EditContent) 
     db = op.db
     product = await lock_product(op, product_id, read=False)
     await swap_priority(db, product.id, body)
+
+
+@router.get(
+    "/pbis/{pbi_id}/specification",
+    dependencies=[operation("tree.specification")],
+    responses=tree_responses(*_RESOURCE, validation=True),
+)
+async def get_specification(product_id: UUID, pbi_id: UUID, op: ReadContent) -> Specification:
+    """Read the PBI's draft, criteria and optional tasks."""
+    product = await lock_product(op, product_id, read=True)
+    return await read_specification(op.db, product.id, pbi_id)
+
+
+@router.put(
+    "/pbis/{pbi_id}/specification",
+    dependencies=[operation("tree.edit_specification")],
+    responses=tree_responses(
+        *_RESOURCE, PermissionDenied, RequestOriginRejected, SpecificationChanged, validation=True
+    ),
+)
+async def edit_specification(
+    product_id: UUID, pbi_id: UUID, body: SpecificationEdit | TaskEdit, op: EditContent
+) -> Specification:
+    """Edit the specification or one task at the reviewed revision."""
+    product = await lock_product(op, product_id, read=False)
+    return await save_specification(op.db, product.id, pbi_id, body)

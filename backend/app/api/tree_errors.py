@@ -5,7 +5,14 @@ from typing import Literal
 
 from app.modules.identity.http_errors import identity_responses
 from app.platform.http.errors import Binding, Problem
+from app.specifications import SpecificationChanged
 from app.tree import AssignmentChanged, BacklogChanged
+
+
+class SpecificationChangedProblem(Problem):
+    """The submitted draft is stale."""
+
+    code: Literal["specification_changed"]
 
 
 class BacklogChangedProblem(Problem):
@@ -21,6 +28,11 @@ class AssignmentChangedProblem(Problem):
 
 
 tree_bindings = (
+    Binding(
+        SpecificationChanged,
+        SpecificationChangedProblem,
+        "Review the latest PBI draft before saving.",
+    ),
     Binding(BacklogChanged, BacklogChangedProblem, "Review the updated backlog before reordering."),
     Binding(
         AssignmentChanged,

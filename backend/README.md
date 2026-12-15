@@ -169,6 +169,11 @@ Revision `0006_backlog_priority` initializes each product backlog in the previou
 name order. Apply it before serving the updated API and restart writers together.
 Downgrading drops priority data while retaining the PBIs.
 
+Revision `0007_pbi_specifications` adds optional PBI specifications, criteria,
+tasks and task links. Apply it before the updated tree API reads task summaries.
+Existing PBIs start at revision zero. Downgrading discards specification and
+task data while preserving the original PBIs and their planning history.
+
 ### Author and review a revision
 
 Work from `backend/` against a local scratch database at the current head.
@@ -542,3 +547,20 @@ with `item` and `neighbor`, each containing the observed `id`, `priority`
 and `release_id` (nullable). The server swaps their saved priorities under
 the product lock and returns 204. A stale priority or release returns 409
 with `backlog_changed`. Refresh the tree before trying again.
+
+### Draft specifications
+
+The tree includes task IDs, titles and parent PBI IDs. Read the full draft
+with `GET /api/workspaces/{workspace_id}/products/{product_id}/tree/pbis/{pbi_id}/specification`.
+An Owner or Editor can send a PUT to the same path with the observed `revision`
+and one of the following edits.
+
+- `kind: specification` saves goal, scope, rules, examples, questions and the
+  ordered criteria. Preserve existing IDs and append new criteria with null IDs.
+- `kind: task` saves a name, intended change, limits and criterion IDs. Use a
+  null task ID to create a task or the existing ID to edit one.
+
+A successful edit returns the complete new draft. The product lock serializes
+revision checks with writes. Stale revisions and mismatched references return
+409 with `specification_changed`. Refresh before retrying. These endpoints
+only edit draft content and never grant execution rights.

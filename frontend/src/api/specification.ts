@@ -1,0 +1,22 @@
+import { requireSuccess } from "./failure";
+import {
+  getSpecificationApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSpecificationGet as read,
+  editSpecificationApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSpecificationPut as edit,
+} from "./generated/sdk.gen";
+import type { SpecificationEdit, TaskEdit } from "./generated/types.gen";
+import { zSpecification } from "./generated/zod.gen";
+
+export type DraftPath = { workspace_id: string; product_id: string; pbi_id: string };
+export type DraftEdit = SpecificationEdit | TaskEdit;
+
+export async function readSpecification(path: DraftPath, signal: AbortSignal) {
+  const result = await read({ path, signal });
+  requireSuccess(result);
+  return zSpecification.parse(result.data);
+}
+
+export async function saveSpecification(path: DraftPath, body: DraftEdit) {
+  const result = await edit({ path, body });
+  requireSuccess(result);
+  return zSpecification.parse(result.data);
+}

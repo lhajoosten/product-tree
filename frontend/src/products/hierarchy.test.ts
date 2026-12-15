@@ -59,3 +59,20 @@ test("backlog filters before ranking and keeps zero-count branches empty", () =>
   expect(backlogItems(tree, empty)).toEqual([]);
   expect(backlogItems(tree, undefined)).toEqual([]);
 });
+
+test("tasks follow their PBI across releases without increasing backlog counts", () => {
+  const data = {
+    ...tree,
+    tasks: [
+      { id: "one", pbi_id: "paid", name: "Check" },
+      { id: "two", pbi_id: "paid", name: "Save" },
+    ],
+  };
+  const root = hierarchy(product, data, false);
+  const path = trail(root, "a/task/two");
+  expect(path.map((n) => n.id)).toEqual(["p", "a", "e", "f", "paid", "two"]);
+  expect(root.count).toBe(2);
+  expect(backlogItems(data, path.at(-1)).map((p) => p.id)).toEqual(["paid"]);
+  expect(selectionKey(data, "unscheduled/task/two")).toBe("a/task/two");
+  expect(trail(hierarchy(product, data, true), "product/task/one").at(-2)?.id).toBe("paid");
+});

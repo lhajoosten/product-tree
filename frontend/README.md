@@ -126,6 +126,23 @@ The PBI keeps its feature and earlier bookmarks follow it. An empty branch
 stays in the original release. If another planner changes the assignment,
 review the refreshed plan before making a new choice.
 
+## PBI specifications and tasks
+
+Select a PBI in Structure and choose **Edit specification**. Owners and Editors
+can save a partial draft with a goal, scope boundaries, domain rules, examples,
+acceptance criteria and unresolved questions. Viewers can read saved drafts.
+Each saved criterion keeps its number and links when its wording changes.
+
+Tasks are optional. **Add task** creates work under the current PBI. Give the
+task a name, describe the intended change and limits, and select any relevant
+criteria. Reopen the task in the explorer to read or edit it. A task inherits
+its PBI's release and has a bookmark that follows release changes. Selecting
+a task in Backlog shows its parent PBI once.
+
+Each save checks the revision of the entire draft, including tasks. If another
+person saved first, copy your edits before reloading and compare the latest
+draft. A draft save grants no execution authority.
+
 ## Backlog
 
 Switch between **Structure** and **Backlog** to keep the current selection.
