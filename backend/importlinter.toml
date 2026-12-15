@@ -46,7 +46,7 @@ source_modules = [
     "app.modules.workspaces.access", "app.modules.workspaces.events", "app.modules.workspaces.enrollment",
     "app.modules.identity.grants", "app.modules.identity.webauthn",
     "app.modules.identity.secrets", "app.modules.identity.attempts", "app.modules.identity.operator", "app.modules.identity.config",
-    "app.platform.config", "app.platform.database", "app.platform.exceptions", "app.platform.observability",
+    "app.platform.config", "app.platform.database", "app.platform.persistence", "app.platform.exceptions", "app.platform.observability",
     "app.modules.**.services", "app.modules.**.repositories",
     "app.modules.**.entities", "app.modules.**.exceptions",
 ]
