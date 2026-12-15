@@ -367,3 +367,81 @@ test("rejected priority changes refresh the saved order without widening the sco
   await expect(titles(page)).toHaveText(["Invoice", "Card"]);
   expect(writes).toBe(1);
 });
+
+test("inspect a PBI below the fold and return to the same filtered row", async ({ page }) => {
+  const tree = backlog();
+  for (let i = 5; i <= 45; i++)
+    tree.pbis.push({ ...tree.pbis[0], name: "Payment " + i, id: crypto.randomUUID(), priority: i });
+  await open(page, tree, "?view=backlog" + epicLink);
+  const row = titles(page).getByRole("button", { name: "Payment 12", exact: true });
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(0);
+  const panel = page.getByRole("dialog", { name: "Payment 12" });
+  for (const keyboard of [true, false]) {
+    await row.press("Enter");
+    const close = panel.getByRole("button", { name: "Close details" });
+    await expect(close).toBeFocused();
+    await expect(panel).toContainText(first.name);
+    await expect(panel).toContainText("Checkout");
+    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+    if (keyboard) await page.keyboard.press("Escape");
+    else await close.click();
+    await expect(row).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+    expect(page.url().endsWith("?view=backlog" + epicLink)).toBe(true);
+  }
+});
+
+test("inspect the latest selection across a delayed save and clear it on scope change", async ({
+  page,
+}) => {
+  const tree = backlog();
+  let finish: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route(backlogApi, async (route) => {
+    await pending;
+    tree.pbis[0].priority = 1;
+    tree.pbis[2].priority = 3;
+    await route.fulfill({ status: 204 });
+  });
+  await open(page, tree, "?view=backlog" + epicLink);
+  await page.getByRole("button", { name: "Move Card down" }).click();
+  const list = titles(page);
+  await list.getByRole("button", { name: "Card" }).click();
+  await expect(page.getByRole("dialog", { name: "Card" })).toBeVisible();
+  await list.getByRole("button", { name: "Invoice" }).click();
+  const panel = page.getByRole("dialog", { name: "Invoice" });
+  await expect(panel).toContainText("2 of 2");
+  finish();
+  await expect(panel).toContainText("1 of 2");
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("button", { name: first.name })
+    .click();
+  await expect(titles(page)).toHaveCount(3);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("inspect an unscheduled PBI on mobile as a viewer and open the full item", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  const tree = backlog();
+  const state = await open(page, tree, "?view=backlog#product");
+  state.role = "viewer";
+  await page.reload();
+  const row = titles(page).getByRole("button", { name: "Refund" });
+  await row.click();
+  const panel = page.getByRole("dialog", { name: "Refund" });
+  await expect(panel).toContainText("Unscheduled");
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  await row.click();
+  await panel.getByRole("button", { name: "Open full PBI" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Refund" })).toBeInViewport();
+  expect(new URL(page.url()).hash).toBe("#product/pbi/" + tree.pbis[3].id);
+});

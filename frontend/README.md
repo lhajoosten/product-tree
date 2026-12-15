@@ -132,6 +132,10 @@ Switch between **Structure** and **Backlog** to keep the current selection.
 Choose the product to see all PBIs, including unscheduled work. New items
 start at the top. The numbers show positions within the visible list.
 
+Select a PBI title to inspect its details without leaving the list. Press
+Escape or use **Close details** to return focus to that title. **Open full
+PBI** switches to the item in Structure.
+
 Owners and Editors can move an item up or down by one visible row. Hidden
 items keep their positions in the product order. A move never assigns a
 release. If a save fails, review the refreshed list before retrying.

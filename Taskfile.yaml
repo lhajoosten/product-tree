@@ -19,6 +19,7 @@ tasks:
       - task --list
 
   app-up:
+    aliases: [app-start]
     desc: Build and start the application stack
     cmds:
       - docker compose up --build -d frontend
@@ -33,6 +34,20 @@ tasks:
     desc: Stop the application containers
     cmds:
       - docker compose stop frontend backend
+
+  restart:
+    desc: Stop and restart the application stack
+    cmds:
+      - task: app-stop
+      - task: app-start
+
+  sync:
+    desc: Switch to main, update from origin and restart the application
+    cmds:
+      - git switch main
+      - git fetch origin --prune
+      - git pull origin main
+      - task restart
 
   app-logs:
     desc: Follow frontend and backend logs
