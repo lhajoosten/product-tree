@@ -95,7 +95,6 @@ class Binding:
     response: type[Problem]
     detail: str
     diagnostics: type[EventContext] | None = None
-    excluded_methods: frozenset[str] = frozenset()
 
     @property
     def status(self) -> int:
@@ -242,28 +241,34 @@ def _has_inputs(node: Dependant) -> bool:
 
 
 class ApplicationRoute(APIRoute):
-    """Only routers opted in at assembly enforce declarations."""
+    """Collect provider and endpoint declarations during application assembly."""
 
     failures: Failures | None = None
 
-    def document(
-        self,
-        failures: Failures,
-        known: dict[type[ApplicationException], Binding],
-        *,
-        validation: bool,
-    ) -> None:
-        """Document only failures reachable from this route."""
-        applicable = [
-            failure
-            for failure in failures
-            if (self.methods or set()) - known[failure].excluded_methods
-        ]
-        # Keep conditional failures after unconditional variants in shared status unions.
-        applicable.sort(key=lambda failure: bool(known[failure].excluded_methods))
-        self.failures = tuple(applicable)
+    def provider_failures(self, failures: Failures) -> Failures:
+        """Allow the transport adapter to narrow conditional provider failures."""
+        return failures
+
+    def document(self, known: dict[type[ApplicationException], Binding]) -> None:
+        """Compile a route against the application's shared response models."""
+        nodes = list(_nodes(self.dependant))
+        providers = tuple(
+            dict.fromkeys(
+                failure for node in nodes[:-1] for failure in declared_failures(node.call)
+            )
+        )
+        self.failures = tuple(
+            dict.fromkeys((*self.provider_failures(providers), *declared_failures(self.endpoint)))
+        )
+        for failure in self.failures:
+            if failure not in known:
+                known[failure] = _public_binding(failure, self.path)
         self.responses.update(
-            route_responses(*applicable, bindings=tuple(known.values()), validation=validation)
+            route_responses(
+                *self.failures,
+                bindings=tuple(known.values()),
+                validation=any(_has_inputs(node) for node in nodes),
+            )
         )
 
     def check_failure(self, exc: ApplicationException) -> None:
@@ -288,23 +293,17 @@ def _public_binding(exception: type[ApplicationException], path: str) -> Binding
     return Binding(exception, model, exception.message)
 
 
-def declare_responses(router: APIRouter, *bindings: Binding) -> tuple[Binding, ...]:
-    """Compile the local FastAPI dependency graph before including this router."""
+def declare_responses(routers: tuple[APIRouter, ...], *bindings: Binding) -> tuple[Binding, ...]:
+    """Share one generated model per failure across all routers before inclusion."""
     known = {binding.exception: binding for binding in bindings}
-    generated: list[Binding] = []
-    for route in router.routes:
-        if not isinstance(route, ApplicationRoute):
-            raise TypeError("Declared responses require an ApplicationRoute")
-        nodes = list(_nodes(route.dependant))
-        failures = dict.fromkeys(
-            failure for node in nodes for failure in declared_failures(node.call)
-        )
-        for failure in failures:
-            if failure not in known:
-                known[failure] = _public_binding(failure, route.path)
-                generated.append(known[failure])
-        route.document(tuple(failures), known, validation=any(_has_inputs(node) for node in nodes))
-    return tuple(generated)
+    if len(known) != len(bindings):
+        raise ValueError("Duplicate explicit exception binding")
+    for router in routers:
+        for route in router.routes:
+            if not isinstance(route, ApplicationRoute):
+                raise TypeError("Declared responses require an ApplicationRoute")
+            route.document(known)
+    return tuple(known.values())
 
 
 class ExceptionRegistry:

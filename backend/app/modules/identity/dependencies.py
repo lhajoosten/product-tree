@@ -1,12 +1,16 @@
 """Shared transport enforcement for browser identity and workspace routes."""
 
-from typing import Annotated
+from typing import Annotated, override
 
 from app.modules.identity.config import BrowserIdentity, configured_browser_identity
-from app.modules.identity.exceptions import AuthenticationUnavailable, RequestOriginRejected
+from app.modules.identity.exceptions import (
+    AuthenticationUnavailable,
+    PermissionDenied,
+    RequestOriginRejected,
+)
 from app.platform.config import settings
 from app.platform.database import get_session
-from app.platform.exceptions import raises
+from app.platform.exceptions import Failures, raises
 from app.platform.http.errors import ApplicationRoute
 from fastapi import Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +22,20 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 class IdentityRoute(ApplicationRoute):
     """Mark private responses, including those produced by exception handlers."""
+
+    @override
+    def provider_failures(self, failures: Failures) -> Failures:
+        """Only unsafe requests check origin. Keep existing generated union names stable."""
+        if RequestOriginRejected not in failures:
+            return failures
+        applicable = list(failures)
+        applicable.remove(RequestOriginRejected)
+        if self.methods and self.methods - SAFE_METHODS:
+            if PermissionDenied in applicable:
+                applicable.insert(applicable.index(PermissionDenied) + 1, RequestOriginRejected)
+            else:
+                applicable.append(RequestOriginRejected)
+        return tuple(applicable)
 
 
 def private_responses(app: ASGIApp) -> ASGIApp:

@@ -1,4 +1,4 @@
-"""Products is the first router with dependency-derived failure contracts."""
+"""Product management failure contracts."""
 
 import pytest
 from app.main import create_app

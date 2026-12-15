@@ -10,11 +10,9 @@ _ALLOWED_IMPORTS = {
     "app.main": {
         "identity.config",
         "identity.dependencies",
-        "identity.http_errors",
         "identity.routers",
         "products.routers",
         "products.tree.routers",
-        "products.tree.http_errors",
         "workspaces.enrollment",
         "workspaces.events",
         "workspaces.routers",
@@ -30,13 +28,11 @@ _ALLOWED_IMPORTS = {
     "app.modules.workspaces.dependencies": {"identity.dependencies"},
     "app.modules.workspaces.routers": {
         "identity.dependencies",
-        "identity.http_errors",
         "identity.schemas",
     },
     "app.modules.workspaces.schemas": {"identity.schemas"},
     "app.modules.products.routers": {"identity.dependencies", "workspaces.dependencies"},
     "app.modules.products.tree.routers": {"identity.dependencies", "workspaces.dependencies"},
-    "app.modules.products.tree.http_errors": {"identity.http_errors"},
 }
 
 

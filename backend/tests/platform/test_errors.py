@@ -145,6 +145,8 @@ def test_registry() -> None:
     """Fail during composition on duplicate codes."""
     with pytest.raises(ValueError, match=r"Duplicate.*stale_revision"):
         ExceptionRegistry(binding, binding)
+    with pytest.raises(ValueError, match="Duplicate explicit exception binding"):
+        declare_responses((), binding, binding)
 
 
 def test_openapi(api: ObservedAPI) -> None:
@@ -240,7 +242,7 @@ def test_missing_projection() -> None:
         pass
 
     with pytest.raises(ValueError, match="Missing HTTP binding for StaleRevision on /check"):
-        declare_responses(router)
+        declare_responses((router,))
 
 
 def test_dependency_declarations() -> None:
@@ -257,7 +259,7 @@ def test_dependency_declarations() -> None:
     async def check() -> None:
         pass
 
-    declare_responses(router, binding, *database_bindings)
+    declare_responses((router,), binding, *database_bindings)
     api = ObservedAPI()
     api.include_router(router)
     responses = api.openapi()["paths"]["/check"]["get"]["responses"]

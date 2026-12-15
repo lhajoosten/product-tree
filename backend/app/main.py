@@ -5,11 +5,9 @@ from typing import Any, override
 from app.hooks import lifespan
 from app.modules.identity.config import configured_browser_identity
 from app.modules.identity.dependencies import private_responses
-from app.modules.identity.http_errors import identity_bindings
 from app.modules.identity.routers import authentication_router
 from app.modules.products import routers as products
 from app.modules.products.tree import routers as tree
-from app.modules.products.tree.http_errors import tree_bindings
 from app.modules.workspaces import enrollment
 from app.modules.workspaces import routers as workspaces
 from app.modules.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext
@@ -70,24 +68,20 @@ class ProductAPI(ObservedAPI):
 def create_app() -> ProductAPI:
     """Validate configuration and assemble each application explicitly."""
     configured_browser_identity(settings)
-    product_router = products.product_router()
-    product_bindings = declare_responses(product_router, *database_bindings, *identity_bindings)
-    failures = ExceptionRegistry(
-        *database_bindings, *tree_bindings, *product_bindings, *identity_bindings
+    routers = (
+        authentication_router(enrollment),
+        workspaces.workspace_router(),
+        products.product_router(),
+        tree.tree_router(),
     )
+    failures = ExceptionRegistry(*declare_responses(routers, *database_bindings))
     api = ProductAPI(failures)
     api.event_registry = Registry(
         ("domain.workspace", WorkspaceContext),
         ("domain.authorization", AuthorizationContext),
         ("domain.membership", MembershipContext),
     )
-    for router in (
-        health.router,
-        authentication_router(enrollment),
-        workspaces.router,
-        product_router,
-        tree.router,
-    ):
+    for router in (health.router, *routers):
         api.include_router(router, prefix="/api")
     return api
 

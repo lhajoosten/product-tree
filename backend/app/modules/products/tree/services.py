@@ -20,7 +20,6 @@ from app.modules.products.tree.exceptions import (
     SprintConflict,
     SprintNameTaken,
 )
-from app.platform.exceptions import FailureContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -106,7 +105,7 @@ async def assign_release(
     if item.release_id == release:
         return
     if item.release_id != expected:
-        raise AssignmentChanged(FailureContext())
+        raise AssignmentChanged()
     if release is not None:
         feature = await repo.require_item(db, Feature, product, item.feature_id)
         await repo.include(db, release, feature)
@@ -128,7 +127,7 @@ async def swap_priority(db: AsyncSession, product: UUID, first: Position, second
     neighbor = await repo.require_item(db, Pbi, product, second.id)
     for row, expected in ((item, first), (neighbor, second)):
         if row.priority != expected.priority or row.release_id != expected.release_id:
-            raise BacklogChanged(FailureContext())
+            raise BacklogChanged()
     item.priority, neighbor.priority = neighbor.priority, item.priority
 
 
@@ -160,11 +159,11 @@ def _edit_context(
 ) -> None:
     # Existing positions are stable. Only newly appended criteria have null IDs.
     if len(edit.criteria) < len(criteria):
-        raise SpecificationChanged(FailureContext())
+        raise SpecificationChanged()
     for i, (identifier, text) in enumerate(edit.criteria):
         existing = criteria[i] if i < len(criteria) else None
         if identifier != (existing.id if existing else None):
-            raise SpecificationChanged(FailureContext())
+            raise SpecificationChanged()
         if existing:
             existing.text = text
         else:
@@ -180,12 +179,12 @@ async def _edit_task(
     db: AsyncSession, spec: UUID, criteria: list[Criterion], edit: TaskChange
 ) -> None:
     if not set(edit.criterion_ids).issubset(c.id for c in criteria):
-        raise SpecificationChanged(FailureContext())
+        raise SpecificationChanged()
     task = None
     if edit.id is not None:
         task = await repo.find_task(db, spec, edit.id)
         if task is None:
-            raise SpecificationChanged(FailureContext())
+            raise SpecificationChanged()
     await repo.save_task(db, spec, task, edit.name, edit.change, edit.limits, edit.criterion_ids)
 
 
@@ -195,7 +194,7 @@ async def save_specification(
     """Compare and advance one revision for the PBI, criteria and all tasks."""
     spec = await repo.find_specification(db, product, pbi)
     if revision != (spec.revision if spec else 0):
-        raise SpecificationChanged(FailureContext())
+        raise SpecificationChanged()
     if spec is None:
         spec = await repo.create_specification(db, product, pbi)
     criteria = await repo.criteria(db, spec.id)
@@ -211,7 +210,7 @@ async def save_specification(
 async def create_sprint(db: AsyncSession, product_id: UUID, name: str) -> Sprint:
     """Check the normalized name while holding the product write lock."""
     if await repo.sprint_name_taken(db, product_id, name):
-        raise SprintNameTaken(FailureContext())
+        raise SprintNameTaken()
     return await repo.add(db, Sprint(product_id=product_id, name=name))
 
 
@@ -227,6 +226,6 @@ async def assign_sprint(
             repo.add_to_sprint(db, product_id, pbi_id, sprint_id)
         return
     if current.sprint_id != sprint_id:
-        raise SprintConflict(FailureContext())
+        raise SprintConflict()
     if not included:
         await db.delete(current)

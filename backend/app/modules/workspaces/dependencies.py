@@ -20,11 +20,12 @@ from app.modules.workspaces.access import (
 from app.modules.workspaces.events import record_workspace
 from app.modules.workspaces.public import WorkspaceOperation
 from app.modules.workspaces.services import JoinOperation
-from app.platform.database import DatabaseError, DataIntegrityError, transaction
+from app.platform.database import transaction
 from app.platform.exceptions import ApplicationException, raises
 from fastapi import Depends
 
 
+@raises(AuthenticationRequired)
 async def _joining(db: Database, token: SessionToken) -> AsyncIterator[JoinOperation]:
     async with transaction(db):
         account = await verify_session(db, token)
@@ -38,8 +39,6 @@ def _authorized(
     permission: WorkspacePermission,
 ) -> Callable[[UUID, Database, SessionToken], AsyncIterator[WorkspaceOperation]]:
     failures: list[type[ApplicationException]] = [
-        DatabaseError,
-        DataIntegrityError,
         AuthenticationRequired,
         WorkspaceResourceNotFound,
     ]

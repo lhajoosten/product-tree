@@ -1,33 +1,45 @@
 """Conflicting changes to a reviewed plan or draft."""
 
-from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from typing import final
+
+from app.platform.exceptions import ConflictException
 
 
-class AssignmentChanged(ApplicationException[FailureContext]):
-    """Another edit changed the release reviewed by the planner."""
+@final
+class AssignmentChanged(ConflictException):
+    """The reviewed release is no longer current."""
 
-    definition = Definition(code="assignment_changed", category="conflict", retryable=False)
-
-
-class BacklogChanged(ApplicationException[FailureContext]):
-    """The reviewed positions or release assignments changed."""
-
-    definition = Definition(code="backlog_changed", category="conflict", retryable=False)
+    code = "assignment_changed"
+    message = "Review the current release assignment before rescheduling."
 
 
-class SpecificationChanged(ApplicationException[FailureContext]):
-    """The revision or referenced children no longer match the reviewed draft."""
+@final
+class BacklogChanged(ConflictException):
+    """Review the saved order before trying again."""
 
-    definition = Definition(code="specification_changed", category="conflict", retryable=False)
-
-
-class SprintNameTaken(ApplicationException[FailureContext]):
-    """Sprint names distinguish plans within a product."""
-
-    definition = Definition(code="sprint_name_taken", category="conflict", retryable=False)
+    code = "backlog_changed"
+    message = "Review the updated backlog before reordering."
 
 
-class SprintConflict(ApplicationException[FailureContext]):
-    """A PBI cannot be moved out of a different sprint implicitly."""
+@final
+class SpecificationChanged(ConflictException):
+    """The submitted draft is stale."""
 
-    definition = Definition(code="sprint_conflict", category="conflict", retryable=False)
+    code = "specification_changed"
+    message = "Review the latest PBI draft before saving."
+
+
+@final
+class SprintNameTaken(ConflictException):
+    """A plan already uses this name."""
+
+    code = "sprint_name_taken"
+    message = "This product already has a sprint with that name."
+
+
+@final
+class SprintConflict(ConflictException):
+    """The PBI belongs to another sprint."""
+
+    code = "sprint_conflict"
+    message = "Remove the PBI from its current sprint first."
