@@ -19,7 +19,7 @@ tasks:
   architecture:
     desc: Check backend import boundaries
     cmds:
-      - uv run --no-sync lint-imports --no-cache
+      - uv run --no-sync lint-imports --no-cache importlinter.toml
 
   format:
     desc: Format code with Ruff

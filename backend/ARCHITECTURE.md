@@ -83,8 +83,8 @@ Lock the account and session before workspace access. For invitations, lock
 the workspace and recheck the issuer before locking the grant. Registering
 an account commits the passkey, membership and grant deletion together.
 Rate limits and challenge consumption commit separately so a rejected proof
-cannot reuse a challenge. The operator entry point remains
-`python -m app.identity.operator`.
+cannot reuse a challenge. The operator entry point is
+`python -m app.operator`.
 
 ## Product tree
 
@@ -127,9 +127,12 @@ and operator entry points. Compose continues to run `python -m app.postgres_metr
 
 Run `task backend:sync` after dependency changes, then `task backend:architecture`
 from the repository root. The same check runs in `task backend:check` and CI.
+When running from `backend/`, pass the configuration file explicitly with
+`uv run --no-sync lint-imports --no-cache importlinter.toml`. Import Linter
+does not discover this filename automatically.
 Use `task backend:test-integration` for the disposable PostgreSQL suite.
 
-The contracts in `pyproject.toml` enforce startup isolation, HTTP boundaries,
+The contracts in `importlinter.toml` enforce startup isolation, HTTP boundaries,
 repository direction and direct router-to-entity restrictions. The custom
 contract in `architecture.py` checks private imports and capability cycles by
 ownership, including newly added capabilities. The architecture tests exercise
@@ -163,7 +166,7 @@ entity imports required to register metadata. The operator also registers
 workspace entities for foreign keys. Keep other adapters out of these paths.
 
 The HTTP contract covers conventional module names at any depth and the
-specific business helpers listed in `pyproject.toml`. When adding a business
+specific business helpers listed in `importlinter.toml`. When adding a business
 helper with a new name, include it in that contract.
 
 ## Code review

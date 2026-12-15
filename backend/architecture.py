@@ -27,7 +27,7 @@ _ALLOWED_IMPORTS = {
         "products.entities",
         "products.tree.entities",
     },
-    "app.identity.operator": {"identity.operator", "workspaces.entities"},
+    "app.operator": {"identity.operator", "workspaces.entities"},
     "app.modules.workspaces.dependencies": {"identity.dependencies"},
     "app.modules.workspaces.routers": {
         "identity.dependencies",

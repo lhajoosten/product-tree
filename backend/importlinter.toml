@@ -1,0 +1,63 @@
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+contract_types = ["capabilities: architecture.CapabilityBoundaries"]
+
+[[tool.importlinter.contracts]]
+name = "Capability interfaces and cycles"
+type = "capabilities"
+
+[[tool.importlinter.contracts]]
+name = "Entry points are never imported"
+type = "protected"
+protected_modules = ["app.main", "app.migrations.env", "app.operator", "app.postgres_metrics"]
+allowed_importers = []
+
+[[tool.importlinter.contracts]]
+name = "Only the application loads the lifespan"
+type = "protected"
+protected_modules = ["app.hooks"]
+allowed_importers = ["app.main"]
+
+[[tool.importlinter.contracts]]
+name = "Capabilities stay independent of application adapters"
+type = "forbidden"
+source_modules = ["app.modules"]
+forbidden_modules = ["app.main", "app.hooks", "app.operator", "app.migrations", "app.postgres_metrics"]
+
+[[tool.importlinter.contracts]]
+name = "Business logic and persistence stay independent of HTTP"
+type = "forbidden"
+source_modules = [
+    "app.operator",
+    "app.modules.**.public", "app.modules.**.contracts",
+    "app.modules.workspaces.access", "app.modules.workspaces.events", "app.modules.workspaces.enrollment",
+    "app.modules.identity.grants", "app.modules.identity.webauthn",
+    "app.modules.identity.secrets", "app.modules.identity.attempts", "app.modules.identity.operator", "app.modules.identity.config",
+    "app.platform.config", "app.platform.database", "app.platform.exceptions", "app.platform.observability",
+    "app.modules.**.services", "app.modules.**.repositories",
+    "app.modules.**.entities", "app.modules.**.exceptions",
+]
+forbidden_modules = [
+    "app.modules.**.dependencies", "app.modules.**.http_errors", "app.modules.**.routers",
+    "app.modules.**.schemas", "app.platform.http", "fastapi", "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "Persistence repositories cannot call services"
+type = "forbidden"
+source_modules = ["app.modules.**.repositories"]
+forbidden_modules = ["app.modules.**.services"]
+
+[[tool.importlinter.contracts]]
+name = "HTTP routers do not import entities directly"
+type = "forbidden"
+source_modules = ["app.modules.**.routers"]
+forbidden_modules = ["app.modules.**.entities"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Infrastructure stays below capabilities"
+type = "forbidden"
+source_modules = ["app.platform"]
+forbidden_modules = ["app.modules", "app.operator", "app.migrations", "app.main", "app.hooks", "app.postgres_metrics"]

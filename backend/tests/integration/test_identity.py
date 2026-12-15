@@ -382,7 +382,7 @@ def test_operator_enrollment_rollback() -> None:
 
     def operator_grant() -> str:
         result = subprocess.run(
-            [sys.executable, "-m", "app.identity.operator", "bootstrap"],
+            [sys.executable, "-m", "app.operator", "bootstrap"],
             capture_output=True,
             check=True,
             text=True,

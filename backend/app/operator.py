@@ -1,4 +1,4 @@
-"""Preserve the deployed operator command and register workspace foreign keys."""
+"""Run identity commands with workspace foreign keys registered."""
 
 from app.modules.identity.operator import main
 from app.modules.workspaces import entities as entities
