@@ -84,3 +84,11 @@ export function trail(root: Branch, key: string): Branch[] {
   }
   return [];
 }
+
+// A bookmark identifies the PBI even after a move. Keep branch queries strict.
+export function selectionKey(tree: TreeSnapshot, hash: string) {
+  const [scope, level, id, ...rest] = hash.split("/");
+  if (level !== "pbi" || scope === "product" || rest.length) return hash;
+  const item = tree.pbis.find((p) => p.id === id);
+  return item ? (item.release_id ?? "unscheduled") + "/pbi/" + item.id : hash;
+}

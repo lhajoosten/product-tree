@@ -11,9 +11,9 @@ from app.identity.errors import (
     RequestOriginRejected,
     WorkspaceResourceNotFound,
 )
-from app.products import Product
-from app.schemas.tree import Item, TreeChange, TreeSnapshot
-from app.tree import apply_change, snapshot
+from app.products import AssignmentChanged, Product
+from app.schemas.tree import Item, ReleaseAssignment, TreeChange, TreeSnapshot
+from app.tree import apply_change, assign_release, snapshot
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -64,3 +64,27 @@ async def change_tree(
         return await apply_change(
             db, await _product(db, workspace_id, product_id, read=False), body
         )
+
+
+@router.put(
+    "/pbis/{pbi_id}/release",
+    status_code=204,
+    dependencies=[operation("tree.assign_release")],
+    responses=identity_responses(
+        *_RESOURCE, PermissionDenied, RequestOriginRejected, AssignmentChanged, validation=True
+    ),
+)
+async def reschedule_pbi(
+    workspace_id: UUID,
+    product_id: UUID,
+    pbi_id: UUID,
+    body: ReleaseAssignment,
+    db: Database,
+    token: SessionToken,
+) -> None:
+    """Update only the current planning assignment and its destination scope."""
+    async with workspace_operation(
+        db, token, workspace_id, WorkspacePermission.EDIT_CONTENT
+    ) as access:
+        product = await _product(db, workspace_id, product_id, read=False)
+        await assign_release(db, product.id, pbi_id, body, access.account_id)
