@@ -4,10 +4,16 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from app.modules.identity.public import WorkspaceResourceNotFound
+from app.modules.products.public import (
+    CardBackground,
+    ProductIcon,
+    ProductView,
+    set_background,
+    set_icon,
+)
+from app.modules.workspaces.public import WorkspaceOperation
 from app.platform.database import Base
-from app.platform.exceptions import FailureContext
-from app.products import AssignmentChanged, BacklogChanged, Product
-from app.schemas.products import CardBackground
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
 from app.schemas.tree import (
     BacklogSwap,
     Draft,
@@ -18,7 +24,6 @@ from app.schemas.tree import (
     NewRelease,
     PlanEpic,
     PlanFeature,
-    ProductIcon,
     ReleaseAssignment,
     ScopedEpic,
     ScopedFeature,
@@ -45,10 +50,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 
+class AssignmentChanged(ApplicationException[FailureContext]):
+    """Another edit changed the release reviewed by the planner."""
+
+    definition = Definition(code="assignment_changed", category="conflict", retryable=False)
+
+
+class BacklogChanged(ApplicationException[FailureContext]):
+    """The reviewed positions or release assignments changed."""
+
+    definition = Definition(code="backlog_changed", category="conflict", retryable=False)
+
+
 class NamedItem:
     """Composite keys keep every parent reference inside the product."""
 
-    product_id: Mapped[UUID] = mapped_column(ForeignKey(Product.id), primary_key=True)
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), primary_key=True)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(120))
 
@@ -162,13 +179,14 @@ async def _branch(
     return item
 
 
-async def apply_change(db: AsyncSession, product: Product, change: TreeChange) -> Item:
+async def apply_change(op: WorkspaceOperation, product: ProductView, change: TreeChange) -> Item:
     """Resolve all submitted identities inside the locked workspace and product."""
+    db = op.db
     if isinstance(change, SetBackground):
-        product.background = change.background
+        await set_background(op, product.id, change.background)
         return Item.model_validate(product)
     if isinstance(change, SetIcon):
-        product.icon = change.icon
+        await set_icon(op, product.id, change.icon)
         return Item.model_validate(product)
     if isinstance(change, NewRelease):
         release = Release(product_id=product.id, name=change.name)
@@ -201,7 +219,7 @@ async def apply_change(db: AsyncSession, product: Product, change: TreeChange) -
     return Item.model_validate(branch)
 
 
-async def snapshot(db: AsyncSession, product: Product) -> TreeSnapshot:
+async def snapshot(db: AsyncSession, product: ProductView) -> TreeSnapshot:
     """Fetch each collection once, with its product-local scope indexed by item."""
 
     async def items[T: NamedItem](model: type[T]):

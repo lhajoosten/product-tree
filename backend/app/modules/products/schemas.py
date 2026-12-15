@@ -1,13 +1,12 @@
 """Product creation and read contracts."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
+from app.modules.products.contracts import CardBackground
 from pydantic import BaseModel, StringConstraints
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-
-type CardBackground = Literal["mountains", "coast", "dunes", "blank"]
 
 
 class ProductName(BaseModel):

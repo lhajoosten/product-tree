@@ -2,7 +2,7 @@
 
 Look for the capability that owns a change in `app/modules/<capability>`. Keep the
 directory flat across capabilities. The import graph defines which capabilities
-may depend on others. Product and tree routes still use `app/api`.
+may depend on others. Tree and health routes still use `app/api`.
 Move code into the structure below as each capability migrates.
 
 ## Adding a use case
@@ -28,6 +28,24 @@ When a use case grows, move its related files together into a subpackage such as
 `products/tree/`. Keep shared product rules at the capability root. Mirror the
 capability structure under `tests/modules/` and keep cross-capability scenarios
 under `tests/integration/`.
+
+## Reference capability for small features
+
+Start with `app/modules/products`. Follow `create_product` from `routers.py`
+to `repositories.py`. The router accepts a Pydantic request and an injected
+`EditContent` operation. The repository takes the operation and validated
+values, scopes the insert to the verified workspace and returns the new ID.
+The unique index resolves competing inserts. A duplicate raises
+`ProductNameTaken`, which `http_errors.py` maps to the HTTP response.
+
+Keep explanations of the wire format in `schemas.py` and database constraints
+in `entities.py`. A single scoped query can go straight to the repository.
+Introduce a service when several rules or operations need coordination.
+
+The explorer uses `products.public` to lock the product, read an immutable
+snapshot and update its icon or background in the same workspace transaction.
+Product entities remain private. The application assembles the routers and
+failure bindings, and Alembic imports the entities for metadata.
 
 ## Boundaries
 

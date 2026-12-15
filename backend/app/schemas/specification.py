@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from app.schemas.products import Name
+from app.schemas.tree import Name
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 type Notes = Annotated[str, StringConstraints(max_length=10000)]

@@ -12,11 +12,18 @@ _ALLOWED_IMPORTS = {
         "identity.dependencies",
         "identity.http_errors",
         "identity.routers",
+        "products.routers",
+        "products.http_errors",
         "workspaces.enrollment",
         "workspaces.events",
         "workspaces.routers",
     },
-    "app.migrations.env": {"identity.config", "identity.entities", "workspaces.entities"},
+    "app.migrations.env": {
+        "identity.config",
+        "identity.entities",
+        "workspaces.entities",
+        "products.entities",
+    },
     "app.identity.operator": {"identity.operator", "workspaces.entities"},
     "app.modules.workspaces.dependencies": {"identity.dependencies"},
     "app.modules.workspaces.routers": {
@@ -25,9 +32,10 @@ _ALLOWED_IMPORTS = {
         "identity.schemas",
     },
     "app.modules.workspaces.schemas": {"identity.schemas"},
-    "app.api.routes.products": {"identity.dependencies", "workspaces.dependencies"},
+    "app.modules.products.routers": {"identity.dependencies", "workspaces.dependencies"},
     "app.api.routes.tree": {"identity.dependencies", "workspaces.dependencies"},
-    "app.api.product_errors": {"identity.http_errors"},
+    "app.api.tree_errors": {"identity.http_errors"},
+    "app.modules.products.http_errors": {"identity.http_errors"},
 }
 
 
