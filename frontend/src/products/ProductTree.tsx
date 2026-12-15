@@ -286,8 +286,11 @@ export function ProductTree(props: Props) {
   const { view } = useSearch({ from: productRoute });
   const { root, path, current, opened, toggle, select, collapse } = useTreeSelection(product, tree);
   const release = tree.releases.find((item) => item.id === current.release);
+  // A new content pane starts at the top. Keep the same PBI mounted across release changes.
+  const detailKey = current.kind === "pbi" ? current.id : current.key;
   return (
     <SplitPane
+      contentKey={view === "backlog" ? "backlog/" + current.key : detailKey}
       explorer={
         <Explorer
           root={root}
@@ -325,20 +328,9 @@ export function ProductTree(props: Props) {
       <ProductViews />
       {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
       {view === "backlog" ? (
-        <Backlog
-          key={current.key}
-          workspace={workspace}
-          productId={product.id}
-          tree={tree}
-          scope={path.at(-1)}
-        />
+        <Backlog workspace={workspace} productId={product.id} tree={tree} scope={path.at(-1)} />
       ) : (
-        <Details
-          key={current.kind === "pbi" ? current.id : current.key}
-          {...props}
-          current={current}
-          select={select}
-        />
+        <Details {...props} current={current} select={select} />
       )}
     </SplitPane>
   );

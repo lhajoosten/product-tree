@@ -375,7 +375,12 @@ test("inspect a PBI below the fold and return to the same filtered row", async (
   await open(page, tree, "?view=backlog" + epicLink);
   const row = titles(page).getByRole("button", { name: "Payment 12", exact: true });
   await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  const y = await page.evaluate(() => window.scrollY);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const content = page.getByRole("region", { name: "Product content" });
+  const offset = () => content.evaluate((element) => element.scrollTop);
+  const y = await offset();
+  await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("complementary")).toBeInViewport({ ratio: 1 });
   expect(y).toBeGreaterThan(0);
   const panel = page.getByRole("dialog", { name: "Payment 12" });
   for (const keyboard of [true, false]) {
@@ -384,14 +389,27 @@ test("inspect a PBI below the fold and return to the same filtered row", async (
     await expect(close).toBeFocused();
     await expect(panel).toContainText(first.name);
     await expect(panel).toContainText("Checkout");
-    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+    expect(await offset()).toBe(y);
     if (keyboard) await page.keyboard.press("Escape");
     else await close.click();
     await expect(row).toBeFocused();
     await expect(panel).toHaveCount(0);
-    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+    expect(await offset()).toBe(y);
     expect(page.url().endsWith("?view=backlog" + epicLink)).toBe(true);
   }
+  await row.click();
+  await panel.getByRole("button", { name: "Open full PBI" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Payment 12" })).toBeInViewport();
+  expect(await offset()).toBe(0);
+});
+
+test("narrow product pages keep navigation above long content", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, backlog(), "?view=backlog");
+  await titles(page).last().scrollIntoViewIfNeeded();
+  await expect(titles(page).last()).toBeInViewport();
+  await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(640);
 });
 
 test("inspect the latest selection across a delayed save and clear it on scope change", async ({

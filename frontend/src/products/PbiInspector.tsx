@@ -41,10 +41,9 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
   const feature = tree.features.find((f) => f.id === item.feature_id);
   const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const release = tree.releases.find((r) => r.id === item.release_id);
-  async function openFull() {
+  function openFull() {
     const prefix = byProduct ? "product" : (item.release_id ?? "unscheduled");
-    await navigate({ search: {}, hash: prefix + "/pbi/" + item.id });
-    window.scrollTo({ top: 0 });
+    void navigate({ search: {}, hash: prefix + "/pbi/" + item.id });
   }
   return (
     <dialog
@@ -93,7 +92,7 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
             {position} of {count}
           </dd>
         </dl>
-        <button className={buttonClass} onClick={() => void openFull()}>
+        <button className={buttonClass} onClick={openFull}>
           Open full PBI <span aria-hidden="true">→</span>
         </button>
       </div>

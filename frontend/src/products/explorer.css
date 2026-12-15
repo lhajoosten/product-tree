@@ -2,9 +2,19 @@
   max-width: none;
   padding: 0;
 }
+.tree-layout,
+.split-pane {
+  height: 100%;
+}
 .split-pane {
   display: grid;
-  min-height: calc(100dvh - 112px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.split-pane > section,
+.explorer {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .split-pane .resizer::-webkit-slider-thumb {
   appearance: none;
@@ -190,14 +200,17 @@
 }
 @media (width < 740px) {
   .split-pane {
-    display: block;
+    display: flex;
+    flex-direction: column;
+  }
+  .split-pane > section {
+    flex: 1;
   }
   .split-pane .resizer {
     display: none;
   }
   .explorer {
-    max-height: 46dvh;
-    overflow: auto;
+    max-height: 40%;
     padding-right: 16px;
   }
 }
@@ -310,17 +323,6 @@
     100% 100%,
     0 100%
   );
-}
-@media (width >= 740px) {
-  .explorer {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    max-height: 100dvh;
-    min-height: calc(100dvh - 112px);
-    overflow: auto;
-    scrollbar-width: thin;
-  }
 }
 .landscape {
   position: absolute;
