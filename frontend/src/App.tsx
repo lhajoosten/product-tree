@@ -16,10 +16,16 @@ export default function App() {
   }, [pathname]);
 
   return (
-    <div className="min-h-dvh bg-stone-50 text-stone-950">
+    <div className="app min-h-dvh bg-stone-50 text-stone-950">
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 sm:px-8">
-          <span className="text-lg font-semibold">Product Tree</span>
+          <span className="flex items-center gap-2 text-lg font-semibold">
+            <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" fill="#075e48">
+              <path d="M13.5 29v-7C6 18 2 12 2 3c8 2 12 8 12 15l3 2v9zM15 1l4 5-4 5-4-5z" />
+              <path fill="#209768" d="M16 19C16 10 21 5 28 3c0 8-5 15-12 18z" />
+            </svg>
+            Product Tree
+          </span>
           <nav aria-label="Main">
             <Link
               to="/"

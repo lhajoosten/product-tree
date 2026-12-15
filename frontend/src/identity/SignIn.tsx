@@ -1,48 +1,145 @@
 import { Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 
 import { PageHeading } from "../PageHeading";
 import { signInWithPasskey } from "../api/identity";
+import tree from "../assets/product-tree.svg";
 import { useIdentityAction } from "./action";
-import { ActionFeedback, RequestReference, buttonClass, linkClass } from "./controls";
+import { ActionFeedback, RequestReference } from "./controls";
 import { useIdentityRecovery } from "./recovery";
 
-export function SignIn({ heading }: { heading: string }) {
+const links = [
+  {
+    to: "/enroll",
+    label: "Use an invitation or setup code",
+    icon: "M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM14 5v3m0 3v2m0 3v3",
+  },
+  {
+    to: "/recover",
+    label: "Can’t use your passkey?",
+    icon: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v1",
+  },
+] as const;
+
+export function SignIn() {
   const router = useRouter();
   const { busy, feedback, run } = useIdentityAction();
   const recovery = useIdentityRecovery();
+  const expired = recovery?.state.expired;
+  const hasDraft = expired && Object.keys(recovery.state.fields).length > 0;
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (expired) panel.current?.querySelector("h1")?.focus();
+  }, [expired]);
 
   return (
-    <div className="max-w-lg space-y-4">
-      <PageHeading>{heading}</PageHeading>
-      <p className="text-stone-700">
-        {recovery?.state.expired
-          ? "Your session ended. Sign in again to continue."
-          : "Sign in to open your workspaces."}
-      </p>
-      <RequestReference requestId={recovery?.state.requestId} />
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={busy}
-        onClick={() =>
-          void run(async () => {
-            await signInWithPasskey();
-            await router.invalidate({ sync: true });
-            recovery?.resume();
-          }, "Could not sign in with that passkey. Use a supported browser and try again.")
-        }
-      >
-        {busy ? "Signing in…" : "Sign in with a passkey"}
-      </button>
-      {feedback && <ActionFeedback feedback={feedback} />}
-      <div className="flex flex-wrap gap-4 text-sm">
-        <Link className={linkClass} to="/enroll">
-          Use an enrollment or invitation code
-        </Link>
-        <Link className={linkClass} to="/recover">
-          Replace a lost passkey
-        </Link>
+    <div className="sign-in">
+      <div ref={panel} className="sign-in-panel">
+        {expired && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            className="mb-5 size-11 rounded-full bg-[#e2f3eb] p-2.5 text-[#075e48]"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 6v6l5 3" />
+          </svg>
+        )}
+        <PageHeading>{expired ? "Sign in to continue" : "Sign in to Product Tree"}</PageHeading>
+        <p className="mt-3 mb-7 text-[15px] leading-[1.55] text-slate-600">
+          {hasDraft
+            ? "Your session ended before you could save. Sign in with the same account to return to your draft."
+            : expired
+              ? "Your session ended. Sign in again to continue."
+              : "Use a passkey saved on your device or in your password manager."}
+        </p>
+        <button
+          type="button"
+          className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 text-[15px] font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-70"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              await signInWithPasskey();
+              await router.invalidate({ sync: true });
+              recovery?.resume();
+            }, "Could not use a passkey. Open Product Tree over HTTPS in a browser that supports passkeys and try again.")
+          }
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+          >
+            <circle cx="9" cy="7" r="4" />
+            <path d="M13 14H8a6 6 0 0 0-6 6h11M18 14v7m0-3h3" />
+            <circle cx="18" cy="11" r="3" />
+          </svg>
+          {busy ? "Signing in…" : "Sign in with a passkey"}
+        </button>
+        <output className="block mt-3 text-sm text-slate-600">
+          {busy && "Follow the prompt on your device to confirm your passkey."}
+        </output>
+        {feedback && <ActionFeedback feedback={feedback} />}
+        {hasDraft && (
+          <button
+            type="button"
+            className="min-h-11 w-full text-sm font-medium text-teal-900 hover:underline"
+            disabled={busy}
+            onClick={() => {
+              recovery.clear();
+              void router.navigate({ to: "/", replace: true });
+            }}
+          >
+            Discard draft and leave
+          </button>
+        )}
+        <RequestReference requestId={recovery?.state.requestId} />
+        {!expired && (
+          <div className="mt-4 border-t border-[#d7e4dc] pt-3">
+            {links.map(({ to, label, icon }) => (
+              <Link
+                key={to}
+                to={to}
+                className="flex min-h-11 items-center gap-3 text-sm font-medium hover:underline"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="size-4.5 shrink-0"
+                  fill="none"
+                  stroke="#396a59"
+                  strokeWidth="1.7"
+                >
+                  <path d={icon} />
+                </svg>
+                {label}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="ml-auto size-4 shrink-0"
+                  fill="none"
+                  stroke="#396a59"
+                >
+                  <path d="m6 4 4 4-4 4" />
+                </svg>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
+      {!expired && (
+        <img
+          className="hidden min-[920px]:block h-full w-full object-contain"
+          src={tree}
+          alt="Product → Release → Epic → Feature → Story → Task"
+        />
+      )}
     </div>
   );
 }

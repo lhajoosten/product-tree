@@ -10,7 +10,7 @@ function Home() {
   const session = Route.useLoaderData();
   return (
     <IdentityRecovery accountId={session?.account.id ?? null}>
-      {session ? <WorkspaceList session={session} /> : <SignIn heading="Home" />}
+      {session ? <WorkspaceList session={session} /> : <SignIn />}
     </IdentityRecovery>
   );
 }

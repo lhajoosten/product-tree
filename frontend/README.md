@@ -24,7 +24,13 @@ main heading of each page so the shell can focus it after client-side navigation
 
 ## Sign-in and workspace access
 
-Open http://localhost:5173 and use the passkey actions on Home. The browser
+Sign in at http://localhost:5173 to choose a workspace, or open a workspace
+link to sign in and continue there. If a session ends during a save, signing
+in with the same account restores pending edits in the current page. Review
+and submit them again to save, or choose **Discard draft and leave** to
+return home. Drafts are held in memory and do not survive a reload.
+
+The browser
 must support WebAuthn JSON options. First-account setup and operator recovery
 are documented in the [backend guide](../backend/README.md#passkeys-and-workspace-access).
 The app keeps the session cookie on the same origin as the browser and sends
