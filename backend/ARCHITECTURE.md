@@ -231,8 +231,9 @@ wraps request observation, which wraps FastAPI including its server error
 handler. This preserves privacy and correlation on unexpected errors.
 Each instance extends its own OpenAPI cache without starting a lifespan.
 
-Application code cannot import the ASGI,
-Alembic environment, operator or collector entry points. Alembic receives the
+Only `app.__main__` imports the Typer CLI. Only the CLI can import the
+ASGI and operator entry points. The Alembic environment and collector entry
+points cannot be imported by application code. Alembic receives the
 entity imports required to register metadata. The operator also registers
 workspace entities for foreign keys. Keep other adapters out of these paths.
 

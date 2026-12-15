@@ -7,6 +7,24 @@ The explorer lives under `products/tree`. Health routes and shared HTTP plumbing
 live in `app/platform/http`. Run `task backend:architecture` from the repository
 root to check imports and `task backend:check` to include the boundary fixtures.
 
+## Backend commands
+
+Run `uv run python -m app --help` from `backend/` or `python -m app --help`
+inside the installed environment. Commands work from the installed package
+on Linux, WSL and containers. Development checks remain in Taskfile.
+
+| Command after `python -m app` | Equivalent |
+| --- | --- |
+| `serve --host 127.0.0.1 --port 8000` | `uvicorn app.main:app` |
+| `migrations upgrade` | `alembic upgrade head` |
+| `migrations status` | `alembic current --verbose` and `alembic heads --verbose` |
+| `openapi` | Offline JSON export to stdout |
+| `identity --help` | `python -m app.operator --help` |
+| `metrics` | `python -m app.postgres_metrics` with its existing Compose secret |
+
+Identity subcommands accept the same arguments and retain the same token
+handling. Keep stdout private for enrollment and recovery commands.
+
 The ASGI target is `app.main:app`. Alembic loads `app/migrations/env.py`.
 The operator and Compose collector run as `python -m app.operator`
 and `python -m app.postgres_metrics`.

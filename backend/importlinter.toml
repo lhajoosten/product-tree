@@ -10,8 +10,20 @@ type = "capabilities"
 [[tool.importlinter.contracts]]
 name = "Entry points are never imported"
 type = "protected"
-protected_modules = ["app.main", "app.migrations.env", "app.operator", "app.postgres_metrics"]
+protected_modules = ["app.__main__", "app.migrations.env", "app.postgres_metrics"]
 allowed_importers = []
+
+[[tool.importlinter.contracts]]
+name = "Only the CLI loads the ASGI and operator entry points"
+type = "protected"
+protected_modules = ["app.main", "app.operator"]
+allowed_importers = ["app.cli"]
+
+[[tool.importlinter.contracts]]
+name = "Only the module entry point loads the CLI"
+type = "protected"
+protected_modules = ["app.cli"]
+allowed_importers = ["app.__main__"]
 
 [[tool.importlinter.contracts]]
 name = "Only composition builds the HTTP application"
@@ -35,7 +47,7 @@ allowed_importers = ["app.main"]
 name = "Capabilities stay independent of application adapters"
 type = "forbidden"
 source_modules = ["app.modules"]
-forbidden_modules = ["app.main", "app.hooks", "app.operator", "app.migrations", "app.postgres_metrics"]
+forbidden_modules = ["app.cli", "app.__main__", "app.main", "app.hooks", "app.operator", "app.migrations", "app.postgres_metrics"]
 
 [[tool.importlinter.contracts]]
 name = "Business logic and persistence stay independent of HTTP"
@@ -72,4 +84,4 @@ allow_indirect_imports = true
 name = "Infrastructure stays below capabilities"
 type = "forbidden"
 source_modules = ["app.platform"]
-forbidden_modules = ["app.modules", "app.operator", "app.migrations", "app.main", "app.hooks", "app.postgres_metrics"]
+forbidden_modules = ["app.cli", "app.__main__", "app.modules", "app.operator", "app.migrations", "app.main", "app.hooks", "app.postgres_metrics"]

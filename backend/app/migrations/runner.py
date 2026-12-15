@@ -22,9 +22,15 @@ async def migration_connection(engine: AsyncEngine) -> AsyncGenerator[AsyncConne
         yield connection
 
 
-def _upgrade(connection: Connection) -> None:
+def migration_config() -> Config:
+    """Locate packaged revisions independently of the current directory."""
     config = Config()
     config.set_main_option("script_location", str(SCRIPT_LOCATION))
+    return config
+
+
+def _upgrade(connection: Connection) -> None:
+    config = migration_config()
     config.attributes["connection"] = connection
     command.upgrade(config, "head")
 
