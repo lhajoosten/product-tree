@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable
 
 from app.platform.database import Base
-from sqlalchemy import Select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -26,6 +26,10 @@ class Reader:
         if value is None:
             raise missing()
         return value
+
+    async def _exists[T](self, statement: Select[tuple[T]]) -> bool:
+        """Let the database short-circuit a caller-scoped existence check."""
+        return (await self._session.scalars(select(statement.exists()))).one()
 
     async def _list[T](self, statement: Select[tuple[T]]) -> list[T]:
         """Preserve ordering and filters from the supplied statement."""

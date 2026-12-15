@@ -63,6 +63,8 @@ BACKEND = Path(__file__).resolve().parents[2]
         ("app.main", "identity.http_errors", "private import"),
         ("app.main", "identity.config", None),
         ("orders.services", "identity.config", "private import"),
+        ("products.dependencies", "workspaces.repositories", "private import"),
+        ("workspaces.repositories", "identity.dependencies", "private import"),
         ("app.main", "identity.entities", "private import"),
         ("app.modules.workspaces.access", "identity.public", None),
         ("app.modules.workspaces.dependencies", "identity.dependencies", None),

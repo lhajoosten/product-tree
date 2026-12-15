@@ -146,6 +146,13 @@ dependencies. Choose `ReadContent`, `EditContent`, `ListMembers` or
 `access` belong to one transaction. Use `Joining` for creation and invitation
 acceptance, which verify the account before it has membership.
 
+Workspace endpoints use `ReadWorkspace`, `EditWorkspace`, `ReadDirectory` and
+`AdministerMembers` to narrow these grants to the required repository.
+A content editor cannot obtain membership methods from the workspace writer.
+Enrollment still supplies both membership key columns explicitly. Directory
+projections keep their tuple mapping local. The owner check uses `_exists`
+with its complete workspace and member predicates.
+
 The provider exits before the response is sent so deferred database failures
 can still become HTTP errors. Keep endpoint code free of transaction handling.
 Write operations lock the workspace before reading the current membership in

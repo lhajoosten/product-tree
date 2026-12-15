@@ -12,6 +12,7 @@ from app.modules.identity.public import (
     WorkspaceResourceNotFound,
     verify_session,
 )
+from app.modules.workspaces import repositories
 from app.modules.workspaces.access import (
     WorkspacePermission,
     permission_can_be_denied,
@@ -69,4 +70,40 @@ type ListMembers = Annotated[
 ]
 type ManageMembers = Annotated[
     WorkspaceOperation, Depends(_authorized(WorkspacePermission.MANAGE_MEMBERS), scope="function")
+]
+
+
+async def _read_workspace(op: ReadContent) -> repositories.WorkspaceReader:
+    return repositories.WorkspaceReader(op)
+
+
+type ReadWorkspace = Annotated[
+    repositories.WorkspaceReader, Depends(_read_workspace, scope="function")
+]
+
+
+async def _edit_workspace(op: EditContent) -> repositories.WorkspaceWriter:
+    return repositories.WorkspaceWriter(op)
+
+
+type EditWorkspace = Annotated[
+    repositories.WorkspaceWriter, Depends(_edit_workspace, scope="function")
+]
+
+
+async def _read_directory(op: ListMembers) -> repositories.MemberReader:
+    return repositories.MemberReader(op)
+
+
+type ReadDirectory = Annotated[
+    repositories.MemberReader, Depends(_read_directory, scope="function")
+]
+
+
+async def _administer_members(op: ManageMembers) -> repositories.MemberWriter:
+    return repositories.MemberWriter(op)
+
+
+type AdministerMembers = Annotated[
+    repositories.MemberWriter, Depends(_administer_members, scope="function")
 ]
