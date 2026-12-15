@@ -2,8 +2,7 @@
 
 from typing import Any, override
 
-from app.api.routes import health, tree
-from app.api.tree_errors import tree_bindings
+from app.api.routes import health
 from app.hooks import lifespan
 from app.modules.identity.config import configured_browser_identity
 from app.modules.identity.dependencies import private_responses
@@ -11,6 +10,8 @@ from app.modules.identity.http_errors import identity_bindings
 from app.modules.identity.routers import authentication_router
 from app.modules.products import routers as products
 from app.modules.products.http_errors import product_bindings
+from app.modules.products.tree import routers as tree
+from app.modules.products.tree.http_errors import tree_bindings
 from app.modules.workspaces import enrollment
 from app.modules.workspaces import routers as workspaces
 from app.modules.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext

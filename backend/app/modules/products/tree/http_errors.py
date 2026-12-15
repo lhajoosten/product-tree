@@ -4,9 +4,14 @@ from functools import partial
 from typing import Literal
 
 from app.modules.identity.http_errors import identity_responses
+from app.modules.products.tree.exceptions import (
+    AssignmentChanged,
+    BacklogChanged,
+    SpecificationChanged,
+    SprintConflict,
+    SprintNameTaken,
+)
 from app.platform.http.errors import Binding, Problem
-from app.specifications import SpecificationChanged
-from app.tree import AssignmentChanged, BacklogChanged, SprintConflict, SprintNameTaken
 
 
 class SprintConflictProblem(Problem):

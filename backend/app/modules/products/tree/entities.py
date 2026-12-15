@@ -1,0 +1,195 @@
+"""Product-local hierarchy, explicit release scope and PBI records."""
+
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from app.platform.database import Base
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class NamedItem:
+    """Composite keys keep every parent reference inside the product."""
+
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(120))
+
+
+class Release(NamedItem, Base):
+    """A planning scope, independent of work ownership."""
+
+    __tablename__ = "releases"
+
+
+class Epic(NamedItem, Base):
+    """Top-level work in a product."""
+
+    __tablename__ = "epics"
+
+
+class Feature(NamedItem, Base):
+    """Work belonging to exactly one epic."""
+
+    __tablename__ = "features"
+    epic_id: Mapped[UUID]
+    __table_args__ = (ForeignKeyConstraint(["product_id", "epic_id"], [Epic.product_id, Epic.id]),)
+
+
+class ReleaseEpic(Base):
+    """An epic can be planned before it has any features."""
+
+    __tablename__ = "release_epics"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    release_id: Mapped[UUID] = mapped_column(primary_key=True)
+    epic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "release_id"], [Release.product_id, Release.id]),
+        ForeignKeyConstraint(["product_id", "epic_id"], [Epic.product_id, Epic.id]),
+    )
+
+
+class ReleaseFeature(Base):
+    """A planned feature retains its structural identity."""
+
+    __tablename__ = "release_features"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    release_id: Mapped[UUID] = mapped_column(primary_key=True)
+    feature_id: Mapped[UUID] = mapped_column(primary_key=True)
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "release_id"], [Release.product_id, Release.id]),
+        ForeignKeyConstraint(["product_id", "feature_id"], [Feature.product_id, Feature.id]),
+    )
+
+
+class Pbi(NamedItem, Base):
+    """A draft always has a feature and optionally one planned release."""
+
+    __tablename__ = "pbis"
+    priority: Mapped[int]
+    feature_id: Mapped[UUID]
+    release_id: Mapped[UUID | None]
+    __table_args__ = (
+        UniqueConstraint(
+            "product_id",
+            "priority",
+            name="uq_pbis_product_priority",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        ForeignKeyConstraint(["product_id", "feature_id"], [Feature.product_id, Feature.id]),
+        ForeignKeyConstraint(
+            ["product_id", "release_id", "feature_id"],
+            [ReleaseFeature.product_id, ReleaseFeature.release_id, ReleaseFeature.feature_id],
+        ),
+    )
+
+
+class ReleaseChange(Base):
+    """Append one transition for each actual change in planned release."""
+
+    __tablename__ = "pbi_release_changes"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    product_id: Mapped[UUID]
+    pbi_id: Mapped[UUID]
+    previous_release_id: Mapped[UUID | None]
+    release_id: Mapped[UUID | None]
+    changed_by: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+        ForeignKeyConstraint(
+            ["product_id", "previous_release_id"], [Release.product_id, Release.id]
+        ),
+        ForeignKeyConstraint(["product_id", "release_id"], [Release.product_id, Release.id]),
+    )
+
+
+class PbiSpecification(Base):
+    """The revision covers the entire specification including task links."""
+
+    __tablename__ = "pbi_specifications"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    product_id: Mapped[UUID]
+    pbi_id: Mapped[UUID]
+    revision: Mapped[int]
+    goal: Mapped[str] = mapped_column(Text)
+    scope: Mapped[str] = mapped_column(Text)
+    rules: Mapped[str] = mapped_column(Text)
+    examples: Mapped[str] = mapped_column(Text)
+    questions: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        UniqueConstraint("product_id", "pbi_id"),
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+    )
+
+
+class Criterion(Base):
+    """Position provides a readable number, while links always use the ID."""
+
+    __tablename__ = "pbi_criteria"
+    spec_id: Mapped[UUID] = mapped_column(ForeignKey(PbiSpecification.id), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    position: Mapped[int]
+    text: Mapped[str] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("spec_id", "position"),)
+
+
+class Task(Base):
+    """An optional decomposition that inherits its parent's release."""
+
+    __tablename__ = "pbi_tasks"
+    spec_id: Mapped[UUID] = mapped_column(ForeignKey(PbiSpecification.id), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(120))
+    change: Mapped[str] = mapped_column(Text)
+    limits: Mapped[str] = mapped_column(Text)
+
+
+class TaskCriterion(Base):
+    """Both ends of a link must belong to this specification."""
+
+    __tablename__ = "task_criteria"
+    spec_id: Mapped[UUID] = mapped_column(primary_key=True)
+    task_id: Mapped[UUID] = mapped_column(primary_key=True)
+    criterion_id: Mapped[UUID] = mapped_column(primary_key=True)
+    __table_args__ = (
+        ForeignKeyConstraint(["spec_id", "task_id"], [Task.spec_id, Task.id]),
+        ForeignKeyConstraint(["spec_id", "criterion_id"], [Criterion.spec_id, Criterion.id]),
+    )
+
+
+class Sprint(NamedItem, Base):
+    """A named selection of work across product branches."""
+
+    __tablename__ = "sprints"
+
+
+Index(
+    "uq_sprints_product_name", Sprint.product_id, func.lower(func.btrim(Sprint.name)), unique=True
+)
+
+
+class SprintMembership(Base):
+    """A PBI can belong to at most one planned sprint."""
+
+    __tablename__ = "sprint_memberships"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    pbi_id: Mapped[UUID] = mapped_column(primary_key=True)
+    sprint_id: Mapped[UUID]
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+        ForeignKeyConstraint(["product_id", "sprint_id"], [Sprint.product_id, Sprint.id]),
+    )

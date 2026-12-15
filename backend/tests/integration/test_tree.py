@@ -1,0 +1,469 @@
+"""Release-aware explorer, specification and planning behavior."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from unittest.mock import patch
+from uuid import UUID
+
+import httpx
+import pytest
+from app.modules.products.tree.schemas import Draft, TreeSnapshot
+from app.platform.config import settings
+from app.platform.database import engine
+from sqlalchemy import text
+
+from .browser import ORIGIN, Authenticator, _bootstrap, _clear_identity, _client, _enroll, _sign_in
+
+
+async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def create_tree(name: str) -> str:
+        product = (await owner.post(f"{root}/products", json={"name": name})).json()
+        return f"{root}/products/{product['id']}/tree"
+
+    url = await create_tree("Kitchen")
+    other = await create_tree("Office")
+    assert (await viewer.get(url)).status_code == 401
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    assert (await viewer.post(url, json={"kind": "icon", "icon": "chef"})).status_code == 403
+
+    async def change(kind: str, **fields: str | None) -> str:
+        response = await owner.post(url, json={"kind": kind, **fields})
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    await change("icon", icon="chef")
+    first = await change("release", name="v1")
+    second = await change("release", name="v2")
+    epic = await change("epic", name="Ordering", release_id=first)
+    feature = await change("feature", name="Checkout", epic_id=epic, release_id=first)
+    for _ in range(2):
+        assert await change("plan_feature", feature_id=feature, release_id=second) == feature
+    empty = (await viewer.get(url)).json()
+    assert empty["icon"] == "chef"
+    assert empty["pbis"] == []
+    for collection in ("epics", "features"):
+        (branch,) = empty[collection]
+        assert sorted(branch["release_ids"]) == sorted([first, second])
+    draft = await change("pbi", name="  Pay  ", feature_id=feature, release_id=None)
+    await change("pbi", name="Ship", feature_id=feature, release_id=first)
+    saved = (await owner.get(url)).json()
+    assert saved["pbis"][0] == {
+        "name": "Pay",
+        "id": draft,
+        "priority": 1,
+        "feature_id": feature,
+        "release_id": None,
+    }
+    assert saved["pbis"][1]["release_id"] == first
+    foreign = (await owner.post(other, json={"kind": "release", "name": "Private"})).json()["id"]
+    for body in (
+        {"kind": "pbi", "name": "Skip", "release_id": first},
+        {"kind": "epic", "name": "Invalid", "feature_id": feature, "release_id": first},
+        {"kind": "icon", "icon": "unknown"},
+    ):
+        assert (await owner.post(url, json=body)).status_code == 422
+    for target, body in (
+        (url, {"kind": "feature", "name": "Wrong", "epic_id": epic, "release_id": foreign}),
+        (url, {"kind": "pbi", "name": "Wrong", "feature_id": epic, "release_id": first}),
+        (other, {"kind": "plan_epic", "epic_id": epic, "release_id": foreign}),
+        (other, {"kind": "pbi", "name": "Hidden", "feature_id": feature, "release_id": foreign}),
+    ):
+        assert (await owner.post(target, json=body)).status_code == 404
+    assert (await viewer.get(url)).json() == saved
+    assert (await owner.get(other)).json()["pbis"] == []
+    await _specification_flow(owner, viewer, url, other, draft, saved["pbis"][1]["id"])
+
+
+async def _specification_flow(
+    owner: httpx.AsyncClient,
+    viewer: httpx.AsyncClient,
+    tree: str,
+    other: str,
+    pbi: str,
+    sibling: str,
+) -> None:
+    path = f"/pbis/{pbi}/specification"
+    url = tree + path
+    assert (await owner.get(other + path)).status_code == 404
+    empty = (await viewer.get(url)).json()
+    assert empty["revision"] == 0
+    assert empty["tasks"] == []
+    spec = {
+        "kind": "specification",
+        "revision": 0,
+        "goal": "Prevent overselling",
+        "scope": "",
+        "rules": "One portion",
+        "examples": "One success. One conflict.",
+        "questions": "",
+        "criteria": [
+            {"id": None, "text": "Return success"},
+            {"id": None, "text": "Return conflict"},
+        ],
+    }
+    assert (await viewer.put(url, json=spec)).status_code == 403
+    assert (await owner.put(other + path, json=spec)).status_code == 404
+    assert (await owner.put(url, json={**spec, "status": "ready"})).status_code == 422
+    saved = (await owner.put(url, json=spec)).json()
+    assert saved["revision"] == 1
+    assert saved["tasks"] == []
+    assert saved["examples"] == spec["examples"]
+    first, second = saved["criteria"]
+    assert first["id"] != second["id"]
+    task = {
+        "kind": "task",
+        "revision": 1,
+        "id": None,
+        "name": "Reserve",
+        "change": "Reserve once",
+        "limits": "No billing",
+        "criterion_ids": [first["id"]],
+    }
+    assert (await viewer.put(url, json=task)).status_code == 403
+    assert (
+        await owner.put(f"{tree}/pbis/{sibling}/specification", json={**task, "revision": 0})
+    ).status_code == 409
+    created = (await owner.put(url, json=task)).json()
+    task_id = created["tasks"][0]["id"]
+    assert (await owner.put(url, json=task)).status_code == 409
+    assert (
+        await owner.put(
+            url, json={**task, "revision": 2, "name": "Reject", "criterion_ids": [second["id"]]}
+        )
+    ).status_code == 200
+    assert (
+        await owner.put(url, json={**task, "revision": 3, "id": task_id, "limits": "Keep receipts"})
+    ).status_code == 200
+    assert (
+        await owner.put(
+            url, json={**spec, "revision": 4, "criteria": [{**first, "text": "Rollback"}, first]}
+        )
+    ).status_code == 409
+    assert (await viewer.get(url)).json()["criteria"] == [first, second]
+    assert (
+        await owner.put(
+            url,
+            json={
+                **spec,
+                "revision": 4,
+                "criteria": [{**first, "text": "Return conflict"}, second],
+            },
+        )
+    ).status_code == 200
+    current = (await viewer.get(url)).json()
+    assert current["revision"] == 5
+    assert current["criteria"] == [{**first, "text": "Return conflict"}, second]
+    tasks = {item["id"]: item for item in current["tasks"]}
+    a = tasks.pop(task_id)
+    (b,) = tasks.values()
+    assert a["name"] == "Reserve"
+    assert b["name"] == "Reject"
+    assert a["limits"] == "Keep receipts"
+    assert a["criterion_ids"] == [first["id"]]
+    assert b["criterion_ids"] == [second["id"]]
+    snapshot = (await viewer.get(tree)).json()
+    assert {t["id"]: t["pbi_id"] for t in snapshot["tasks"]} == {task_id: pbi, b["id"]: pbi}
+    assert snapshot["pbis"][0]["id"] == pbi
+    assert snapshot["pbis"][0]["priority"] == 1
+
+
+async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def tree(name: str) -> str:
+        product = (await owner.post(f"{root}/products", json={"name": name})).json()
+        return f"{root}/products/{product['id']}/tree"
+
+    url = await tree("Shop")
+    other = await tree("Office")
+
+    async def create(kind: str, name: str, **fields: str) -> str:
+        response = await owner.post(url, json={"kind": kind, "name": name, **fields})
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    first = await create("release", "v1")
+    second = await create("release", "v2")
+    foreign = (await owner.post(other, json={"kind": "release", "name": "Elsewhere"})).json()["id"]
+    epic = await create("epic", "Orders", release_id=first)
+    feature = await create("feature", "Checkout", release_id=first, epic_id=epic)
+    ids = [
+        await create("pbi", name, feature_id=feature, release_id=first) for name in ("A", "B", "C")
+    ]
+    target = f"{url}/pbis/{ids[2]}/release"
+    move = {"expected_release_id": first, "release_id": second}
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    before = (await owner.get(url)).json()
+    assert (await viewer.put(target, json=move)).status_code == 403
+    assert (await owner.put(target, json={"release_id": second})).status_code == 422
+    assert (await owner.put(target, json={**move, "release_id": foreign})).status_code == 404
+    assert (await owner.put(f"{other}/pbis/{ids[2]}/release", json=move)).status_code == 404
+    assert (await owner.get(url)).json() == before
+
+    assert (await owner.put(target, json=move)).status_code == 204
+    moved = (await viewer.get(url)).json()
+    assert moved["pbis"] == [*before["pbis"][:2], {**before["pbis"][2], "release_id": second}]
+    for collection in ("epics", "features"):
+        assert set(moved[collection][0]["release_ids"]) == {first, second}
+    stale = await owner.put(target, json={**move, "release_id": None})
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "assignment_changed"
+    assert (await owner.get(url)).json() == moved
+    for previous, destination in ((second, second), (second, None), (None, first)):
+        response = await owner.put(
+            target, json={"expected_release_id": previous, "release_id": destination}
+        )
+        assert response.status_code == 204
+        assert (await owner.get(url)).json()["pbis"][2]["release_id"] == destination
+
+    async with engine.connect() as connection:
+        history = await connection.execute(
+            text(
+                "SELECT pbi_id, previous_release_id, release_id FROM pbi_release_changes ORDER BY id"
+            )
+        )
+        item = UUID(ids[2])
+        assert history.all() == [
+            (item, UUID(first), UUID(second)),
+            (item, UUID(second), None),
+            (item, None, UUID(first)),
+        ]
+
+
+async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def product(name: str) -> str:
+        result = await owner.post(f"{root}/products", json={"name": name})
+        return f"{root}/products/{result.json()['id']}"
+
+    url = await product("Shop")
+    other = await product("Office")
+    tree = f"{url}/tree"
+    endpoint = f"{tree}/sprints"
+
+    async def create(kind: str, name: str, **fields: str | None) -> str:
+        result = await owner.post(tree, json={"kind": kind, "name": name, **fields})
+        assert result.status_code == 200, result.text
+        return result.json()["id"]
+
+    async def work(name: str) -> str:
+        release = await create("release", name)
+        epic = await create("epic", name, release_id=release)
+        feature = await create("feature", "Checkout", epic_id=epic, release_id=release)
+        return await create("pbi", name, feature_id=feature, release_id=release)
+
+    a = await work("Orders")
+    b = await work("Payments")
+    detail = f"{tree}/pbis/{a}/specification"
+    task = {
+        "kind": "task",
+        "id": None,
+        "revision": 0,
+        "name": "Reserve",
+        "change": "Hold one portion",
+        "limits": "No billing",
+        "criterion_ids": [],
+    }
+    saved = (await owner.put(detail, json=task)).json()
+    assert saved["tasks"][0]["change"] == task["change"]
+    before = (await owner.get(tree)).json()
+    assert before["sprints"] == []
+    sprint = (await owner.post(endpoint, json={"name": " First "})).json()
+    second = (await owner.post(endpoint, json={"name": "Second"})).json()
+    assert sprint["name"] == "First"
+    assert (await owner.post(endpoint, json={"name": "first"})).status_code == 409
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    assert (await viewer.post(endpoint, json={"name": "Private"})).status_code == 403
+
+    path = f"/pbis/{a}/sprint"
+    add = {"sprint_id": sprint["id"], "included": True}
+    other_add = {"sprint_id": second["id"], "included": True}
+    assert (await viewer.put(tree + path, json=add)).status_code == 403
+    assert (await owner.put(other + "/tree" + path, json=add)).status_code == 404
+    foreign = (await owner.post(other + "/tree/sprints", json={"name": "Private"})).json()
+    assert (
+        await owner.put(tree + path, json={**add, "sprint_id": foreign["id"]})
+    ).status_code == 404
+    for pbi in (a, b, a):
+        assert (await owner.put(f"{tree}/pbis/{pbi}/sprint", json=add)).status_code == 204
+    assert (await owner.put(tree + path, json=other_add)).status_code == 409
+    planned = (await viewer.get(tree)).json()
+    assert sorted(planned["sprints"][0]["pbi_ids"]) == sorted([a, b])
+    assert planned["pbis"] == before["pbis"]
+    remove = {**add, "included": False}
+    assert (await viewer.put(tree + path, json=remove)).status_code == 403
+    for _ in range(2):
+        assert (await owner.put(tree + path, json=remove)).status_code == 204
+    assert (await owner.put(tree + path, json=other_add)).status_code == 204
+    assert (await owner.put(tree + path, json=remove)).status_code == 409
+    after = (await owner.get(tree)).json()
+    assert after["sprints"] == [{**sprint, "pbi_ids": [b]}, {**second, "pbi_ids": [a]}]
+    assert after["pbis"] == before["pbis"]
+    assert after["tasks"] == before["tasks"]
+    assert (await viewer.get(detail)).json() == saved
+    release = before["pbis"][0]["release_id"]
+    assert (
+        await owner.put(
+            f"{tree}/pbis/{a}/release", json={"expected_release_id": release, "release_id": None}
+        )
+    ).status_code == 204
+    assert (await owner.get(tree)).json()["sprints"] == after["sprints"]
+
+
+async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def product(name: str) -> str:
+        result = await owner.post(f"{root}/products", json={"name": name})
+        return f"{root}/products/{result.json()['id']}"
+
+    url = await product("Shop")
+    other = await product("Office")
+    tree = f"{url}/tree"
+    endpoint = f"{tree}/backlog"
+
+    async def create(kind: str, name: str, **fields: str | None) -> str:
+        result = await owner.post(tree, json={"kind": kind, "name": name, **fields})
+        assert result.status_code == 200, result.text
+        return result.json()["id"]
+
+    release = await create("release", "First")
+
+    async def branch(name: str) -> str:
+        epic = await create("epic", name, release_id=release)
+        return await create("feature", "Checkout", release_id=release, epic_id=epic)
+
+    first = await branch("Store")
+    second = await branch("Delivery")
+    for title, feature, scope in (
+        ("D", second, None),
+        ("C", first, release),
+        ("B", second, release),
+        ("A", first, release),
+    ):
+        await create("pbi", title, feature_id=feature, release_id=scope)
+
+    async def order() -> list[Draft]:
+        rows = TreeSnapshot.model_validate((await owner.get(tree)).json()).pbis
+        return sorted(rows, key=lambda row: row.priority, reverse=True)
+
+    before = await order()
+    assert [row.name for row in before] == list("ABCD")
+
+    def swap(rows: list[Draft], x: int, y: int) -> dict[str, object]:
+        return {
+            key: rows[index].model_dump(mode="json", include={"id", "priority", "release_id"})
+            for key, index in (("item", x), ("neighbor", y))
+        }
+
+    change = swap(before, 0, 2)
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    assert (await viewer.put(endpoint, json=change)).status_code == 403
+    assert (await owner.put(f"{other}/tree/backlog", json=change)).status_code == 404
+    assert (await owner.put(endpoint, json=swap(before, 0, 0))).status_code == 422
+    assert await order() == before
+    assert (await owner.put(endpoint, json=change)).status_code == 204
+    moved = await order()
+    assert [r.name for r in moved] == list("CBAD")
+    assert moved[1] == before[1]
+    assert moved[3] == before[3]
+    assert (await owner.put(endpoint, json=change)).status_code == 409
+    assert await order() == moved
+    assert (await owner.put(endpoint, json=swap(moved, 3, 2))).status_code == 204
+    final = await order()
+    assert [r.name for r in final] == list("CBDA")
+    assert final[2].release_id is None
+    assert {r.id: (r.feature_id, r.release_id) for r in final} == {
+        r.id: (r.feature_id, r.release_id) for r in before
+    }
+
+
+async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
+    """Independent editors preserve identical siblings and cannot both move the same draft."""
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
+    key = Authenticator()
+    await _enroll(editor, invite.json()["token"], "Editor", key)
+    assert (await _sign_in(editor, key)).status_code == 204
+    product = (await owner.post(f"{root}/products", json={"name": "Shop"})).json()
+    url = f"{root}/products/{product['id']}/tree"
+
+    async def create(client: httpx.AsyncClient, kind: str, **fields: str | None) -> str:
+        result = await client.post(url, json={"kind": kind, "name": "Same", **fields})
+        assert result.status_code == 200, result.text
+        return result.json()["id"]
+
+    epic = await create(owner, "epic", release_id=None)
+    features = await asyncio.gather(
+        *(create(client, "feature", epic_id=epic, release_id=None) for client in (owner, editor))
+    )
+    assert len(set(features)) == 2
+    drafts = await asyncio.gather(
+        *(
+            create(client, "pbi", feature_id=feature, release_id=None)
+            for client, feature in zip((owner, editor), features, strict=True)
+        )
+    )
+    releases = [await create(owner, "release"), await create(editor, "release")]
+    target = f"{url}/pbis/{drafts[0]}/release"
+    results = await asyncio.gather(
+        *(
+            client.put(target, json={"expected_release_id": None, "release_id": release})
+            for client, release in zip((owner, editor), releases, strict=True)
+        )
+    )
+    assert sorted(result.status_code for result in results) == [204, 409]
+    winner = releases[0] if results[0].status_code == 204 else releases[1]
+    async with _client() as reloaded:
+        reloaded.cookies.update(editor.cookies)
+        snapshot = (await reloaded.get(url)).json()
+    assert {row["id"]: row["release_ids"] for row in snapshot["features"]} == {
+        features[0]: [winner],
+        features[1]: [],
+    }
+    rows = {row["id"]: row for row in snapshot["pbis"]}
+    assert {row["priority"] for row in rows.values()} == {1, 2}
+    assert rows[drafts[0]]["feature_id"] == features[0]
+    assert rows[drafts[0]]["release_id"] == winner
+    assert rows[drafts[1]]["feature_id"] == features[1]
+    assert rows[drafts[1]]["release_id"] is None
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "flow", [_tree_flow, _assignment_flow, _sprint_flow, _backlog_flow, _concurrent_changes]
+)
+def test_tree(flow: Callable[[httpx.AsyncClient, httpx.AsyncClient], Awaitable[None]]) -> None:
+    """Exercise the explorer through authenticated requests."""
+
+    async def verify() -> None:
+        await _clear_identity()
+        try:
+            async with _client() as first, _client() as second:
+                await flow(first, second)
+        finally:
+            await _clear_identity()
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        asyncio.run(verify())

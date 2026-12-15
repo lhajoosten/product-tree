@@ -2,7 +2,7 @@
 
 Look for the capability that owns a change in `app/modules/<capability>`. Keep the
 directory flat across capabilities. The import graph defines which capabilities
-may depend on others. Tree and health routes still use `app/api`.
+may depend on others. Health routes still use `app/api`.
 Move code into the structure below as each capability migrates.
 
 ## Adding a use case
@@ -85,6 +85,20 @@ an account commits the passkey, membership and grant deletion together.
 Rate limits and challenge consumption commit separately so a rejected proof
 cannot reuse a challenge. The operator entry point remains
 `python -m app.identity.operator`.
+
+## Product tree
+
+The explorer lives in `app/modules/products/tree`. Its routers obtain the
+workspace operation and lock the product through `products.public` before
+reading or changing the tree. The router dispatches each request variant.
+`mapping.py` translates snapshot rows and specification edits at the HTTP
+boundary. Services use typed values and product-local IDs to coordinate
+mutations. Repositories own queries and writes in the existing transaction.
+
+A release scopes an epic or feature through explicit links. Moving a PBI
+preserves the original branch and records only actual assignment changes.
+Sprint membership refers to the same PBI independently of its release.
+Exercise these invariants in `tests/integration/test_tree.py`.
 
 ## Workspaces
 

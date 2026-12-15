@@ -1,8 +1,8 @@
 """Read and update the product explorer within the workspace access boundary."""
 
+from typing import assert_never
 from uuid import UUID
 
-from app.api.tree_errors import tree_responses
 from app.modules.identity.dependencies import IdentityRoute
 from app.modules.identity.public import (
     AuthenticationRequired,
@@ -10,32 +10,38 @@ from app.modules.identity.public import (
     RequestOriginRejected,
     WorkspaceResourceNotFound,
 )
-from app.modules.products.public import lock_product
-from app.modules.workspaces.dependencies import EditContent, ReadContent
-from app.platform.http.observability import operation
-from app.schemas.specification import Specification, SpecificationEdit, TaskEdit
-from app.schemas.tree import (
+from app.modules.products.public import lock_product, set_background, set_icon
+from app.modules.products.tree import mapping, repositories, services
+from app.modules.products.tree.exceptions import (
+    AssignmentChanged,
+    BacklogChanged,
+    SpecificationChanged,
+    SprintConflict,
+    SprintNameTaken,
+)
+from app.modules.products.tree.http_errors import tree_responses
+from app.modules.products.tree.schemas import (
     BacklogSwap,
     Item,
+    NewEpic,
+    NewFeature,
+    NewPbi,
+    NewRelease,
     NewSprint,
+    PlanEpic,
+    PlanFeature,
     ReleaseAssignment,
+    SetBackground,
+    SetIcon,
+    Specification,
+    SpecificationEdit,
     SprintAssignment,
+    TaskEdit,
     TreeChange,
     TreeSnapshot,
 )
-from app.specifications import SpecificationChanged, read_specification, save_specification
-from app.tree import (
-    AssignmentChanged,
-    BacklogChanged,
-    SprintConflict,
-    SprintNameTaken,
-    apply_change,
-    assign_release,
-    assign_sprint,
-    create_sprint,
-    snapshot,
-    swap_priority,
-)
+from app.modules.workspaces.dependencies import EditContent, ReadContent
+from app.platform.http.observability import operation
 from fastapi import APIRouter
 
 router = APIRouter(
@@ -53,8 +59,8 @@ _RESOURCE = (AuthenticationRequired, WorkspaceResourceNotFound)
 )
 async def read_tree(product_id: UUID, op: ReadContent) -> TreeSnapshot:
     """Read the authorized product's structure and release membership."""
-    db = op.db
-    return await snapshot(db, await lock_product(op, product_id, read=True))
+    product = await lock_product(op, product_id, read=True)
+    return mapping.snapshot(product, await repositories.snapshot(op.db, product.id))
 
 
 @router.post(
@@ -64,7 +70,34 @@ async def read_tree(product_id: UUID, op: ReadContent) -> TreeSnapshot:
 )
 async def change_tree(product_id: UUID, body: TreeChange, op: EditContent) -> Item:
     """Change one branch atomically and return the affected identity."""
-    return await apply_change(op, await lock_product(op, product_id, read=False), body)
+    product = await lock_product(op, product_id, read=False)
+    db = op.db
+    match body:
+        case SetBackground():
+            await set_background(op, product.id, body.background)
+            return Item.model_validate(product)
+        case SetIcon():
+            await set_icon(op, product.id, body.icon)
+            return Item.model_validate(product)
+        case NewRelease():
+            row = await services.create_release(db, product.id, body.name)
+        case NewEpic():
+            row = await services.create_epic(db, product.id, body.name, body.release_id)
+        case NewFeature():
+            row = await services.create_feature(
+                db, product.id, body.name, body.epic_id, body.release_id
+            )
+        case NewPbi():
+            row = await services.create_pbi(
+                db, product.id, body.name, body.feature_id, body.release_id
+            )
+        case PlanEpic():
+            row = await services.plan_epic(db, product.id, body.epic_id, body.release_id)
+        case PlanFeature():
+            row = await services.plan_feature(db, product.id, body.feature_id, body.release_id)
+        case _:
+            assert_never(body)
+    return Item.model_validate(row)
 
 
 @router.put(
@@ -84,7 +117,9 @@ async def reschedule_pbi(
     """Update only the current planning assignment and its destination scope."""
     db = op.db
     product = await lock_product(op, product_id, read=False)
-    await assign_release(db, product.id, pbi_id, body, op.access.account_id)
+    await services.assign_release(
+        db, product.id, pbi_id, body.expected_release_id, body.release_id, op.access.account_id
+    )
 
 
 @router.put(
@@ -99,7 +134,9 @@ async def reorder_backlog(product_id: UUID, body: BacklogSwap, op: EditContent) 
     """Swap two product backlog positions, preserving scheduling and ownership."""
     db = op.db
     product = await lock_product(op, product_id, read=False)
-    await swap_priority(db, product.id, body)
+    await services.swap_priority(
+        db, product.id, mapping.position(body.item), mapping.position(body.neighbor)
+    )
 
 
 @router.get(
@@ -110,7 +147,7 @@ async def reorder_backlog(product_id: UUID, body: BacklogSwap, op: EditContent) 
 async def get_specification(product_id: UUID, pbi_id: UUID, op: ReadContent) -> Specification:
     """Read the PBI's draft, criteria and optional tasks."""
     product = await lock_product(op, product_id, read=True)
-    return await read_specification(op.db, product.id, pbi_id)
+    return mapping.specification(await repositories.read_specification(op.db, product.id, pbi_id))
 
 
 @router.put(
@@ -125,7 +162,10 @@ async def edit_specification(
 ) -> Specification:
     """Edit the specification or one task at the reviewed revision."""
     product = await lock_product(op, product_id, read=False)
-    return await save_specification(op.db, product.id, pbi_id, body)
+    rows = await services.save_specification(
+        op.db, product.id, pbi_id, body.revision, mapping.specification_change(body)
+    )
+    return mapping.specification(rows)
 
 
 @router.post(
@@ -138,7 +178,7 @@ async def edit_specification(
 async def plan_sprint(product_id: UUID, body: NewSprint, op: EditContent) -> Item:
     """Create an empty sprint for this product."""
     product = await lock_product(op, product_id, read=False)
-    return await create_sprint(op.db, product.id, body.name)
+    return Item.model_validate(await services.create_sprint(op.db, product.id, body.name))
 
 
 @router.put(
@@ -152,4 +192,4 @@ async def plan_sprint(product_id: UUID, body: NewSprint, op: EditContent) -> Ite
 async def plan_pbi(product_id: UUID, pbi_id: UUID, body: SprintAssignment, op: EditContent) -> None:
     """Include or remove one PBI without changing release or backlog position."""
     product = await lock_product(op, product_id, read=False)
-    await assign_sprint(op.db, product.id, pbi_id, body)
+    await services.assign_sprint(op.db, product.id, pbi_id, body.sprint_id, body.included)
