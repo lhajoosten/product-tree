@@ -4,22 +4,20 @@ import { loadWorkspacePage, WorkspacePage } from "../products/WorkspacePage";
 
 function WorkspaceRoute() {
   const { workspaceId } = Route.useParams();
-  const { admin } = Route.useSearch();
-  return (
-    <WorkspacePage key={workspaceId + (admin ? "-admin" : "")} result={Route.useLoaderData()} />
-  );
+  const { view } = Route.useLoaderDeps();
+  return <WorkspacePage key={workspaceId + view} result={Route.useLoaderData()} />;
 }
 
 export const Route = createFileRoute("/workspaces/$workspaceId")({
-  validateSearch: (search): { admin?: boolean } => (search.admin === true ? { admin: true } : {}),
-  loaderDeps: ({ search }) => ({ admin: search.admin }),
+  validateSearch: (search): { tab?: "members" | "settings"; admin?: boolean } => {
+    if (search.tab === "members" || search.tab === "settings") return { tab: search.tab };
+    return search.admin === true ? { admin: true } : {};
+  },
+  loaderDeps: ({ search }) =>
+    ({ view: search.tab ?? (search.admin ? "admin" : "products") }) as const,
   loader: {
     handler: ({ params, deps, abortController }) =>
-      loadWorkspacePage(
-        params.workspaceId,
-        deps.admin ? "admin" : "products",
-        abortController.signal,
-      ),
+      loadWorkspacePage(params.workspaceId, deps.view, abortController.signal),
     // Never paint a cached workspace or tree while membership is being rechecked.
     staleReloadMode: "blocking",
   },

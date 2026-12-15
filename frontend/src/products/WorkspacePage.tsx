@@ -1,43 +1,54 @@
 import { Link } from "@tanstack/react-router";
 
+import { Page } from "../App";
 import { PageHeading } from "../PageHeading";
 import { ApiRequestError } from "../api/failure";
 import { getSession, listMembers, readWorkspace } from "../api/identity";
 import { listProducts, readProduct } from "../api/products";
+import type { WorkspaceSummary } from "../api/generated/types.gen";
+import { AccountLayout } from "../identity/AccountLayout";
 import { SignIn } from "../identity/SignIn";
-import { Workspace } from "../identity/Workspace";
-import { RequestReference, linkClass } from "../identity/controls";
+import { Navigation } from "../identity/Navigation";
+import { MemberManagement, WorkspaceSettings } from "../identity/Workspace";
+import { RequestReference } from "../identity/controls";
 import { IdentityRecovery } from "../identity/recovery";
 import { ProductHome, ProductTree } from "./ProductHome";
 
-async function loadAdministration(id: string, signal: AbortSignal) {
-  const workspace = await readWorkspace(id, signal);
-  if (workspace.role !== "owner") return { workspace, members: [] };
+type View = "products" | "members" | "settings" | "admin" | { productId: string };
 
+async function loadMembers(workspace: WorkspaceSummary, signal: AbortSignal) {
   try {
-    return { workspace, members: await listMembers(id, signal) };
+    return {
+      kind: "members",
+      workspace,
+      members: await listMembers(workspace.id, signal),
+    } as const;
   } catch (error) {
     if (!(error instanceof ApiRequestError) || error.code !== "permission_denied") throw error;
-    // Membership can change between the workspace read and the Owner-only member list.
-    const current = await readWorkspace(id, signal);
+    // The Owner may have been downgraded after the workspace read.
+    const current = await readWorkspace(workspace.id, signal);
     if (current.role === "owner") throw error;
-    return { workspace: current, members: [] };
+    return { kind: "downgraded", workspace: current } as const;
   }
 }
 
-type View = "products" | "admin" | { productId: string };
-
 async function loadContent(id: string, view: View, signal: AbortSignal) {
-  if (view === "admin")
-    return { kind: "admin", ...(await loadAdministration(id, signal)) } as const;
-  const workspace = await readWorkspace(id, signal);
-  if (view === "products")
-    return { kind: "products", workspace, products: await listProducts(id, signal) } as const;
-  return {
-    kind: "tree",
-    workspace,
-    product: await readProduct(id, view.productId, signal),
-  } as const;
+  let workspace = await readWorkspace(id, signal);
+  if (typeof view === "object")
+    return {
+      kind: "tree",
+      workspace,
+      product: await readProduct(id, view.productId, signal),
+    } as const;
+
+  if ((view === "members" || view === "admin") && workspace.role === "owner") {
+    const result = await loadMembers(workspace, signal);
+    if (result.kind === "members") return result;
+    workspace = result.workspace;
+  }
+  if ((view === "settings" || view === "admin") && workspace.role !== "viewer")
+    return { kind: "settings", workspace } as const;
+  return { kind: "products", workspace, products: await listProducts(id, signal) } as const;
 }
 
 export async function loadWorkspacePage(id: string, view: View, signal: AbortSignal) {
@@ -45,7 +56,7 @@ export async function loadWorkspacePage(id: string, view: View, signal: AbortSig
     const session = await getSession(signal);
     if (session === null) return { kind: "signed-out" } as const;
     const data = await loadContent(id, view, signal);
-    return { kind: "ready", accountId: session.account.id, data } as const;
+    return { kind: "ready", session, data } as const;
   } catch (error) {
     if (!(error instanceof ApiRequestError)) throw error;
     if (error.code === "authentication_required") return { kind: "signed-out" } as const;
@@ -58,19 +69,10 @@ export async function loadWorkspacePage(id: string, view: View, signal: AbortSig
 
 function Content({ data }: { data: Awaited<ReturnType<typeof loadContent>> }) {
   switch (data.kind) {
-    case "admin":
-      return (
-        <div className="space-y-5">
-          <Link
-            to="/workspaces/$workspaceId"
-            params={{ workspaceId: data.workspace.id }}
-            className={linkClass}
-          >
-            ← All products
-          </Link>
-          <Workspace {...data} />
-        </div>
-      );
+    case "members":
+      return <MemberManagement id={data.workspace.id} members={data.members} />;
+    case "settings":
+      return <WorkspaceSettings workspace={data.workspace} />;
     case "products":
       return <ProductHome {...data} />;
     case "tree":
@@ -85,18 +87,64 @@ export function WorkspacePage({
 }) {
   if (result.kind === "unavailable") {
     return (
-      <div className="space-y-3">
-        <PageHeading>Workspace unavailable</PageHeading>
-        <Link to="/" className={linkClass}>
-          Return home
-        </Link>
-        <RequestReference requestId={result.requestId} />
-      </div>
+      <Page>
+        <AccountLayout illustrated={false}>
+          <div className="space-y-5">
+            <span
+              aria-hidden="true"
+              className="grid size-11 place-items-center rounded-full bg-[#e2f3eb] text-[#075e48]"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              >
+                <path d="M5 10h14v12H5zM8 10V6a4 4 0 0 1 8 0v4M12 15v3" />
+              </svg>
+            </span>
+            <PageHeading focus>Workspace unavailable</PageHeading>
+            <p className="text-[15px] text-slate-600">
+              Check the link or ask the person who shared it to confirm your access.
+            </p>
+            <Link
+              to="/"
+              className="block rounded-lg bg-[#075e48] p-3 text-center text-sm font-semibold text-white hover:bg-[#064c3b]"
+            >
+              ← Back to workspaces
+            </Link>
+            <RequestReference requestId={result.requestId} />
+          </div>
+        </AccountLayout>
+      </Page>
     );
   }
   return (
-    <IdentityRecovery accountId={result.kind === "ready" ? result.accountId : null}>
-      {result.kind === "ready" ? <Content key={result.accountId} data={result.data} /> : <SignIn />}
+    <IdentityRecovery accountId={result.kind === "ready" ? result.session.account.id : null}>
+      {result.kind === "ready" ? (
+        <Page
+          key={result.session.account.id}
+          header={
+            <Navigation
+              session={result.session}
+              selection={{
+                workspace: result.data.workspace,
+                active: result.data.kind === "tree" ? "products" : result.data.kind,
+              }}
+            />
+          }
+        >
+          <div className="mx-auto max-w-[784px]">
+            <Content data={result.data} />
+          </div>
+        </Page>
+      ) : (
+        <Page>
+          <SignIn />
+        </Page>
+      )}
     </IdentityRecovery>
   );
 }

@@ -7,30 +7,6 @@ import { AccessFeedback, secondaryClass } from "../identity/controls";
 import { useIdentityDraft } from "../identity/recovery";
 import { CreateProduct, productButtonClass } from "./CreateProduct";
 
-function WorkspaceBar({ workspace }: { workspace: WorkspaceSummary }) {
-  return (
-    <nav
-      aria-label="Workspace"
-      className="mb-9 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#d7e4dc] pb-4 text-sm"
-    >
-      <span className="font-semibold wrap-anywhere">{workspace.name}</span>
-      <span className="rounded border border-[#d7e4dc] px-2 py-1 text-xs capitalize">
-        {workspace.role}
-      </span>
-      {workspace.role !== "viewer" && (
-        <Link
-          to="/workspaces/$workspaceId"
-          params={{ workspaceId: workspace.id }}
-          search={{ admin: true }}
-          className="ml-auto font-medium text-teal-900 hover:underline"
-        >
-          Workspace administration
-        </Link>
-      )}
-    </nav>
-  );
-}
-
 function ProductIcon({ tree = false }: { tree?: boolean }) {
   return (
     <svg
@@ -142,14 +118,26 @@ export function ProductHome({
     </button>
   );
   return (
-    <section className="product-page mx-auto max-w-[784px]">
-      <WorkspaceBar workspace={workspace} />
+    <section className="product-page">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <PageHeading focus>Products</PageHeading>
         {!empty && create}
       </div>
       {viewer && !empty && (
-        <p className="mb-6 text-sm text-slate-600">You can open products and read their trees.</p>
+        <p className="-mt-2 mb-6 flex items-start gap-2 text-sm text-slate-600">
+          <svg
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          >
+            <path d="M1 12Q12 -5 23 12Q12 29 1 12Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          You can open products and read their trees.
+        </p>
       )}
       <AccessFeedback />
       {empty ? (
@@ -161,7 +149,7 @@ export function ProductHome({
         <CreateProduct
           workspace={workspace}
           restored={dialog === "restored"}
-          onRefresh={(items) => setRefreshed({ source: products, items })}
+          onRefresh={(updated) => setRefreshed({ source: products, items: updated })}
           onDismiss={() => {
             draft.clear();
             setDialog(null);
@@ -182,8 +170,7 @@ export function ProductTree({
 }) {
   const params = { workspaceId: workspace.id };
   return (
-    <section className="product-page mx-auto max-w-[784px]">
-      <WorkspaceBar workspace={workspace} />
+    <section className="product-page">
       <Link
         to="/workspaces/$workspaceId"
         params={params}
