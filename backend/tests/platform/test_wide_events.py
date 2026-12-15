@@ -8,7 +8,13 @@ import httpx
 import pytest
 from app.main import app
 from app.platform.config import settings
-from app.platform.database import DatabaseContext, DataIntegrityError
+from app.platform.database import (
+    DatabaseContext,
+    DataIntegrityError,
+    database_engine,
+    session_factory,
+)
+from app.platform.http.database import Database, get_database
 from app.platform.http.errors import ExceptionRegistry, database_bindings
 from app.platform.http.observability import ObservedAPI, Recorder, RequestEvent, WideEventMiddleware
 from app.platform.observability.recorder import (
@@ -204,9 +210,14 @@ def test_interleaved_readiness_and_liveness(
     monkeypatch.setattr(settings, "service_revision", "test-build")
 
     async def run() -> None:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client:
+        async with (
+            database_engine(settings) as engine,
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client,
+        ):
+            database = Database(engine, session_factory(engine))
+            monkeypatch.setitem(app.dependency_overrides, get_database, lambda: database)
             probe = asyncio.create_task(client.get("/api/ready"))
             await asyncio.wait_for(started.wait(), timeout=2)
             live = await client.get("/api/live")

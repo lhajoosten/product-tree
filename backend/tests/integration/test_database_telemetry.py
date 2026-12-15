@@ -77,7 +77,7 @@ def test_database_telemetry(collector: dict[str, list[bytes]]) -> None:
     # A previous application lifespan has already replaced the original pool.
     asyncio.run(database.dispose())
     with (
-        patch("app.hooks.engine", database),
+        patch("app.platform.database.create_database_engine", return_value=database),
         patch("app.hooks.upgrade_database"),
         TestClient(api) as client,
     ):

@@ -51,3 +51,18 @@ def test_all_capabilities_enforce_declared_failures() -> None:
         assert isinstance(route, ApplicationRoute), route.path
         assert route.failures is not None, route.path
         assert len(set(route.failures)) == len(route.failures)
+
+
+def test_offline_export_requires_no_engine() -> None:
+    """Detect accidental engine construction on import or schema export."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from unittest.mock import patch\n"
+            "with patch('sqlalchemy.ext.asyncio.create_async_engine', side_effect=AssertionError):\n"
+            "    from app.main import app\n"
+            "    assert app.openapi()['paths']",
+        ],
+        check=True,
+    )

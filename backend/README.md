@@ -55,7 +55,7 @@ keeps the database between container restarts and recreations.
 ## Runtime settings
 
 Run backend commands from `backend/`. Settings load once at import, before
-the database engine is constructed or migrations can run. Explicit constructor
+the web lifespan constructs its engine and runs migrations. Explicit constructor
 arguments take precedence over process variables, then the working directory's
 `.env` file, then defaults. Names are case-insensitive. Restart the process
 after changes. The example file is for local use only. Compose supplies the
@@ -90,6 +90,12 @@ a database connection. Run them in a clean development or test environment.
 The integration runner selects test mode and supplies its own disposable URL.
 
 ## SQLAlchemy
+
+Each ASGI lifespan owns its pool and session factory. Startup migrates first,
+then starts telemetry and database observation. Shutdown reverses that order.
+Use `with TestClient(app)` to enter the lifespan in tests. With a transport
+that skips startup, override `get_database` on a fresh app with a test-owned
+`Database` and dispose its engine after the test.
 
 Database-backed routes use `async def` and inject an `AsyncSession` with
 `Depends(get_session)` from `app.platform.http.database`. The dependency closes the

@@ -1,7 +1,8 @@
 """Protect the application database from integration fixtures."""
 
 import pytest
-from app.platform.http.database import engine
+
+from .database import engine
 
 
 @pytest.fixture(autouse=True)

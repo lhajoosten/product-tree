@@ -29,7 +29,6 @@ from app.modules.workspaces.access import WorkspacePermission, workspace_operati
 from app.modules.workspaces.entities import Membership, Workspace
 from app.platform.config import settings
 from app.platform.database import transaction
-from app.platform.http.database import engine
 from fastapi.testclient import TestClient
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from sqlalchemy import select, text
@@ -47,6 +46,7 @@ from .browser import (
     _sign_in,
     _start,
 )
+from .database import engine
 
 
 async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:

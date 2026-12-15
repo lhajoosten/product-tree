@@ -6,9 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from time import monotonic
 
 import pytest
-from app.main import app
+from app.main import app, create_app
 from app.platform.config import settings
-from app.platform.http.database import engine
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
@@ -21,7 +20,7 @@ def test_paused_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "database_readiness_timeout_seconds", budget)
     with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as workers:
         assert client.get("/api/ready").status_code == 200
-        pool = engine.pool
+        pool = client.app_state["database"].engine.pool
         assert isinstance(pool, AsyncAdaptedQueuePool)
         assert pool.checkedin() > 0
         try:
@@ -41,3 +40,16 @@ def test_paused_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
             subprocess.run(["docker", "unpause", container], check=True, timeout=10)
         assert client.get("/api/ready").status_code == 200
         assert pool.checkedout() == 0
+
+
+@pytest.mark.integration
+def test_independent_lifespans() -> None:
+    """Closing another app must leave this pool usable."""
+    with TestClient(create_app()) as first:
+        database = first.app_state["database"]
+        pool = database.engine.pool
+        with TestClient(create_app()) as second:
+            assert second.app_state["database"].engine is not database.engine
+            assert second.get("/api/ready").status_code == 200
+        assert first.get("/api/ready").status_code == 200
+        assert database.engine.pool is pool
