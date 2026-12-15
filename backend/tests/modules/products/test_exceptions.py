@@ -4,7 +4,7 @@ import pytest
 from app.main import create_app
 from app.modules.products.exceptions import ProductNameTaken
 from app.platform.config import settings
-from app.platform.database import get_session
+from app.platform.http.database import get_session
 from fastapi.testclient import TestClient
 
 PATH = "/api/workspaces/{workspace_id}/products"

@@ -8,7 +8,7 @@ from time import monotonic
 import pytest
 from app.main import app
 from app.platform.config import settings
-from app.platform.database import engine
+from app.platform.http.database import engine
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 

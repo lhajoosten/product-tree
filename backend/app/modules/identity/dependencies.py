@@ -9,8 +9,8 @@ from app.modules.identity.exceptions import (
     RequestOriginRejected,
 )
 from app.platform.config import settings
-from app.platform.database import get_session
 from app.platform.exceptions import Failures, raises
+from app.platform.http.database import get_session
 from app.platform.http.errors import ApplicationRoute
 from fastapi import Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -12,7 +12,8 @@ import cbor2
 import httpx
 from app.main import app
 from app.modules.identity.grants import bootstrap
-from app.platform.database import Base, engine, transaction
+from app.platform.database import Base, transaction
+from app.platform.http.database import engine
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ec import (
     ECDSA,

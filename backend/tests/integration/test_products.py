@@ -8,7 +8,7 @@ from uuid import UUID
 import httpx
 import pytest
 from app.platform.config import settings
-from app.platform.database import engine
+from app.platform.http.database import engine
 
 from .browser import ORIGIN, Authenticator, _bootstrap, _clear_identity, _client, _enroll, _sign_in
 

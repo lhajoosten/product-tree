@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 from app.main import app
-from app.platform.database import engine
+from app.platform.http.database import engine
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
@@ -12,7 +12,7 @@ from sqlalchemy.exc import OperationalError
 def test_startup_waits_for_migrations() -> None:
     """Entering the application requires one completed upgrade."""
     with patch("app.hooks.upgrade_database") as upgrade, TestClient(app):
-        upgrade.assert_awaited_once_with()
+        upgrade.assert_awaited_once_with(engine)
 
 
 def test_startup_failure_disposes_pool() -> None:

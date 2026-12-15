@@ -4,7 +4,8 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
-from app.platform.database import DataIntegrityError, engine, get_session, transaction
+from app.platform.database import DataIntegrityError, transaction
+from app.platform.http.database import engine, get_session
 from psycopg.errors import UniqueViolation
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
