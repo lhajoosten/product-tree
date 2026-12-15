@@ -29,6 +29,10 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     kind: "error",
     message: "Open the app using its configured address and try again.",
   },
+  product_name_taken: {
+    kind: "error",
+    message: "This workspace already has a product with that name. Choose another name.",
+  },
   identity_conflict: {
     kind: "error",
     message:

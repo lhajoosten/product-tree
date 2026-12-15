@@ -44,6 +44,23 @@ are documented in the [backend guide](../backend/README.md#passkeys-and-workspac
 The app keeps the session cookie on the same origin as the browser and sends
 identity requests through the existing `/api` proxy.
 
+## Products
+
+Selecting a workspace opens its Products page. Owners and Editors can choose
+**Create product** in an empty workspace or **New product** above the list.
+Names are trimmed, limited to 120 characters and unique within the workspace
+regardless of case. Viewers can open products and read their trees. Owners and
+Editors can still reach **Workspace administration** from the workspace bar.
+
+A product opens at `/workspaces/$workspaceId/products/$productId`. Bookmark
+that URL to reopen the tree or choose **All products** to return to the list.
+Access is checked again on each visit.
+
+If a save response is lost, the form checks the product list before offering
+another submission. A matching name links to the existing product. If the
+check fails, **Refresh list** repeats only the read. After session expiry,
+a restored draft still requires an explicit save.
+
 ## Generate the API client
 
 For local development outside Docker, start the backend, install the frontend

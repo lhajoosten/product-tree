@@ -147,8 +147,9 @@ Confirm the intended database before starting the API or running migrations.
   Temporary test revisions exercise data preservation, concurrent startup
   and rollback independently of the application tables.
 
-The initial revision directory is empty. The first feature that needs a table
-owns its model and revision. Until then an empty head list is expected.
+Revision `0002_workspace_products` adds the products table and its unique
+workspace/name index. Apply it before serving product requests. Downgrading
+this revision drops all product data.
 
 ### Author and review a revision
 
@@ -393,6 +394,19 @@ The browser sends `purpose` with `POST /api/auth/registration/options`.
 Use `enrollment` for setup and invitations and `recovery` for replacement.
 A mismatch returns the same rejection as an invalid grant before the device
 prompt opens. Older clients that omit the field retain grant-based behavior.
+
+### Workspace products
+
+Use `GET /api/workspaces/{workspace_id}/products` for the name-sorted list
+and append `/{product_id}` to read one product. Both require workspace read
+access. A missing product, mismatched workspace or absent membership returns
+404. Product links grant no access.
+
+Owners and Editors can POST a JSON object with a `name` to the collection.
+The API trims surrounding whitespace and accepts 1–120 characters. Names
+preserve casing and must be unique within a workspace under PostgreSQL
+`lower`. Creation returns 201 with the product ID and name. A duplicate
+returns 409 with `product_name_taken`.
 
 ### Operator recovery and suspension
 

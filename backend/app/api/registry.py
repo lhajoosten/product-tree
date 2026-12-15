@@ -4,6 +4,7 @@ from typing import Literal
 
 from app.api.errors import Binding, ExceptionRegistry, Problem, database_bindings
 from app.identity import errors
+from app.products import ProductNameTaken
 
 
 class AuthenticationFailedProblem(Problem):
@@ -66,8 +67,19 @@ class AuthenticationUnavailableProblem(Problem):
     code: Literal["authentication_unavailable"]
 
 
+class ProductNameTakenProblem(Problem):
+    """The name is already in use in this workspace."""
+
+    code: Literal["product_name_taken"]
+
+
 registry = ExceptionRegistry(
     *database_bindings,
+    Binding(
+        ProductNameTaken,
+        ProductNameTakenProblem,
+        "This workspace already has a product with that name.",
+    ),
     Binding(
         errors.AuthenticationFailed,
         AuthenticationFailedProblem,

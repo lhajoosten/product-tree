@@ -137,7 +137,7 @@ export function Workspace({
   return (
     <div className="max-w-2xl space-y-6">
       <div className="space-y-1">
-        <PageHeading>{workspace.name}</PageHeading>
+        <PageHeading focus>{workspace.name}</PageHeading>
         <p className="text-sm capitalize text-stone-700">{workspace.role}</p>
       </div>
       {workspace.role !== "viewer" && (
