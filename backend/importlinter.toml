@@ -14,6 +14,12 @@ protected_modules = ["app.main", "app.migrations.env", "app.operator", "app.post
 allowed_importers = []
 
 [[tool.importlinter.contracts]]
+name = "Only Alembic loads migration metadata"
+type = "protected"
+protected_modules = ["app.migrations.metadata"]
+allowed_importers = ["app.migrations.env"]
+
+[[tool.importlinter.contracts]]
 name = "Only the application loads the lifespan"
 type = "protected"
 protected_modules = ["app.hooks"]

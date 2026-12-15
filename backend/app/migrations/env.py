@@ -1,21 +1,18 @@
-"""Import identity and product models to register both with Alembic metadata."""
+"""Run offline or online migrations against the same application metadata."""
 
 import asyncio
 
 from alembic import context
+from app.migrations.metadata import metadata
 from app.migrations.runner import migration_connection
-from app.modules.identity import entities as entities
 from app.modules.identity.config import configured_browser_identity
-from app.modules.products.entities import Product as Product
-from app.modules.products.tree.entities import Pbi as Pbi
-from app.modules.workspaces.entities import Workspace as Workspace
 from app.platform.config import settings
-from app.platform.database import Base, engine
+from app.platform.database import engine
 from sqlalchemy import Connection
 
 
 def _run(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=Base.metadata)
+    context.configure(connection=connection, target_metadata=metadata)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -30,7 +27,7 @@ async def _run_cli() -> None:
 
 configured_browser_identity(settings)
 if context.is_offline_mode():
-    context.configure(url=settings.database_url, literal_binds=True, target_metadata=Base.metadata)
+    context.configure(url=settings.database_url, literal_binds=True, target_metadata=metadata)
     with context.begin_transaction():
         context.run_migrations()
 elif connection := context.config.attributes.get("connection"):
