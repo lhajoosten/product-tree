@@ -371,8 +371,14 @@ behavioral category and inherent retryability. Pass only occurrence data and
 chain infrastructure causes with `raise ... from ...`. Consumers own retry
 policy, HTTP status, event outcome and severity.
 
-Keep each `Binding` with its capability’s HTTP adapter. See
-`app/modules/identity/http_errors.py` and `app/modules/products/http_errors.py`. Include the
+Product management uses [dependency declarations](ARCHITECTURE.md#reference-capability-for-small-features).
+Only fixed, public messages belong on a `PublicException`. An undeclared
+application failure on these routes raises a contract error in development
+and test. Staging and production retain the registered response for known
+failures and the generic 500 response for unregistered failures.
+
+Keep explicit bindings with their capability’s HTTP adapter. See
+`app/modules/identity/http_errors.py` and `app/modules/products/tree/http_errors.py`. Include the
 capability’s bindings in `create_app()` in `app/main.py`. Use a `Problem`
 subclass with a matching literal code and a fixed safe detail. For public
 context, declare a separate Pydantic model on the response's `context`
@@ -381,7 +387,7 @@ Both projections read explicitly named attributes. Omit either to disclose
 nothing on that channel. The single application handler enriches the current
 request event. Its request ID matches both `X-Request-ID` and `request_id`.
 
-Declare applicable responses on each route, for example
+For routers using explicit responses, declare applicable failures on each route, for example
 `responses=route_responses(DatabaseError, bindings=database_bindings, validation=True)`.
 The generated `ApiFailure` union uses `code` to distinguish variants sharing
 a status. Validation keeps list-shaped `detail` with a source and declared

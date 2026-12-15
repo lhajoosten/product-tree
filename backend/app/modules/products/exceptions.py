@@ -1,9 +1,13 @@
 """Product management failures."""
 
-from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from typing import final
+
+from app.platform.exceptions import ConflictException
 
 
-class ProductNameTaken(ApplicationException[FailureContext]):
-    """The selected workspace already has a product with this name."""
+@final
+class ProductNameTaken(ConflictException):
+    """The name is already in use in this workspace."""
 
-    definition = Definition(code="product_name_taken", category="conflict", retryable=False)
+    code = "product_name_taken"
+    message = "This workspace already has a product with that name."

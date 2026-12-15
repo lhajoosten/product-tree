@@ -37,6 +37,11 @@ _ALLOWED_ROLES = {
 }
 
 
+def permission_can_be_denied(permission: WorkspacePermission) -> bool:
+    """Whether a current workspace member can lack this permission."""
+    return any(role not in _ALLOWED_ROLES[permission] for role in Role)
+
+
 def require_permission(role: Role, permission: WorkspacePermission) -> None:
     """Reject any role without an explicit grant for the requested capability."""
     if role not in _ALLOWED_ROLES.get(permission, ()):

@@ -3,6 +3,7 @@
 from typing import Literal
 
 from app.modules.identity import exceptions as errors
+from app.modules.identity.dependencies import SAFE_METHODS
 from app.platform.database import DatabaseError, DataIntegrityError
 from app.platform.exceptions import ApplicationException
 from app.platform.http.errors import Binding, Problem, database_bindings, route_responses
@@ -89,6 +90,7 @@ identity_bindings = (
         errors.RequestOriginRejected,
         RequestOriginRejectedProblem,
         "The request origin is not allowed.",
+        excluded_methods=SAFE_METHODS,
     ),
     Binding(
         errors.WorkspaceResourceNotFound,

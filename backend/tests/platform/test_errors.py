@@ -5,17 +5,19 @@ from typing import Literal
 
 import pytest
 from app.platform.database import DatabaseContext, DatabaseError, DataIntegrityError
-from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from app.platform.exceptions import ApplicationException, Definition, FailureContext, raises
 from app.platform.http.errors import (
+    ApplicationRoute,
     Binding,
     ExceptionRegistry,
     Problem,
     database_bindings,
+    declare_responses,
     route_responses,
 )
 from app.platform.http.observability import ObservedAPI
 from app.platform.observability.schema import EventContext
-from fastapi import HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -223,3 +225,46 @@ def test_body_feedback(api: ObservedAPI) -> None:
     assert response.status_code == 422
     assert "secret" not in response.text
     assert [issue["loc"] for issue in response.json()["detail"]] == [["body", "current"], ["body"]]
+
+
+def test_missing_projection() -> None:
+    """A private failure requires an explicit HTTP projection at assembly."""
+    router = APIRouter(route_class=ApplicationRoute)
+
+    @raises(StaleRevision)
+    async def verify() -> None:
+        pass
+
+    @router.get("/check", dependencies=[Depends(verify)])
+    async def check() -> None:
+        pass
+
+    with pytest.raises(ValueError, match="Missing HTTP binding for StaleRevision on /check"):
+        declare_responses(router)
+
+
+def test_dependency_declarations() -> None:
+    """Collect nested declarations without running providers or inventing validation."""
+    router = APIRouter(route_class=ApplicationRoute)
+
+    @raises(StaleRevision)
+    async def verify() -> None:
+        raise AssertionError("documentation must not execute providers")
+
+    @router.get("/check", dependencies=[Depends(verify)])
+    @raises(StaleRevision)
+    @raises(DatabaseError)
+    async def check() -> None:
+        pass
+
+    declare_responses(router, binding, *database_bindings)
+    api = ObservedAPI()
+    api.include_router(router)
+    responses = api.openapi()["paths"]["/check"]["get"]["responses"]
+    assert responses.keys() == {"200", "409", "500"}
+    assert responses["409"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/RevisionProblem"
+    )
+    assert responses["500"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/UnexpectedProblemOrDatabaseProblem"
+    )

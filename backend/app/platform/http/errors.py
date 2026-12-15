@@ -1,18 +1,27 @@
 """Translate registered failures at the HTTP boundary."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from functools import reduce
 from http import HTTPStatus
-from operator import or_
-from typing import Literal, get_args
+from operator import getitem, or_
+from typing import TYPE_CHECKING, Literal, cast, get_args
 from uuid import UUID
 
+from app.platform.config import settings
 from app.platform.database import DatabaseError, DataIntegrityError
-from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from app.platform.exceptions import (
+    ApplicationException,
+    Definition,
+    FailureContext,
+    Failures,
+    PublicException,
+    declared_failures,
+)
 from app.platform.observability.recorder import record_error
 from app.platform.observability.schema import Error, EventContext
-from fastapi import FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.dependencies.models import Dependant
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -20,6 +29,9 @@ from fastapi.utils import is_body_allowed_for_status_code
 from pydantic import BaseModel, Field, RootModel, ValidationError, create_model
 from pydantic_core import ErrorType
 from starlette.exceptions import HTTPException
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeForm
 
 
 class Problem(BaseModel):
@@ -83,6 +95,7 @@ class Binding:
     response: type[Problem]
     detail: str
     diagnostics: type[EventContext] | None = None
+    excluded_methods: frozenset[str] = frozenset()
 
     @property
     def status(self) -> int:
@@ -210,6 +223,90 @@ def route_responses(
     return {status: {"model": _variant(models)} for status, models in groups.items()}
 
 
+def _nodes(node: Dependant) -> Iterator[Dependant]:
+    for dependency in node.dependencies:
+        yield from _nodes(dependency)
+    yield node
+
+
+def _has_inputs(node: Dependant) -> bool:
+    return any(
+        (
+            node.path_params,
+            node.query_params,
+            node.body_params,
+            node.cookie_params,
+            node.header_params,
+        )
+    )
+
+
+class ApplicationRoute(APIRoute):
+    """Only routers opted in at assembly enforce declarations."""
+
+    failures: Failures | None = None
+
+    def document(
+        self,
+        failures: Failures,
+        known: dict[type[ApplicationException], Binding],
+        *,
+        validation: bool,
+    ) -> None:
+        """Document only failures reachable from this route."""
+        applicable = [
+            failure
+            for failure in failures
+            if (self.methods or set()) - known[failure].excluded_methods
+        ]
+        # Keep conditional failures after unconditional variants in shared status unions.
+        applicable.sort(key=lambda failure: bool(known[failure].excluded_methods))
+        self.failures = tuple(applicable)
+        self.responses.update(
+            route_responses(*applicable, bindings=tuple(known.values()), validation=validation)
+        )
+
+    def check_failure(self, exc: ApplicationException) -> None:
+        """Surface contract drift locally while preserving registered responses in deployments."""
+        if self.failures is None or type(exc) in self.failures:
+            return
+        if settings.environment in {"test", "development"}:
+            raise RuntimeError(f"Undeclared {type(exc).__name__} on {self.path}") from exc
+
+
+def _public_binding(exception: type[ApplicationException], path: str) -> Binding:
+    if not issubclass(exception, PublicException):
+        raise ValueError(f"Missing HTTP binding for {exception.__name__} on {path}")
+    # The discriminator is known only after the concrete exception is declared.
+    code_type = cast("TypeForm[str]", getitem(Literal, exception.definition.code))
+    model = create_model(
+        f"{exception.__name__}Problem",
+        __base__=Problem,
+        __doc__=exception.__doc__,
+        code=(code_type, ...),
+    )
+    return Binding(exception, model, exception.message)
+
+
+def declare_responses(router: APIRouter, *bindings: Binding) -> tuple[Binding, ...]:
+    """Compile the local FastAPI dependency graph before including this router."""
+    known = {binding.exception: binding for binding in bindings}
+    generated: list[Binding] = []
+    for route in router.routes:
+        if not isinstance(route, ApplicationRoute):
+            raise TypeError("Declared responses require an ApplicationRoute")
+        nodes = list(_nodes(route.dependant))
+        failures = dict.fromkeys(
+            failure for node in nodes for failure in declared_failures(node.call)
+        )
+        for failure in failures:
+            if failure not in known:
+                known[failure] = _public_binding(failure, route.path)
+                generated.append(known[failure])
+        route.document(tuple(failures), known, validation=any(_has_inputs(node) for node in nodes))
+    return tuple(generated)
+
+
 class ExceptionRegistry:
     """Validate once at composition and share bindings with offline schema export."""
 
@@ -250,7 +347,12 @@ class ExceptionRegistry:
 
     async def handle(self, request: Request, exc: Exception) -> Response:
         """Project only explicitly declared attributes from private context."""
-        if not isinstance(exc, ApplicationException) or type(exc) not in self.bindings:
+        if not isinstance(exc, ApplicationException):
+            raise exc
+        route = request.scope.get("route")
+        if isinstance(route, ApplicationRoute):
+            route.check_failure(exc)
+        if type(exc) not in self.bindings:
             raise exc
         binding = self.bindings[type(exc)]
         definition = exc.definition

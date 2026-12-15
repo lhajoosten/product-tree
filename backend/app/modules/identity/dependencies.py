@@ -6,14 +6,17 @@ from app.modules.identity.config import BrowserIdentity, configured_browser_iden
 from app.modules.identity.exceptions import AuthenticationUnavailable, RequestOriginRejected
 from app.platform.config import settings
 from app.platform.database import get_session
+from app.platform.exceptions import raises
+from app.platform.http.errors import ApplicationRoute
 from fastapi import Depends, Request, Response
-from fastapi.routing import APIRoute
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
-class IdentityRoute(APIRoute):
+
+class IdentityRoute(ApplicationRoute):
     """Mark private responses, including those produced by exception handlers."""
 
 
@@ -33,13 +36,12 @@ def private_responses(app: ASGIApp) -> ASGIApp:
     return dispatch
 
 
+@raises(AuthenticationUnavailable, RequestOriginRejected)
 async def _configuration(request: Request) -> BrowserIdentity:
     config = configured_browser_identity(settings)
     if config is None:
         raise AuthenticationUnavailable()
-    if request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.getlist("origin") != [
-        config.origin
-    ]:
+    if request.method not in SAFE_METHODS and request.headers.getlist("origin") != [config.origin]:
         raise RequestOriginRejected()
     return config
 

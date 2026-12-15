@@ -5,15 +5,23 @@ from typing import Annotated
 from uuid import UUID
 
 from app.modules.identity.dependencies import Database, SessionToken
-from app.modules.identity.public import verify_session
+from app.modules.identity.public import (
+    AuthenticationRequired,
+    FreshAuthenticationRequired,
+    PermissionDenied,
+    WorkspaceResourceNotFound,
+    verify_session,
+)
 from app.modules.workspaces.access import (
     WorkspacePermission,
+    permission_can_be_denied,
     workspace_operation,
 )
 from app.modules.workspaces.events import record_workspace
 from app.modules.workspaces.public import WorkspaceOperation
 from app.modules.workspaces.services import JoinOperation
-from app.platform.database import transaction
+from app.platform.database import DatabaseError, DataIntegrityError, transaction
+from app.platform.exceptions import ApplicationException, raises
 from fastapi import Depends
 
 
@@ -29,6 +37,18 @@ async def _joining(db: Database, token: SessionToken) -> AsyncIterator[JoinOpera
 def _authorized(
     permission: WorkspacePermission,
 ) -> Callable[[UUID, Database, SessionToken], AsyncIterator[WorkspaceOperation]]:
+    failures: list[type[ApplicationException]] = [
+        DatabaseError,
+        DataIntegrityError,
+        AuthenticationRequired,
+        WorkspaceResourceNotFound,
+    ]
+    if permission_can_be_denied(permission):
+        failures.append(PermissionDenied)
+    if permission == WorkspacePermission.MANAGE_MEMBERS:
+        failures.append(FreshAuthenticationRequired)
+
+    @raises(*failures)
     async def provide(
         workspace_id: UUID, db: Database, token: SessionToken
     ) -> AsyncIterator[WorkspaceOperation]:
