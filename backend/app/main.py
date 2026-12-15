@@ -36,7 +36,24 @@ def create_app() -> Application:
         ("domain.membership", MembershipContext),
     )
     api = Application(
-        failures=failures, events=events, lifespan=lifespan, response_policy=private_responses
+        schema_aliases=(
+            (
+                "PermissionDeniedProblemOrRequestOriginRejectedProblem",
+                "RequestOriginRejectedProblemOrPermissionDeniedProblem",
+            ),
+            (
+                "FreshAuthenticationRequiredProblemOrPermissionDeniedProblemOrRequestOriginRejectedProblem",
+                "PermissionDeniedProblemOrRequestOriginRejectedProblemOrFreshAuthenticationRequiredProblem",
+            ),
+            (
+                "IntegrityProblemOrIdentityConflictProblemOrLastOwnerRequiredProblem",
+                "IntegrityProblemOrLastOwnerRequiredProblemOrIdentityConflictProblem",
+            ),
+        ),
+        failures=failures,
+        events=events,
+        lifespan=lifespan,
+        response_policy=private_responses,
     )
     for router in (health.router, *routers):
         api.include_router(router, prefix="/api")

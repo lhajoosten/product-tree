@@ -5,7 +5,6 @@ from typing import Annotated, override
 from app.modules.identity.config import BrowserIdentity, configured_browser_identity
 from app.modules.identity.exceptions import (
     AuthenticationUnavailable,
-    PermissionDenied,
     RequestOriginRejected,
 )
 from app.platform.config import settings
@@ -25,17 +24,10 @@ class IdentityRoute(ApplicationRoute):
 
     @override
     def provider_failures(self, failures: Failures) -> Failures:
-        """Only unsafe requests check origin. Keep existing generated union names stable."""
-        if RequestOriginRejected not in failures:
-            return failures
-        applicable = list(failures)
-        applicable.remove(RequestOriginRejected)
+        """Only unsafe methods require an origin check."""
         if self.methods and self.methods - SAFE_METHODS:
-            if PermissionDenied in applicable:
-                applicable.insert(applicable.index(PermissionDenied) + 1, RequestOriginRejected)
-            else:
-                applicable.append(RequestOriginRejected)
-        return tuple(applicable)
+            return failures
+        return tuple(failure for failure in failures if failure is not RequestOriginRejected)
 
 
 def private_responses(app: ASGIApp) -> ASGIApp:

@@ -270,3 +270,72 @@ def test_dependency_declarations() -> None:
     assert responses["500"]["content"]["application/json"]["schema"]["$ref"].endswith(
         "/UnexpectedProblemOrDatabaseProblem"
     )
+
+
+def test_response_order_and_metadata() -> None:
+    """A declaration permutation leaves variant names, metadata and runtime headers intact."""
+    explicit = Binding(StaleRevision, RevisionProblem, "Reload", headers=(("Retry-After", "17"),))
+
+    def build(reverse: bool) -> Application:
+        router = APIRouter(route_class=ApplicationRoute)
+        failures = (StaleRevision, DataIntegrityError)
+        if reverse:
+            failures = failures[::-1]
+
+        @raises(*failures)
+        async def verify() -> None:
+            pass
+
+        @router.get(
+            "/item",
+            dependencies=[Depends(verify)],
+            responses={
+                "409": {
+                    "description": "Old",
+                    "headers": {"X-Revision": {"schema": {"type": "integer"}}},
+                    "content": {"application/json": {"example": {"code": "stale_revision"}}},
+                },
+            },
+        )
+        @raises(*failures)
+        async def item() -> None:
+            raise StaleRevision(Revision(current=3, expected=1, private="secret"))
+
+        bindings = (*database_bindings, explicit)
+        second = APIRouter(route_class=ApplicationRoute)
+
+        @second.get("/other")
+        @raises(DatabaseError)
+        async def other() -> None:
+            pass
+
+        routers = (router, second) if reverse else (second, router)
+        registry = ExceptionRegistry(
+            *declare_responses(routers, *(bindings[::-1] if reverse else bindings))
+        )
+        api = Application(failures=registry)
+        for group in routers:
+            api.include_router(group)
+        return api
+
+    api = build(False)
+    assert api.openapi() == build(True).openapi()
+    conflict = api.openapi()["paths"]["/item"]["get"]["responses"]["409"]
+    assert conflict["description"] == "Conflict"
+    assert conflict["headers"].keys() == {"X-Revision", "Retry-After"}
+    content = conflict["content"]["application/json"]
+    assert content["example"] == {"code": "stale_revision"}
+    assert content["schema"]["$ref"].endswith("/IntegrityProblemOrRevisionProblem")
+    response = TestClient(api).get("/item")
+    assert response.status_code == 409
+    assert response.headers["retry-after"] == "17"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("Set-Cookie", "invalid"), ("Retry-After", "-1"), ("WWW-Authenticate", "x\r\ny")],
+)
+def test_reject_unsafe_headers(name: str, value: str) -> None:
+    """Reject unsafe declarations before serving a request."""
+    with pytest.raises(ValueError, match=r"Invalid|Unsupported"):
+        Binding(StaleRevision, RevisionProblem, "Reload", headers=((name, value),))

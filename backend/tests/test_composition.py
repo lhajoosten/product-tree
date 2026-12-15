@@ -89,3 +89,12 @@ def test_minimal_application() -> None:
 
     api = Application(failures=ExceptionRegistry())
     assert "ApiFailure" in api.openapi()["components"]["schemas"]
+
+
+def test_previous_failure_components_remain_available() -> None:
+    """Retain the existing generated TypeScript imports across canonical ordering."""
+    from app.main import app
+
+    models = app.openapi()["components"]["schemas"]
+    for current, previous in app.schema_aliases:
+        assert models[previous]["discriminator"] == models[current]["discriminator"]
