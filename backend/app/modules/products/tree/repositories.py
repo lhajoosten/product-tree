@@ -20,6 +20,8 @@ from app.modules.products.tree.entities import (
     Task,
     TaskCriterion,
 )
+from app.modules.products.tree.exceptions import SprintNameTaken
+from app.platform.persistence import translate_unique
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -271,3 +273,9 @@ async def sprint_membership(db: AsyncSession, product: UUID, pbi: UUID) -> Sprin
 def add_to_sprint(db: AsyncSession, product: UUID, pbi: UUID, sprint: UUID) -> None:
     """Stage membership without touching the PBI's release."""
     db.add(SprintMembership(product_id=product, pbi_id=pbi, sprint_id=sprint))
+
+
+async def insert_sprint(db: AsyncSession, product_id: UUID, name: str) -> Sprint:
+    """Map the unique index race to the same failure as the locked precheck."""
+    with translate_unique("uq_sprints_product_name", SprintNameTaken):
+        return await add(db, Sprint(product_id=product_id, name=name))

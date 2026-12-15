@@ -211,7 +211,7 @@ async def create_sprint(db: AsyncSession, product_id: UUID, name: str) -> Sprint
     """Check the normalized name while holding the product write lock."""
     if await repo.sprint_name_taken(db, product_id, name):
         raise SprintNameTaken()
-    return await repo.add(db, Sprint(product_id=product_id, name=name))
+    return await repo.insert_sprint(db, product_id, name)
 
 
 async def assign_sprint(

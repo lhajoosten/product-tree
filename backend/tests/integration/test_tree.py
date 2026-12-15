@@ -283,7 +283,18 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
     sprint = (await owner.post(endpoint, json={"name": " First "})).json()
     second = (await owner.post(endpoint, json={"name": "Second"})).json()
     assert sprint["name"] == "First"
-    assert (await owner.post(endpoint, json={"name": "first"})).status_code == 409
+    precheck = await owner.post(endpoint, json={"name": "first"})
+    assert precheck.status_code == 409
+    # Force the actual PostgreSQL index to reject a normalized duplicate.
+    with patch("app.modules.products.tree.repositories.sprint_name_taken", return_value=False):
+        rejected = await owner.post(endpoint, json={"name": "  FIRST "})
+    assert rejected.status_code == 409
+    assert rejected.json()["code"] == precheck.json()["code"] == "sprint_name_taken"
+    assert "uq_sprints" not in rejected.text
+    assert (await owner.get(tree)).json()["sprints"] == [
+        {**sprint, "pbi_ids": []},
+        {**second, "pbi_ids": []},
+    ]
     invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
     key = Authenticator()
     await _enroll(viewer, invite.json()["token"], "Viewer", key)
