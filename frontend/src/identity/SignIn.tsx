@@ -21,12 +21,7 @@ const links = [
   },
 ] as const;
 
-export function SignIn() {
-  const router = useRouter();
-  const { busy, feedback, run } = useIdentityAction();
-  const recovery = useIdentityRecovery();
-  const expired = recovery?.state.expired;
-  const hasDraft = expired && Object.keys(recovery.state.fields).length > 0;
+function SignInIntro({ expired, hasDraft }: { expired: boolean; hasDraft: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -34,28 +29,41 @@ export function SignIn() {
   }, [expired]);
 
   return (
+    <div ref={panel}>
+      {expired && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          className="mb-5 size-11 rounded-full bg-[#e2f3eb] p-2.5 text-[#075e48]"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 6v6l5 3" />
+        </svg>
+      )}
+      <PageHeading>{expired ? "Sign in to continue" : "Sign in to Product Tree"}</PageHeading>
+      <p className="mt-3 mb-7 text-[15px] leading-[1.55] text-slate-600">
+        {hasDraft
+          ? "Your session ended before you could save. Sign in with the same account to return to your draft."
+          : expired
+            ? "Your session ended. Sign in again to continue."
+            : "Use a passkey saved on your device or in your password manager."}
+      </p>
+    </div>
+  );
+}
+
+export function SignIn() {
+  const router = useRouter();
+  const { busy, feedback, run } = useIdentityAction();
+  const recovery = useIdentityRecovery();
+  const expired = recovery?.state.expired ?? false;
+  const hasDraft = recovery !== null && expired && Object.keys(recovery.state.fields).length > 0;
+  return (
     <div className="sign-in">
-      <div ref={panel} className="sign-in-panel">
-        {expired && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            className="mb-5 size-11 rounded-full bg-[#e2f3eb] p-2.5 text-[#075e48]"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 6v6l5 3" />
-          </svg>
-        )}
-        <PageHeading>{expired ? "Sign in to continue" : "Sign in to Product Tree"}</PageHeading>
-        <p className="mt-3 mb-7 text-[15px] leading-[1.55] text-slate-600">
-          {hasDraft
-            ? "Your session ended before you could save. Sign in with the same account to return to your draft."
-            : expired
-              ? "Your session ended. Sign in again to continue."
-              : "Use a passkey saved on your device or in your password manager."}
-        </p>
+      <div className="sign-in-panel">
+        <SignInIntro expired={expired} hasDraft={hasDraft} />
         <button
           type="button"
           className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 text-[15px] font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-70"
