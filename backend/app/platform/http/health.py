@@ -1,7 +1,7 @@
 """Health check routes for the application."""
 
 from app.platform.database import is_database_ready
-from app.platform.http.database import engine
+from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import Recorder
 from fastapi import APIRouter, Response, status
 from pydantic.dataclasses import dataclass
@@ -39,10 +39,10 @@ async def health(recorder: Recorder) -> HealthStatus:
         },
     },
 )
-async def ready(recorder: Recorder, response: Response) -> HealthStatus:
+async def ready(recorder: Recorder, response: Response, database: RequestDatabase) -> HealthStatus:
     """Report whether PostgreSQL can serve requests."""
     recorder.set_operation("health.readiness")
-    if await is_database_ready(engine):
+    if await is_database_ready(database.engine):
         return HealthStatus(code=200, status="ok")
 
     response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

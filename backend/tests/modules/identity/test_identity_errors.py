@@ -23,7 +23,8 @@ def test_identity_failure(
     capsys: pytest.CaptureFixture[str], method: str, path: str, status: int, code: str
 ) -> None:
     """Return one correlated rejection without caching private responses."""
-    response = TestClient(app).request(method, path)
+    with patch("app.hooks.upgrade_database"), TestClient(app) as client:
+        response = client.request(method, path)
     event = json.loads(capsys.readouterr().out)
     assert response.status_code == status
     assert response.json()["code"] == event["error"]["code"] == code
@@ -39,8 +40,12 @@ def test_session_failure_contract(code: str) -> None:
         if code == "database_error"
         else RuntimeError("private")
     )
-    with patch("app.modules.identity.services.verify_session", side_effect=failure):
-        response = TestClient(app, raise_server_exceptions=False).get("/api/auth/session")
+    with (
+        patch("app.hooks.upgrade_database"),
+        patch("app.modules.identity.services.verify_session", side_effect=failure),
+        TestClient(app, raise_server_exceptions=False) as client,
+    ):
+        response = client.get("/api/auth/session")
     assert response.status_code == 500
     assert response.json()["code"] == code
     assert "private" not in response.text
@@ -56,10 +61,14 @@ def test_throttled_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
     """A throttled anonymous request exposes no credential or source information."""
     monkeypatch.setattr(settings, "auth_origin", "http://localhost:5173")
     monkeypatch.setattr(settings, "auth_rp_id", None)
-    with patch(
-        "app.modules.identity.services.limit_attempts", side_effect=AuthenticationRateLimited()
+    with (
+        patch("app.hooks.upgrade_database"),
+        TestClient(app) as client,
+        patch(
+            "app.modules.identity.services.limit_attempts", side_effect=AuthenticationRateLimited()
+        ),
     ):
-        response = TestClient(app).post(
+        response = client.post(
             "/api/auth/sign-in/options", headers={"Origin": "http://localhost:5173"}
         )
     assert response.status_code == 429
@@ -72,7 +81,8 @@ def test_unconfigured_browser_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "environment", "production")
     monkeypatch.setattr(settings, "auth_origin", None)
     monkeypatch.setattr(settings, "auth_rp_id", None)
-    response = TestClient(app).get("/api/auth/session")
+    with patch("app.hooks.upgrade_database"), TestClient(app) as client:
+        response = client.get("/api/auth/session")
     assert response.status_code == 503
     assert response.json()["code"] == "authentication_unavailable"
     assert response.headers["Cache-Control"] == "no-store"

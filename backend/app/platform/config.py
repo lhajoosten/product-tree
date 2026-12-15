@@ -66,6 +66,12 @@ class Settings(BaseSettings):
             raise ValueError("Invalid DATABASE_URL") from None
         if url.drivername != "postgresql+psycopg" or not (url.database or "").strip():
             raise ValueError("DATABASE_URL requires postgresql+psycopg and a database name")
+        # Validate dialect options even during offline schema generation.
+        try:
+            dialect = url.get_dialect()
+            dialect().create_connect_args(url)
+        except ArgumentError, ValueError:
+            raise ValueError("Invalid DATABASE_URL connection options") from None
         if url.port is not None and not 1 <= url.port <= 65535:
             raise ValueError("DATABASE_URL port must be between 1 and 65535")
         return value

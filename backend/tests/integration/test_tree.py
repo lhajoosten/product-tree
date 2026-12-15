@@ -9,10 +9,10 @@ import httpx
 import pytest
 from app.modules.products.tree.schemas import Draft, TreeSnapshot
 from app.platform.config import settings
-from app.platform.http.database import engine
 from sqlalchemy import text
 
 from .browser import ORIGIN, Authenticator, _bootstrap, _clear_identity, _client, _enroll, _sign_in
+from .database import engine
 
 
 async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:

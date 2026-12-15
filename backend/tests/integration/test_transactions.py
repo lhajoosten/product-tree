@@ -5,11 +5,13 @@ from contextlib import asynccontextmanager
 
 import pytest
 from app.platform.database import DataIntegrityError, transaction
-from app.platform.http.database import engine, get_session
+from app.platform.http.database import get_session
 from psycopg.errors import UniqueViolation
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from .database import database, engine
 
 session_scope = asynccontextmanager(get_session)
 
@@ -28,7 +30,7 @@ async def _insert_duplicate(writer: AsyncSession) -> None:
 
 async def _exercise_transactions() -> None:
     try:
-        async with session_scope() as writer:
+        async with session_scope(database) as writer:
             async with transaction(writer):
                 await writer.execute(
                     text("CREATE TABLE transaction_probe (id integer PRIMARY KEY)")
@@ -46,8 +48,38 @@ async def _exercise_transactions() -> None:
             async with transaction(writer):
                 await writer.execute(text("INSERT INTO transaction_probe VALUES (3)"))
 
-        async with session_scope() as reader, transaction(reader):
+        async with session_scope(database) as reader, transaction(reader):
             rows = await reader.scalars(text("SELECT id FROM transaction_probe ORDER BY id"))
             assert rows.all() == [1, 3]
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+def test_cancelled_request_releases_connection() -> None:
+    """Cancel during a transaction, then reuse the pool without a pending write."""
+
+    async def run() -> None:
+        started = asyncio.Event()
+
+        async def request() -> None:
+            async with session_scope(database) as session, transaction(session):
+                await session.execute(text("CREATE TABLE cancellation_probe (id integer)"))
+                started.set()
+                await asyncio.Event().wait()
+
+        try:
+            async with asyncio.TaskGroup() as tasks:
+                pending = tasks.create_task(request())
+                await started.wait()
+                pending.cancel()
+            assert pending.cancelled()
+            async with engine.connect() as connection:
+                assert (
+                    await connection.scalar(text("SELECT to_regclass('cancellation_probe')"))
+                    is None
+                )
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())

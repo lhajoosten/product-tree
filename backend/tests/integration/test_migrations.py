@@ -8,10 +8,11 @@ from unittest.mock import patch
 import pytest
 from app.hooks import migration_lifespan
 from app.migrations import runner
-from app.platform.http.database import engine
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from .database import engine
 
 
 def _revision(directory: Path, name: str, parent: str | None, *statements: str) -> None:
@@ -22,8 +23,8 @@ def _revision(directory: Path, name: str, parent: str | None, *statements: str) 
     )
 
 
-async def _start() -> None:
-    async with migration_lifespan():
+async def _start(database: AsyncEngine) -> None:
+    async with migration_lifespan(database):
         pass
 
 
@@ -32,13 +33,13 @@ async def _check_upgrade(directory: Path, database: AsyncEngine) -> None:
         await connection.execute(text("CREATE SCHEMA migration_probe"))
 
     _revision(directory, "initial", None, "CREATE TABLE items (id integer PRIMARY KEY)")
-    await _start()
+    await _start(database)
     async with database.begin() as connection:
         await connection.execute(text("INSERT INTO items VALUES (42)"))
 
     _revision(directory, "extended", "initial", "ALTER TABLE items ADD COLUMN label text")
-    await asyncio.gather(_start(), _start())
-    await _start()
+    await asyncio.gather(_start(database), _start(database))
+    await _start(database)
     async with database.connect() as connection:
         assert (await connection.execute(text("SELECT id, label FROM items"))).all() == [(42, None)]
         assert (
@@ -53,7 +54,7 @@ async def _check_upgrade(directory: Path, database: AsyncEngine) -> None:
         "INSERT INTO items (id) VALUES (42)",
     )
     with pytest.raises(IntegrityError):
-        await _start()
+        await _start(database)
 
     async with database.connect() as connection:
         assert (
@@ -73,10 +74,7 @@ def test_startup_upgrades_and_rolls_back(tmp_path: Path) -> None:
             engine.url, connect_args={"options": "-csearch_path=migration_probe"}
         )
         try:
-            with (
-                patch.object(runner, "SCRIPT_LOCATION", tmp_path),
-                patch("app.hooks.engine", database),
-            ):
+            with patch.object(runner, "SCRIPT_LOCATION", tmp_path):
                 await _check_upgrade(tmp_path, database)
         finally:
             await database.dispose()

@@ -7,7 +7,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from app.main import app
 from app.platform.config import settings
-from app.platform.http.database import engine
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -91,9 +90,10 @@ def test_live(client: TestClient) -> None:
 
 def test_shutdown_disposes_database_pool() -> None:
     """Dispose the engine pool when the app lifespan ends."""
-    original_pool = engine.pool
-
-    with TestClient(app):
+    with TestClient(app) as client:
+        engine = client.app_state["database"].engine
+        original_pool = engine.pool
+        assert client.get("/api/live").status_code == 200
         assert engine.pool is original_pool
 
     assert engine.pool is not original_pool

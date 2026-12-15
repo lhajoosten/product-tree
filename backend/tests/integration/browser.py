@@ -10,10 +10,10 @@ from uuid import UUID
 
 import cbor2
 import httpx
-from app.main import app
+from app.main import create_app
 from app.modules.identity.grants import bootstrap
 from app.platform.database import Base, transaction
-from app.platform.http.database import engine
+from app.platform.http.database import get_database
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ec import (
     ECDSA,
@@ -23,6 +23,8 @@ from cryptography.hazmat.primitives.asymmetric.ec import (
 )
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from .database import database, engine
 
 ORIGIN = "https://product-tree.example.test"
 RP_ID = "product-tree.example.test"
@@ -94,6 +96,8 @@ class Authenticator:
 
 
 def _client() -> httpx.AsyncClient:
+    app = create_app()
+    app.dependency_overrides[get_database] = lambda: database
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers={"Origin": ORIGIN}
     )
