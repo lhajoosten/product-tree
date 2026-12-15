@@ -1,82 +1,27 @@
-"""Workspace permissions and browser-session lifecycle."""
+"""Workspace permissions and membership changes."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from enum import Enum, auto
 from uuid import UUID
 
-from app.identity.errors import (
-    AuthenticationRequired,
-    FreshAuthenticationRequired,
+from app.modules.identity.public import (
     IdentityConflict,
     LastOwnerRequired,
     PermissionDenied,
+    Role,
     WorkspaceResourceNotFound,
+    require_fresh,
+    revoke_invitations,
+    verify_session,
 )
-from app.identity.events import MembershipContext, observe_authorization, record_workspace
-from app.identity.models import Account, Grant, Membership, Role, Session, Workspace
-from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, SESSION_LIMIT, digest, issue_secret, now
 from app.platform.database import transaction
-from app.platform.observability.recorder import current_recorder, record_authenticated_user
+from app.platform.observability.recorder import current_recorder
+from app.workspaces.events import MembershipContext, observe_authorization, record_workspace
+from app.workspaces.models import Membership, Workspace
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-
-async def active_account(db: AsyncSession, account_id: UUID) -> Account:
-    """Lock the account before changing its credentials or sessions."""
-    account = await db.get(Account, account_id, with_for_update=True)
-    if account is None or account.disabled_at is not None:
-        raise AuthenticationRequired()
-    return account
-
-
-async def browser_session(db: AsyncSession, token: str | None) -> tuple[Account, Session]:
-    """Serialize session use with account-wide revocation and individual logout.
-
-    Browser sessions are validated against account-wide revocation and individual logout.
-    """
-    if token is None:
-        raise AuthenticationRequired()
-    key = digest(token)
-    account_id = await db.scalar(select(Session.account_id).where(Session.digest == key))
-    if account_id is None:
-        raise AuthenticationRequired()
-
-    account = await active_account(db, account_id)
-    session = await db.get(Session, key, with_for_update=True)
-    timestamp = now()
-    if (
-        session is None
-        or timestamp >= session.created_at + SESSION_LIMIT
-        or timestamp >= session.last_seen_at + IDLE_LIMIT
-    ):
-        raise AuthenticationRequired()
-    record_authenticated_user(account.id, "session")
-    session.last_seen_at = timestamp
-    return account, session
-
-
-def require_fresh(session: Session) -> None:
-    """Gate sensitive operations on recent passkey verification."""
-    if now() >= session.verified_at + FRESH_LIMIT:
-        raise FreshAuthenticationRequired()
-
-
-def create_session(db: AsyncSession, account_id: UUID) -> str:
-    """Issue a new browser session after a valid assertion."""
-    token, key = issue_secret()
-    timestamp = now()
-    db.add(
-        Session(
-            digest=key,
-            account_id=account_id,
-            created_at=timestamp,
-            last_seen_at=timestamp,
-            verified_at=timestamp,
-        )
-    )
-    return token
 
 
 class WorkspacePermission(Enum):
@@ -119,7 +64,7 @@ async def workspace_operation(
 ) -> AsyncGenerator[WorkspaceAccess]:
     """Keep verification, session refresh and the protected work in one transaction."""
     async with transaction(db):
-        account, session = await browser_session(db, token)
+        account = await verify_session(db, token)
         query = select(Workspace.name).where(Workspace.id == workspace_id)
         if permission in (WorkspacePermission.EDIT_CONTENT, WorkspacePermission.MANAGE_MEMBERS):
             query = query.with_for_update()
@@ -136,7 +81,7 @@ async def workspace_operation(
             record_workspace(workspace_id, role)
             require_permission(role, permission)
             if permission is WorkspacePermission.MANAGE_MEMBERS:
-                require_fresh(session)
+                require_fresh(account)
         yield WorkspaceAccess(
             account_id=account.id, workspace_id=workspace_id, workspace_name=name, role=role
         )
@@ -174,9 +119,7 @@ async def change_membership(
         )
         if another_owner is None:
             raise LastOwnerRequired()
-        await db.execute(
-            delete(Grant).where(Grant.workspace_id == workspace_id, Grant.issuer_id == member_id)
-        )
+        await revoke_invitations(db, workspace_id, member_id)
 
     if role is None:
         await db.delete(membership)

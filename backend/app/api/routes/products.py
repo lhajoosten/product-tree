@@ -2,10 +2,9 @@
 
 from uuid import UUID
 
-from app.api.identity import Database, IdentityRoute, SessionToken
 from app.api.product_errors import product_responses
-from app.identity.access import WorkspacePermission, workspace_operation
-from app.identity.errors import (
+from app.modules.identity.dependencies import Database, IdentityRoute, SessionToken
+from app.modules.identity.public import (
     AuthenticationRequired,
     PermissionDenied,
     RequestOriginRejected,
@@ -15,6 +14,7 @@ from app.platform.exceptions import FailureContext
 from app.platform.http.observability import operation
 from app.products import Product, ProductNameTaken
 from app.schemas.products import ProductCreate, ProductSummary
+from app.workspaces.access import WorkspacePermission, workspace_operation
 from fastapi import APIRouter
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert

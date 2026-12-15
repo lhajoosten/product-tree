@@ -354,7 +354,7 @@ chain infrastructure causes with `raise ... from ...`. Consumers own retry
 policy, HTTP status, event outcome and severity.
 
 Keep each `Binding` with its capability’s HTTP adapter. See
-`app/api/identity_errors.py` and `app/api/product_errors.py`. Include the
+`app/modules/identity/http_errors.py` and `app/api/product_errors.py`. Include the
 capability’s bindings in `create_app()` in `app/main.py`. Use a `Problem`
 subclass with a matching literal code and a fixed safe detail. For public
 context, declare a separate Pydantic model on the response's `context`

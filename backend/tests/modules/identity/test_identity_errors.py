@@ -4,8 +4,8 @@ import json
 from unittest.mock import patch
 
 import pytest
-from app.identity.errors import AuthenticationRateLimited
 from app.main import app
+from app.modules.identity.exceptions import AuthenticationRateLimited
 from app.platform.config import settings
 from app.platform.database import DatabaseContext, DatabaseError
 from fastapi.testclient import TestClient
@@ -39,7 +39,7 @@ def test_session_failure_contract(code: str) -> None:
         if code == "database_error"
         else RuntimeError("private")
     )
-    with patch("app.api.routes.authentication.browser_session", side_effect=failure):
+    with patch("app.modules.identity.services.verify_session", side_effect=failure):
         response = TestClient(app, raise_server_exceptions=False).get("/api/auth/session")
     assert response.status_code == 500
     assert response.json()["code"] == code
@@ -57,7 +57,7 @@ def test_throttled_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "auth_origin", "http://localhost:5173")
     monkeypatch.setattr(settings, "auth_rp_id", None)
     with patch(
-        "app.api.routes.authentication.limit_attempts", side_effect=AuthenticationRateLimited()
+        "app.modules.identity.services.limit_attempts", side_effect=AuthenticationRateLimited()
     ):
         response = TestClient(app).post(
             "/api/auth/sign-in/options", headers={"Origin": "http://localhost:5173"}

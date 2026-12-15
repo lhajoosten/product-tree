@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from app.identity.models import RegistrationPurpose, Role
+from app.modules.identity.contracts import RegistrationPurpose, Role
 from pydantic import BaseModel, Field, StringConstraints
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -51,19 +51,3 @@ class SessionSummary(BaseModel):
     account: AccountSummary
     workspaces: list[WorkspaceSummary]
     freshly_verified: bool
-
-
-class WorkspaceName(BaseModel):
-    """Validated workspace display text."""
-
-    name: Name
-
-
-class WorkspaceRole(BaseModel):
-    """Requested role for a new or existing member."""
-
-    role: Role
-
-
-class MemberSummary(AccountSummary, WorkspaceRole):
-    """A visible member and their current role."""

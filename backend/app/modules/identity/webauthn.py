@@ -4,25 +4,30 @@ from binascii import Error as Base64Error
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
-from app.identity.access import active_account, create_session
-from app.identity.config import BrowserIdentity
-from app.identity.errors import AuthenticationFailed, AuthenticationRequired, IdentityConflict
-from app.identity.grants import current_grant
-from app.identity.models import (
+from app.modules.identity.config import BrowserIdentity
+from app.modules.identity.contracts import (
+    CeremonyKind,
+    GrantKind,
+    Invitation,
+    RegistrationPurpose,
+    WorkspaceOperations,
+)
+from app.modules.identity.entities import (
     Account,
     Ceremony,
-    CeremonyKind,
     Grant,
-    GrantKind,
-    Membership,
     Passkey,
     RecoveryNotice,
-    RegistrationPurpose,
-    Role,
     Session,
-    Workspace,
 )
-from app.identity.secrets import CEREMONY_LIMIT, digest, issue_secret, now
+from app.modules.identity.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRequired,
+    IdentityConflict,
+)
+from app.modules.identity.grants import current_grant
+from app.modules.identity.repositories import active_account, create_session
+from app.modules.identity.secrets import CEREMONY_LIMIT, digest, issue_secret, now
 from app.platform.database import transaction
 from app.platform.observability.recorder import record_authenticated_user
 from sqlalchemy import delete, select
@@ -64,10 +69,11 @@ async def registration_options(
     token: str,
     name: str | None,
     purpose: RegistrationPurpose | None,
+    workspaces: WorkspaceOperations,
 ) -> Options:
     """Create registration options only for a valid scoped grant."""
     key = digest(token)
-    grant = await current_grant(db, key, start_ceremony=True)
+    grant = await current_grant(db, key, workspaces, start_ceremony=True)
     # Older clients omit purpose. An explicit choice must match the grant before any prompt.
     expected = (
         RegistrationPurpose.RECOVERY
@@ -161,7 +167,11 @@ def _check_top_level(data: bytes) -> None:
 
 
 async def finish_registration(
-    db: AsyncSession, config: BrowserIdentity, ceremony: Ceremony, credential_json: str
+    db: AsyncSession,
+    config: BrowserIdentity,
+    ceremony: Ceremony,
+    credential_json: str,
+    workspaces: WorkspaceOperations,
 ) -> None:
     """Bind the verified passkey and consume the grant in a single transaction."""
     if (
@@ -183,14 +193,14 @@ async def finish_registration(
     except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
         raise AuthenticationFailed() from exc
 
-    grant = await current_grant(db, ceremony.grant_digest)
+    grant = await current_grant(db, ceremony.grant_digest, workspaces)
     if await db.get(Passkey, verified.credential_id) is not None:
         raise IdentityConflict()
 
     if grant.kind == GrantKind.RECOVERY:
         await _replace_credentials(db, grant, ceremony.account_id)
     else:
-        await _enroll_account(db, grant, ceremony.account_id, ceremony.account_name)
+        await _enroll_account(db, grant, ceremony.account_id, ceremony.account_name, workspaces)
 
     db.add(
         Passkey(
@@ -203,18 +213,20 @@ async def finish_registration(
     await db.delete(grant)
 
 
-async def _enroll_account(db: AsyncSession, grant: Grant, account_id: UUID, name: str) -> None:
+async def _enroll_account(
+    db: AsyncSession, grant: Grant, account_id: UUID, name: str, workspaces: WorkspaceOperations
+) -> None:
     db.add(Account(id=account_id, name=name))
     await db.flush()
     if grant.kind == GrantKind.BOOTSTRAP:
-        workspace_id, role = uuid4(), Role.OWNER
-        db.add(Workspace(id=workspace_id, name="Personal workspace"))
-        await db.flush()
-    elif grant.workspace_id is not None and grant.role is not None:
-        workspace_id, role = grant.workspace_id, grant.role
+        invitation = None
+    elif (
+        grant.kind == GrantKind.INVITE and grant.workspace_id is not None and grant.role is not None
+    ):
+        invitation = Invitation(grant.workspace_id, grant.role)
     else:
         raise AuthenticationFailed()
-    db.add(Membership(workspace_id=workspace_id, account_id=account_id, role=role))
+    await workspaces.enroll(db, account_id, invitation)
 
 
 async def _replace_credentials(db: AsyncSession, grant: Grant, account_id: UUID) -> None:

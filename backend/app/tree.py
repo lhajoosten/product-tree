@@ -3,8 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from app.identity.errors import WorkspaceResourceNotFound
-from app.identity.models import Account
+from app.modules.identity.public import WorkspaceResourceNotFound
 from app.platform.database import Base
 from app.platform.exceptions import FailureContext
 from app.products import AssignmentChanged, BacklogChanged, Product
@@ -245,7 +244,7 @@ class ReleaseChange(Base):
     pbi_id: Mapped[UUID]
     previous_release_id: Mapped[UUID | None]
     release_id: Mapped[UUID | None]
-    changed_by: Mapped[UUID] = mapped_column(ForeignKey(Account.id))
+    changed_by: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
     changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.clock_timestamp()
     )

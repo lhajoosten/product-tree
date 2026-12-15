@@ -1,1 +1,1 @@
-"""Passkey identities, workspace membership, and session management."""
+"""Compatibility entry point for deployment operators."""

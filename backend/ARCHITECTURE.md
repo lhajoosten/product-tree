@@ -2,7 +2,7 @@
 
 Look for the capability that owns a change in `app/modules/<capability>`. Keep the
 directory flat across capabilities. The import graph defines which capabilities
-may depend on others. The scaffold still uses `app/api` and `app/identity`.
+may depend on others. The scaffold still uses `app/api` and `app/workspaces`.
 Move code into the structure below as each capability migrates.
 
 ## Adding a use case
@@ -51,6 +51,22 @@ under `tests/integration/`.
   progress report may need a scoped projection from Backlog. Expose only those
   fields and allow only the named reporting repository to import that interface.
   No reporting module or access grant is created by default.
+
+## Identity
+
+`app/modules/identity/public.py` exposes verified account values, invitation
+operations and a member directory projection. Account, passkey and session
+entities stay private. The application supplies `app/workspaces/enrollment.py`
+to the authentication router through the `WorkspaceOperations` protocol.
+Identity cannot import the workspace implementation or other capabilities.
+
+Keep session refresh and membership changes in the caller's transaction.
+Lock the account and session before workspace access. For invitations, lock
+the workspace and recheck the issuer before locking the grant. Registering
+an account commits the passkey, membership and grant deletion together.
+Rate limits and challenge consumption commit separately so a rejected proof
+cannot reuse a challenge. The operator entry point remains
+`python -m app.identity.operator`.
 
 ## Platform
 

@@ -1,9 +1,8 @@
 """Workspace permissions implement the access decision independently of HTTP."""
 
 import pytest
-from app.identity.access import WorkspacePermission, require_permission
-from app.identity.errors import PermissionDenied
-from app.identity.models import Role
+from app.modules.identity.public import PermissionDenied, Role
+from app.workspaces.access import WorkspacePermission, require_permission
 
 
 @pytest.mark.parametrize(

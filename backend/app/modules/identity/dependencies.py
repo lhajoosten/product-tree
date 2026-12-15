@@ -2,8 +2,8 @@
 
 from typing import Annotated
 
-from app.identity.config import BrowserIdentity, configured_browser_identity
-from app.identity.errors import AuthenticationUnavailable, RequestOriginRejected
+from app.modules.identity.config import BrowserIdentity, configured_browser_identity
+from app.modules.identity.exceptions import AuthenticationUnavailable, RequestOriginRejected
 from app.platform.config import settings
 from app.platform.database import get_session
 from fastapi import Depends, Request, Response

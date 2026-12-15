@@ -3,7 +3,7 @@
 from functools import partial
 from typing import Literal
 
-from app.api.identity_errors import identity_responses
+from app.modules.identity.http_errors import identity_responses
 from app.platform.http.errors import Binding, Problem
 from app.products import AssignmentChanged, BacklogChanged, ProductNameTaken
 
