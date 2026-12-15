@@ -159,6 +159,10 @@ Revision `0004_card_background` adds a shared background preset to products.
 Apply it before serving product requests. Existing cards keep Mountains.
 Downgrading removes the preference.
 
+Revision `0005_release_changes` records each PBI reassignment with its prior
+and new release, actor and timestamp. Apply it before enabling moves. A
+downgrade discards the change history but retains the current assignment.
+
 ### Author and review a revision
 
 Work from `backend/` against a local scratch database at the current head.
@@ -511,3 +515,11 @@ existing branch with `plan_epic` or `plan_feature`, or set the product icon.
 Use a null release ID for unscheduled work. Including a feature adds its
 parent epic to the scope. Including an epic alone leaves its children out.
 A draft requires a feature. The write and any new memberships commit together.
+
+Use `PUT /api/workspaces/{workspace_id}/products/{product_id}/tree/pbis/{pbi_id}/release`
+with `expected_release_id` and `release_id`. Each field accepts a release UUID
+or null for Unscheduled. The destination must belong to the same product.
+The operation returns 204 when the assignment changes or already matches.
+A different current assignment returns 409 with `assignment_changed`.
+Refresh the plan before retrying. Moving work includes the feature and epic
+in the destination and preserves explicit scope in the previous release.

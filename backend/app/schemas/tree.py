@@ -113,3 +113,10 @@ class TreeSnapshot(BaseModel):
     epics: list[ScopedEpic]
     features: list[ScopedFeature]
     pbis: list[Draft]
+
+
+class ReleaseAssignment(BaseModel, extra="forbid"):
+    """Both values are explicit. Null represents unscheduled work."""
+
+    expected_release_id: UUID | None
+    release_id: UUID | None

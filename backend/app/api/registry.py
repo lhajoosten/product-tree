@@ -4,7 +4,7 @@ from typing import Literal
 
 from app.api.errors import Binding, ExceptionRegistry, Problem, database_bindings
 from app.identity import errors
-from app.products import ProductNameTaken
+from app.products import AssignmentChanged, ProductNameTaken
 
 
 class AuthenticationFailedProblem(Problem):
@@ -67,6 +67,12 @@ class AuthenticationUnavailableProblem(Problem):
     code: Literal["authentication_unavailable"]
 
 
+class AssignmentChangedProblem(Problem):
+    """The reviewed release is no longer current."""
+
+    code: Literal["assignment_changed"]
+
+
 class ProductNameTakenProblem(Problem):
     """The name is already in use in this workspace."""
 
@@ -75,6 +81,11 @@ class ProductNameTakenProblem(Problem):
 
 registry = ExceptionRegistry(
     *database_bindings,
+    Binding(
+        AssignmentChanged,
+        AssignmentChangedProblem,
+        "Review the current release assignment before rescheduling.",
+    ),
     Binding(
         ProductNameTaken,
         ProductNameTakenProblem,

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { TreeSnapshot } from "../api/generated/types.gen";
-import { hierarchy, trail } from "./hierarchy";
+import { hierarchy, trail, selectionKey } from "./hierarchy";
 
 const product = { id: "p", name: "Kitchen" };
 const tree: TreeSnapshot = {
@@ -38,4 +38,13 @@ test("shared features keep zero-count scopes and never duplicate their PBIs", ()
       .at(-1)
       ?.children.map((n) => n.id),
   ).toEqual(["paid", "later"]);
+});
+
+test("old PBI bookmarks follow the item while scoped queries stay strict", () => {
+  expect(selectionKey(tree, "b/pbi/paid")).toBe("a/pbi/paid");
+  expect(selectionKey(tree, "a/pbi/later")).toBe("unscheduled/pbi/later");
+  expect(selectionKey(tree, "unscheduled/pbi/paid")).toBe("a/pbi/paid");
+  expect(selectionKey(tree, "product/pbi/paid")).toBe("product/pbi/paid");
+  expect(selectionKey(tree, "b/feature/f")).toBe("b/feature/f");
+  expect(selectionKey(tree, "a/pbi/missing")).toBe("a/pbi/missing");
 });

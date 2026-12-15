@@ -1,13 +1,14 @@
 import { BackgroundPicker } from "./CardBackground";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeading } from "../PageHeading";
 import { changeTree, type TreeChange } from "../api/tree";
 import type { Item, TreeSnapshot, WorkspaceSummary } from "../api/generated/types.gen";
 import { useIdentityAction } from "../identity/action";
 import { AccessFeedback, ActionFeedback, buttonClass, inputClass } from "../identity/controls";
 import { Explorer, Glyph, icons, SplitPane } from "./Explorer";
-import { hierarchy, trail, type Branch } from "./hierarchy";
+import { ReleasePlanner } from "./ReleasePlanner";
+import { hierarchy, trail, selectionKey, type Branch } from "./hierarchy";
 
 type Save = (change: TreeChange) => void;
 type Props = { workspace: WorkspaceSummary; product: Item; tree: TreeSnapshot };
@@ -108,13 +109,9 @@ function AddItem({ parent, save, tree }: { parent: Branch; save: Save; tree: Tre
   );
 }
 
-function Details({
-  workspace,
-  product,
-  tree,
-  current,
-  select,
-}: { current: Branch; select: (key: string) => void } & Props) {
+type DetailProps = { current: Branch; select: (key: string) => void } & Props;
+
+function BranchEditor({ workspace, product, tree, current, select }: DetailProps) {
   const router = useRouter();
   const action = useIdentityAction();
   function save(change: TreeChange) {
@@ -130,6 +127,42 @@ function Details({
       select(scope + "/" + change.kind.replace("plan_", "") + "/" + item.id);
     }, "Could not save this change. Check the tree before retrying.");
   }
+  return (
+    <fieldset disabled={action.busy} className="mt-7 min-w-0 space-y-5">
+      <AddItem parent={current} save={save} tree={tree} />
+      {current.kind === "product" && (
+        <fieldset aria-label="Product icon">
+          <p className="mb-2 text-sm font-medium">Product icon</p>
+          <div className="flex flex-wrap gap-2">
+            {icons.map((icon) => (
+              <button
+                key={icon}
+                type="button"
+                className="rounded-lg border border-[#d1ded7] p-2.5 hover:bg-emerald-50 aria-pressed:border-teal-700 aria-pressed:bg-[#dcf3e8] aria-pressed:text-teal-900"
+                aria-label={icon}
+                title={icon}
+                aria-pressed={icon === tree.icon}
+                onClick={() => save({ kind: "icon", icon })}
+              >
+                <Glyph icon={icon} />
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {current.kind === "product" && (
+        <BackgroundPicker
+          value={tree.background}
+          choose={(background) => save({ kind: "background", background })}
+        />
+      )}
+      {action.feedback && <ActionFeedback feedback={action.feedback} />}
+    </fieldset>
+  );
+}
+
+function Details(props: DetailProps) {
+  const { workspace, product, tree, current, select } = props;
   return (
     <div className="max-w-3xl">
       <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-teal-800 uppercase">
@@ -150,37 +183,16 @@ function Details({
         </p>
       )}
       <AccessFeedback />
-      {workspace.role !== "viewer" && (
-        <fieldset disabled={action.busy} className="mt-7 min-w-0 space-y-5">
-          <AddItem parent={current} save={save} tree={tree} />
-          {current.kind === "product" && (
-            <fieldset aria-label="Product icon">
-              <p className="mb-2 text-sm font-medium">Product icon</p>
-              <div className="flex flex-wrap gap-2">
-                {icons.map((icon) => (
-                  <button
-                    key={icon}
-                    type="button"
-                    className="rounded-lg border border-[#d1ded7] p-2.5 hover:bg-emerald-50 aria-pressed:border-teal-700 aria-pressed:bg-[#dcf3e8] aria-pressed:text-teal-900"
-                    aria-label={icon}
-                    title={icon}
-                    aria-pressed={icon === tree.icon}
-                    onClick={() => save({ kind: "icon", icon })}
-                  >
-                    <Glyph icon={icon} />
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {current.kind === "product" && (
-            <BackgroundPicker
-              value={tree.background}
-              choose={(background) => save({ kind: "background", background })}
-            />
-          )}
-          {action.feedback && <ActionFeedback feedback={action.feedback} />}
-        </fieldset>
+      {current.kind === "pbi" ? (
+        <ReleasePlanner
+          workspaceId={workspace.id}
+          productId={product.id}
+          current={current}
+          releases={tree.releases}
+          editable={workspace.role !== "viewer"}
+        />
+      ) : (
+        workspace.role !== "viewer" && <BranchEditor {...props} />
       )}
       {current.children.length > 0 && (
         <ul className="mt-8 divide-y divide-[#d7e4dc] border-y border-[#d7e4dc]">
@@ -206,8 +218,12 @@ function Details({
 
 export function ProductTree(props: Props) {
   const { tree, workspace, product } = props;
-  const hash = useRouterState({ select: (state) => state.location.hash });
+  const bookmark = useRouterState({ select: (state) => state.location.hash });
   const navigate = useNavigate();
+  const hash = selectionKey(tree, bookmark);
+  useEffect(() => {
+    if (bookmark !== hash) void navigate({ hash, replace: true, resetScroll: false });
+  }, [bookmark, hash, navigate]);
   const byProduct = hash.split("/")[0] === "product";
   const root = useMemo(() => hierarchy(product, tree, byProduct), [product, tree, byProduct]);
   const path = useMemo(() => trail(root, hash), [root, hash]);
@@ -269,7 +285,12 @@ export function ProductTree(props: Props) {
         </Link>
       </div>
       {!path.length && <output>That path is unavailable. Showing the product.</output>}
-      <Details key={current.key} {...props} current={current} select={select} />
+      <Details
+        key={current.kind === "pbi" ? current.id : current.key}
+        {...props}
+        current={current}
+        select={select}
+      />
     </SplitPane>
   );
 }

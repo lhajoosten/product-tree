@@ -2,8 +2,12 @@ import { requireSuccess } from "./failure";
 import {
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
   readTreeApiWorkspacesWorkspaceIdProductsProductIdTreeGet,
+  reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
-import type { ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData } from "./generated/types.gen";
+import type {
+  ReleaseAssignment,
+  ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData,
+} from "./generated/types.gen";
 import { zTreeSnapshot, zItem } from "./generated/zod.gen";
 
 export type TreeChange = ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData["body"];
@@ -24,4 +28,18 @@ export async function changeTree(workspace_id: string, product_id: string, body:
   });
   requireSuccess(result);
   return zItem.parse(result.data);
+}
+
+export async function reschedulePbi(
+  workspace_id: string,
+  product_id: string,
+  pbi_id: string,
+  body: ReleaseAssignment,
+) {
+  const result =
+    await reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut({
+      path: { workspace_id, product_id, pbi_id },
+      body,
+    });
+  requireSuccess(result);
 }

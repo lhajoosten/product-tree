@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { TreeSnapshot } from "../src/api/generated/types.gen";
-import { zChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostBody as change } from "../src/api/generated/zod.gen";
-import { fixture, requestId, workspaceId } from "./identity";
+import {
+  zReleaseAssignment,
+  zChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostBody as change,
+} from "../src/api/generated/zod.gen";
+import { fixture, problem, requestId, workspaceId } from "./identity";
 
 const url = "/workspaces/" + workspaceId + "/products/" + requestId;
 const product = { name: "Meal Picker", id: requestId };
@@ -178,4 +181,90 @@ test("changes and clears the shared card without changing its icon", async ({ pa
   await expect(page.locator(".banner")).toContainText(product.name);
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.locator(".banner .vista, .banner .landscape")).toHaveCount(0);
+});
+
+function plan() {
+  const pbis = ["Card", "Cash", "Invoice"].map((name) => ({
+    id: crypto.randomUUID(),
+    name,
+    feature_id: checkout.id,
+    release_id: first.id,
+  }));
+  const tree: TreeSnapshot = {
+    icon: "chef",
+    background: "coast",
+    releases: [first, second],
+    epics: [ordering],
+    features: [checkout],
+    pbis,
+  };
+  const item = tree.pbis[2];
+  const link = (scope: string) => "#" + scope + "/pbi/" + item.id;
+  const api = "**/api" + url + "/tree/pbis/" + item.id + "/release";
+  return { tree, item, link, api };
+}
+
+test("moves one PBI, preserves old bookmarks and keeps both release counts accurate", async ({
+  page,
+}) => {
+  const { tree, item, link, api } = plan();
+  await page.route(api, (route) => {
+    expect(route.request().method()).toBe("PUT");
+    const body = zReleaseAssignment.parse(route.request().postDataJSON());
+    expect(body.expected_release_id).toBe(item.release_id);
+    item.release_id = body.release_id;
+    return route.fulfill({ status: 204 });
+  });
+  const state = await open(page, tree, link(first.id));
+  const picker = page.getByRole("combobox", { name: "Move to" });
+  const save = page.getByRole("button", { name: "Save assignment" });
+  await expect(picker).toHaveValue(first.id);
+  await expect(save).toBeDisabled();
+  await picker.selectOption(second.id);
+  await save.click();
+  await expect(page).toHaveURL(url + link(second.id));
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(crumbs).toContainText("v1.1.0OrderingCheckoutInvoice");
+  await page.goto(url + link(first.id));
+  await page.reload();
+  await expect(page).toHaveURL(url + link(second.id));
+  await expect(page.getByRole("heading", { name: item.name })).toBeVisible();
+  await crumbs.getByRole("button", { name: product.name }).click();
+  await expect(page.getByRole("button", { name: "v1.0.0 2 PBIs" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "v1.1.0 1 PBI" })).toBeVisible();
+  await page.goto(url + link(second.id));
+  await picker.selectOption("");
+  await save.click();
+  await expect(page).toHaveURL(url + link("unscheduled"));
+  await expect(crumbs).toContainText("UnscheduledOrderingCheckoutInvoice");
+  await page.goto(url + link("product"));
+  await picker.selectOption(first.id);
+  await save.click();
+  await expect(save).toBeDisabled();
+  const savedRelease = page.getByRole("paragraph").filter({ hasText: first.name });
+  await expect(savedRelease).toHaveText(first.name);
+  await expect(savedRelease).toBeVisible();
+  await expect(page).toHaveURL(url + link("product"));
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Planned release" })).toBeVisible();
+  await expect(picker).toHaveCount(0);
+});
+
+test("reviews the latest assignment after a stale save without replaying it", async ({ page }) => {
+  const { tree, item, link, api } = plan();
+  let attempts = 0;
+  await page.route(api, (route) => {
+    attempts++;
+    item.release_id = null;
+    return problem(route, 409, "assignment_changed");
+  });
+  await open(page, tree, link(first.id));
+  const picker = page.getByRole("combobox", { name: "Move to" });
+  await picker.selectOption(second.id);
+  await page.getByRole("button", { name: "Save assignment" }).click();
+  await expect(page.getByRole("alert")).toContainText("planned release changed");
+  await expect(page).toHaveURL(url + link("unscheduled"));
+  await expect(picker).toHaveValue("");
+  expect(attempts).toBe(1);
 });

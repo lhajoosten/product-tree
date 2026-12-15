@@ -31,3 +31,9 @@ class ProductNameTaken(ApplicationException[FailureContext]):
     """The selected workspace already has a product with this name."""
 
     definition = Definition(code="product_name_taken", category="conflict", retryable=False)
+
+
+class AssignmentChanged(ApplicationException[FailureContext]):
+    """Another edit changed the release reviewed by the planner."""
+
+    definition = Definition(code="assignment_changed", category="conflict", retryable=False)

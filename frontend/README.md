@@ -118,6 +118,12 @@ Use Tab and Enter or Space on the separate disclosure and selection buttons.
 Choose an ancestor in the breadcrumb to return to it. Drag the divider or
 focus it and use the arrow keys to resize the explorer on larger screens.
 
+Open a PBI to see its **Planned release**. Owners and Editors can choose a
+release or **Unscheduled** under **Move to**, then **Save assignment**.
+The PBI keeps its feature and earlier bookmarks follow it. An empty branch
+stays in the original release. If another planner changes the assignment,
+review the refreshed plan before making a new choice.
+
 ## Generate the API client
 
 For local development outside Docker, start the backend, install the frontend

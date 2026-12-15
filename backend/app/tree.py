@@ -1,10 +1,13 @@
 """Structural ownership and explicit release scope within a product."""
 
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from app.core.database import Base
+from app.core.exceptions import FailureContext
 from app.identity.errors import WorkspaceResourceNotFound
-from app.products import Product
+from app.identity.models import Account
+from app.products import AssignmentChanged, Product
 from app.schemas.products import CardBackground
 from app.schemas.tree import (
     Draft,
@@ -16,6 +19,7 @@ from app.schemas.tree import (
     PlanEpic,
     PlanFeature,
     ProductIcon,
+    ReleaseAssignment,
     ScopedEpic,
     ScopedFeature,
     SetBackground,
@@ -24,7 +28,7 @@ from app.schemas.tree import (
     TreeSnapshot,
 )
 from pydantic import TypeAdapter
-from sqlalchemy import ForeignKey, ForeignKeyConstraint, String, func, select
+from sqlalchemy import BigInteger, DateTime, ForeignKey, ForeignKeyConstraint, String, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -207,3 +211,51 @@ async def snapshot(db: AsyncSession, product: Product) -> TreeSnapshot:
         ],
         pbis=[Draft.model_validate(p) for p in await items(Pbi)],
     )
+
+
+class ReleaseChange(Base):
+    """Append one transition for each actual change in planned release."""
+
+    __tablename__ = "pbi_release_changes"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    product_id: Mapped[UUID]
+    pbi_id: Mapped[UUID]
+    previous_release_id: Mapped[UUID | None]
+    release_id: Mapped[UUID | None]
+    changed_by: Mapped[UUID] = mapped_column(ForeignKey(Account.id))
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+        ForeignKeyConstraint(
+            ["product_id", "previous_release_id"], [Release.product_id, Release.id]
+        ),
+        ForeignKeyConstraint(["product_id", "release_id"], [Release.product_id, Release.id]),
+    )
+
+
+async def assign_release(
+    db: AsyncSession, product_id: UUID, pbi_id: UUID, change: ReleaseAssignment, account_id: UUID
+) -> None:
+    """Compare under the product lock and preserve explicit scope in the old release."""
+    item = await _parent(db, Pbi, product_id, pbi_id)
+    if change.release_id is not None:
+        await _parent(db, Release, product_id, change.release_id)
+    if item.release_id == change.release_id:
+        return
+    if item.release_id != change.expected_release_id:
+        raise AssignmentChanged(FailureContext())
+    if change.release_id is not None:
+        feature = await _parent(db, Feature, product_id, item.feature_id)
+        await _include(db, change.release_id, feature)
+    db.add(
+        ReleaseChange(
+            product_id=product_id,
+            pbi_id=pbi_id,
+            previous_release_id=item.release_id,
+            release_id=change.release_id,
+            changed_by=account_id,
+        )
+    )
+    item.release_id = change.release_id

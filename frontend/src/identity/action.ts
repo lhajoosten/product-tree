@@ -29,6 +29,10 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     kind: "error",
     message: "Open the app using its configured address and try again.",
   },
+  assignment_changed: {
+    kind: "error",
+    message: "The planned release changed. Review the current assignment before saving again.",
+  },
   product_name_taken: {
     kind: "error",
     message: "This workspace already has a product with that name. Choose another name.",

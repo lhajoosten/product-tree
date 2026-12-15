@@ -563,6 +563,73 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
     assert (await owner.get(other)).json()["pbis"] == []
 
 
+async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def tree(name: str) -> str:
+        product = (await owner.post(f"{root}/products", json={"name": name})).json()
+        return f"{root}/products/{product['id']}/tree"
+
+    url = await tree("Shop")
+    other = await tree("Office")
+
+    async def create(kind: str, name: str, **fields: str) -> str:
+        response = await owner.post(url, json={"kind": kind, "name": name, **fields})
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    first = await create("release", "v1")
+    second = await create("release", "v2")
+    foreign = (await owner.post(other, json={"kind": "release", "name": "Elsewhere"})).json()["id"]
+    epic = await create("epic", "Orders", release_id=first)
+    feature = await create("feature", "Checkout", release_id=first, epic_id=epic)
+    ids = [
+        await create("pbi", name, feature_id=feature, release_id=first) for name in ("A", "B", "C")
+    ]
+    target = f"{url}/pbis/{ids[2]}/release"
+    move = {"expected_release_id": first, "release_id": second}
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    before = (await owner.get(url)).json()
+    assert (await viewer.put(target, json=move)).status_code == 403
+    assert (await owner.put(target, json={"release_id": second})).status_code == 422
+    assert (await owner.put(target, json={**move, "release_id": foreign})).status_code == 404
+    assert (await owner.put(f"{other}/pbis/{ids[2]}/release", json=move)).status_code == 404
+    assert (await owner.get(url)).json() == before
+
+    assert (await owner.put(target, json=move)).status_code == 204
+    moved = (await viewer.get(url)).json()
+    assert moved["pbis"] == [*before["pbis"][:2], {**before["pbis"][2], "release_id": second}]
+    for collection in ("epics", "features"):
+        assert set(moved[collection][0]["release_ids"]) == {first, second}
+    stale = await owner.put(target, json={**move, "release_id": None})
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "assignment_changed"
+    assert (await owner.get(url)).json() == moved
+    for previous, destination in ((second, second), (second, None), (None, first)):
+        response = await owner.put(
+            target, json={"expected_release_id": previous, "release_id": destination}
+        )
+        assert response.status_code == 204
+        assert (await owner.get(url)).json()["pbis"][2]["release_id"] == destination
+
+    async with engine.connect() as connection:
+        history = await connection.execute(
+            text(
+                "SELECT pbi_id, previous_release_id, release_id FROM pbi_release_changes ORDER BY id"
+            )
+        )
+        item = UUID(ids[2])
+        assert history.all() == [
+            (item, UUID(first), UUID(second)),
+            (item, UUID(second), None),
+            (item, None, UUID(first)),
+        ]
+
+
 async def _clear_identity() -> None:
     async with engine.begin() as connection:
         tables = ", ".join(sorted(Base.metadata.tables))
@@ -577,6 +644,7 @@ async def _clear_identity() -> None:
         "products",
         "background",
         "tree",
+        "assignment",
         "roles",
         "transaction",
         "assertion",
@@ -599,6 +667,8 @@ def test_identity_boundary(flow: str) -> None:
                         await _background_flow(first, second)
                     case "tree":
                         await _tree_flow(first, second)
+                    case "assignment":
+                        await _assignment_flow(first, second)
                     case "roles":
                         await _different_roles(first, second)
                     case "transaction":
