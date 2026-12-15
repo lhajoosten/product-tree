@@ -211,6 +211,63 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     assert (await editor.get(path)).status_code == 404
 
 
+async def _product_flow(owner: httpx.AsyncClient, collaborator: httpx.AsyncClient) -> None:
+    """A stable product URL always requires current access to the matching workspace."""
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+    products = f"{root}/products"
+    assert (await collaborator.get(products)).status_code == 401
+    assert (await collaborator.post(products, json={"name": "Private"})).status_code == 401
+    assert (await owner.get(products)).json() == []
+    for invalid in ("   ", "a" * 121):
+        assert (await owner.post(products, json={"name": invalid})).status_code == 422
+    created = await owner.post(products, json={"name": "  Northstar Labs  "})
+    assert created.status_code == 201
+    product = created.json()
+    assert product["name"] == "Northstar Labs"
+    duplicate = await owner.post(products, json={"name": "  NORTHSTAR labs  "})
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "product_name_taken"
+    url = f"{products}/{product['id']}"
+    assert (await collaborator.get(url)).status_code == 401
+    assert (await owner.get(url)).json() == product
+    assert (await owner.get(products)).json() == [product]
+    assert created.headers["Cache-Control"] == "no-store"
+
+    other = await owner.post("/api/workspaces/", json={"name": "Other"})
+    second = f"/api/workspaces/{other.json()['id']}"
+    other_products = f"{second}/products"
+    assert (await owner.post(other_products, json={"name": product["name"]})).status_code == 201
+    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
+    key = Authenticator()
+    await _enroll(collaborator, invite.json()["token"], "Collaborator", key)
+    assert (await _sign_in(collaborator, key)).status_code == 204
+    assert (await collaborator.get(other_products)).status_code == 404
+    assert (await collaborator.post(other_products, json={"name": "Hidden"})).status_code == 404
+    assert (await collaborator.post(products, json={"name": "Atlas"})).status_code == 201
+    invite = await owner.post(f"{second}/invitations", json={"role": "viewer"})
+    joined = await collaborator.post("/api/workspaces/accept-invitation", json=invite.json())
+    assert joined.status_code == 204
+    assert (await collaborator.post(other_products, json={"name": "Denied"})).status_code == 403
+    assert (await collaborator.post(products, json={"name": "Beacon"})).status_code == 201
+    for missing in (f"{other_products}/{product['id']}", f"{products}/{UUID(int=0)}"):
+        denied = await collaborator.get(missing)
+        assert denied.status_code == 404
+        assert denied.json()["code"] == "workspace_resource_not_found"
+
+    account = (await collaborator.get("/api/auth/session")).json()["account"]["id"]
+    membership = f"{root}/members/{account}"
+    assert (await owner.patch(membership, json={"role": "viewer"})).status_code == 204
+    assert (await collaborator.post(products, json={"name": "Denied"})).status_code == 403
+    assert (await collaborator.get(url)).json() == product
+    items = (await collaborator.get(products)).json()
+    assert [item["name"] for item in items] == ["Atlas", "Beacon", "Northstar Labs"]
+    assert (await owner.delete(membership)).status_code == 204
+    assert (await collaborator.get(url)).status_code == 404
+    assert (await collaborator.get(products)).status_code == 404
+    assert (await collaborator.post(products, json={"name": "Denied"})).status_code == 404
+
+
 async def _different_roles(owner: httpx.AsyncClient, collaborator: httpx.AsyncClient) -> None:
     """One session can edit one workspace while retaining read-only access to another."""
     _, _, workspace, _ = await _bootstrap(owner)
@@ -400,7 +457,9 @@ async def _clear_identity() -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("flow", ["workspace", "roles", "transaction", "assertion", "recovery"])
+@pytest.mark.parametrize(
+    "flow", ["workspace", "products", "roles", "transaction", "assertion", "recovery"]
+)
 def test_identity_boundary(flow: str) -> None:
     """Exercise one isolated authorization or account lifecycle scenario."""
 
@@ -411,6 +470,8 @@ def test_identity_boundary(flow: str) -> None:
                 match flow:
                     case "workspace":
                         await _workspace_flow(first, second)
+                    case "products":
+                        await _product_flow(first, second)
                     case "roles":
                         await _different_roles(first, second)
                     case "transaction":
