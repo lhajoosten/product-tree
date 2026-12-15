@@ -4,33 +4,10 @@ import { PageHeading } from "../PageHeading";
 import { registerPasskey } from "../api/identity";
 import { AccountLayout } from "./AccountLayout";
 import { accountInput, GrantCode, useGrantCode } from "./GrantCode";
-import { PasskeyIcon, SignInAction, passkeyButtonClass } from "./SignIn";
+import { PasskeySaved } from "./PasskeySaved";
+import { PasskeyIcon, passkeyButtonClass } from "./SignIn";
 import { useIdentityAction } from "./action";
 import { ActionFeedback, field } from "./controls";
-
-function Saved() {
-  return (
-    <AccountLayout>
-      <div
-        aria-hidden="true"
-        className="mb-5 grid size-11 place-items-center rounded-full bg-[#e2f3eb] text-xl text-[#075e48]"
-      >
-        ✓
-      </div>
-      <PageHeading focus>Passkey saved</PageHeading>
-      <p className="mt-3 mb-7 text-[15px] leading-relaxed text-slate-600">
-        Sign in with the passkey you just created to open your workspace.
-      </p>
-      <SignInAction saved />
-      <Link
-        to="/recover"
-        className="block py-2 text-center text-sm font-medium text-teal-900 hover:underline"
-      >
-        Can’t use your passkey?
-      </Link>
-    </AccountLayout>
-  );
-}
 
 export function Enrollment() {
   const [saved, setSaved] = useState(false);
@@ -38,7 +15,7 @@ export function Enrollment() {
   const code = useGrantCode(token, setToken);
   const { busy, feedback, run } = useIdentityAction();
   const hint = useId();
-  if (saved) return <Saved />;
+  if (saved) return <PasskeySaved />;
   return (
     <AccountLayout>
       <Link to="/" className="mb-5 inline-block text-sm font-medium text-teal-900 hover:underline">
@@ -63,7 +40,7 @@ export function Enrollment() {
           void run(
             () =>
               code.submit(async (grant) => {
-                await registerPasskey(grant, name);
+                await registerPasskey({ purpose: "enrollment", token: grant, name });
                 setToken("");
                 setSaved(true);
               }),

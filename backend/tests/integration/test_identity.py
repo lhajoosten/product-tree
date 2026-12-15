@@ -120,7 +120,9 @@ async def _start(
 async def _enroll(
     client: httpx.AsyncClient, token: str, name: str, authenticator: Authenticator
 ) -> None:
-    ceremony, options = await _start(client, "registration", {"token": token, "name": name})
+    ceremony, options = await _start(
+        client, "registration", {"token": token, "name": name, "purpose": "enrollment"}
+    )
     response = await client.post(
         "/api/auth/registration/verify",
         json={"ceremony_id": ceremony, "credential_json": authenticator.attestation(options)},
@@ -178,6 +180,12 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     invitation = await owner.post(f"{path}/invitations", json={"role": "editor"})
     assert invitation.status_code == 201
     editor_key = Authenticator()
+    wrong_flow = await editor.post(
+        "/api/auth/registration/options",
+        json={**invitation.json(), "purpose": "recovery", "name": "Editor"},
+    )
+    assert wrong_flow.status_code == 400
+    assert wrong_flow.json()["code"] == "authentication_failed"
     await _enroll(editor, invitation.json()["token"], "Editor", editor_key)
     assert (await _sign_in(editor, editor_key)).status_code == 204
     editor_session = (await editor.get("/api/auth/session")).json()
@@ -336,7 +344,14 @@ async def _recovery_flow(client: httpx.AsyncClient) -> None:
 
     async with AsyncSession(engine) as db, transaction(db):
         token = await issue_recovery(db, account_id, "owner@example.test")
-    first = await _start(client, "registration", {"token": token})
+    wrong_flow = await client.post(
+        "/api/auth/registration/options",
+        json={"token": token, "name": "New account", "purpose": "enrollment"},
+    )
+    assert wrong_flow.status_code == 400
+    assert wrong_flow.json()["code"] == "authentication_failed"
+    assert (await client.get(f"/api/workspaces/{workspace}")).status_code == 200
+    first = await _start(client, "registration", {"token": token, "purpose": "recovery"})
     second = await _start(client, "registration", {"token": token})
     keys = [Authenticator(), Authenticator()]
     responses = await asyncio.gather(
@@ -351,6 +366,10 @@ async def _recovery_flow(client: httpx.AsyncClient) -> None:
     statuses = [response.status_code for response in responses]
     assert sorted(statuses) == [204, 400]
     assert (await client.get("/api/auth/session")).status_code == 401
+    assert (await client.get(f"/api/workspaces/{workspace}")).status_code == 401
+    reused = await client.post("/api/auth/registration/options", json={"token": token})
+    assert reused.status_code == 400
+    assert reused.json()["code"] == invalid.json()["code"] == "authentication_failed"
     assert (await _sign_in(client, old_key)).status_code == 400
     assert (await _sign_in(client, keys[statuses.index(204)])).status_code == 204
     assert (await client.get(f"/api/workspaces/{workspace}")).status_code == 200

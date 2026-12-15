@@ -19,6 +19,7 @@ from app.identity.models import (
     Membership,
     Passkey,
     RecoveryNotice,
+    RegistrationPurpose,
     Role,
     Session,
     Workspace,
@@ -58,11 +59,23 @@ class Options:
 
 
 async def registration_options(
-    db: AsyncSession, config: BrowserIdentity, token: str, name: str | None
+    db: AsyncSession,
+    config: BrowserIdentity,
+    token: str,
+    name: str | None,
+    purpose: RegistrationPurpose | None,
 ) -> Options:
     """Create registration options only for a valid scoped grant."""
     key = digest(token)
     grant = await current_grant(db, key, start_ceremony=True)
+    # Older clients omit purpose. An explicit choice must match the grant before any prompt.
+    expected = (
+        RegistrationPurpose.RECOVERY
+        if grant.kind == GrantKind.RECOVERY
+        else RegistrationPurpose.ENROLLMENT
+    )
+    if purpose is not None and purpose != expected:
+        raise AuthenticationFailed()
     if grant.kind == GrantKind.RECOVERY and grant.account_id is not None:
         account = await active_account(db, grant.account_id)
         account_id, name = account.id, account.name

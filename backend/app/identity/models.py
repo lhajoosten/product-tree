@@ -25,6 +25,13 @@ class GrantKind(StrEnum):
     RECOVERY = "recovery"
 
 
+class RegistrationPurpose(StrEnum):
+    """The operation the user selected before presenting a grant."""
+
+    ENROLLMENT = "enrollment"
+    RECOVERY = "recovery"
+
+
 class CeremonyKind(StrEnum):
     """Mutually exclusive uses of a WebAuthn challenge."""
 
