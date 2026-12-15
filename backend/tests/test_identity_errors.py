@@ -78,15 +78,16 @@ def test_unconfigured_browser_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response.headers["Cache-Control"] == "no-store"
 
 
-def test_member_failure_variants() -> None:
+@pytest.mark.parametrize("method", ["patch", "delete"])
+def test_member_failure_variants(method: str) -> None:
     """Clients can discriminate actionable denials and transaction conflicts."""
     schema = app.openapi()
-    responses = schema["paths"]["/api/workspaces/{workspace_id}/members/{member_id}"]["patch"][
+    responses = schema["paths"]["/api/workspaces/{workspace_id}/members/{member_id}"][method][
         "responses"
     ]
     for status, codes in {
         "403": {"request_origin_rejected", "permission_denied", "fresh_authentication_required"},
-        "409": {"last_owner_required", "data_integrity"},
+        "409": {"last_owner_required", "identity_conflict", "data_integrity"},
     }.items():
         ref = responses[status]["content"]["application/json"]["schema"]["$ref"]
         model = schema["components"]["schemas"][ref.split("/")[-1]]

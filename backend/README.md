@@ -482,3 +482,10 @@ invitations and requires recent passkey verification. Writes lock the
 workspace before reading the current role and hold that lock through commit.
 Creating a workspace and redeeming a grant use their own signed-in
 transactions because membership does not yet exist.
+
+For PATCH and DELETE on `/api/workspaces/{workspace_id}/members/{member_id}`,
+send the role reviewed by the Owner in the optional `expected_role` query
+parameter. A mismatch under the workspace lock returns 409 with
+`identity_conflict`. Refresh the roster and review the change again.
+Clients that omit this parameter retain the previous behavior. The API
+always rejects removal or demotion of the last Owner with `last_owner_required`.

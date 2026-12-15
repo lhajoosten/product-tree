@@ -201,10 +201,24 @@ async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -
     assert denied.json()["code"] == "permission_denied"
 
     change = f"{path}/members/{editor_id}"
+    # A promotion after review must invalidate both older role and removal decisions.
+    reviewed = f"{change}?expected_role=editor"
+    assert (await owner.patch(reviewed, json={"role": "owner"})).status_code == 204
+    for stale in (
+        await owner.patch(reviewed, json={"role": "viewer"}),
+        await owner.delete(reviewed),
+    ):
+        assert stale.status_code == 409
+        assert stale.json()["code"] == "identity_conflict"
+    assert (await editor.get(path)).json()["role"] == "owner"
     assert (await owner.patch(change, json={"role": "viewer"})).status_code == 204
     assert (await editor.get(path)).json()["name"] == "Edited"
     assert (await editor.patch(path, json={"name": "Denied"})).status_code == 403
-    conflict = await owner.delete(f"{path}/members/{account_id}")
+    own = f"{path}/members/{account_id}"
+    demotion = await owner.patch(f"{own}?expected_role=owner", json={"role": "editor"})
+    assert demotion.status_code == 409
+    assert demotion.json()["code"] == "last_owner_required"
+    conflict = await owner.delete(own)
     assert conflict.status_code == 409
     assert conflict.json()["code"] == "last_owner_required"
     assert (await owner.delete(change)).status_code == 204

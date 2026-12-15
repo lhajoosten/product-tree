@@ -10,6 +10,7 @@ from app.core.observability.recorder import current_recorder, record_authenticat
 from app.identity.errors import (
     AuthenticationRequired,
     FreshAuthenticationRequired,
+    IdentityConflict,
     LastOwnerRequired,
     PermissionDenied,
     WorkspaceResourceNotFound,
@@ -142,7 +143,11 @@ async def workspace_operation(
 
 
 async def change_membership(
-    db: AsyncSession, access: WorkspaceAccess, member_id: UUID, role: Role | None
+    db: AsyncSession,
+    access: WorkspaceAccess,
+    member_id: UUID,
+    role: Role | None,
+    expected_role: Role | None,
 ) -> None:
     """Change a member within the workspace locked by the administration operation."""
     workspace_id = access.workspace_id
@@ -152,6 +157,10 @@ async def change_membership(
 
     if recorder := current_recorder():
         recorder.add_context(MembershipContext(member_id=str(membership.account_id)))
+
+    # Compare under the same lock as the write so a promotion cannot bypass Owner review.
+    if expected_role is not None and membership.role != expected_role:
+        raise IdentityConflict()
 
     if membership.role == Role.OWNER and role != Role.OWNER:
         another_owner = await db.scalar(

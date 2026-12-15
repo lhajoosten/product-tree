@@ -43,7 +43,7 @@ router = APIRouter(
 _RESOURCE = (AuthenticationRequired, WorkspaceResourceNotFound)
 _WRITE = (*_RESOURCE, PermissionDenied, RequestOriginRejected)
 _ADMIN = (*_WRITE, FreshAuthenticationRequired)
-_MEMBER_ERRORS = identity_responses(*_ADMIN, LastOwnerRequired, validation=True)
+_MEMBER_ERRORS = identity_responses(*_ADMIN, LastOwnerRequired, IdentityConflict, validation=True)
 
 
 @router.post(
@@ -177,12 +177,13 @@ async def update_member(
     body: WorkspaceRole,
     db: Database,
     token: SessionToken,
+    expected_role: Role | None = None,
 ) -> None:
     """Apply a new role under the workspace membership lock."""
     async with workspace_operation(
         db, token, workspace_id, WorkspacePermission.MANAGE_MEMBERS
     ) as access:
-        await change_membership(db, access, member_id, body.role)
+        await change_membership(db, access, member_id, body.role, expected_role)
 
 
 @router.delete(
@@ -192,10 +193,14 @@ async def update_member(
     responses=_MEMBER_ERRORS,
 )
 async def remove_member(
-    workspace_id: UUID, member_id: UUID, db: Database, token: SessionToken
+    workspace_id: UUID,
+    member_id: UUID,
+    db: Database,
+    token: SessionToken,
+    expected_role: Role | None = None,
 ) -> None:
     """Remove membership and immediately deny further access to that workspace."""
     async with workspace_operation(
         db, token, workspace_id, WorkspacePermission.MANAGE_MEMBERS
     ) as access:
-        await change_membership(db, access, member_id, None)
+        await change_membership(db, access, member_id, None, expected_role)
