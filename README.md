@@ -5,6 +5,12 @@ Module tasks are namespaced, for example `task backend:test` and
 `task frontend:check`. Root tasks handle operations spanning modules, such as
 `task app-up` and `task check`.
 
+`task app-start` is an alias for `task app-up`. Run `task restart` to stop
+the application and start it again. From the checkout that owns `main`,
+`task sync` switches to `main`, fetches and prunes remote references from
+`origin`, pulls `origin main` and then runs `task restart`. If a step fails,
+the remaining steps are skipped.
+
 The Compose project defaults to `docker`, preserving existing containers and
 the `docker_postgres-data` volume. Set `COMPOSE_PROJECT_NAME` or pass `-p` to
 Docker Compose to use a different project.
