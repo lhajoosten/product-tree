@@ -4,58 +4,40 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "28d8a3fcf936313440cd388b3ffd83994e5ecb6b",
-  "source": "2c8d1c714228e3f745365c64b082fff232d3dc1c",
-  "previousVersion": "0.2.0",
+  "baseline": "9c0afa3ef85b0e54aeb4595995b818731391dfe4",
+  "source": "483b936dc9aa3b752f2b33866d1606825564faa5",
+  "previousVersion": "0.3.0",
   "changes": [
     {
-      "number": 71,
-      "title": "feat(auth): clarify passkey sign-in and interrupted draft recovery",
+      "number": 97,
+      "title": "feat(products): build a release-aware product explorer",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 73,
-      "title": "feat(auth): separate invitation acceptance from account enrollment",
+      "number": 100,
+      "title": "feat(products): let planners choose a card background",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 74,
-      "title": "feat(auth): guide passkey recovery and validate registration purpose",
+      "number": 105,
+      "title": "feat(products): reschedule PBIs across releases",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 79,
-      "title": "feat(products): create and reopen products within a workspace",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 80,
-      "title": "feat(frontend): add role-aware workspace navigation and switching",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 81,
-      "title": "feat(workspaces): review member changes and confirm removals",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 82,
-      "title": "feat(frontend): bind invitation codes to the reviewed role",
+      "number": 110,
+      "title": "ci(backend): enforce capability import boundaries",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.3.0",
+  "version": "0.4.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "c3d22d501a1339c7f8965dbc08751c5767eb00bae1c6eca8d0691898dfabd94c"
+      "sha256": "c8a960b50fcf184af259447afd74d3e5f79c4fbb8c42930bea0f4c7355cbc835"
     }
   ]
 }
