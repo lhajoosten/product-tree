@@ -29,13 +29,13 @@ def _mailbox(value: str) -> str:
         raise argparse.ArgumentTypeError("Enter a valid deliverable email address.") from None
 
 
-def _parser() -> argparse.ArgumentParser:
+def _parser(prog: str | None = None) -> argparse.ArgumentParser:
     """Create the command-line argument parser for the operator script.
 
     Returns:
         argparse.ArgumentParser: The configured argument parser.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("bootstrap", help="Issue a one-time first-account token.")
     recovery = commands.add_parser("recover", help="Issue a token after out-of-band verification.")
@@ -153,10 +153,10 @@ async def _execute(args: argparse.Namespace) -> None:
             print(token)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """Run an operator command without logging bearer tokens to the server."""
-    parser = _parser()
-    args = parser.parse_args()
+    parser = _parser("python -m app identity" if argv is not None else None)
+    args = parser.parse_args(argv)
     browser = configured_browser_identity(settings)
     if args.action in {"bootstrap", "recover"} and browser is None:
         parser.error("Configure AUTH_ORIGIN before issuing enrollment or recovery tokens.")
