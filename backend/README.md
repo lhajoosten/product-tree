@@ -8,7 +8,7 @@ live in `app/platform/http`. Run `task backend:architecture` from the repository
 root to check imports and `task backend:check` to include the boundary fixtures.
 
 The ASGI target is `app.main:app`. Alembic loads `app/migrations/env.py`.
-The operator and Compose collector still run as `python -m app.identity.operator`
+The operator and Compose collector run as `python -m app.operator`
 and `python -m app.postgres_metrics`.
 
 To start the backend and PostgreSQL containers from the repository root:
@@ -411,10 +411,10 @@ shell with access to the application database, issue the first enrollment code.
 
 ```sh
 cd backend
-uv run python -m app.identity.operator bootstrap
+uv run python -m app.operator bootstrap
 ```
 
-With Compose, use `docker compose exec backend python -m app.identity.operator bootstrap`
+With Compose, use `docker compose exec backend python -m app.operator bootstrap`
 from the repository root. Deliver the code privately to the initial Owner. In
 the browser, choose **Use an invitation or setup code**, enter the code,
 register a passkey, then sign in. The code expires after 15 minutes. Issuing it
@@ -456,9 +456,9 @@ email request or contact supplied during recovery is insufficient. Verify the
 notification address against the existing record before issuing the token.
 
 ```sh
-uv run python -m app.identity.operator recover ACCOUNT_ID --verified-address OWNER_ADDRESS
-uv run python -m app.identity.operator deactivate ACCOUNT_ID
-uv run python -m app.identity.operator restore ACCOUNT_ID
+uv run python -m app.operator recover ACCOUNT_ID --verified-address OWNER_ADDRESS
+uv run python -m app.operator deactivate ACCOUNT_ID
+uv run python -m app.operator restore ACCOUNT_ID
 ```
 
 Issue recovery immediately after verification and deliver the token through
@@ -483,8 +483,8 @@ notifications are queued in the same transaction as credential replacement
 and stay queued if delivery to the local mail transport fails.
 
 ```sh
-uv run python -m app.identity.operator deliver-notices --from-address SENDER_ADDRESS
-uv run python -m app.identity.operator prune
+uv run python -m app.operator deliver-notices --from-address SENDER_ADDRESS
+uv run python -m app.operator prune
 ```
 
 Run notification delivery regularly and prune expired identity records daily.
