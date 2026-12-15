@@ -17,8 +17,8 @@ _ALLOWED_IMPORTS = {
         "workspaces.events",
         "workspaces.routers",
     },
-    "app.migrations.env": {
-        "identity.config",
+    "app.migrations.env": {"identity.config"},
+    "app.migrations.metadata": {
         "identity.entities",
         "workspaces.entities",
         "products.entities",

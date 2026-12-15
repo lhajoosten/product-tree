@@ -190,8 +190,10 @@ Downgrading drops sprint plans and leaves the original backlog intact.
 ### Author and review a revision
 
 Work from `backend/` against a local scratch database at the current head.
-Ensure model modules are imported when `app/migrations/env.py` loads so their
-tables are registered in `Base.metadata`, including for standalone commands.
+For each new capability, define tables in `entities.py` on the shared `Base`.
+Import that module in `app/migrations/metadata.py`, add it to `ENTITY_MODULES`
+and grant that exact import in `architecture.py`. The architecture tests compare
+registration with the capability files in a clean interpreter.
 
 1. Run `uv run alembic upgrade head` and update the models.
 2. Run `uv run alembic revision --autogenerate -m "describe the change"`.
