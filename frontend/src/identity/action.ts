@@ -33,6 +33,14 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     kind: "error",
     message: "The draft changed. Copy your edits, then reload to review the latest revision.",
   },
+  sprint_name_taken: {
+    kind: "error",
+    message: "This product already has a sprint with that name.",
+  },
+  sprint_conflict: {
+    kind: "error",
+    message: "This PBI belongs to another sprint. Remove it there first.",
+  },
   backlog_changed: {
     kind: "error",
     message: "The backlog changed. Review the saved order before moving an item again.",

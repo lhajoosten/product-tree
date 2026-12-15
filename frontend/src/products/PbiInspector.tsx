@@ -43,7 +43,7 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
   const release = tree.releases.find((r) => r.id === item.release_id);
   function openFull() {
     const prefix = byProduct ? "product" : (item.release_id ?? "unscheduled");
-    void navigate({ search: {}, hash: prefix + "/pbi/" + item.id });
+    void navigate({ search: ({ sprint }) => ({ sprint }), hash: prefix + "/pbi/" + item.id });
   }
   return (
     <dialog

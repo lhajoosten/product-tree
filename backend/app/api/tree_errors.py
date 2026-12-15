@@ -6,7 +6,19 @@ from typing import Literal
 from app.modules.identity.http_errors import identity_responses
 from app.platform.http.errors import Binding, Problem
 from app.specifications import SpecificationChanged
-from app.tree import AssignmentChanged, BacklogChanged
+from app.tree import AssignmentChanged, BacklogChanged, SprintConflict, SprintNameTaken
+
+
+class SprintConflictProblem(Problem):
+    """The PBI belongs to another sprint."""
+
+    code: Literal["sprint_conflict"]
+
+
+class SprintNameTakenProblem(Problem):
+    """A plan already uses this name."""
+
+    code: Literal["sprint_name_taken"]
 
 
 class SpecificationChangedProblem(Problem):
@@ -28,6 +40,10 @@ class AssignmentChangedProblem(Problem):
 
 
 tree_bindings = (
+    Binding(SprintConflict, SprintConflictProblem, "Remove the PBI from its current sprint first."),
+    Binding(
+        SprintNameTaken, SprintNameTakenProblem, "This product already has a sprint with that name."
+    ),
     Binding(
         SpecificationChanged,
         SpecificationChangedProblem,
