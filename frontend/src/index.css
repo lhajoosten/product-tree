@@ -90,11 +90,11 @@
   }
 }
 
-.app:has(.product-page) {
+.app:has(.workspace-page) {
   background: white;
   color: #112d36;
   main {
-    padding-top: 36px;
+    padding-top: 24px;
   }
   h1 {
     font-size: clamp(24px, 6.6vw, 28px);

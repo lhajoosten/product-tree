@@ -1,6 +1,5 @@
 import { Link, useLinkProps } from "@tanstack/react-router";
-import { useId, useState } from "react";
-import type { ReactNode } from "react";
+import { Chevron, Dropdown } from "../components/Dropdown";
 import { Brand } from "../App";
 import type { SessionSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { logout } from "../api/identity";
@@ -27,54 +26,11 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
             <span className="ml-auto text-sm font-normal capitalize text-slate-600">
               {workspace.role}
             </span>
-            <span aria-hidden="true" className="pr-1 text-lg text-[#517761]">
-              ›
-            </span>
+            <Chevron direction="right" />
           </Link>
         </li>
       ))}
     </ul>
-  );
-}
-
-function Dropdown({
-  label,
-  trigger,
-  children,
-  account = false,
-}: {
-  label: string;
-  trigger: ReactNode;
-  children: ReactNode;
-  account?: boolean;
-}) {
-  const id = useId();
-  // Mount before Tab can enter. Let the browser restore focus before removing links.
-  const [open, setOpen] = useState(false);
-  return (
-    <div className={account ? "ml-auto shrink-0" : "min-w-0"}>
-      <button
-        type="button"
-        aria-label={label}
-        popoverTarget={id}
-        className="flex min-h-10 max-w-full items-center gap-2 rounded-md hover:bg-emerald-50"
-      >
-        {trigger}
-      </button>
-      <div
-        id={id}
-        popover="auto"
-        onBeforeToggle={(event) => {
-          if (event.newState === "open") setOpen(true);
-        }}
-        onToggle={(event) => {
-          if (event.newState === "closed") setOpen(false);
-        }}
-        className={`absolute inset-auto top-15 sm:top-16 max-h-[70dvh] overflow-y-auto rounded-lg border border-[#d7e4dc] bg-white p-3 shadow-lg ${account ? "right-[max(1rem,50%-34rem)] w-48" : "inset-x-3 w-auto sm:left-[max(11rem,50%-25rem)] sm:w-96"}`}
-      >
-        {open && children}
-      </div>
-    </div>
   );
 }
 
@@ -95,38 +51,50 @@ export function Avatar({ name }: { name: string }) {
   );
 }
 
-function Account({ name }: { name: string }) {
+function Account({ name, workspace }: { name: string; workspace?: WorkspaceSummary }) {
   const { busy, feedback, run } = useIdentityAction();
   return (
-    <Dropdown
-      account
-      label={`Account, ${name}`}
-      trigger={
-        <>
-          <Avatar name={name} /> <span className="hidden max-w-48 truncate sm:block">{name}</span>
-          <span className="hidden sm:inline" aria-hidden="true">
-            ⌄
-          </span>
-        </>
-      }
-    >
-      <p className="mb-2 wrap-anywhere sm:hidden">{name}</p>
-      <button
-        type="button"
-        disabled={busy}
-        className="w-full rounded-md p-2 text-left hover:bg-emerald-50"
-        onClick={() =>
-          void run(async () => {
-            await logout();
-            // Drop private route caches and drafts when leaving the account.
-            window.location.replace("/");
-          }, "Could not sign out. Try again.")
+    <div className="ml-auto shrink-0">
+      <Dropdown
+        panelClassName="top-15 sm:top-16 right-[max(1rem,50%-34rem)] w-48"
+        label={
+          workspace
+            ? `Account, ${name}, ${workspace.role} in ${workspace.name}`
+            : `Account, ${name}`
+        }
+        trigger={
+          <>
+            <Avatar name={name} />{" "}
+            <span className="hidden max-w-[18vw] truncate sm:block lg:max-w-48">{name}</span>
+            {workspace && (
+              <span
+                title={`Role in ${workspace.name}`}
+                className="shrink-0 rounded-full bg-[#def1e7] px-2.5 py-1 text-xs font-medium text-[#075e48] capitalize"
+              >
+                {workspace.role}
+              </span>
+            )}
+          </>
         }
       >
-        Sign out
-      </button>
-      {feedback && <ActionFeedback feedback={feedback} />}
-    </Dropdown>
+        <p className="mb-2 wrap-anywhere sm:hidden">{name}</p>
+        <button
+          type="button"
+          disabled={busy}
+          className="w-full rounded-md p-2 text-left hover:bg-emerald-50"
+          onClick={() =>
+            void run(async () => {
+              await logout();
+              // Drop private route caches and drafts when leaving the account.
+              window.location.replace("/");
+            }, "Could not sign out. Try again.")
+          }
+        >
+          Sign out
+        </button>
+        {feedback && <ActionFeedback feedback={feedback} />}
+      </Dropdown>
+    </div>
   );
 }
 
@@ -193,37 +161,37 @@ export function Navigation({
   const workspace = selection?.workspace;
   return (
     <header className="border-b border-[#d7e4dc] bg-white text-sm font-medium">
-      <div className="relative mx-auto flex min-h-15 max-w-6xl items-center gap-2 px-4 sm:min-h-16 sm:gap-4 sm:px-8">
+      <div className="relative mx-auto flex min-h-15 max-w-6xl items-center gap-1 px-4 sm:min-h-16 sm:gap-2 sm:px-8">
         <Link to="/" aria-label="Home" className="shrink-0" activeOptions={{ exact: true }}>
           <Brand compact={!!workspace} />
         </Link>
         {workspace && (
           <>
-            <span aria-hidden="true" className="hidden text-lg text-slate-400 sm:inline">
+            <span aria-hidden="true" className="hidden pl-2 text-lg text-slate-400 sm:inline">
               /
             </span>
-            <Dropdown
-              label={`Switch workspace, ${workspace.name}`}
-              trigger={
-                <>
-                  <span className="truncate font-semibold">{workspace.name}</span>
-                  <span aria-hidden="true">⌄</span>
-                </>
-              }
-            >
-              <WorkspaceLinks
-                workspaces={session.workspaces.filter((item) => item.id !== workspace.id)}
-              />
-              <Link className="mt-2 block p-2 text-teal-900 hover:underline" to="/">
-                All workspaces
-              </Link>
-            </Dropdown>
-            <span className="shrink-0 rounded border border-[#d7e4dc] px-2 py-1 text-xs capitalize">
-              {workspace.role}
-            </span>
+            <div className="min-w-0">
+              <Dropdown
+                panelClassName="top-15 sm:top-16 inset-x-3 w-auto sm:left-[max(11rem,50%-25rem)] sm:w-96"
+                label={`Switch workspace, ${workspace.name}`}
+                trigger={
+                  <>
+                    <span className="truncate font-semibold">{workspace.name}</span>
+                    <Chevron />
+                  </>
+                }
+              >
+                <WorkspaceLinks
+                  workspaces={session.workspaces.filter((item) => item.id !== workspace.id)}
+                />
+                <Link className="mt-2 block p-2 text-teal-900 hover:underline" to="/">
+                  All workspaces
+                </Link>
+              </Dropdown>
+            </div>
           </>
         )}
-        <Account name={session.account.name} />
+        <Account name={session.account.name} workspace={workspace} />
       </div>
       {selection && <Destinations {...selection} />}
     </header>

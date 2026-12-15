@@ -1,12 +1,14 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { MemberSummary, WorkspaceSummary } from "../api/generated/types.gen";
+import { Select } from "../components/Select";
+import { roles, roleOptions } from "./roles";
 import { zRole } from "../api/generated/zod.gen";
 import { ApiRequestError } from "../api/failure";
 import { changeMember, removeMember } from "../api/identity";
 import { useIdentityAction } from "./action";
 import type { IdentityFeedback } from "./action";
-import { ActionFeedback, buttonClass, inputClass, secondaryClass } from "./controls";
+import { ActionFeedback, buttonClass, secondaryClass } from "./controls";
 import { useIdentityDraft } from "./recovery";
 
 type Props = {
@@ -91,8 +93,6 @@ function useMemberChange({ workspace, member, draftKey, onClose }: Props) {
   };
 }
 
-const roles = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
-
 function Review({
   member,
   workspace,
@@ -112,19 +112,13 @@ function Review({
           {member.name} will lose access to {workspace.name} and all its products.
         </p>
       ) : (
-        <label className="block font-medium">
-          Proposed role
-          <select
-            disabled={blocked}
-            className={inputClass + " mt-2"}
-            value={role}
-            onChange={(event) => draft.set(event.currentTarget.value)}
-          >
-            <option value="viewer">Viewer</option>
-            <option value="editor">Editor</option>
-            <option value="owner">Owner</option>
-          </select>
-        </label>
+        <Select
+          label="Proposed role"
+          options={roleOptions}
+          value={role}
+          disabled={blocked}
+          onValueChange={draft.set}
+        />
       )}
       {warning && (
         <p className="rounded-lg bg-amber-50 p-3 text-amber-950">

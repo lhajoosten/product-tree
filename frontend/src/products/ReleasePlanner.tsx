@@ -1,10 +1,11 @@
 import { useRouter } from "@tanstack/react-router";
+import { Select } from "../components/Select";
 import { useState } from "react";
 import { ApiRequestError } from "../api/failure";
 import type { Item } from "../api/generated/types.gen";
 import { reschedulePbi } from "../api/tree";
 import { useIdentityAction } from "../identity/action";
-import { ActionFeedback, buttonClass, inputClass } from "../identity/controls";
+import { ActionFeedback, buttonClass } from "../identity/controls";
 import type { Branch } from "./hierarchy";
 
 function AssignmentForm({
@@ -27,22 +28,16 @@ function AssignmentForm({
         if (!busy && destination !== current) save(destination);
       }}
     >
-      <label className="min-w-0 flex-auto text-sm font-medium">
-        <span className="mb-2 block">Move to</span>
-        <select
-          className={inputClass}
-          disabled={busy}
-          value={destination ?? ""}
-          onChange={(event) => setDestination(event.target.value || null)}
-        >
-          <option value="">Unscheduled</option>
-          {releases.map((release) => (
-            <option key={release.id} value={release.id}>
-              {release.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Select
+        label="Move to"
+        disabled={busy}
+        value={destination ?? ""}
+        onValueChange={(value) => setDestination(value || null)}
+        options={[
+          { value: "", label: "Unscheduled" },
+          ...releases.map((item) => ({ value: item.id, label: item.name })),
+        ]}
+      />
       <button className={buttonClass} disabled={busy || destination === current}>
         {busy ? "Saving…" : "Save assignment"}
       </button>

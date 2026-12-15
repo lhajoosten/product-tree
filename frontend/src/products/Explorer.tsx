@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useState } from "react";
 import { Artwork } from "./CardBackground";
 import type { CardBackground, ProductIcon } from "../api/generated/types.gen";
@@ -110,14 +111,16 @@ export function Explorer({
     <aside className="explorer">
       <div className="explorer-head">
         <h2>Explorer</h2>
-        <select
-          aria-label="Group tree"
-          value={root.key}
-          onChange={(event) => nav.select(event.target.value)}
-        >
-          <option value="">By release</option>
-          <option value="product">By product</option>
-        </select>
+        <Select
+          variant="compact"
+          label="Group tree"
+          value={root.key === "product" ? "product" : ""}
+          onValueChange={nav.select}
+          options={[
+            { value: "", label: "By release" },
+            { value: "product", label: "By product" },
+          ]}
+        />
         <button aria-label="Collapse tree" title="Collapse tree" onClick={collapse}>
           <Glyph icon="collapse" />
         </button>

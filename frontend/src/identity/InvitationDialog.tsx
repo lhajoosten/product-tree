@@ -1,23 +1,19 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Role, WorkspaceSummary } from "../api/generated/types.gen";
+import { Select } from "../components/Select";
+import { roles, roleOptions } from "./roles";
 import { zRole } from "../api/generated/zod.gen";
 import { ApiRequestError } from "../api/failure";
 import { getSession, issueInvitation } from "../api/identity";
 import { PasskeyIcon } from "./SignIn";
 import { InvitationResult } from "./InvitationResult";
 import { useIdentityAction } from "./action";
-import {
-  ActionFeedback,
-  buttonClass,
-  inputClass,
-  RequestReference,
-  secondaryClass,
-} from "./controls";
+import { ActionFeedback, buttonClass, RequestReference, secondaryClass } from "./controls";
 import { useIdentityDraft, useIdentityRecovery } from "./recovery";
 
 type Props = { workspace: WorkspaceSummary; accountId: string; onClose: () => void };
-const roles = { viewer: "Viewer", editor: "Editor", owner: "Owner" };
+
 const permissions = {
   viewer: "Can read products and their trees.",
   editor: "Can read, create and edit products and rename the workspace.",
@@ -112,19 +108,13 @@ function InvitationReview({
         Invite someone to <strong>{workspace}</strong> as {role === "viewer" ? "a" : "an"}{" "}
         <strong>{roles[role]}</strong>.
       </p>
-      <label className="block font-medium">
-        Invitation role
-        <select
-          value={role}
-          className={inputClass + " mt-2"}
-          disabled={busy}
-          onChange={(event) => change(zRole.parse(event.currentTarget.value))}
-        >
-          <option value="viewer">Viewer</option>
-          <option value="editor">Editor</option>
-          <option value="owner">Owner</option>
-        </select>
-      </label>
+      <Select
+        label="Invitation role"
+        options={roleOptions}
+        value={role}
+        disabled={busy}
+        onValueChange={change}
+      />
       <p className="rounded-lg bg-[#f0f5f0] p-3" aria-live="polite">
         {permissions[role]}
       </p>

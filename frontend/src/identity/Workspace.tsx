@@ -32,7 +32,7 @@ export function MemberManagement({
 }) {
   const invite = useRef<HTMLButtonElement>(null);
   return (
-    <section aria-label="Workspace membership" className="space-y-5">
+    <section aria-label="Workspace membership" className="space-y-6">
       <div className="flex items-center justify-between gap-2">
         <PageHeading focus>Members</PageHeading>
         <button
