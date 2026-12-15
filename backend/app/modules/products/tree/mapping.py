@@ -1,0 +1,98 @@
+"""Map explorer read results and reviewed edits at the HTTP boundary."""
+
+from app.modules.products.public import CardBackground, ProductIcon, ProductView
+from app.modules.products.tree.repositories import SpecificationRows, TreeRows
+from app.modules.products.tree.schemas import (
+    BacklogPosition,
+    CriterionDetail,
+    Draft,
+    Item,
+    ScopedEpic,
+    ScopedFeature,
+    Specification,
+    SpecificationEdit,
+    TaskDetail,
+    TaskEdit,
+    TaskSummary,
+    TreeSnapshot,
+)
+from app.modules.products.tree.services import DraftChange, Position, TaskChange
+from pydantic import TypeAdapter
+
+
+def position(value: BacklogPosition) -> Position:
+    """Capture the exact position and scope the user reviewed."""
+    return Position(value.id, value.priority, value.release_id)
+
+
+def specification_change(body: SpecificationEdit | TaskEdit) -> DraftChange | TaskChange:
+    """Convert the discriminated edit into an immutable change."""
+    if isinstance(body, TaskEdit):
+        return TaskChange(body.id, body.name, body.change, body.limits, tuple(body.criterion_ids))
+    return DraftChange(
+        goal=body.goal,
+        scope=body.scope,
+        rules=body.rules,
+        examples=body.examples,
+        questions=body.questions,
+        criteria=tuple((item.id, item.text) for item in body.criteria),
+    )
+
+
+def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
+    """Expose each structural identity once, including empty scope lists."""
+    return TreeSnapshot(
+        icon=TypeAdapter(ProductIcon).validate_python(product.icon),
+        background=TypeAdapter(CardBackground).validate_python(product.background),
+        releases=[Item.model_validate(r) for r in rows.releases],
+        epics=[
+            ScopedEpic(id=e.id, name=e.name, release_ids=rows.epic_scope.get(e.id, []))
+            for e in rows.epics
+        ],
+        features=[
+            ScopedFeature(
+                id=f.id,
+                name=f.name,
+                epic_id=f.epic_id,
+                release_ids=rows.feature_scope.get(f.id, []),
+            )
+            for f in rows.features
+        ],
+        pbis=[Draft.model_validate(p) for p in rows.pbis],
+        tasks=[TaskSummary.model_validate(task) for task in rows.tasks],
+    )
+
+
+def specification(rows: SpecificationRows | None) -> Specification:
+    """An untouched PBI is an empty draft with revision zero."""
+    if rows is None:
+        return Specification(
+            revision=0,
+            goal="",
+            scope="",
+            rules="",
+            examples="",
+            questions="",
+            criteria=[],
+            tasks=[],
+        )
+    spec = rows.spec
+    return Specification(
+        revision=spec.revision,
+        goal=spec.goal,
+        scope=spec.scope,
+        rules=spec.rules,
+        examples=spec.examples,
+        questions=spec.questions,
+        criteria=[CriterionDetail.model_validate(c) for c in rows.criteria],
+        tasks=[
+            TaskDetail(
+                id=t.id,
+                name=t.name,
+                change=t.change,
+                limits=t.limits,
+                criterion_ids=rows.links.get(t.id, []),
+            )
+            for t in rows.tasks
+        ],
+    )
