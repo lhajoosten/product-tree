@@ -39,7 +39,16 @@ async def _product_flow(owner: httpx.AsyncClient, collaborator: httpx.AsyncClien
     other = await owner.post("/api/workspaces/", json={"name": "Other"})
     second = f"/api/workspaces/{other.json()['id']}"
     other_products = f"{second}/products"
-    assert (await owner.post(other_products, json={"name": product["name"]})).status_code == 201
+    assert (await owner.get(f"{other_products}/{product['id']}")).status_code == 404
+    results = await asyncio.gather(
+        owner.post(other_products, json={"name": product["name"]}),
+        owner.post(other_products, json={"name": " NORTHSTAR LABS "}),
+    )
+    assert sorted(result.status_code for result in results) == [201, 409]
+    assert (
+        next(result for result in results if result.status_code == 409).json()["code"]
+        == "product_name_taken"
+    )
     invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
     key = Authenticator()
     await _enroll(collaborator, invite.json()["token"], "Collaborator", key)

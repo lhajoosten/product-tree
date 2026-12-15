@@ -105,6 +105,24 @@ Rate limits and challenge consumption commit separately so a rejected proof
 cannot reuse a challenge. The operator entry point is
 `python -m app.operator`.
 
+## Typed persistence
+
+Product endpoints receive `ReadProducts` or `WriteProducts`. Their explicit
+providers reuse the authorized operation and preserve the function-scoped
+transaction. The provider annotations make permissions visible to FastAPI
+and failure discovery. A factory that hides these annotations would lose that
+information.
+
+Repositories borrow a session. Use `_optional(statement)`, `_required(statement,
+MissingError)` or `_list(statement)` for a single selected value per row.
+The capability supplies the complete SQLAlchemy select, including scope, locks
+and order. Single-result helpers detect ambiguous rows. A nullable scalar needs
+its own handling when absence and SQL NULL have different meanings. Keep
+multi-column projections, aggregates and conflict-aware returning statements
+explicit. A generic ID lookup cannot express ownership or composite keys.
+Only writers stage, delete, flush and refresh entities. Transaction control
+belongs to the operation.
+
 ## Product tree
 
 The explorer lives in `app/modules/products/tree`. Its routers obtain the
