@@ -3,18 +3,19 @@
 from uuid import UUID
 
 from app.api.product_errors import product_responses
-from app.modules.identity.dependencies import Database, IdentityRoute, SessionToken
+from app.modules.identity.dependencies import IdentityRoute
 from app.modules.identity.public import (
     AuthenticationRequired,
     PermissionDenied,
     RequestOriginRejected,
     WorkspaceResourceNotFound,
 )
+from app.modules.workspaces.dependencies import EditContent, ReadContent
+from app.modules.workspaces.public import WorkspaceOperation
 from app.platform.http.observability import operation
 from app.products import AssignmentChanged, BacklogChanged, Product
 from app.schemas.tree import BacklogSwap, Item, ReleaseAssignment, TreeChange, TreeSnapshot
 from app.tree import apply_change, assign_release, snapshot, swap_priority
-from app.workspaces.access import WorkspacePermission, workspace_operation
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -26,10 +27,10 @@ router = APIRouter(
 _RESOURCE = (AuthenticationRequired, WorkspaceResourceNotFound)
 
 
-async def _product(db: Database, workspace_id: UUID, product_id: UUID, *, read: bool) -> Product:
-    row = await db.scalar(
+async def _product(op: WorkspaceOperation, product_id: UUID, *, read: bool) -> Product:
+    row = await op.db.scalar(
         select(Product)
-        .where(Product.workspace_id == workspace_id, Product.id == product_id)
+        .where(Product.workspace_id == op.access.workspace_id, Product.id == product_id)
         .with_for_update(read=read)
     )
     if row is None:
@@ -42,12 +43,10 @@ async def _product(db: Database, workspace_id: UUID, product_id: UUID, *, read: 
     dependencies=[operation("tree.read")],
     responses=product_responses(*_RESOURCE, validation=True),
 )
-async def read_tree(
-    workspace_id: UUID, product_id: UUID, db: Database, token: SessionToken
-) -> TreeSnapshot:
+async def read_tree(product_id: UUID, op: ReadContent) -> TreeSnapshot:
     """Read the authorized product's structure and release membership."""
-    async with workspace_operation(db, token, workspace_id, WorkspacePermission.READ_CONTENT):
-        return await snapshot(db, await _product(db, workspace_id, product_id, read=True))
+    db = op.db
+    return await snapshot(db, await _product(op, product_id, read=True))
 
 
 @router.post(
@@ -57,14 +56,10 @@ async def read_tree(
         *_RESOURCE, PermissionDenied, RequestOriginRejected, validation=True
     ),
 )
-async def change_tree(
-    workspace_id: UUID, product_id: UUID, body: TreeChange, db: Database, token: SessionToken
-) -> Item:
+async def change_tree(product_id: UUID, body: TreeChange, op: EditContent) -> Item:
     """Change one branch atomically and return the affected identity."""
-    async with workspace_operation(db, token, workspace_id, WorkspacePermission.EDIT_CONTENT):
-        return await apply_change(
-            db, await _product(db, workspace_id, product_id, read=False), body
-        )
+    db = op.db
+    return await apply_change(db, await _product(op, product_id, read=False), body)
 
 
 @router.put(
@@ -76,19 +71,15 @@ async def change_tree(
     ),
 )
 async def reschedule_pbi(
-    workspace_id: UUID,
     product_id: UUID,
     pbi_id: UUID,
     body: ReleaseAssignment,
-    db: Database,
-    token: SessionToken,
+    op: EditContent,
 ) -> None:
     """Update only the current planning assignment and its destination scope."""
-    async with workspace_operation(
-        db, token, workspace_id, WorkspacePermission.EDIT_CONTENT
-    ) as access:
-        product = await _product(db, workspace_id, product_id, read=False)
-        await assign_release(db, product.id, pbi_id, body, access.account_id)
+    db = op.db
+    product = await _product(op, product_id, read=False)
+    await assign_release(db, product.id, pbi_id, body, op.access.account_id)
 
 
 @router.put(
@@ -99,10 +90,8 @@ async def reschedule_pbi(
         *_RESOURCE, PermissionDenied, RequestOriginRejected, BacklogChanged, validation=True
     ),
 )
-async def reorder_backlog(
-    workspace_id: UUID, product_id: UUID, body: BacklogSwap, db: Database, token: SessionToken
-) -> None:
+async def reorder_backlog(product_id: UUID, body: BacklogSwap, op: EditContent) -> None:
     """Swap two product backlog positions, preserving scheduling and ownership."""
-    async with workspace_operation(db, token, workspace_id, WorkspacePermission.EDIT_CONTENT):
-        product = await _product(db, workspace_id, product_id, read=False)
-        await swap_priority(db, product.id, body)
+    db = op.db
+    product = await _product(op, product_id, read=False)
+    await swap_priority(db, product.id, body)

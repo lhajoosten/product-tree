@@ -2,7 +2,7 @@
 
 Look for the capability that owns a change in `app/modules/<capability>`. Keep the
 directory flat across capabilities. The import graph defines which capabilities
-may depend on others. The scaffold still uses `app/api` and `app/workspaces`.
+may depend on others. Product and tree routes still use `app/api`.
 Move code into the structure below as each capability migrates.
 
 ## Adding a use case
@@ -56,7 +56,7 @@ under `tests/integration/`.
 
 `app/modules/identity/public.py` exposes verified account values, invitation
 operations and a member directory projection. Account, passkey and session
-entities stay private. The application supplies `app/workspaces/enrollment.py`
+entities stay private. The application supplies `app/modules/workspaces/enrollment.py`
 to the authentication router through the `WorkspaceOperations` protocol.
 Identity cannot import the workspace implementation or other capabilities.
 
@@ -67,6 +67,20 @@ an account commits the passkey, membership and grant deletion together.
 Rate limits and challenge consumption commit separately so a rejected proof
 cannot reuse a challenge. The operator entry point remains
 `python -m app.identity.operator`.
+
+## Workspaces
+
+`app/modules/workspaces/dependencies.py` provides function-scoped FastAPI
+dependencies. Choose `ReadContent`, `EditContent`, `ListMembers` or
+`ManageMembers` according to the required permission. Pass the resulting
+`WorkspaceOperation` from `workspaces.public` to business code. Its `db` and
+`access` belong to one transaction. Use `Joining` for creation and invitation
+acceptance, which verify the account before it has membership.
+
+The provider exits before the response is sent so deferred database failures
+can still become HTTP errors. Keep endpoint code free of transaction handling.
+Write operations lock the workspace before reading the current membership in
+a separate statement. This prevents a waiting writer from using a stale role.
 
 ## Platform
 

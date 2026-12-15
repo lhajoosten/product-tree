@@ -8,9 +8,9 @@ from app import tree as tree
 from app.migrations.runner import migration_connection
 from app.modules.identity import entities as entities
 from app.modules.identity.config import configured_browser_identity
+from app.modules.workspaces.entities import Workspace as Workspace
 from app.platform.config import settings
 from app.platform.database import Base, engine
-from app.workspaces import models as models
 from sqlalchemy import Connection
 
 
