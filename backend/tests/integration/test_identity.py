@@ -814,6 +814,91 @@ async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) 
         ]
 
 
+async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def product(name: str) -> str:
+        result = await owner.post(f"{root}/products", json={"name": name})
+        return f"{root}/products/{result.json()['id']}"
+
+    url = await product("Shop")
+    other = await product("Office")
+    tree = f"{url}/tree"
+    endpoint = f"{tree}/sprints"
+
+    async def create(kind: str, name: str, **fields: str | None) -> str:
+        result = await owner.post(tree, json={"kind": kind, "name": name, **fields})
+        assert result.status_code == 200, result.text
+        return result.json()["id"]
+
+    async def work(name: str) -> str:
+        release = await create("release", name)
+        epic = await create("epic", name, release_id=release)
+        feature = await create("feature", "Checkout", epic_id=epic, release_id=release)
+        return await create("pbi", name, feature_id=feature, release_id=release)
+
+    a = await work("Orders")
+    b = await work("Payments")
+    detail = f"{tree}/pbis/{a}/specification"
+    task = {
+        "kind": "task",
+        "id": None,
+        "revision": 0,
+        "name": "Reserve",
+        "change": "Hold one portion",
+        "limits": "No billing",
+        "criterion_ids": [],
+    }
+    saved = (await owner.put(detail, json=task)).json()
+    assert saved["tasks"][0]["change"] == task["change"]
+    before = (await owner.get(tree)).json()
+    assert before["sprints"] == []
+    sprint = (await owner.post(endpoint, json={"name": " First "})).json()
+    second = (await owner.post(endpoint, json={"name": "Second"})).json()
+    assert sprint["name"] == "First"
+    assert (await owner.post(endpoint, json={"name": "first"})).status_code == 409
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    assert (await viewer.post(endpoint, json={"name": "Private"})).status_code == 403
+
+    path = f"/pbis/{a}/sprint"
+    add = {"sprint_id": sprint["id"], "included": True}
+    other_add = {"sprint_id": second["id"], "included": True}
+    assert (await viewer.put(tree + path, json=add)).status_code == 403
+    assert (await owner.put(other + "/tree" + path, json=add)).status_code == 404
+    foreign = (await owner.post(other + "/tree/sprints", json={"name": "Private"})).json()
+    assert (
+        await owner.put(tree + path, json={**add, "sprint_id": foreign["id"]})
+    ).status_code == 404
+    for pbi in (a, b, a):
+        assert (await owner.put(f"{tree}/pbis/{pbi}/sprint", json=add)).status_code == 204
+    assert (await owner.put(tree + path, json=other_add)).status_code == 409
+    planned = (await viewer.get(tree)).json()
+    assert sorted(planned["sprints"][0]["pbi_ids"]) == sorted([a, b])
+    assert planned["pbis"] == before["pbis"]
+    remove = {**add, "included": False}
+    assert (await viewer.put(tree + path, json=remove)).status_code == 403
+    for _ in range(2):
+        assert (await owner.put(tree + path, json=remove)).status_code == 204
+    assert (await owner.put(tree + path, json=other_add)).status_code == 204
+    assert (await owner.put(tree + path, json=remove)).status_code == 409
+    after = (await owner.get(tree)).json()
+    assert after["sprints"] == [{**sprint, "pbi_ids": [b]}, {**second, "pbi_ids": [a]}]
+    assert after["pbis"] == before["pbis"]
+    assert after["tasks"] == before["tasks"]
+    assert (await viewer.get(detail)).json() == saved
+    release = before["pbis"][0]["release_id"]
+    assert (
+        await owner.put(
+            f"{tree}/pbis/{a}/release", json={"expected_release_id": release, "release_id": None}
+        )
+    ).status_code == 204
+    assert (await owner.get(tree)).json()["sprints"] == after["sprints"]
+
+
 async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
     _, _, workspace, _ = await _bootstrap(owner)
     root = f"/api/workspaces/{workspace}"
@@ -953,6 +1038,7 @@ async def _clear_identity() -> None:
         "tree",
         "assignment",
         "backlog",
+        "sprint",
         "roles",
         "transaction",
         "assertion",
@@ -979,6 +1065,8 @@ def test_identity_boundary(flow: str) -> None:
                         await _assignment_flow(first, second)
                     case "backlog":
                         await _backlog_flow(first, second)
+                    case "sprint":
+                        await _sprint_flow(first, second)
                     case "roles":
                         await _different_roles(first, second)
                     case "transaction":

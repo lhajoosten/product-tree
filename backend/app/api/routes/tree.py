@@ -13,11 +13,33 @@ from app.modules.identity.public import (
 from app.modules.workspaces.dependencies import EditContent, ReadContent
 from app.modules.workspaces.public import WorkspaceOperation
 from app.platform.http.observability import operation
-from app.products import AssignmentChanged, BacklogChanged, Product, SpecificationChanged
+from app.products import (
+    AssignmentChanged,
+    BacklogChanged,
+    Product,
+    SpecificationChanged,
+    SprintConflict,
+    SprintNameTaken,
+)
 from app.schemas.specification import Specification, SpecificationEdit, TaskEdit
-from app.schemas.tree import BacklogSwap, Item, ReleaseAssignment, TreeChange, TreeSnapshot
+from app.schemas.tree import (
+    BacklogSwap,
+    Item,
+    NewSprint,
+    ReleaseAssignment,
+    SprintAssignment,
+    TreeChange,
+    TreeSnapshot,
+)
 from app.specifications import read_specification, save_specification
-from app.tree import apply_change, assign_release, snapshot, swap_priority
+from app.tree import (
+    apply_change,
+    assign_release,
+    assign_sprint,
+    create_sprint,
+    snapshot,
+    swap_priority,
+)
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -123,3 +145,30 @@ async def edit_specification(
     """Edit the specification or one task at the reviewed revision."""
     product = await _product(op, product_id, read=False)
     return await save_specification(op.db, product.id, pbi_id, body)
+
+
+@router.post(
+    "/sprints",
+    dependencies=[operation("tree.create_sprint")],
+    responses=product_responses(
+        *_RESOURCE, PermissionDenied, RequestOriginRejected, SprintNameTaken, validation=True
+    ),
+)
+async def plan_sprint(product_id: UUID, body: NewSprint, op: EditContent) -> Item:
+    """Create an empty sprint for this product."""
+    product = await _product(op, product_id, read=False)
+    return await create_sprint(op.db, product.id, body.name)
+
+
+@router.put(
+    "/pbis/{pbi_id}/sprint",
+    status_code=204,
+    dependencies=[operation("tree.assign_sprint")],
+    responses=product_responses(
+        *_RESOURCE, PermissionDenied, RequestOriginRejected, SprintConflict, validation=True
+    ),
+)
+async def plan_pbi(product_id: UUID, pbi_id: UUID, body: SprintAssignment, op: EditContent) -> None:
+    """Include or remove one PBI without changing release or backlog position."""
+    product = await _product(op, product_id, read=False)
+    await assign_sprint(op.db, product.id, pbi_id, body)

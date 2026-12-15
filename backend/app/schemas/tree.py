@@ -110,6 +110,25 @@ class TaskSummary(Item):
     pbi_id: UUID
 
 
+class NewSprint(BaseModel, extra="forbid"):
+    """A named plan within one product."""
+
+    name: Name
+
+
+class SprintPlan(Item):
+    """References to existing backlog work."""
+
+    pbi_ids: list[UUID]
+
+
+class SprintAssignment(BaseModel, extra="forbid"):
+    """Target one specific sprint for either an addition or a removal."""
+
+    sprint_id: UUID
+    included: bool = Field(strict=True)
+
+
 class TreeSnapshot(BaseModel):
     """Structural items appear once, including unscheduled work."""
 
@@ -120,6 +139,7 @@ class TreeSnapshot(BaseModel):
     features: list[ScopedFeature]
     pbis: list[Draft]
     tasks: list[TaskSummary] = Field(default_factory=list)
+    sprints: list[SprintPlan] = Field(default_factory=list)
 
 
 class ReleaseAssignment(BaseModel, extra="forbid"):

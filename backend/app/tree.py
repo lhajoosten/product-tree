@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from app.modules.identity.public import WorkspaceResourceNotFound
 from app.platform.database import Base
 from app.platform.exceptions import FailureContext
-from app.products import AssignmentChanged, BacklogChanged, Product
+from app.products import AssignmentChanged, BacklogChanged, Product, SprintConflict, SprintNameTaken
 from app.schemas.products import CardBackground
 from app.schemas.tree import (
     BacklogSwap,
@@ -24,6 +24,8 @@ from app.schemas.tree import (
     ScopedFeature,
     SetBackground,
     SetIcon,
+    SprintAssignment,
+    SprintPlan,
     TaskSummary,
     TreeChange,
     TreeSnapshot,
@@ -34,6 +36,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -234,6 +237,7 @@ async def snapshot(db: AsyncSession, product: Product) -> TreeSnapshot:
             for f in await items(Feature)
         ],
         pbis=[Draft.model_validate(p) for p in await items(Pbi)],
+        sprints=await _plans(db, product.id),
         tasks=[
             TaskSummary.model_validate(row)
             for row in await db.execute(
@@ -356,3 +360,80 @@ class TaskCriterion(Base):
         ForeignKeyConstraint(["spec_id", "task_id"], [Task.spec_id, Task.id]),
         ForeignKeyConstraint(["spec_id", "criterion_id"], [Criterion.spec_id, Criterion.id]),
     )
+
+
+class Sprint(NamedItem, Base):
+    """A named selection of work across product branches."""
+
+    __tablename__ = "sprints"
+
+
+Index(
+    "uq_sprints_product_name", Sprint.product_id, func.lower(func.btrim(Sprint.name)), unique=True
+)
+
+
+class SprintMembership(Base):
+    """A PBI can belong to at most one planned sprint."""
+
+    __tablename__ = "sprint_memberships"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    pbi_id: Mapped[UUID] = mapped_column(primary_key=True)
+    sprint_id: Mapped[UUID]
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+        ForeignKeyConstraint(["product_id", "sprint_id"], [Sprint.product_id, Sprint.id]),
+    )
+
+
+async def _plans(db: AsyncSession, product_id: UUID) -> list[SprintPlan]:
+    memberships = await db.scalars(
+        select(SprintMembership)
+        .where(SprintMembership.product_id == product_id)
+        .order_by(SprintMembership.pbi_id)
+    )
+    members: dict[UUID, list[UUID]] = {}
+    for row in memberships:
+        members.setdefault(row.sprint_id, []).append(row.pbi_id)
+    plans = await db.scalars(
+        select(Sprint)
+        .where(Sprint.product_id == product_id)
+        .order_by(func.lower(Sprint.name), Sprint.id)
+    )
+    return [SprintPlan(id=s.id, name=s.name, pbi_ids=members.get(s.id, [])) for s in plans]
+
+
+async def create_sprint(db: AsyncSession, product_id: UUID, name: str) -> Item:
+    """Check the normalized name while holding the product write lock."""
+    existing = await db.scalar(
+        select(Sprint.id).where(
+            Sprint.product_id == product_id, func.lower(func.btrim(Sprint.name)) == func.lower(name)
+        )
+    )
+    if existing is not None:
+        raise SprintNameTaken(FailureContext())
+    sprint = Sprint(product_id=product_id, name=name)
+    db.add(sprint)
+    await db.flush()
+    return Item.model_validate(sprint)
+
+
+async def assign_sprint(
+    db: AsyncSession, product_id: UUID, pbi_id: UUID, assignment: SprintAssignment
+) -> None:
+    """Repeat requests safely and never overwrite another plan under the product lock."""
+    await _parent(db, Sprint, product_id, assignment.sprint_id)
+    await _parent(db, Pbi, product_id, pbi_id)
+    current = await db.get(SprintMembership, (product_id, pbi_id))
+    if current is None:
+        if assignment.included:
+            db.add(
+                SprintMembership(
+                    product_id=product_id, pbi_id=pbi_id, sprint_id=assignment.sprint_id
+                )
+            )
+        return
+    if current.sprint_id != assignment.sprint_id:
+        raise SprintConflict(FailureContext())
+    if not assignment.included:
+        await db.delete(current)
