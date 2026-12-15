@@ -4,88 +4,34 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "ffe0d2b470b7a3848d3f7eb2bf4d6a63bd124694",
-  "source": "8e6106d3a73c58c1734834c3b371fa2e99a2a585",
-  "previousVersion": "0.1.0",
+  "baseline": "28d8a3fcf936313440cd388b3ffd83994e5ecb6b",
+  "source": "c6d63a29abef038e16df9aa2206edac52a97218e",
+  "previousVersion": "0.2.0",
   "changes": [
     {
-      "number": 44,
-      "title": "feat(observability): emit one contextual wide event per HTTP request",
+      "number": 71,
+      "title": "feat(auth): clarify passkey sign-in and interrupted draft recovery",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 46,
-      "title": "feat(api): standardize typed application exceptions",
+      "number": 73,
+      "title": "feat(auth): separate invitation acceptance from account enrollment",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 47,
-      "title": "feat(frontend): establish the application shell",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 50,
-      "title": "feat(observability): run Grafana LGTM locally",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 52,
-      "title": "feat(observability): export correlated HTTP telemetry to Grafana",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 53,
-      "title": "feat(observability): trace database work and provision Grafana dashboards",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 54,
-      "title": "feat(identity): add passkey sign-in and workspace access",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 55,
-      "title": "fix(database): bound readiness when PostgreSQL stops responding",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 61,
-      "title": "feat(identity): register typed authentication and workspace failures",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 62,
-      "title": "feat(identity): centralize workspace permissions and transaction scope",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 63,
-      "title": "feat(frontend): recover expired sessions and typed access failures",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 64,
-      "title": "feat(observability): enrich wide events with verified workspace access",
+      "number": 74,
+      "title": "feat(auth): guide passkey recovery and validate registration purpose",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.2.0",
+  "version": "0.3.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "779829280c24bc1e806396081bbad4c4009250016be357da3fee2bba95d2f253"
+      "sha256": "bd38f0b45cf00f2ac159762de4e5fe58e15625cf52f93d27b5cd0a6e1b476681"
     }
   ]
 }

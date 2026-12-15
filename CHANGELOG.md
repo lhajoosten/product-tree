@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.0
+
+### ✨ Features
+
+- clarify passkey sign-in and interrupted draft recovery ([#71](https://github.com/lhajoosten/product-tree/pull/71)) by [@lhajoosten](https://github.com/lhajoosten)
+- separate invitation acceptance from account enrollment ([#73](https://github.com/lhajoosten/product-tree/pull/73)) by [@lhajoosten](https://github.com/lhajoosten)
+- guide passkey recovery and validate registration purpose ([#74](https://github.com/lhajoosten/product-tree/pull/74)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.2.0...v0.3.0](https://github.com/lhajoosten/product-tree/compare/v0.2.0...v0.3.0)
+
 ## v0.2.0
 
 ### ✨ Features
