@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from app.identity import errors
+from app.modules.identity import exceptions as errors
 from app.platform.database import DatabaseError, DataIntegrityError
 from app.platform.exceptions import ApplicationException
 from app.platform.http.errors import Binding, Problem, database_bindings, route_responses

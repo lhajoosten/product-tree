@@ -2,15 +2,9 @@
 
 from uuid import UUID
 
-from app.api.identity import Database, IdentityRoute, SessionToken
-from app.api.identity_errors import identity_responses
-from app.identity.access import (
-    WorkspacePermission,
-    browser_session,
-    change_membership,
-    workspace_operation,
-)
-from app.identity.errors import (
+from app.modules.identity.dependencies import Database, IdentityRoute, SessionToken
+from app.modules.identity.http_errors import identity_responses
+from app.modules.identity.public import (
     AuthenticationFailed,
     AuthenticationRequired,
     FreshAuthenticationRequired,
@@ -18,21 +12,28 @@ from app.identity.errors import (
     LastOwnerRequired,
     PermissionDenied,
     RequestOriginRejected,
+    Role,
     WorkspaceResourceNotFound,
+    account_directory,
+    consume_invitation,
+    invite,
+    verify_session,
 )
-from app.identity.events import record_workspace
-from app.identity.grants import current_grant, invite
-from app.identity.models import Account, GrantKind, Membership, Role, Workspace
-from app.identity.secrets import digest
-from app.platform.database import transaction
-from app.platform.http.observability import operation
-from app.schemas.identity import (
+from app.modules.identity.schemas import (
     GrantToken,
-    MemberSummary,
-    WorkspaceName,
-    WorkspaceRole,
     WorkspaceSummary,
 )
+from app.platform.database import transaction
+from app.platform.http.observability import operation
+from app.schemas.workspaces import MemberSummary, WorkspaceName, WorkspaceRole
+from app.workspaces import enrollment
+from app.workspaces.access import (
+    WorkspacePermission,
+    change_membership,
+    workspace_operation,
+)
+from app.workspaces.events import record_workspace
+from app.workspaces.models import Membership, Workspace
 from fastapi import APIRouter
 from sqlalchemy import select, update
 
@@ -58,7 +59,7 @@ async def create_workspace(
 ) -> WorkspaceSummary:
     """Create an isolated workspace with the current user as Owner."""
     async with transaction(db):
-        account, _ = await browser_session(db, token)
+        account = await verify_session(db, token)
         workspace = Workspace(name=body.name)
         db.add(workspace)
         await db.flush()
@@ -84,15 +85,12 @@ async def create_workspace(
 async def accept_invitation(body: GrantToken, db: Database, token: SessionToken) -> None:
     """Redeem an invitation for an existing signed-in account."""
     async with transaction(db):
-        account, _ = await browser_session(db, token)
-        grant = await current_grant(db, digest(body.token))
-        if grant.kind != GrantKind.INVITE or grant.workspace_id is None or grant.role is None:
-            raise AuthenticationFailed()
+        account = await verify_session(db, token)
+        grant = await consume_invitation(db, body.token, enrollment)
         if await db.get(Membership, (grant.workspace_id, account.id)) is not None:
             raise IdentityConflict()
         db.add(Membership(workspace_id=grant.workspace_id, account_id=account.id, role=grant.role))
         workspace_id, role = grant.workspace_id, grant.role
-        await db.delete(grant)
     record_workspace(workspace_id, role)
 
 
@@ -141,13 +139,16 @@ async def list_members(
     async with workspace_operation(
         db, token, workspace_id, WorkspacePermission.LIST_MEMBERS
     ) as access:
+        accounts = account_directory()
         rows = await db.execute(
-            select(Account, Membership.role)
-            .join(Membership, Membership.account_id == Account.id)
+            select(accounts.c.id, accounts.c.name, Membership.role)
+            .join(Membership, Membership.account_id == accounts.c.id)
             .where(Membership.workspace_id == access.workspace_id)
-            .order_by(Account.name, Account.id)
+            .order_by(accounts.c.name, accounts.c.id)
         )
-        return [MemberSummary(id=user.id, name=user.name, role=role) for user, role in rows]
+        return [
+            MemberSummary(id=identifier, name=name, role=role) for identifier, name, role in rows
+        ]
 
 
 @router.post(

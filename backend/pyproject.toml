@@ -128,19 +128,21 @@ type = "capabilities"
 [[tool.importlinter.contracts]]
 name = "Application assembly stays outside business code"
 type = "forbidden"
-source_modules = ["app.api", "app.schemas", "app.migrations", "app.platform", "app.identity", "app.products", "app.tree", "app.modules.*"]
+source_modules = ["app.api", "app.schemas", "app.migrations", "app.platform", "app.identity", "app.workspaces", "app.products", "app.tree", "app.modules.*"]
 forbidden_modules = ["app.main", "app.hooks"]
 
 [[tool.importlinter.contracts]]
 name = "Business logic and persistence stay independent of HTTP"
 type = "forbidden"
 source_modules = [
-    "app.identity", "app.products", "app.tree",
+    "app.identity", "app.workspaces", "app.products", "app.tree",
+    "app.modules.identity.public", "app.modules.identity.grants", "app.modules.identity.webauthn",
+    "app.modules.identity.attempts", "app.modules.identity.operator", "app.modules.identity.config",
     "app.platform.config", "app.platform.database", "app.platform.exceptions", "app.platform.observability",
     "app.modules.**.services", "app.modules.**.repositories",
     "app.modules.**.entities", "app.modules.**.exceptions",
 ]
-forbidden_modules = ["app.api", "app.platform.http", "app.modules.**.schemas", "fastapi", "starlette"]
+forbidden_modules = ["app.api", "app.modules.identity.dependencies", "app.modules.identity.http_errors", "app.platform.http", "app.modules.**.schemas", "fastapi", "starlette"]
 
 [[tool.importlinter.contracts]]
 name = "Persistence repositories cannot call services"
@@ -159,4 +161,10 @@ allow_indirect_imports = true
 name = "Infrastructure stays below capabilities"
 type = "forbidden"
 source_modules = ["app.platform"]
-forbidden_modules = ["app.modules.*", "app.identity", "app.products", "app.tree", "app.api", "app.schemas", "app.migrations"]
+forbidden_modules = ["app.modules.*", "app.identity", "app.workspaces", "app.products", "app.tree", "app.api", "app.schemas", "app.migrations"]
+
+[[tool.importlinter.contracts]]
+name = "Identity stays independent"
+type = "forbidden"
+source_modules = ["app.modules.identity"]
+forbidden_modules = ["app.workspaces", "app.identity", "app.products", "app.tree", "app.api", "app.schemas"]

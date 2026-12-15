@@ -1,43 +1,12 @@
-"""Durable identity and workspace records."""
+"""Durable account and credential records."""
 
 from datetime import datetime
-from enum import StrEnum
 from uuid import UUID, uuid4
 
+from app.modules.identity.contracts import CeremonyKind, GrantKind, Role
 from app.platform.database import Base
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
-
-
-class Role(StrEnum):
-    """Permissions attached to a workspace membership."""
-
-    OWNER = "owner"
-    EDITOR = "editor"
-    VIEWER = "viewer"
-
-
-class GrantKind(StrEnum):
-    """The operation authorized by a one-time grant."""
-
-    BOOTSTRAP = "bootstrap"
-    INVITE = "invite"
-    RECOVERY = "recovery"
-
-
-class RegistrationPurpose(StrEnum):
-    """The operation the user selected before presenting a grant."""
-
-    ENROLLMENT = "enrollment"
-    RECOVERY = "recovery"
-
-
-class CeremonyKind(StrEnum):
-    """Mutually exclusive uses of a WebAuthn challenge."""
-
-    REGISTER = "register"
-    SIGN_IN = "sign_in"
-    REAUTHENTICATE = "reauthenticate"
 
 
 class Account(Base):
@@ -48,27 +17,6 @@ class Account(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(120))
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-class Workspace(Base):
-    """The resource and membership boundary."""
-
-    __tablename__ = "workspaces"
-
-    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    name: Mapped[str] = mapped_column(String(120))
-
-
-class Membership(Base):
-    """A single role per account and workspace."""
-
-    __tablename__ = "workspace_memberships"
-
-    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
-    account_id: Mapped[UUID] = mapped_column(
-        ForeignKey("accounts.id"), primary_key=True, index=True
-    )
-    role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False, create_constraint=True))
 
 
 class Passkey(Base):

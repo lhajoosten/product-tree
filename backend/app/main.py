@@ -2,17 +2,19 @@
 
 from typing import Any, override
 
-from app.api.identity import private_responses
-from app.api.identity_errors import identity_bindings
 from app.api.product_errors import product_bindings
-from app.api.routes import authentication, health, products, tree, workspaces
+from app.api.routes import health, products, tree, workspaces
 from app.hooks import lifespan
-from app.identity.config import configured_browser_identity
-from app.identity.events import AuthorizationContext, MembershipContext, WorkspaceContext
+from app.modules.identity.config import configured_browser_identity
+from app.modules.identity.dependencies import private_responses
+from app.modules.identity.http_errors import identity_bindings
+from app.modules.identity.routers import authentication_router
 from app.platform.config import settings
 from app.platform.http.errors import ExceptionRegistry, database_bindings, route_responses
 from app.platform.http.observability import ObservedAPI
 from app.platform.observability.recorder import Registry
+from app.workspaces import enrollment
+from app.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext
 from starlette.types import ASGIApp
 
 
@@ -58,7 +60,7 @@ def create_app() -> ProductAPI:
     )
     for router in (
         health.router,
-        authentication.router,
+        authentication_router(enrollment),
         workspaces.router,
         products.router,
         tree.router,

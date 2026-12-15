@@ -1,0 +1,47 @@
+"""Workspace decisions made inside account enrollment and session transactions."""
+
+from uuid import UUID, uuid4
+
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    Invitation,
+    Role,
+    WorkspaceView,
+    check_issuer,
+)
+from app.workspaces.access import WorkspacePermission, require_permission
+from app.workspaces.models import Membership, Workspace
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+async def visible(db: AsyncSession, account_id: UUID) -> list[WorkspaceView]:
+    """List only current memberships in stable display order."""
+    rows = await db.execute(
+        select(Workspace.id, Workspace.name, Membership.role)
+        .join(Membership, Workspace.id == Membership.workspace_id)
+        .where(Membership.account_id == account_id)
+        .order_by(Workspace.name, Workspace.id)
+    )
+    return [WorkspaceView(identifier, name, role) for identifier, name, role in rows]
+
+
+async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -> None:
+    """Lock the workspace before checking the issuer and their current authority."""
+    await db.get(Workspace, workspace_id, with_for_update=True)
+    await check_issuer(db, issuer_id)
+    membership = await db.get(Membership, (workspace_id, issuer_id))
+    if membership is None:
+        raise AuthenticationFailed()
+    require_permission(membership.role, WorkspacePermission.MANAGE_MEMBERS)
+
+
+async def enroll(db: AsyncSession, account_id: UUID, invitation: Invitation | None) -> None:
+    """Bootstrap a personal workspace or join the one selected by the locked grant."""
+    if invitation is None:
+        workspace_id, role = uuid4(), Role.OWNER
+        db.add(Workspace(id=workspace_id, name="Personal workspace"))
+        await db.flush()
+    else:
+        workspace_id, role = invitation.workspace_id, invitation.role
+    db.add(Membership(workspace_id=workspace_id, account_id=account_id, role=role))

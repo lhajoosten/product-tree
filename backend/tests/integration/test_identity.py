@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import subprocess
+import sys
 from base64 import urlsafe_b64encode
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -14,14 +16,26 @@ from uuid import UUID
 import cbor2
 import httpx
 import pytest
-from app.identity.access import WorkspacePermission, workspace_operation
-from app.identity.grants import bootstrap, deactivate, issue_recovery, restore
-from app.identity.models import Grant, RecoveryNotice, Role, Session, Workspace
-from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, RECOVERY_LIMIT, SESSION_LIMIT, digest, now
 from app.main import app
+from app.modules.identity.contracts import Invitation
+from app.modules.identity.entities import Grant, RecoveryNotice, Session
+from app.modules.identity.exceptions import IdentityConflict
+from app.modules.identity.grants import bootstrap, deactivate, issue_recovery, restore
+from app.modules.identity.public import Role
+from app.modules.identity.secrets import (
+    FRESH_LIMIT,
+    IDLE_LIMIT,
+    RECOVERY_LIMIT,
+    SESSION_LIMIT,
+    digest,
+    now,
+)
 from app.platform.config import settings
 from app.platform.database import Base, engine, transaction
 from app.schemas.tree import Draft, TreeSnapshot
+from app.workspaces import enrollment
+from app.workspaces.access import WorkspacePermission, workspace_operation
+from app.workspaces.models import Workspace
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ec import (
     ECDSA,
@@ -702,6 +716,57 @@ async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> 
     assert {r.id: (r.feature_id, r.release_id) for r in final} == {
         r.id: (r.feature_id, r.release_id) for r in before
     }
+
+
+@pytest.mark.integration
+def test_operator_enrollment_rollback() -> None:
+    """A failed workspace write preserves the operator grant but consumes the challenge."""
+
+    def operator_grant() -> str:
+        result = subprocess.run(
+            [sys.executable, "-m", "app.identity.operator", "bootstrap"],
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        return result.stdout.strip()
+
+    enroll = enrollment.enroll
+
+    async def reject(db: AsyncSession, account_id: UUID, invitation: Invitation | None) -> None:
+        await enroll(db, account_id, invitation)
+        await db.flush()
+        raise IdentityConflict()
+
+    async def verify() -> None:
+        await _clear_identity()
+        try:
+            grant = await asyncio.to_thread(operator_grant)
+            async with _client() as client:
+                key = Authenticator()
+                ceremony, options = await _start(
+                    client, "registration", {"token": grant, "name": "Owner"}
+                )
+                proof = {"ceremony_id": ceremony, "credential_json": key.attestation(options)}
+                path = "/api/auth/registration/verify"
+                with patch.object(enrollment, "enroll", reject):
+                    rejected = await client.post(path, json=proof)
+                assert rejected.status_code == 409
+                assert rejected.json()["code"] == "identity_conflict"
+                async with AsyncSession(engine) as db:
+                    assert await db.scalar(select(Workspace.id)) is None
+                    assert await db.get(Grant, digest(grant)) is not None
+                assert (await client.post(path, json=proof)).status_code == 400
+                await _enroll(client, grant, "Owner", key)
+                async with AsyncSession(engine) as db:
+                    assert await db.get(Grant, digest(grant)) is None
+                assert (await _sign_in(client, key)).status_code == 204
+        finally:
+            await _clear_identity()
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        asyncio.run(verify())
 
 
 async def _clear_identity() -> None:

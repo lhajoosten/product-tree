@@ -3,8 +3,7 @@
 from typing import Literal
 from uuid import UUID
 
-from app.schemas.identity import Name
-from app.schemas.products import CardBackground
+from app.schemas.products import CardBackground, Name
 from pydantic import BaseModel, Field, model_validator
 
 type ProductIcon = Literal["box", "chef", "leaf", "star", "code", "book"]

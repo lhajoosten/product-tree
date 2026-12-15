@@ -3,10 +3,22 @@
 from datetime import timedelta
 from uuid import UUID
 
-from app.identity.access import WorkspacePermission, active_account, require_permission
-from app.identity.errors import AuthenticationFailed, AuthenticationRateLimited, IdentityConflict
-from app.identity.models import Account, Grant, GrantKind, Membership, Role, Session, Workspace
-from app.identity.secrets import BOOTSTRAP_LIMIT, INVITE_LIMIT, RECOVERY_LIMIT, issue_secret, now
+from app.modules.identity.contracts import GrantKind, Invitation, Role, WorkspaceOperations
+from app.modules.identity.entities import Account, Grant, Session
+from app.modules.identity.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRateLimited,
+    IdentityConflict,
+)
+from app.modules.identity.repositories import active_account
+from app.modules.identity.secrets import (
+    BOOTSTRAP_LIMIT,
+    INVITE_LIMIT,
+    RECOVERY_LIMIT,
+    digest,
+    issue_secret,
+    now,
+)
 from sqlalchemy import delete, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,7 +73,9 @@ async def issue_recovery(db: AsyncSession, account_id: UUID, notification_addres
     )
 
 
-async def current_grant(db: AsyncSession, key: bytes, *, start_ceremony: bool = False) -> Grant:
+async def current_grant(
+    db: AsyncSession, key: bytes, workspaces: WorkspaceOperations, *, start_ceremony: bool = False
+) -> Grant:
     """Check grant scope and expiry under a consistent account-to-workspace lock order.
 
     Raises AuthenticationFailed if the grant is not found or has expired.
@@ -77,7 +91,9 @@ async def current_grant(db: AsyncSession, key: bytes, *, start_ceremony: bool = 
     elif grant.kind == GrantKind.RECOVERY and grant.account_id is not None:
         await active_account(db, grant.account_id)
     elif grant.kind == GrantKind.INVITE:
-        await _check_inviter(db, grant)
+        if grant.issuer_id is None or grant.workspace_id is None:
+            raise AuthenticationFailed()
+        await workspaces.check_inviter(db, grant.workspace_id, grant.issuer_id)
 
     grant = await db.get(Grant, key, with_for_update=True, populate_existing=True)
     if grant is None or now() >= grant.expires_at:
@@ -89,24 +105,22 @@ async def current_grant(db: AsyncSession, key: bytes, *, start_ceremony: bool = 
     return grant
 
 
-async def _check_inviter(db: AsyncSession, grant: Grant) -> None:
-    """Verify the inviter's authority for an invite grant.
+async def consume_invitation(
+    db: AsyncSession, token: str, workspaces: WorkspaceOperations
+) -> Invitation:
+    """Reserve and consume a valid invitation in the caller's membership transaction."""
+    grant = await current_grant(db, digest(token), workspaces)
+    if grant.kind != GrantKind.INVITE or grant.workspace_id is None or grant.role is None:
+        raise AuthenticationFailed()
+    await db.delete(grant)
+    return Invitation(grant.workspace_id, grant.role)
 
-    Raises AuthenticationFailed if the inviter is not authorized or the grant is malformed.
-    The `db` parameter is the database session.
-    The `grant` parameter is the invite grant to check.
-    """
-    if grant.issuer_id is None or grant.workspace_id is None:
-        raise AuthenticationFailed()
-    # The issuer's authority is checked again after locking the workspace.
-    await db.get(Workspace, grant.workspace_id, with_for_update=True)
-    issuer = await db.get(Account, grant.issuer_id)
-    if issuer is None or issuer.disabled_at is not None:
-        raise AuthenticationFailed()
-    membership = await db.get(Membership, (grant.workspace_id, grant.issuer_id))
-    if membership is None:
-        raise AuthenticationFailed()
-    require_permission(membership.role, WorkspacePermission.MANAGE_MEMBERS)
+
+async def revoke_invitations(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -> None:
+    """Invalidate outstanding grants when an issuer loses authority."""
+    await db.execute(
+        delete(Grant).where(Grant.workspace_id == workspace_id, Grant.issuer_id == issuer_id)
+    )
 
 
 async def deactivate(db: AsyncSession, account_id: UUID) -> None:

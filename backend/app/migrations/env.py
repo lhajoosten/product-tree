@@ -5,11 +5,12 @@ import asyncio
 from alembic import context
 from app import products as products
 from app import tree as tree
-from app.identity import models as models
-from app.identity.config import configured_browser_identity
 from app.migrations.runner import migration_connection
+from app.modules.identity import entities as entities
+from app.modules.identity.config import configured_browser_identity
 from app.platform.config import settings
 from app.platform.database import Base, engine
+from app.workspaces import models as models
 from sqlalchemy import Connection
 
 
