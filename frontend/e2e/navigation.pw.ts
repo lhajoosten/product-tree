@@ -155,3 +155,51 @@ test("rechecks a downgrade during an Owner roster read and honors old admin link
   await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
   expect(rosters).toEqual(["/api" + home + "/members"]);
 });
+
+test("aligns workspace controls and keeps the current role with the account", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api" + home + "/products", (route) =>
+    route.fulfill({ json: [{ id: requestId, name: "Field Notes" }] }),
+  );
+  await page.goto(home);
+  const account = page.getByRole("button", { name: /^Account,/ });
+  const workspace = page.getByRole("button", { name: /^Switch workspace/ });
+  await expect(account.getByText("owner", { exact: true })).toBeVisible();
+  await expect(account).not.toContainText("⌄");
+  await expect(workspace).not.toContainText("⌄");
+  await account.hover();
+  const padding = await account.evaluate((button) => {
+    const style = getComputedStyle(button);
+    return [style.paddingInlineStart, style.paddingInlineEnd].map((x) => parseFloat(x));
+  });
+  expect(Math.min(...padding)).toBeGreaterThanOrEqual(8);
+  const title = page.getByRole("heading", { name: "Products", exact: true });
+  const create = page.getByRole("button", { name: "New product" });
+  const tab = page.getByRole("link", { name: "Products", exact: true });
+  const row = page.getByRole("link", { name: "Field Notes" });
+  for (const width of [1440, 768, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const headingRow = await create.evaluate((el) => el.getBoundingClientRect());
+    const gapAbove =
+      headingRow.top -
+      (await page.locator("header").evaluate((el) => el.getBoundingClientRect().bottom));
+    const gapBelow =
+      (await row.evaluate((el) => el.closest("ul")?.getBoundingClientRect().top ?? 0)) -
+      headingRow.bottom;
+    expect(gapBelow).toBe(gapAbove);
+    const left = await tab.evaluate((el) => el.getBoundingClientRect().left);
+    const right = await account.evaluate((el) => el.getBoundingClientRect().right);
+    expect(await title.evaluate((el) => el.getBoundingClientRect().left)).toBe(left);
+    expect(await row.evaluate((el) => el.getBoundingClientRect().left)).toBe(left);
+    expect(await create.evaluate((el) => el.getBoundingClientRect().right)).toBe(right);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await account.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
+  await workspace.click();
+  await page.getByRole("link", { name: /Cedar Collective/ }).click();
+  await expect(account.getByText("viewer", { exact: true })).toBeVisible();
+});

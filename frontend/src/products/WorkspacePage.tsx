@@ -158,7 +158,7 @@ export function WorkspacePage({
             />
           }
         >
-          <div className={result.data.kind === "tree" ? "tree-layout" : "mx-auto max-w-[784px]"}>
+          <div className={result.data.kind === "tree" ? "tree-layout" : "workspace-page"}>
             <Content accountId={result.session.account.id} data={result.data} />
           </div>
         </Page>

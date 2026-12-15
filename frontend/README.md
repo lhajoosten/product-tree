@@ -50,6 +50,8 @@ Choose a workspace by name and role or use **Join with a code** or
 **New workspace**. The account menu includes **Sign out**. The Product Tree
 mark returns to Home. Select the current workspace name to switch directly
 to another workspace’s Products. Escape closes the switcher.
+The pill beside the account name shows your role in the active workspace.
+On narrow screens it appears beside the avatar.
 
 **Members** is available to Owners. **Settings** lets Owners and Editors
 rename the workspace. The current role determines the available destinations

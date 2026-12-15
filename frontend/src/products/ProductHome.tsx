@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
+import { Chevron } from "../components/Dropdown";
 import { PageHeading } from "../PageHeading";
 import type { ProductSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { AccessFeedback, RequestReference } from "../identity/controls";
@@ -64,8 +65,8 @@ function ProductList({
           >
             <ProductIcon />
             <span className="wrap-anywhere">{product.name}</span>
-            <span aria-hidden="true" className="ml-auto pr-1 text-xl text-[#517761]">
-              ›
+            <span aria-hidden="true" className="ml-auto">
+              <Chevron direction="right" />
             </span>
           </Link>
         </li>
@@ -168,7 +169,7 @@ export function ProductHome({
   );
   return (
     <section className="product-page">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <PageHeading focus>Products</PageHeading>
         {!empty && create}
       </div>

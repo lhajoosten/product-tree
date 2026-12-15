@@ -1,6 +1,7 @@
 import { BackgroundPicker } from "./CardBackground";
 import { Link, useNavigate, useRouter, useRouterState, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "../components/Select";
 import { PageHeading } from "../PageHeading";
 import { changeTree, type TreeChange } from "../api/tree";
 import type { Item, TreeSnapshot, WorkspaceSummary } from "../api/generated/types.gen";
@@ -85,22 +86,16 @@ function AddItem({ parent, save, tree }: { parent: Branch; save: Save; tree: Tre
             );
           }}
         >
-          <label className="min-w-0 flex-1 text-sm font-medium">
-            <span className="mb-2 block">Existing {kind}</span>
-            <select
-              required
-              className={inputClass}
-              value={existing}
-              onChange={(event) => setExisting(event.target.value)}
-            >
-              <option value="">Choose {kind === "epic" ? "an epic" : "a feature"}</option>
-              {choices.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label={`Existing ${kind}`}
+            required
+            value={existing}
+            onValueChange={setExisting}
+            options={[
+              { value: "", label: kind === "epic" ? "Choose an epic" : "Choose a feature" },
+              ...choices.map((item) => ({ value: item.id, label: item.name })),
+            ]}
+          />
           <button className={buttonClass} disabled={!existing}>
             Include {kind}
           </button>
