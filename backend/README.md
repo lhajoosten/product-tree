@@ -1,5 +1,7 @@
 # Backend
 
+See [Backend architecture](ARCHITECTURE.md) for capability boundaries, import checks and guidance on adding a use case.
+
 To start the backend and PostgreSQL containers from the repository root:
 
 ```bash

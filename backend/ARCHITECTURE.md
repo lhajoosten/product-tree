@@ -1,0 +1,73 @@
+# Backend architecture
+
+Look for the capability that owns a change in `app/modules/<capability>`. Keep the
+directory flat across capabilities. The import graph defines which capabilities
+may depend on others. The scaffold still uses `app/api`, `app/core` and
+`app/identity`. Move code into the structure below as each capability migrates.
+
+## Adding a use case
+
+Start with the files the operation needs. Prefer module-level functions. For
+example, listing products requires an authorized workspace, a scoped query and
+an HTTP response. The router can call the repository directly. Rescheduling a
+backlog item also requires validating the destination and preserving its existing
+relationships. A service coordinates those decisions in the same transaction.
+
+| File | Ownership |
+| --- | --- |
+| `routers.py` | HTTP paths, dependencies, input mapping, response construction and API metadata |
+| `schemas.py` | Pydantic HTTP request and response DTOs |
+| `dependencies.py` | FastAPI providers for resources and authorized operations |
+| `repositories.py` | Scoped queries, persistence, row locks and database-specific failures |
+| `entities.py` | SQLAlchemy models, constraints, indexes and relationships |
+| `services.py` | Business rules, invariants and coordination across operations when needed |
+| `exceptions.py` | Capability failures independent of HTTP status codes |
+| `public.py` | Explicit business operations and typed references consumed by other capabilities |
+
+When a use case grows, move its related files together into a subpackage such as
+`products/tree/`. Keep shared product rules at the capability root. Mirror the
+capability structure under `tests/modules/` and keep cross-capability scenarios
+under `tests/integration/`.
+
+## Boundaries
+
+- The application entry point assembles routers, failure bindings, event contexts
+  and startup hooks. Alembic registers metadata against one declarative base.
+  Keep both entry points outside business code.
+- Inject the verified operation into a protected endpoint. Keep authorization,
+  locks, writes and session refresh in its transaction. Finalize before sending
+  success. Repositories never commit independently. Keep services and repositories
+  independent of HTTP DTOs and FastAPI.
+- Import another capability through its root `public.py`. Keep package initializers
+  free of re-exports. Return typed values that preserve ownership of mutable ORM
+  entities. Keep dependencies one-way, for example Products → Workspaces → Identity.
+- Grant narrow import paths for actual consumers when introducing HTTP providers,
+  composition bindings or migration metadata. Add a positive and a negative test
+  with each grant. Keep infrastructure independent of business capabilities.
+- Introduce analytical access only for a demonstrated query. For example, a
+  progress report may need a scoped projection from Backlog. Expose only those
+  fields and allow only the named reporting repository to import that interface.
+  No reporting module or access grant is created by default.
+
+## Verification
+
+Run `task backend:sync` after dependency changes, then `task backend:architecture`
+from the repository root. The same check runs in `task backend:check` and CI.
+Use `task backend:test-integration` for the disposable PostgreSQL suite.
+
+The contracts in `pyproject.toml` enforce startup isolation, HTTP boundaries,
+repository direction and direct router-to-entity restrictions. The custom
+contract in `architecture.py` checks private imports and capability cycles by
+ownership, including newly added capabilities. The architecture tests exercise
+the production configuration against temporary packages.
+
+During migration, the existing core settings still consume identity configuration.
+Move that interpretation out of infrastructure when introducing the platform.
+Replace legacy contract targets as the corresponding packages move. Add explicit
+direction rules for real dependencies. Acyclic imports alone cannot tell whether
+an otherwise valid public dependency points the right way.
+
+Review SQL ownership and scope, transaction completion, mutable values returned
+across boundaries, dynamic imports and business decisions in routers separately.
+Import checks cannot prove those properties. Compare offline OpenAPI output and
+generated client contracts when moving endpoints.

@@ -30,6 +30,7 @@ module-root = ""
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "import-linter>=2.17",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -92,7 +93,7 @@ docstring-code-format = true
 python-version = "3.14"
 
 [tool.ty.src]
-include = ["app", "tests"]
+include = ["app", "tests", "architecture.py"]
 
 
 # ── Pytest ──────────────────────────────────
@@ -113,3 +114,48 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
+
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+contract_types = ["capabilities: architecture.CapabilityBoundaries"]
+
+[[tool.importlinter.contracts]]
+name = "Capability interfaces and cycles"
+type = "capabilities"
+
+[[tool.importlinter.contracts]]
+name = "Application assembly stays outside business code"
+type = "forbidden"
+source_modules = ["app.core", "app.identity", "app.products", "app.tree", "app.modules.*"]
+forbidden_modules = ["app.main", "app.hooks"]
+
+[[tool.importlinter.contracts]]
+name = "Business logic and persistence stay independent of HTTP"
+type = "forbidden"
+source_modules = [
+    "app.identity", "app.products", "app.core", "app.tree",
+    "app.modules.**.services", "app.modules.**.repositories",
+    "app.modules.**.entities", "app.modules.**.exceptions",
+]
+forbidden_modules = ["app.api", "app.modules.**.schemas", "fastapi", "starlette"]
+
+[[tool.importlinter.contracts]]
+name = "Persistence repositories cannot call services"
+type = "forbidden"
+source_modules = ["app.modules.**.repositories"]
+forbidden_modules = ["app.modules.**.services"]
+
+[[tool.importlinter.contracts]]
+name = "HTTP routers do not import entities directly"
+type = "forbidden"
+source_modules = ["app.modules.**.routers"]
+forbidden_modules = ["app.modules.**.entities"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Infrastructure stays below capabilities"
+type = "forbidden"
+source_modules = ["app.core", "app.platform.*"]
+forbidden_modules = ["app.modules.*", "app.products", "app.tree"]
