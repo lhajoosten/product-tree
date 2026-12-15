@@ -1,81 +1,98 @@
 """Identity failures contain no credentials, account identifiers or grant data."""
 
-from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from typing import final
+
+from app.platform.exceptions import (
+    ConflictException,
+    DependencyException,
+    ForbiddenException,
+    InvalidException,
+    NotFoundException,
+    PublicException,
+    RateLimitedException,
+    UnauthenticatedException,
+)
 
 
-class AccessRejected(ApplicationException[FailureContext]):
+class AccessRejected(PublicException):
     """Common boundary for rejected identity operations, including operator commands."""
 
-    def __init__(self) -> None:
-        """Keep occurrence data empty even when chaining a verification failure."""
-        super().__init__(FailureContext())
 
-
-class AuthenticationFailed(AccessRejected):
+@final
+class AuthenticationFailed(InvalidException, AccessRejected):
     """The identity proof or grant is invalid."""
 
-    definition = Definition(code="authentication_failed", category="invalid", retryable=False)
+    code = "authentication_failed"
+    message = "The identity proof or grant is invalid."
 
 
-class AuthenticationRequired(AccessRejected):
+@final
+class AuthenticationRequired(UnauthenticatedException, AccessRejected):
     """Sign in to continue."""
 
-    definition = Definition(
-        code="authentication_required", category="unauthenticated", retryable=False
-    )
+    code = "authentication_required"
+    message = "Sign in to continue."
 
 
-class FreshAuthenticationRequired(AccessRejected):
+@final
+class FreshAuthenticationRequired(ForbiddenException, AccessRejected):
     """Verify your passkey again to continue."""
 
-    definition = Definition(
-        code="fresh_authentication_required", category="forbidden", retryable=False
-    )
+    code = "fresh_authentication_required"
+    message = "Verify your passkey again to continue."
 
 
-class PermissionDenied(AccessRejected):
+@final
+class PermissionDenied(ForbiddenException, AccessRejected):
     """You do not have permission to perform this operation."""
 
-    definition = Definition(code="permission_denied", category="forbidden", retryable=False)
+    code = "permission_denied"
+    message = "You do not have permission to perform this operation."
 
 
-class RequestOriginRejected(AccessRejected):
+@final
+class RequestOriginRejected(ForbiddenException, AccessRejected):
     """The request origin is not allowed."""
 
-    definition = Definition(code="request_origin_rejected", category="forbidden", retryable=False)
+    code = "request_origin_rejected"
+    message = "The request origin is not allowed."
 
 
-class WorkspaceResourceNotFound(AccessRejected):
+@final
+class WorkspaceResourceNotFound(NotFoundException, AccessRejected):
     """The requested resource was not found."""
 
-    definition = Definition(
-        code="workspace_resource_not_found", category="not_found", retryable=False
-    )
+    code = "workspace_resource_not_found"
+    message = "The requested resource was not found."
 
 
-class IdentityConflict(AccessRejected):
+@final
+class IdentityConflict(ConflictException, AccessRejected):
     """The operation conflicts with the current account or membership state."""
 
-    definition = Definition(code="identity_conflict", category="conflict", retryable=False)
+    code = "identity_conflict"
+    message = "The operation conflicts with the current account or membership state."
 
 
-class LastOwnerRequired(AccessRejected):
+@final
+class LastOwnerRequired(ConflictException, AccessRejected):
     """The workspace must retain an owner."""
 
-    definition = Definition(code="last_owner_required", category="conflict", retryable=False)
+    code = "last_owner_required"
+    message = "The workspace must retain an owner."
 
 
-class AuthenticationRateLimited(AccessRejected):
+@final
+class AuthenticationRateLimited(RateLimitedException, AccessRejected):
     """Too many authentication attempts."""
 
-    definition = Definition(
-        code="authentication_rate_limited", category="rate_limited", retryable=False
-    )
+    code = "authentication_rate_limited"
+    message = "Too many authentication attempts."
 
 
-class AuthenticationUnavailable(AccessRejected):
+@final
+class AuthenticationUnavailable(DependencyException, AccessRejected):
     """Browser authentication is unavailable."""
 
-    definition = Definition(
-        code="authentication_unavailable", category="dependency", retryable=False
-    )
+    code = "authentication_unavailable"
+    message = "Browser authentication is unavailable."

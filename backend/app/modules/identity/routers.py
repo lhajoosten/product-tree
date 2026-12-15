@@ -17,9 +17,7 @@ from app.modules.identity.exceptions import (
     AuthenticationRequired,
     IdentityConflict,
     PermissionDenied,
-    RequestOriginRejected,
 )
-from app.modules.identity.http_errors import identity_responses
 from app.modules.identity.schemas import (
     AccountSummary,
     CeremonyFinish,
@@ -28,13 +26,16 @@ from app.modules.identity.schemas import (
     WorkspaceSummary,
 )
 from app.modules.identity.webauthn import Options
+from app.platform.exceptions import raises
 from app.platform.http.observability import operation
 from fastapi import APIRouter, Request, Response
 
-_OPTIONS = (RequestOriginRejected, AuthenticationRateLimited)
-_VERIFY = (*_OPTIONS, AuthenticationFailed)
-_REGISTRATION = identity_responses(
-    *_VERIFY, AuthenticationRequired, PermissionDenied, IdentityConflict, validation=True
+_REGISTRATION = (
+    AuthenticationRateLimited,
+    AuthenticationFailed,
+    AuthenticationRequired,
+    PermissionDenied,
+    IdentityConflict,
 )
 
 
@@ -49,8 +50,8 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     @router.get(
         "/session",
         dependencies=[operation("auth.session.read")],
-        responses=identity_responses(AuthenticationRequired),
     )
+    @raises(AuthenticationRequired)
     async def get_browser_session(db: Database, token: SessionToken) -> SessionSummary:
         """Return the active account and only its current workspaces."""
         account, visible, fresh = await services.read_session(db, token, workspaces)
@@ -66,7 +67,6 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         "/session",
         dependencies=[operation("auth.logout")],
         status_code=204,
-        responses=identity_responses(RequestOriginRejected),
     )
     async def logout(
         token: SessionToken, response: Response, db: Database, config: Browser
@@ -78,8 +78,8 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     @router.post(
         "/registration/options",
         dependencies=[operation("auth.registration.start")],
-        responses=_REGISTRATION,
     )
+    @raises(*_REGISTRATION)
     async def start_registration(
         body: RegistrationStart, request: Request, db: Database, config: Browser
     ) -> Options:
@@ -92,8 +92,8 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         "/registration/verify",
         dependencies=[operation("auth.registration.complete")],
         status_code=204,
-        responses=_REGISTRATION,
     )
+    @raises(*_REGISTRATION)
     async def complete_registration(
         body: CeremonyFinish, request: Request, db: Database, config: Browser
     ) -> None:
@@ -105,8 +105,8 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     @router.post(
         "/sign-in/options",
         dependencies=[operation("auth.sign_in.start")],
-        responses=identity_responses(*_OPTIONS),
     )
+    @raises(AuthenticationRateLimited)
     async def start_sign_in(request: Request, db: Database, config: Browser) -> Options:
         """Start a discoverable-passkey assertion."""
         return await services.start_sign_in(db, config, source(request))
@@ -115,8 +115,8 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         "/sign-in/verify",
         dependencies=[operation("auth.sign_in.complete")],
         status_code=204,
-        responses=identity_responses(*_VERIFY, validation=True),
     )
+    @raises(AuthenticationRateLimited, AuthenticationFailed)
     async def complete_sign_in(
         body: CeremonyFinish,
         request: Request,
@@ -134,8 +134,8 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     @router.post(
         "/reauthentication/options",
         dependencies=[operation("auth.reauthentication.start")],
-        responses=identity_responses(*_OPTIONS, AuthenticationRequired),
     )
+    @raises(AuthenticationRateLimited, AuthenticationRequired)
     async def start_reauthentication(
         request: Request, previous: SessionToken, db: Database, config: Browser
     ) -> Options:
@@ -146,8 +146,8 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         "/reauthentication/verify",
         dependencies=[operation("auth.reauthentication.complete")],
         status_code=204,
-        responses=identity_responses(*_VERIFY, AuthenticationRequired, validation=True),
     )
+    @raises(AuthenticationRateLimited, AuthenticationFailed, AuthenticationRequired)
     async def complete_reauthentication(
         body: CeremonyFinish,
         request: Request,

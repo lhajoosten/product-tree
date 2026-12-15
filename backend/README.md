@@ -365,30 +365,26 @@ SQL, exception text or private document content.
 
 ## Application failures
 
-Raise a concrete `ApplicationException[Context]` with a validated
-`FailureContext`. Its immutable `Definition` declares a unique stable code,
-behavioral category and inherent retryability. Pass only occurrence data and
-chain infrastructure causes with `raise ... from ...`. Consumers own retry
-policy, HTTP status, event outcome and severity.
+Use a semantic base such as `ConflictException` for a fixed public message.
+Define a stable lowercase `code` and a safe `message`. Raise the concrete
+exception without passing occurrence data. Declare it with `@raises` on the
+endpoint or dependency that introduces it. See [the Products example](ARCHITECTURE.md#reference-capability-for-small-features).
 
-Product management uses [dependency declarations](ARCHITECTURE.md#reference-capability-for-small-features).
-Only fixed, public messages belong on a `PublicException`. An undeclared
-application failure on these routes raises a contract error in development
-and test. Staging and production retain the registered response for known
-failures and the generic 500 response for unregistered failures.
+An undeclared application failure on a capability route raises a contract
+error in development and test. Staging and production retain the registered
+response for known failures and the generic 500 response for unregistered ones.
 
-Keep explicit bindings with their capability’s HTTP adapter. See
-`app/modules/identity/http_errors.py` and `app/modules/products/tree/http_errors.py`. Include the
-capability’s bindings in `create_app()` in `app/main.py`. Use a `Problem`
-subclass with a matching literal code and a fixed safe detail. For public
-context, declare a separate Pydantic model on the response's `context`
+For private occurrence data, use `ApplicationException[Context]` with a
+validated `FailureContext` and an immutable `Definition`. Chain causes with
+`raise ... from ...`. Pass an explicit `Binding` to `declare_responses` during
+assembly, as shown by `database_bindings` in `app/platform/http/errors.py`.
+Use a `Problem` subclass with a matching literal code and a fixed safe detail.
+For public context, declare a separate Pydantic model on the response's `context`
 field. Supply an independent scalar `EventContext` model for diagnostics.
 Both projections read explicitly named attributes. Omit either to disclose
 nothing on that channel. The single application handler enriches the current
 request event. Its request ID matches both `X-Request-ID` and `request_id`.
 
-For routers using explicit responses, declare applicable failures on each route, for example
-`responses=route_responses(DatabaseError, bindings=database_bindings, validation=True)`.
 The generated `ApiFailure` union uses `code` to distinguish variants sharing
 a status. Validation keeps list-shaped `detail` with a source and declared
 top-level field where available. Other failures use a string. Readiness
@@ -501,8 +497,9 @@ minutes. Logout revokes the current session on the server.
 
 ### Identity failures
 
-Authentication and workspace routes use `IdentityRoute` for no-store responses
-and `identity_responses` to include configuration and transaction failures.
+Private routes use `IdentityRoute` for no-store responses. Browser and database
+providers declare configuration and transaction failures with `@raises`.
+Only unsafe methods include the origin check.
 The shared handler returns `authentication_required` (401) for missing or
 expired sessions. A 403 distinguishes `fresh_authentication_required` (verify
 again), `permission_denied` and `request_origin_rejected`. Only the first

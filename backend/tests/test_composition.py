@@ -35,3 +35,19 @@ def test_workspace_parameter_order() -> None:
     path = "/api/workspaces/{workspace_id}/members/{member_id}"
     parameters = app.openapi()["paths"][path]["patch"]["parameters"]
     assert [field["name"] for field in parameters] == ["workspace_id", "member_id", "expected_role"]
+
+
+def test_all_capabilities_enforce_declared_failures() -> None:
+    """Every capability operation must participate, including routes with no direct failures."""
+    from app.main import create_app
+    from app.platform.http.errors import ApplicationRoute
+    from fastapi.routing import APIRoute, iter_route_contexts
+
+    api = create_app()
+    for context in iter_route_contexts(api.routes):
+        route = context.original_route
+        if not isinstance(route, APIRoute) or "Health" in route.tags:
+            continue
+        assert isinstance(route, ApplicationRoute), route.path
+        assert route.failures is not None, route.path
+        assert len(set(route.failures)) == len(route.failures)

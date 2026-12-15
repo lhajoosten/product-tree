@@ -38,7 +38,7 @@ values, scopes the insert to the verified workspace and returns the new ID.
 The unique index resolves competing inserts. A duplicate raises
 `ProductNameTaken`, a `ConflictException` with a stable code and public message.
 
-The three product management routes prototype `@raises`. Place it directly
+Use `@raises` on capability endpoints and providers. Place it directly
 above the function, below the FastAPI decorator. Declare repository or service
 failures on the endpoint. Declare provider failures on the provider, including
 the inner callable returned by a dependency factory. The decorator records
@@ -48,8 +48,15 @@ During assembly, `declare_responses` walks the local FastAPI dependency graph
 before router inclusion. It deduplicates declarations and builds response
 models for simple public failures. Existing explicit bindings still control
 private projections. Include-time dependencies and arbitrary calls in a
-function body are outside this traversal. The explorer and other routers
-continue to use explicit response lists.
+function body are outside this traversal. Attach dependencies to the router
+or endpoint before assembly. Each application builds fresh routers and shares
+a single model per failure across Identity, Workspaces, Products and the explorer.
+
+For example, the workspace provider declares membership and permission failures.
+An endpoint that changes a release declares `AssignmentChanged` and the missing
+resource failure from locking the product. If the provider also declares that
+missing resource failure, the client still receives one variant. Identity filters
+origin failures for safe methods. Platform health probes keep their own responses.
 
 Keep explanations of the wire format in `schemas.py` and database constraints
 in `entities.py`. A single scoped query can go straight to the repository.
@@ -65,8 +72,7 @@ failure bindings, and Alembic imports the entities for metadata.
 - The application entry point assembles routers, failure bindings, event contexts
   and startup hooks. Alembic registers metadata against one declarative base.
   Keep both entry points outside business code. Only `app.main.create_app`
-  assembles the complete exception registry. Explicit routes use `route_responses` with
-  their own bindings and the bindings of their direct dependencies. Never import
+  assembles the complete exception registry. Never import
   the application or lifespan to describe an endpoint.
 - Inject the verified operation into a protected endpoint. Keep authorization,
   locks, writes and session refresh in its transaction. Finalize before sending

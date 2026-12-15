@@ -6,7 +6,7 @@ from time import perf_counter
 
 from anyio import fail_after
 from app.platform.config import Settings, settings
-from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from app.platform.exceptions import ApplicationException, Definition, FailureContext, raises
 from app.platform.observability.database import ObservedPool
 from app.platform.observability.recorder import record_error, record_readiness
 from app.platform.observability.schema import Error
@@ -88,6 +88,7 @@ async def is_database_ready() -> bool:
     return True
 
 
+@raises(DatabaseError, DataIntegrityError)
 async def get_session() -> AsyncGenerator[AsyncSession]:
     """Yield a session and return its connection to the pool on exit."""
     async with AsyncSession(engine, expire_on_commit=False) as session:

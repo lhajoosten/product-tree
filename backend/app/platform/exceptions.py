@@ -49,7 +49,15 @@ class ApplicationException[C: FailureContext](Exception):
 class PublicException(ApplicationException[FailureContext]):
     """A fixed public message without occurrence-specific data."""
 
+    code: ClassVar[str]
     message: ClassVar[str]
+    category: ClassVar[FailureCategory]
+
+    def __init_subclass__(cls) -> None:
+        """Concrete failures supply a code and inherit the category from their semantic base."""
+        super().__init_subclass__()
+        if "code" in vars(cls):
+            cls.definition = Definition(code=cls.code, category=cls.category, retryable=False)
 
     def __init__(self) -> None:
         """Keep private context out of the public description."""
@@ -59,12 +67,43 @@ class PublicException(ApplicationException[FailureContext]):
 class ConflictException(PublicException):
     """The operation conflicts with current state."""
 
-    code: ClassVar[str]
+    category = "conflict"
 
-    def __init_subclass__(cls) -> None:
-        """Define conflict semantics once for concrete failures."""
-        super().__init_subclass__()
-        cls.definition = Definition(code=cls.code, category="conflict", retryable=False)
+
+class InvalidException(PublicException):
+    """The supplied values cannot be accepted."""
+
+    category = "invalid"
+
+
+class UnauthenticatedException(PublicException):
+    """An authenticated identity is required."""
+
+    category = "unauthenticated"
+
+
+class ForbiddenException(PublicException):
+    """The requested operation is not permitted."""
+
+    category = "forbidden"
+
+
+class NotFoundException(PublicException):
+    """A requested resource is unavailable to the caller."""
+
+    category = "not_found"
+
+
+class RateLimitedException(PublicException):
+    """An attempt limit has been reached."""
+
+    category = "rate_limited"
+
+
+class DependencyException(PublicException):
+    """A required dependency is unavailable."""
+
+    category = "dependency"
 
 
 type Failures = tuple[type[ApplicationException], ...]
