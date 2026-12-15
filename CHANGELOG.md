@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.4.1
+
+### 🐛 Fixes
+
+- map the sprint name index to a domain conflict ([#148](https://github.com/lhajoosten/product-tree/pull/148)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- centralize Alembic entity registration ([#141](https://github.com/lhajoosten/product-tree/pull/141)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate command database lifetimes ([#142](https://github.com/lhajoosten/product-tree/pull/142)) by [@lhajoosten](https://github.com/lhajoosten)
+- own database resources in the web lifespan ([#143](https://github.com/lhajoosten/product-tree/pull/143)) by [@lhajoosten](https://github.com/lhajoosten)
+- compose a reusable HTTP application ([#144](https://github.com/lhajoosten/product-tree/pull/144)) by [@lhajoosten](https://github.com/lhajoosten)
+- stabilize failure schemas and response metadata ([#145](https://github.com/lhajoosten/product-tree/pull/145)) by [@lhajoosten](https://github.com/lhajoosten)
+- inject authorized readers and writers ([#146](https://github.com/lhajoosten/product-tree/pull/146)) by [@lhajoosten](https://github.com/lhajoosten)
+- scope persistence to authorized operations ([#147](https://github.com/lhajoosten/product-tree/pull/147)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.4.0...v0.4.1](https://github.com/lhajoosten/product-tree/compare/v0.4.0...v0.4.1)
+
 ## v0.4.0
 
 ### ✨ Features
