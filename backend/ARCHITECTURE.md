@@ -179,7 +179,14 @@ access to `workspaces.dependencies`. Test that import and the corresponding
 rejection from a repository in `tests/architecture/test_imports.py`. Unused
 grants fail the check. A file named `reporting.py` remains private.
 
-Only `app.main` loads the lifespan. Application code cannot import the ASGI,
+Only `app.main` loads the lifespan and constructs `Application` from
+`app.platform.http.application`. It supplies the failure registry, event
+contexts, routers and Identity response policy. From outside in, the policy
+wraps request observation, which wraps FastAPI including its server error
+handler. This preserves privacy and correlation on unexpected errors.
+Each instance extends its own OpenAPI cache without starting a lifespan.
+
+Application code cannot import the ASGI,
 Alembic environment, operator or collector entry points. Alembic receives the
 entity imports required to register metadata. The operator also registers
 workspace entities for foreign keys. Keep other adapters out of these paths.

@@ -6,7 +6,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from time import perf_counter
-from typing import Annotated, override
+from typing import Annotated
 from uuid import UUID, uuid7
 
 from app.platform.config import settings
@@ -28,7 +28,7 @@ from app.platform.observability.schema import (
     WideEvent,
 )
 from app.platform.observability.telemetry import Telemetry
-from fastapi import Depends, FastAPI, params
+from fastapi import Depends, params
 from opentelemetry.trace import Span, SpanKind, format_span_id, format_trace_id
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from starlette.datastructures import Headers, MutableHeaders
@@ -210,14 +210,3 @@ class WideEventMiddleware:
             raise
         finally:
             event.emit(scope, telemetry, span)
-
-
-class ObservedAPI(FastAPI):
-    """Wrap even server-generated 500 responses while retaining FastAPI's public API."""
-
-    event_registry = Registry()
-
-    @override
-    def build_middleware_stack(self) -> ASGIApp:
-        """User middleware runs inside the server error handler and misses its response."""
-        return WideEventMiddleware(super().build_middleware_stack(), self.event_registry)
