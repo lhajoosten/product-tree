@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { TreeSnapshot } from "../src/api/generated/types.gen";
+import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
   zReleaseAssignment,
+  zSpecificationEdit,
+  zTaskEdit,
   zBacklogSwap,
   zChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostBody as change,
 } from "../src/api/generated/zod.gen";
@@ -19,7 +21,7 @@ const checkout = {
   release_ids: [first.id, second.id],
 };
 
-async function open(page: Page, tree: TreeSnapshot, hash = "") {
+async function open(page: Page, tree: TreeSnapshot, hash = "", draft = emptySpecification()) {
   const state = await fixture(page);
   await page
     .context()
@@ -62,6 +64,9 @@ async function open(page: Page, tree: TreeSnapshot, hash = "") {
     }
     return route.fulfill({ json: item });
   });
+  await page.route("**/api" + url + "/tree/pbis/*/specification", (route) =>
+    route.request().method() === "GET" ? route.fulfill({ json: draft }) : route.fallback(),
+  );
   await page.goto(url + hash);
   return state;
 }
@@ -462,4 +467,112 @@ test("inspect an unscheduled PBI on mobile as a viewer and open the full item", 
   await panel.getByRole("button", { name: "Open full PBI" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Refund" })).toBeInViewport();
   expect(new URL(page.url()).hash).toBe("#product/pbi/" + tree.pbis[3].id);
+});
+
+function emptySpecification(): Specification {
+  return {
+    revision: 0,
+    goal: "",
+    scope: "",
+    rules: "",
+    examples: "",
+    questions: "",
+    criteria: [],
+    tasks: [],
+  };
+}
+
+async function specificationFixture(page: Page) {
+  const { tree, item, link } = plan();
+  const endpoint = "**/api" + url + "/tree/pbis/" + item.id + "/specification";
+  const draft = emptySpecification();
+  await page.route(endpoint, (route) => {
+    const body = zSpecificationEdit.or(zTaskEdit).parse(route.request().postDataJSON());
+    if (body.revision !== draft.revision) return problem(route, 409, "specification_changed");
+    if (body.kind === "specification") {
+      const { goal, scope, rules, examples, questions } = body;
+      Object.assign(draft, { goal, scope, rules, examples, questions });
+      draft.criteria = body.criteria.map((c) => ({
+        id: c.id ?? crypto.randomUUID(),
+        text: c.text,
+      }));
+    } else {
+      const { name, limits, criterion_ids } = body;
+      const id = body.id ?? crypto.randomUUID();
+      draft.tasks = [
+        ...draft.tasks.filter((t) => t.id !== id),
+        { id, name, change: body.change, limits, criterion_ids },
+      ];
+      tree.tasks = draft.tasks.map((t) => ({ id: t.id, name: t.name, pbi_id: item.id }));
+    }
+    draft.revision++;
+    return route.fulfill({ json: draft });
+  });
+  const state = await open(page, tree, link(first.id), draft);
+  return { draft, state };
+}
+
+test("edit a draft and follow two tasks with distinct links to matching criteria", async ({
+  page,
+}) => {
+  const { draft, state } = await specificationFixture(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(page.getByText(/No tasks yet/)).toBeVisible();
+  await button("Edit specification").click();
+  await page.getByLabel("Goal").fill("Reserve the last portion once");
+  await page.getByLabel("Examples").fill("First request succeeds. Second request conflicts.");
+  for (const number of [1, 2]) {
+    await button("Add criterion").click();
+    await page.getByRole("textbox", { name: "AC" + number, exact: true }).fill("Report the result");
+  }
+  await button("Save specification").click();
+  await expect(page.getByText(/No tasks yet/)).toBeVisible();
+  const taskNames = ["Reserve portion", "Report conflict"];
+  for (const [index, name] of taskNames.entries()) {
+    await button("Add task").click();
+    await page.getByLabel("Task name").fill(name);
+    await page.getByLabel("Intended change").fill("Implement " + name);
+    await page.getByLabel("Limits").fill("Keep receipts");
+    await page.getByRole("checkbox").nth(index).check();
+    await button("Save task").click();
+    await expect(button("Add task")).toBeVisible();
+  }
+  expect(draft.tasks.map((t) => t.criterion_ids)).toEqual(draft.criteria.map((c) => [c.id]));
+  await page.reload();
+  const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  for (const [index, name] of taskNames.entries()) {
+    await nav.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+      "Invoice" + name,
+    );
+    await expect(page.getByText("Implement " + name)).toBeVisible();
+    await expect(page.getByText("AC" + (index + 1), { exact: true })).toBeVisible();
+    await expect(page.getByText("Report the result", { exact: true })).toHaveCount(1);
+  }
+  await button("Edit task").click();
+  await page.getByLabel("Limits").fill("No automatic retry");
+  await button("Save task").click();
+  await expect(page.getByText("No automatic retry")).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByText("No automatic retry")).toBeVisible();
+  await expect(button("Edit task")).toHaveCount(0);
+  await nav.getByRole("button", { name: "Invoice", exact: true }).click();
+  await expect(page.getByText("First request succeeds. Second request conflicts.")).toBeVisible();
+  await expect(button("Edit specification")).toHaveCount(0);
+});
+
+test("a stale save keeps local edits for review", async ({ page }) => {
+  const { draft } = await specificationFixture(page);
+  await page.getByRole("button", { name: "Edit specification" }).click();
+  await page.getByLabel("Goal").fill("Local changes");
+  draft.goal = "Newer changes";
+  draft.revision++;
+  await page.getByRole("button", { name: "Save specification" }).click();
+  await expect(page.getByRole("alert")).toContainText("draft changed");
+  await expect(page.getByLabel("Goal")).toHaveValue("Local changes");
+  await page.reload();
+  await expect(page.getByText("Newer changes")).toBeVisible();
 });

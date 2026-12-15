@@ -1,6 +1,6 @@
 import type { Item, TreeSnapshot } from "../api/generated/types.gen";
 
-export type Level = "product" | "release" | "unscheduled" | "epic" | "feature" | "pbi";
+export type Level = "product" | "release" | "unscheduled" | "epic" | "feature" | "pbi" | "task";
 export type Branch = Item & {
   kind: Level;
   key: string;
@@ -22,6 +22,7 @@ function group<T>(items: T[], key: (item: T) => string) {
 
 export function hierarchy(product: Item, tree: TreeSnapshot, byProduct: boolean): Branch {
   const features = group(tree.features, (f) => f.epic_id);
+  const tasks = group(tree.tasks ?? [], (t) => t.pbi_id);
   const drafts = group(tree.pbis, (p) =>
     byProduct ? p.feature_id : p.feature_id + "/" + p.release_id,
   );
@@ -44,6 +45,13 @@ export function hierarchy(product: Item, tree: TreeSnapshot, byProduct: boolean)
     };
   }
 
+  function draft(item: TreeSnapshot["pbis"][number], prefix: string) {
+    const children = (tasks.get(item.id) ?? []).map((t) =>
+      branch(t, "task", prefix + "/task/" + t.id, item.release_id, []),
+    );
+    return branch(item, "pbi", prefix + "/pbi/" + item.id, item.release_id, children);
+  }
+
   // Unscheduled keeps the whole structure available, even before the first draft.
   function epics(prefix: string, release: string | null) {
     const included = (item: { release_ids: string[] }) =>
@@ -56,7 +64,7 @@ export function hierarchy(product: Item, tree: TreeSnapshot, byProduct: boolean)
           "feature",
           prefix + "/feature/" + feature.id,
           release,
-          items.map((p) => branch(p, "pbi", prefix + "/pbi/" + p.id, p.release_id, [])),
+          items.map((p) => draft(p, prefix)),
         );
       });
       return branch(epic, "epic", prefix + "/epic/" + epic.id, release, children);
@@ -85,12 +93,20 @@ export function trail(root: Branch, key: string): Branch[] {
   return [];
 }
 
-// A bookmark identifies the PBI even after a move. Keep branch queries strict.
+function parentId(tree: TreeSnapshot, level: string, id: string) {
+  if (level === "pbi") return id;
+  if (level === "task") return tree.tasks?.find((task) => task.id === id)?.pbi_id;
+  return undefined;
+}
+
+// A bookmark follows its PBI even after a move. Keep branch queries strict.
 export function selectionKey(tree: TreeSnapshot, hash: string) {
   const [scope, level, id, ...rest] = hash.split("/");
-  if (level !== "pbi" || scope === "product" || rest.length) return hash;
-  const item = tree.pbis.find((p) => p.id === id);
-  return item ? (item.release_id ?? "unscheduled") + "/pbi/" + item.id : hash;
+  if (scope === "product" || rest.length) return hash;
+  const pbiId = parentId(tree, level, id);
+  if (!pbiId) return hash;
+  const item = tree.pbis.find((p) => p.id === pbiId);
+  return item ? (item.release_id ?? "unscheduled") + "/" + level + "/" + id : hash;
 }
 
 // The same feature can occur in several release paths. Each PBI has one global priority.
@@ -98,7 +114,8 @@ export function backlogItems(tree: TreeSnapshot, scope: Branch | undefined) {
   if (!scope) return [];
   const visible = new Set<string>();
   function collect(branch: Branch) {
-    if (branch.kind === "pbi") visible.add(branch.id);
+    const id = parentId(tree, branch.kind, branch.id);
+    if (id) visible.add(id);
     else branch.children.forEach(collect);
   }
   collect(scope);
