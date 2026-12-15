@@ -59,8 +59,10 @@ function useProductSave({ workspace, onRefresh }: Props) {
     });
   }
 
+  const canSubmit = !busy && !(check?.kind === "checked" && check.match);
+
   function submit() {
-    if (busy || (check?.kind === "checked" && check.match)) return;
+    if (!canSubmit) return;
     if (check?.kind === "required") {
       void run(refresh, "Could not refresh the product list.");
     } else if (!name) {
@@ -75,7 +77,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
     setInvalid(false);
     if (check?.kind === "checked") setCheck(undefined);
   }
-  return { value: draft.value, edit, busy, feedback, check, invalid, submit };
+  return { value: draft.value, edit, busy, feedback, check, invalid, canSubmit, submit };
 }
 
 function SaveNotice({ check, workspaceId }: { check: Check; workspaceId: string }) {
@@ -108,7 +110,7 @@ export function CreateProduct(props: Props) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const { workspace, onDismiss, restored } = props;
-  const { value, edit, busy, feedback, check, invalid, submit } = useProductSave(props);
+  const { value, edit, busy, feedback, check, invalid, canSubmit, submit } = useProductSave(props);
   const retryRead = check?.kind === "required";
 
   useEffect(() => {
@@ -192,11 +194,7 @@ export function CreateProduct(props: Props) {
           <button type="button" disabled={busy} className={secondaryClass} onClick={dismiss}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className={productButtonClass}
-            disabled={busy || Boolean(check?.kind === "checked" && check.match)}
-          >
+          <button type="submit" className={productButtonClass} disabled={!canSubmit}>
             {retryRead ? "Refresh list" : busy ? "Creating…" : "Create product"}
           </button>
         </div>
