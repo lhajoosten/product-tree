@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { Page } from "../App";
 import { PageHeading } from "../PageHeading";
@@ -11,7 +12,7 @@ import { SignIn } from "../identity/SignIn";
 import { Navigation } from "../identity/Navigation";
 import { MemberManagement, WorkspaceSettings } from "../identity/Workspace";
 import { RequestReference } from "../identity/controls";
-import { IdentityRecovery } from "../identity/recovery";
+import { IdentityRecovery, useIdentityRecovery } from "../identity/recovery";
 import { ProductHome, ProductTree } from "./ProductHome";
 
 type View = "products" | "members" | "settings" | "admin" | { productId: string };
@@ -74,15 +75,25 @@ function Content({
   accountId: string;
   data: Awaited<ReturnType<typeof loadContent>>;
 }) {
+  // Keep the reason for an access change across the Members → Products transition.
+  // The actual invitation exists only inside the mounted Owner dialog.
+  const recovery = useIdentityRecovery();
+  const [inviting, setInviting] = useState(Boolean(recovery?.state.fields["invitation-role"]));
   switch (data.kind) {
     case "members":
       return (
-        <MemberManagement accountId={accountId} workspace={data.workspace} members={data.members} />
+        <MemberManagement
+          inviting={inviting}
+          setInviting={setInviting}
+          accountId={accountId}
+          workspace={data.workspace}
+          members={data.members}
+        />
       );
     case "settings":
       return <WorkspaceSettings workspace={data.workspace} />;
     case "products":
-      return <ProductHome {...data} />;
+      return <ProductHome {...data} invitationDenied={inviting} />;
     case "tree":
       return <ProductTree {...data} />;
   }

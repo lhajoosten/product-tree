@@ -56,6 +56,21 @@ rename the workspace. The current role determines the available destinations
 on each visit. Older `?admin=true` links open Members for Owners, Settings
 for Editors and Products for Viewers.
 
+### Invite a member
+
+Owners can choose **Members → Invite member**. Review the workspace and role
+before selecting **Issue invitation**. Viewer is the default. If Product Tree
+requests a recent passkey check, verify and then submit the invitation again.
+
+**Invitation ready** shows the workspace and role used to create the code.
+Choose **Copy code** and share it privately. If the browser blocks clipboard
+access, use **Select code** and copy the selection manually. The code works
+once and expires after 24 hours.
+
+**Done**, Escape and navigation clear the displayed code without revoking
+the invitation. The app checks access when you return to the tab and before
+revealing or copying a code.
+
 ### Manage members
 
 In **Members**, choose **Manage** beside a person. The list marks your account
