@@ -4,7 +4,6 @@ from uuid import UUID, uuid4
 
 from app.platform.database import Base
 from app.platform.exceptions import ApplicationException, Definition, FailureContext
-from app.workspaces.models import Workspace
 from sqlalchemy import ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,7 +14,7 @@ class Product(Base):
     __tablename__ = "products"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    workspace_id: Mapped[UUID] = mapped_column(ForeignKey(Workspace.id))
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"))
     name: Mapped[str] = mapped_column(String(120))
     icon: Mapped[str] = mapped_column(String(24), server_default="box")
     background: Mapped[str] = mapped_column(String(24), server_default="mountains")

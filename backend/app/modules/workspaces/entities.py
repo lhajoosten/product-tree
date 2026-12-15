@@ -1,4 +1,4 @@
-"""Workspace records for the legacy workspace operations."""
+"""Workspace and membership records."""
 
 from uuid import UUID, uuid4
 

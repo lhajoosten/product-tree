@@ -494,12 +494,12 @@ exception context, responses or event diagnostics.
 
 ### Workspace access
 
-For an existing workspace, accept the `SessionToken` dependency and open
-`workspace_operation(db, token, workspace_id, permission)` as an async
-context manager. It owns the transaction, including session refresh and
-commit or rollback. Use the yielded `WorkspaceAccess` only within that
-operation. Scope resource lookups by `access.workspace_id` as well as their
-resource ID. Never reuse a previous operation's role.
+For an existing workspace, inject the appropriate operation from
+`app.modules.workspaces.dependencies`. For example, an endpoint accepting
+`op: EditContent` can pass `op` to a repository that scopes its write by
+`op.access.workspace_id` and the resource ID. Use `op.db` for all queries.
+The dependency owns session refresh, permission checks and transaction
+completion before the response is sent. Never reuse the operation across requests.
 
 Owners, Editors and Viewers can read content. Owners and Editors can edit
 it. Only Owners can list or manage members. Managing members includes

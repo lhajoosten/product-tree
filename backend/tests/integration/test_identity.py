@@ -30,12 +30,12 @@ from app.modules.identity.secrets import (
     digest,
     now,
 )
+from app.modules.workspaces import enrollment
+from app.modules.workspaces.access import WorkspacePermission, workspace_operation
+from app.modules.workspaces.entities import Membership, Workspace
 from app.platform.config import settings
 from app.platform.database import Base, engine, transaction
 from app.schemas.tree import Draft, TreeSnapshot
-from app.workspaces import enrollment
-from app.workspaces.access import WorkspacePermission, workspace_operation
-from app.workspaces.models import Workspace
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ec import (
     ECDSA,
@@ -353,6 +353,83 @@ async def _workspace_transaction(client: httpx.AsyncClient) -> None:
             transaction(observer),
         ):
             assert await observer.scalar(probe) == workspace_id
+
+
+async def _commit_failure(owner: httpx.AsyncClient) -> None:
+    """A deferred conflict must replace the success response and undo session refresh."""
+    _, _, workspace, token = await _bootstrap(owner)
+    path = f"/api/workspaces/{workspace}"
+    created = await owner.post("/api/workspaces/", json={"name": "Taken"})
+    assert created.status_code == 201
+    last_seen = select(Session.last_seen_at).where(Session.digest == digest(token))
+    async with engine.begin() as connection:
+        before = await connection.scalar(last_seen)
+        assert before is not None
+        await connection.execute(
+            text(
+                "ALTER TABLE workspaces ADD CONSTRAINT test_name UNIQUE (name) DEFERRABLE INITIALLY DEFERRED"
+            )
+        )
+    try:
+        response = await owner.patch(path, json={"name": "Taken"})
+        assert response.status_code == 409
+        assert response.json()["code"] == "data_integrity"
+        assert response.headers["cache-control"] == "no-store"
+        async with engine.connect() as connection:
+            assert await connection.scalar(last_seen) == before
+        assert (await owner.get(path)).json()["name"] == "Personal workspace"
+    finally:
+        async with engine.begin() as connection:
+            await connection.execute(text("ALTER TABLE workspaces DROP CONSTRAINT test_name"))
+
+
+async def _downgrade_during_write(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
+    """Wait for PostgreSQL to confirm the endpoint is blocked before committing the downgrade."""
+    _, _, workspace, _ = await _bootstrap(owner)
+    path = f"/api/workspaces/{workspace}"
+    invitation = await owner.post(f"{path}/invitations", json={"role": "editor"})
+    key = Authenticator()
+    await _enroll(editor, invitation.json()["token"], "Editor", key)
+    assert (await _sign_in(editor, key)).status_code == 204
+    editor_id = UUID((await editor.get("/api/auth/session")).json()["account"]["id"])
+    async with asyncio.TaskGroup() as tasks, AsyncSession(engine) as db, transaction(db):
+        await db.get(Workspace, UUID(workspace), with_for_update=True)
+        member = await db.get(Membership, (UUID(workspace), editor_id))
+        assert member is not None
+        assert member.role == Role.EDITOR
+        pending = tasks.create_task(editor.patch(path, json={"name": "Stale"}))
+        blocked = text(
+            "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+        )
+        async with asyncio.timeout(5):
+            while not await db.scalar(blocked):
+                assert not pending.done()
+                await asyncio.sleep(0.01)
+        member.role = Role.VIEWER
+    assert pending.result().status_code == 403
+    assert pending.result().json()["code"] == "permission_denied"
+    assert (await owner.get(path)).json()["name"] == "Personal workspace"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("scenario", ["commit", "downgrade"])
+def test_workspace_endpoint_transaction(scenario: str) -> None:
+    """Exercise the actual HTTP response and PostgreSQL transaction together."""
+
+    async def verify() -> None:
+        await _clear_identity()
+        try:
+            async with _client() as owner, _client() as editor:
+                if scenario == "commit":
+                    await _commit_failure(owner)
+                else:
+                    await _downgrade_during_write(owner, editor)
+        finally:
+            await _clear_identity()
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        asyncio.run(verify())
 
 
 async def _reauthenticate(

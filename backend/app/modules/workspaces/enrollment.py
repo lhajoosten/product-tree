@@ -1,6 +1,6 @@
 """Workspace decisions made inside account enrollment and session transactions."""
 
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from app.modules.identity.public import (
     AuthenticationFailed,
@@ -9,8 +9,9 @@ from app.modules.identity.public import (
     WorkspaceView,
     check_issuer,
 )
-from app.workspaces.access import WorkspacePermission, require_permission
-from app.workspaces.models import Membership, Workspace
+from app.modules.workspaces import repositories
+from app.modules.workspaces.access import WorkspacePermission, require_permission
+from app.modules.workspaces.entities import Membership, Workspace
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +31,7 @@ async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -
     """Lock the workspace before checking the issuer and their current authority."""
     await db.get(Workspace, workspace_id, with_for_update=True)
     await check_issuer(db, issuer_id)
-    membership = await db.get(Membership, (workspace_id, issuer_id))
+    membership = await repositories.membership(db, workspace_id, issuer_id)
     if membership is None:
         raise AuthenticationFailed()
     require_permission(membership.role, WorkspacePermission.MANAGE_MEMBERS)
@@ -39,9 +40,8 @@ async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -
 async def enroll(db: AsyncSession, account_id: UUID, invitation: Invitation | None) -> None:
     """Bootstrap a personal workspace or join the one selected by the locked grant."""
     if invitation is None:
-        workspace_id, role = uuid4(), Role.OWNER
-        db.add(Workspace(id=workspace_id, name="Personal workspace"))
-        await db.flush()
+        workspace_id = await repositories.create(db, "Personal workspace")
+        role = Role.OWNER
     else:
         workspace_id, role = invitation.workspace_id, invitation.role
-    db.add(Membership(workspace_id=workspace_id, account_id=account_id, role=role))
+    repositories.add_member(db, workspace_id, account_id, role)
