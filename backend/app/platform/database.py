@@ -5,11 +5,11 @@ from contextlib import asynccontextmanager
 from time import perf_counter
 
 from anyio import fail_after
-from app.core.config import Settings, settings
-from app.core.exceptions import ApplicationException, Definition, FailureContext
-from app.core.observability.database import ObservedPool
-from app.core.observability.recorder import record_error, record_readiness
-from app.core.observability.schema import Error
+from app.platform.config import Settings, settings
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
+from app.platform.observability.database import ObservedPool
+from app.platform.observability.recorder import record_error, record_readiness
+from app.platform.observability.schema import Error
 from sqlalchemy import text
 from sqlalchemy.exc import ArgumentError, DBAPIError, IntegrityError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError

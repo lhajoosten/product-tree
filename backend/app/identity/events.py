@@ -5,10 +5,10 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
-from app.core.observability.recorder import current_recorder
-from app.core.observability.schema import EventContext
 from app.identity.errors import AccessRejected
 from app.identity.models import Role
+from app.platform.observability.recorder import current_recorder
+from app.platform.observability.schema import EventContext
 
 if TYPE_CHECKING:
     from app.identity.access import WorkspacePermission

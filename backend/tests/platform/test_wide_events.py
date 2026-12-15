@@ -6,19 +6,19 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
-from app.api.observability import ObservedAPI, Recorder, RequestEvent, WideEventMiddleware
 from app.api.registry import registry as errors
-from app.core.config import settings
-from app.core.database import DatabaseContext, DataIntegrityError
-from app.core.observability.recorder import (
+from app.main import app
+from app.platform.config import settings
+from app.platform.database import DatabaseContext, DataIntegrityError
+from app.platform.http.observability import ObservedAPI, Recorder, RequestEvent, WideEventMiddleware
+from app.platform.observability.recorder import (
     Contributions,
     EventRecorder,
     Registry,
     bind,
     current_recorder,
 )
-from app.core.observability.schema import EventContext
-from app.main import app
+from app.platform.observability.schema import EventContext
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from starlette.types import Receive, Scope, Send

@@ -4,10 +4,10 @@ import json
 from unittest.mock import patch
 
 import pytest
-from app.core.config import settings
-from app.core.database import DatabaseContext, DatabaseError
 from app.identity.errors import AuthenticationRateLimited
 from app.main import app
+from app.platform.config import settings
+from app.platform.database import DatabaseContext, DatabaseError
 from fastapi.testclient import TestClient
 
 

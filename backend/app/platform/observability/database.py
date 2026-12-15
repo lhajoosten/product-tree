@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from time import perf_counter
 from typing import override
 
-from app.core.observability.telemetry import Telemetry
+from app.platform.observability.telemetry import Telemetry
 from opentelemetry.metrics import Histogram, Observation
 from opentelemetry.trace import SpanKind, StatusCode
 from sqlalchemy import event

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 from uuid import UUID
 
-from app.core.observability.schema import (
+from app.platform.observability.schema import (
     Database,
     Error,
     EventContext,

@@ -17,7 +17,21 @@ BACKEND = Path(__file__).resolve().parents[2]
         ("orders.services", "orders.repositories", None),
         ("orders.services", "catalog.entities", "private import"),
         ("orders.services", "catalog", "private import"),
-        ("app.core.database", "catalog.public", "Infrastructure stays below capabilities BROKEN"),
+        (
+            "app.platform.database",
+            "catalog.public",
+            "Infrastructure stays below capabilities BROKEN",
+        ),
+        (
+            "app.platform.http.errors",
+            "app.identity.config",
+            "Infrastructure stays below capabilities BROKEN",
+        ),
+        (
+            "app.platform.database",
+            "app.main",
+            "Application assembly stays outside business code BROKEN",
+        ),
         ("orders.services", "catalog.tree.helpers", "private import"),
         ("catalog.public", "orders.public", "cycle between capabilities"),
         (
@@ -63,7 +77,9 @@ def test_capability_imports(tmp_path: Path, source: str, target: str, failure: s
     ):
         (modules / (module.replace(".", "/") + ".py")).touch()
     (modules / "orders/public.py").write_text("import app.modules.catalog.public\n")
-    imported = target if target == "fastapi" else f"app.modules.{target}"
+    imported = (
+        target if target == "fastapi" or target.startswith("app.") else f"app.modules.{target}"
+    )
     importer = source if source.startswith("app.") else f"app.modules.{source}"
     with (tmp_path / (importer.replace(".", "/") + ".py")).open("a") as file:
         file.write(f"import {imported}\n")

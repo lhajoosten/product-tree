@@ -5,8 +5,6 @@ from contextlib import asynccontextmanager
 from enum import Enum, auto
 from uuid import UUID
 
-from app.core.database import transaction
-from app.core.observability.recorder import current_recorder, record_authenticated_user
 from app.identity.errors import (
     AuthenticationRequired,
     FreshAuthenticationRequired,
@@ -18,6 +16,8 @@ from app.identity.errors import (
 from app.identity.events import MembershipContext, observe_authorization, record_workspace
 from app.identity.models import Account, Grant, Membership, Role, Session, Workspace
 from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, SESSION_LIMIT, digest, issue_secret, now
+from app.platform.database import transaction
+from app.platform.observability.recorder import current_recorder, record_authenticated_user
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession

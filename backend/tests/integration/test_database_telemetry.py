@@ -4,14 +4,14 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
-from app.api.observability import ObservedAPI
 from app.api.registry import registry
-from app.core.config import Settings, settings
-from app.core.database import create_database_engine, transaction
-from app.core.observability.database import Measurement
-from app.core.observability.schema import Correlation
 from app.hooks import lifespan
 from app.main import app
+from app.platform.config import Settings, settings
+from app.platform.database import create_database_engine, transaction
+from app.platform.http.observability import ObservedAPI
+from app.platform.observability.database import Measurement
+from app.platform.observability.schema import Correlation
 from fastapi.testclient import TestClient
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest

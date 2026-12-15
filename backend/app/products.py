@@ -2,9 +2,9 @@
 
 from uuid import UUID, uuid4
 
-from app.core.database import Base
-from app.core.exceptions import ApplicationException, Definition, FailureContext
 from app.identity.models import Workspace
+from app.platform.database import Base
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
 from sqlalchemy import ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 

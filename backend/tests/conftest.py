@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 import pytest
-from app.core.config import settings
+from app.platform.config import settings
 from pydantic import HttpUrl
 
 

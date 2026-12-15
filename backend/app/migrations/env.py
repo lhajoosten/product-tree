@@ -5,10 +5,11 @@ import asyncio
 from alembic import context
 from app import products as products
 from app import tree as tree
-from app.core.config import settings
-from app.core.database import Base, engine
 from app.identity import models as models
+from app.identity.config import configured_browser_identity
 from app.migrations.runner import migration_connection
+from app.platform.config import settings
+from app.platform.database import Base, engine
 from sqlalchemy import Connection
 
 
@@ -26,6 +27,7 @@ async def _run_cli() -> None:
         await engine.dispose()
 
 
+configured_browser_identity(settings)
 if context.is_offline_mode():
     context.configure(url=settings.database_url, literal_binds=True, target_metadata=Base.metadata)
     with context.begin_transaction():

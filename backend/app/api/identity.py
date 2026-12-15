@@ -3,11 +3,11 @@
 from typing import Annotated
 
 from app.api.registry import registry
-from app.core.config import settings
-from app.core.database import DatabaseError, DataIntegrityError, get_session
-from app.core.exceptions import ApplicationException
-from app.identity.config import BrowserIdentity
+from app.identity.config import BrowserIdentity, configured_browser_identity
 from app.identity.errors import AuthenticationUnavailable, RequestOriginRejected
+from app.platform.config import settings
+from app.platform.database import DatabaseError, DataIntegrityError, get_session
+from app.platform.exceptions import ApplicationException
 from fastapi import Depends, Request, Response
 from fastapi.routing import APIRoute
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,7 +45,7 @@ def identity_responses(
 
 
 async def _configuration(request: Request) -> BrowserIdentity:
-    config = settings.browser_identity
+    config = configured_browser_identity(settings)
     if config is None:
         raise AuthenticationUnavailable()
     if request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.getlist("origin") != [

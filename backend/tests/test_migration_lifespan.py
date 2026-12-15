@@ -3,8 +3,8 @@
 from unittest.mock import patch
 
 import pytest
-from app.core.database import engine
 from app.main import app
+from app.platform.database import engine
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 

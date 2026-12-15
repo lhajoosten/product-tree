@@ -9,15 +9,15 @@ from time import perf_counter
 from typing import Annotated, override
 from uuid import UUID, uuid7
 
-from app.core.config import settings
-from app.core.observability.recorder import (
+from app.platform.config import settings
+from app.platform.observability.recorder import (
     Contributions,
     EventRecorder,
     Registry,
     bind,
     current_recorder,
 )
-from app.core.observability.schema import (
+from app.platform.observability.schema import (
     HTTP,
     Correlation,
     Error,
@@ -27,7 +27,7 @@ from app.core.observability.schema import (
     Severity,
     WideEvent,
 )
-from app.core.observability.telemetry import Telemetry
+from app.platform.observability.telemetry import Telemetry
 from fastapi import Depends, FastAPI, params
 from opentelemetry.trace import Span, SpanKind, format_span_id, format_trace_id
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator

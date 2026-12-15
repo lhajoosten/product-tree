@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from app.core.config import Settings
+from app.platform.config import Settings
 from pydantic import ValidationError
 
 DATABASE = "postgresql+psycopg://user:private-marker@db.example/app"
@@ -85,6 +85,9 @@ def test_incompatible_database_url(value: str, monkeypatch: pytest.MonkeyPatch) 
     [
         ("ENVIRONMENT", "private-marker"),
         ("DEBUG", "private-marker"),
+        ("AUTH_ORIGIN", "https://example.org/private-marker"),
+        ("AUTH_ORIGIN", "https://localhost:private-marker"),
+        ("AUTH_RP_ID", "private-marker"),
         ("DATABASE_URL", "postgresql+psycopg://db:private-marker/app"),
         ("DATABASE_URL", "postgresql+psycopg://db/app?port=private-marker"),
     ],

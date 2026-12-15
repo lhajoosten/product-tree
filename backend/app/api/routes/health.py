@@ -1,7 +1,7 @@
 """Health check routes for the application."""
 
-from app.api.observability import Recorder
-from app.core.database import is_database_ready
+from app.platform.database import is_database_ready
+from app.platform.http.observability import Recorder
 from fastapi import APIRouter, Response, status
 from pydantic.dataclasses import dataclass
 

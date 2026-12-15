@@ -3,8 +3,6 @@
 from uuid import UUID
 
 from app.api.identity import Database, IdentityRoute, SessionToken, identity_responses
-from app.api.observability import operation
-from app.core.exceptions import FailureContext
 from app.identity.access import WorkspacePermission, workspace_operation
 from app.identity.errors import (
     AuthenticationRequired,
@@ -12,6 +10,8 @@ from app.identity.errors import (
     RequestOriginRejected,
     WorkspaceResourceNotFound,
 )
+from app.platform.exceptions import FailureContext
+from app.platform.http.observability import operation
 from app.products import Product, ProductNameTaken
 from app.schemas.products import ProductCreate, ProductSummary
 from fastapi import APIRouter

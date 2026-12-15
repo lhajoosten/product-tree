@@ -3,7 +3,6 @@
 from uuid import UUID
 
 from app.api.identity import Database, IdentityRoute, SessionToken, identity_responses
-from app.api.observability import operation
 from app.identity.access import WorkspacePermission, workspace_operation
 from app.identity.errors import (
     AuthenticationRequired,
@@ -11,6 +10,7 @@ from app.identity.errors import (
     RequestOriginRejected,
     WorkspaceResourceNotFound,
 )
+from app.platform.http.observability import operation
 from app.products import AssignmentChanged, Product
 from app.schemas.tree import Item, ReleaseAssignment, TreeChange, TreeSnapshot
 from app.tree import apply_change, assign_release, snapshot

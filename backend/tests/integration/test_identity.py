@@ -14,13 +14,13 @@ from uuid import UUID
 import cbor2
 import httpx
 import pytest
-from app.core.config import settings
-from app.core.database import Base, engine, transaction
 from app.identity.access import WorkspacePermission, workspace_operation
 from app.identity.grants import bootstrap, deactivate, issue_recovery, restore
 from app.identity.models import Grant, RecoveryNotice, Role, Session, Workspace
 from app.identity.secrets import FRESH_LIMIT, IDLE_LIMIT, RECOVERY_LIMIT, SESSION_LIMIT, digest, now
 from app.main import app
+from app.platform.config import settings
+from app.platform.database import Base, engine, transaction
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric.ec import (
     ECDSA,

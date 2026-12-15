@@ -83,9 +83,9 @@ The integration runner selects test mode and supplies its own disposable URL.
 ## SQLAlchemy
 
 Database-backed routes use `async def` and inject an `AsyncSession` with
-`Depends(get_session)` from `app.core.database`. The dependency closes the
+`Depends(get_session)` from `app.platform.database`. The dependency closes the
 session at the end of the request. ORM models can inherit from `Base` in the
-same module. The initial database has no application tables.
+same module. Alembic registers application tables against this shared base.
 
 The service that owns an operation wraps its queries and writes in
 `async with transaction(session):`. Start the transaction before the first
@@ -290,20 +290,20 @@ and database spans. Treat these opaque identifiers as sensitive operational data
 
 ### Enriching a request
 
-Inject `Recorder` from `app.api.observability` into a FastAPI route and pass
+Inject `Recorder` from `app.platform.http.observability` into a FastAPI route and pass
 the resulting `EventRecorder` to the application service. Infrastructure
-can use `current_recorder()` from `app.core.observability.recorder`, which
+can use `current_recorder()` from `app.platform.observability.recorder`, which
 returns `None` outside an active request. Domain entities stay independent.
 For a working example, follow `health.readiness` from `api/routes/health.py`
-to `record_readiness` in `core/database.py`.
+to `record_readiness` in `app/platform/database.py`.
 
 Define a feature's approved Pydantic fields alongside that feature. Register
 each model once under `domain.<name>` or `dependencies.<name>` at application
 composition before the first request. For example, given this feature model
 
 ```python
-from app.core.observability.recorder import Registry
-from app.core.observability.schema import EventContext
+from app.platform.observability.recorder import Registry
+from app.platform.observability.schema import EventContext
 
 
 class ItemContext(EventContext):
