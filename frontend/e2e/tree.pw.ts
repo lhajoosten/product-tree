@@ -42,6 +42,9 @@ async function open(page: Page, tree: TreeSnapshot, hash = "") {
       case "pbi":
         tree.pbis.push({ ...item, feature_id: body.feature_id, release_id: body.release_id });
         break;
+      case "background":
+        tree.background = body.background;
+        break;
       case "icon":
         tree.icon = body.icon;
         break;
@@ -57,7 +60,14 @@ async function open(page: Page, tree: TreeSnapshot, hash = "") {
 test("creates a planned path and reopens its feature for an unscheduled draft", async ({
   page,
 }) => {
-  const tree: TreeSnapshot = { icon: "box", releases: [], epics: [], features: [], pbis: [] };
+  const tree: TreeSnapshot = {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  };
   await open(page, tree);
   await page.getByRole("button", { name: "chef" }).click();
   await expect(page.getByRole("button", { name: "chef" })).toHaveAttribute("aria-pressed", "true");
@@ -102,6 +112,7 @@ test("paths use release and item identities independently of expansion", async (
     release_ids: [first.id],
   };
   const tree: TreeSnapshot = {
+    background: "mountains",
     icon: "chef",
     releases: [first, second],
     epics: [ordering, sibling],
@@ -144,4 +155,27 @@ test("paths use release and item identities independently of expansion", async (
   await page.reload();
   await expect(heading).toBeVisible();
   await expect(page.getByLabel("PBI title")).toHaveCount(0);
+});
+
+test("changes and clears the shared card without changing its icon", async ({ page }) => {
+  const state = await open(page, {
+    background: "mountains",
+    icon: "chef",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByText("Coast", { exact: true }).click();
+  await expect(page.locator(".banner .coast")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /coast/i })).toBeChecked();
+  await page.getByText("Blank", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: /blank/i })).toBeChecked();
+  await expect(page.getByRole("button", { name: "chef" })).toHaveAttribute("aria-pressed", "true");
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.locator(".banner")).toContainText(product.name);
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.locator(".banner .vista, .banner .landscape")).toHaveCount(0);
 });

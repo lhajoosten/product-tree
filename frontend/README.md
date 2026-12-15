@@ -101,6 +101,11 @@ a restored draft still requires an explicit save.
 
 ## Explorer
 
+Owners and Editors can choose a **Card background** when creating a product.
+Choose Mountains (the default), Coast, Dunes or Blank for a plain card.
+Select the product in the explorer to change its background for everyone.
+Changes there save immediately and leave the icon unchanged.
+
 Select a product to create a release or pick its shared icon. Under a release,
 create or include an epic, then create or include a feature. Adding an existing
 branch preserves its identity. Select a feature to create a draft PBI with

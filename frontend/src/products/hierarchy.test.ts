@@ -4,6 +4,7 @@ import { hierarchy, trail } from "./hierarchy";
 
 const product = { id: "p", name: "Kitchen" };
 const tree: TreeSnapshot = {
+  background: "mountains",
   icon: "chef",
   releases: [
     { id: "a", name: "First" },

@@ -13,7 +13,7 @@ from app.identity.errors import (
     WorkspaceResourceNotFound,
 )
 from app.products import Product, ProductNameTaken
-from app.schemas.products import ProductName, ProductSummary
+from app.schemas.products import ProductCreate, ProductSummary
 from fastapi import APIRouter
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -68,7 +68,7 @@ async def get_product(
     ),
 )
 async def create_product(
-    workspace_id: UUID, body: ProductName, db: Database, token: SessionToken
+    workspace_id: UUID, body: ProductCreate, db: Database, token: SessionToken
 ) -> ProductSummary:
     """Create a product under the workspace write lock."""
     async with workspace_operation(
@@ -76,7 +76,7 @@ async def create_product(
     ) as access:
         statement = (
             insert(Product)
-            .values(workspace_id=access.workspace_id, name=body.name)
+            .values(workspace_id=access.workspace_id, name=body.name, background=body.background)
             .on_conflict_do_nothing(
                 index_elements=[Product.workspace_id, func.lower(func.btrim(Product.name))]
             )

@@ -4,9 +4,17 @@ from typing import Literal
 from uuid import UUID
 
 from app.schemas.identity import Name
+from app.schemas.products import CardBackground
 from pydantic import BaseModel
 
 type ProductIcon = Literal["box", "chef", "leaf", "star", "code", "book"]
+
+
+class SetBackground(BaseModel, extra="forbid"):
+    """Choose or clear the shared explorer illustration."""
+
+    kind: Literal["background"]
+    background: CardBackground
 
 
 class SetIcon(BaseModel, extra="forbid"):
@@ -65,7 +73,9 @@ class PlanFeature(BaseModel, extra="forbid"):
     feature_id: UUID
 
 
-type TreeChange = NewRelease | NewEpic | NewFeature | NewPbi | PlanEpic | PlanFeature | SetIcon
+type TreeChange = (
+    NewRelease | NewEpic | NewFeature | NewPbi | PlanEpic | PlanFeature | SetIcon | SetBackground
+)
 
 
 class Item(BaseModel, from_attributes=True):
@@ -98,6 +108,7 @@ class TreeSnapshot(BaseModel):
     """Structural items appear once, including unscheduled work."""
 
     icon: ProductIcon
+    background: CardBackground
     releases: list[Item]
     epics: list[ScopedEpic]
     features: list[ScopedFeature]

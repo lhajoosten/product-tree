@@ -1,3 +1,4 @@
+import type { CardBackground } from "./generated/types.gen";
 import { ApiRequestError, requireSuccess } from "./failure";
 import {
   createProductApiWorkspacesWorkspaceIdProductsPost,
@@ -24,10 +25,10 @@ export async function readProduct(workspaceId: string, productId: string, signal
   return zProductSummary.parse(result.data);
 }
 
-export async function createProduct(workspaceId: string, name: string) {
+export async function createProduct(workspaceId: string, name: string, background: CardBackground) {
   const result = await createProductApiWorkspacesWorkspaceIdProductsPost({
     path: { workspace_id: workspaceId },
-    body: { name },
+    body: { name, background },
   });
   requireSuccess(result);
   const product = zProductSummary.safeParse(result.data);

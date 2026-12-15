@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { ProductIcon } from "../api/generated/types.gen";
+import { Artwork } from "./CardBackground";
+import type { CardBackground, ProductIcon } from "../api/generated/types.gen";
 import type { Branch, Level } from "./hierarchy";
 
 export const icons: ProductIcon[] = ["box", "chef", "book", "leaf", "code", "star"];
@@ -94,12 +95,14 @@ export function Explorer({
   root,
   nav,
   icon,
+  background,
   subtitle,
   collapse,
 }: {
   root: Branch;
   nav: Navigation;
   icon: ProductIcon;
+  background: CardBackground;
   subtitle: string;
   collapse: () => void;
 }) {
@@ -121,13 +124,7 @@ export function Explorer({
       </div>
       <nav aria-label="Product hierarchy">
         <div className="banner">
-          <span aria-hidden="true" className="vista">
-            <span className="sun" />
-            <span className="peak" />
-            <span className="ridge" />
-            <span className="shore" />
-            <span className="forest" />
-          </span>
+          <Artwork background={background} />
           <button
             aria-current={nav.active === root.key || undefined}
             title={root.name}

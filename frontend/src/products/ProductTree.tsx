@@ -1,3 +1,4 @@
+import { BackgroundPicker } from "./CardBackground";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeading } from "../PageHeading";
@@ -120,7 +121,7 @@ function Details({
     void action.run(async () => {
       const item = await changeTree(workspace.id, product.id, change);
       await router.invalidate({ sync: true });
-      if (change.kind === "icon") return;
+      if (change.kind === "icon" || change.kind === "background") return;
       if (change.kind === "release") {
         select(item.id);
         return;
@@ -171,6 +172,12 @@ function Details({
                 ))}
               </div>
             </fieldset>
+          )}
+          {current.kind === "product" && (
+            <BackgroundPicker
+              value={tree.background}
+              choose={(background) => save({ kind: "background", background })}
+            />
           )}
           {action.feedback && <ActionFeedback feedback={action.feedback} />}
         </fieldset>
@@ -231,6 +238,7 @@ export function ProductTree(props: Props) {
         <Explorer
           root={root}
           nav={{ active: current.key, opened, toggle, select }}
+          background={tree.background}
           icon={tree.icon}
           subtitle={release ? "Draft " + release.name : "No releases published"}
           collapse={() => setOpened(new Set([root.key]))}

@@ -1,3 +1,5 @@
+import { BackgroundPicker } from "./CardBackground";
+import { zCardBackground } from "../api/generated/zod.gen";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -27,6 +29,8 @@ function useProductSave({ workspace, onRefresh }: Props) {
   const [check, setCheck] = useState<Check>();
   const [invalid, setInvalid] = useState(false);
   const name = draft.value.trim();
+  const preset = useIdentityDraft("product-background", "mountains");
+  const background = zCardBackground.parse(preset.value);
 
   async function refresh() {
     // A lost response can follow a committed write. Only offer retry after a successful read.
@@ -40,7 +44,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
   async function save() {
     let product: ProductSummary;
     try {
-      product = await createProduct(workspace.id, name);
+      product = await createProduct(workspace.id, name, background);
     } catch (error) {
       if (!(error instanceof ApiRequestError)) throw error;
       if (
@@ -53,6 +57,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
       return;
     }
     draft.clear();
+    preset.clear();
     await router.navigate({
       to: "/workspaces/$workspaceId/products/$productId",
       params: { workspaceId: workspace.id, productId: product.id },
@@ -77,7 +82,18 @@ function useProductSave({ workspace, onRefresh }: Props) {
     setInvalid(false);
     if (check?.kind === "checked") setCheck(undefined);
   }
-  return { value: draft.value, edit, busy, feedback, check, invalid, canSubmit, submit };
+  return {
+    background,
+    choose: preset.set,
+    value: draft.value,
+    edit,
+    busy,
+    feedback,
+    check,
+    invalid,
+    canSubmit,
+    submit,
+  };
 }
 
 function SaveNotice({ check, workspaceId }: { check: Check; workspaceId: string }) {
@@ -110,7 +126,8 @@ export function CreateProduct(props: Props) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const { workspace, onDismiss, restored } = props;
-  const { value, edit, busy, feedback, check, invalid, canSubmit, submit } = useProductSave(props);
+  const { background, choose, value, edit, busy, feedback, check, invalid, canSubmit, submit } =
+    useProductSave(props);
   const retryRead = check?.kind === "required";
 
   useEffect(() => {
@@ -188,6 +205,7 @@ export function CreateProduct(props: Props) {
             </p>
           )}
         </div>
+        <BackgroundPicker value={background} choose={choose} disabled={busy || retryRead} />
         {check && <SaveNotice check={check} workspaceId={workspace.id} />}
         {feedback && <ActionFeedback feedback={feedback} />}
         <div className="flex flex-wrap justify-end gap-2">

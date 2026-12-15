@@ -464,6 +464,42 @@ async def _recovery_flow(client: httpx.AsyncClient) -> None:
     assert (await client.get(f"/api/workspaces/{workspace}")).json()["role"] == "owner"
 
 
+async def _background_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+    products = f"{root}/products"
+
+    async def create(name: str, **fields: str) -> str:
+        result = await owner.post(products, json={"name": name, **fields})
+        assert result.status_code == 201
+        return f"{products}/{result.json()['id']}/tree"
+
+    assert (
+        await owner.post(products, json={"name": "Plain", "background": "invalid"})
+    ).status_code == 422
+    plain = await create("Plain", background="blank")
+    original = await create("Original")
+    assert (await owner.get(original)).json()["background"] == "mountains"
+    assert (await owner.get(plain)).json()["background"] == "blank"
+    invite = await owner.post(f"{root}/invitations", json={"role": "viewer"})
+    key = Authenticator()
+    await _enroll(viewer, invite.json()["token"], "Viewer", key)
+    assert (await _sign_in(viewer, key)).status_code == 204
+    assert (await owner.post(plain, json={"kind": "icon", "icon": "chef"})).status_code == 200
+    for preset in ("coast", "dunes", "blank"):
+        body = {"kind": "background", "background": preset}
+        assert (await viewer.post(plain, json=body)).status_code == 403
+        assert (await owner.post(plain, json=body)).status_code == 200
+        current = (await viewer.get(plain)).json()
+        assert current["background"] == preset
+        assert current["icon"] == "chef"
+    assert (
+        await owner.post(plain, json={"kind": "background", "background": "bad"})
+    ).status_code == 422
+    assert (await owner.get(plain)).json()["background"] == "blank"
+    assert (await owner.get(original)).json()["background"] == "mountains"
+
+
 async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
     _, _, workspace, _ = await _bootstrap(owner)
     root = f"/api/workspaces/{workspace}"
@@ -535,7 +571,17 @@ async def _clear_identity() -> None:
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    "flow", ["workspace", "products", "tree", "roles", "transaction", "assertion", "recovery"]
+    "flow",
+    [
+        "workspace",
+        "products",
+        "background",
+        "tree",
+        "roles",
+        "transaction",
+        "assertion",
+        "recovery",
+    ],
 )
 def test_identity_boundary(flow: str) -> None:
     """Exercise one isolated authorization or account lifecycle scenario."""
@@ -549,6 +595,8 @@ def test_identity_boundary(flow: str) -> None:
                         await _workspace_flow(first, second)
                     case "products":
                         await _product_flow(first, second)
+                    case "background":
+                        await _background_flow(first, second)
                     case "tree":
                         await _tree_flow(first, second)
                     case "roles":

@@ -155,6 +155,10 @@ Revision `0003_product_tree` adds the product icon, structural items, releases
 and release membership. Apply it before serving product requests. Downgrading
 drops those tables and the icon column.
 
+Revision `0004_card_background` adds a shared background preset to products.
+Apply it before serving product requests. Existing cards keep Mountains.
+Downgrading removes the preference.
+
 ### Author and review a revision
 
 Work from `backend/` against a local scratch database at the current head.
@@ -495,6 +499,10 @@ Clients that omit this parameter retain the previous behavior. The API
 always rejects removal or demotion of the last Owner with `last_owner_required`.
 
 ### Product explorer
+
+Product creation accepts an optional `background` of `mountains` (default),
+`coast`, `dunes` or `blank`. A tree change with `kind` set to `background`
+and the chosen `background` changes the shared preference.
 
 Append `/tree` to a product URL. GET returns the structure once per item with
 explicit release IDs. POST requires edit access and accepts one change as

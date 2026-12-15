@@ -140,8 +140,11 @@ export function ProductHome({
 }) {
   const viewer = workspace.role === "viewer";
   const draft = useIdentityDraft("product-name");
+  const preset = useIdentityDraft("product-background", "mountains");
   const trigger = useRef<HTMLButtonElement>(null);
-  const [dialog, setDialog] = useState<"new" | "restored" | null>(draft.value ? "restored" : null);
+  const [dialog, setDialog] = useState<"new" | "restored" | null>(
+    draft.value || preset.value !== "mountains" ? "restored" : null,
+  );
   const [refreshed, setRefreshed] = useState<{
     source: ProductSummary[];
     items: ProductSummary[];
@@ -150,7 +153,8 @@ export function ProductHome({
   const empty = items.length === 0;
   useEffect(() => {
     if (viewer && draft.value) draft.clear();
-  }, [viewer, draft]);
+    if (viewer && preset.value !== "mountains") preset.clear();
+  }, [viewer, draft, preset]);
   const create = !viewer && (
     <button
       type="button"
@@ -181,6 +185,7 @@ export function ProductHome({
           onRefresh={(updated) => setRefreshed({ source: products, items: updated })}
           onDismiss={() => {
             draft.clear();
+            preset.clear();
             setDialog(null);
             trigger.current?.focus();
           }}

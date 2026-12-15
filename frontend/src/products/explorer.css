@@ -73,6 +73,7 @@
   background: #e2eee8;
 }
 .banner {
+  background: #164d43;
   position: relative;
   display: flex;
   isolation: isolate;
@@ -212,7 +213,7 @@
   --shore: #124e46;
   --forest: #082e2a;
 }
-.explorer .vista {
+.vista {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -220,19 +221,19 @@
     radial-gradient(ellipse at 70% 58%, var(--horizon) 4%, transparent 43%),
     linear-gradient(173deg, var(--zenith) 1%, var(--sky) 32%, var(--glow) 63%, var(--light));
 }
-.explorer .vista span {
+.vista span {
   position: absolute;
   inset: 0;
 }
-.explorer .vista .sun {
+.vista .sun {
   inset: 24% auto auto 66%;
   border-radius: 100%;
-  width: 21px;
-  height: 21px;
+  height: 19.5%;
+  aspect-ratio: 1;
   background: var(--sun);
   box-shadow: 0 0 17px var(--horizon);
 }
-.explorer .vista .peak {
+.vista .peak {
   background: var(--peaks);
   clip-path: polygon(
     0 26%,
@@ -255,7 +256,7 @@
     0 100%
   );
 }
-.explorer .vista .ridge {
+.vista .ridge {
   background: var(--ridge);
   clip-path: polygon(
     0 12%,
@@ -275,7 +276,7 @@
     0 100%
   );
 }
-.explorer .vista .shore {
+.vista .shore {
   background: linear-gradient(175deg, var(--shore) 65%, var(--forest));
   clip-path: polygon(
     0 33%,
@@ -293,7 +294,7 @@
     0 100%
   );
 }
-.explorer .vista .forest {
+.vista .forest {
   background:
     linear-gradient(25deg, var(--forest) 0%, var(--forest) 31%, transparent 75%),
     linear-gradient(0deg, #03081780, transparent 58%);
@@ -320,4 +321,17 @@
     overflow: auto;
     scrollbar-width: thin;
   }
+}
+.landscape {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.landscape.coast {
+  background: linear-gradient(#287395, #b2eddf 42%);
+}
+.landscape.dunes {
+  background: linear-gradient(#b46660, #ffda9d 42%);
 }
