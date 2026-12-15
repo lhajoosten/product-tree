@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 
+import { Page } from "../App";
 import { PageState } from "../PageState";
 import { describeIdentityFailure } from "./action";
 import type { IdentityFeedback } from "./action";
@@ -63,7 +64,7 @@ export function IdentityLoadError({ error }: { error: unknown }) {
     "Your session or workspace could not be checked.",
   );
   return (
-    <>
+    <Page>
       <PageState
         heading="Unable to load your workspace"
         kind="error"
@@ -71,6 +72,6 @@ export function IdentityLoadError({ error }: { error: unknown }) {
         onRetry={() => void router.invalidate()}
       />
       <RequestReference requestId={feedback.requestId} />
-    </>
+    </Page>
   );
 }

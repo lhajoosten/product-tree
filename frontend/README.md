@@ -44,13 +44,24 @@ are documented in the [backend guide](../backend/README.md#passkeys-and-workspac
 The app keeps the session cookie on the same origin as the browser and sends
 identity requests through the existing `/api` proxy.
 
+## Workspace navigation
+
+Choose a workspace by name and role or use **Join with a code** or
+**New workspace**. The account menu includes **Sign out**. The Product Tree
+mark returns to Home. Select the current workspace name to switch directly
+to another workspace’s Products. Escape closes the switcher.
+
+**Members** is available to Owners. **Settings** lets Owners and Editors
+rename the workspace. The current role determines the available destinations
+on each visit. Older `?admin=true` links open Members for Owners, Settings
+for Editors and Products for Viewers.
+
 ## Products
 
 Selecting a workspace opens its Products page. Owners and Editors can choose
 **Create product** in an empty workspace or **New product** above the list.
 Names are trimmed, limited to 120 characters and unique within the workspace
-regardless of case. Viewers can open products and read their trees. Owners and
-Editors can still reach **Workspace administration** from the workspace bar.
+regardless of case. Viewers can open products and read their trees.
 
 A product opens at `/workspaces/$workspaceId/products/$productId`. Bookmark
 that URL to reopen the tree or choose **All products** to return to the list.

@@ -43,7 +43,7 @@ function RolePicker({
   );
 }
 
-function MemberManagement({ id, members }: { id: string; members: MemberSummary[] }) {
+export function MemberManagement({ id, members }: { id: string; members: MemberSummary[] }) {
   const router = useRouter();
   const { busy, feedback, run, verify } = useIdentityAction();
   const [invitation, setInvitation] = useState("");
@@ -51,7 +51,8 @@ function MemberManagement({ id, members }: { id: string; members: MemberSummary[
 
   return (
     <section className="space-y-4" aria-label="Workspace membership">
-      <h2 className="text-xl font-semibold">Members</h2>
+      <PageHeading focus>Members</PageHeading>
+      <AccessFeedback />
       <ul className="divide-y divide-stone-200">
         {members.map((member) => (
           <li key={member.id} className="py-2">
@@ -123,54 +124,42 @@ function MemberManagement({ id, members }: { id: string; members: MemberSummary[
   );
 }
 
-export function Workspace({
-  workspace,
-  members,
-}: {
-  workspace: WorkspaceSummary;
-  members: MemberSummary[];
-}) {
+export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }) {
   const router = useRouter();
   const { busy, feedback, run } = useIdentityAction();
   const nameDraft = useIdentityDraft("workspace-name", workspace.name);
 
   return (
     <div className="max-w-2xl space-y-6">
-      <div className="space-y-1">
-        <PageHeading focus>{workspace.name}</PageHeading>
-        <p className="text-sm capitalize text-stone-700">{workspace.role}</p>
-      </div>
-      {workspace.role !== "viewer" && (
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            const name = field(event, "name");
-            void run(async () => {
-              await renameWorkspace(workspace.id, name);
-              await router.invalidate({ sync: true });
-              nameDraft.clear();
-            }, "Could not rename the workspace. Check the name and try again.");
-          }}
-        >
-          <label className="block min-w-48 text-sm">
-            Workspace name
-            <input
-              name="name"
-              value={nameDraft.value}
-              onChange={(event) => nameDraft.set(event.currentTarget.value)}
-              className={inputClass}
-              required
-              maxLength={120}
-            />
-          </label>
-          <button type="submit" className={secondaryClass} disabled={busy}>
-            Rename workspace
-          </button>
-        </form>
-      )}
+      <PageHeading focus>Settings</PageHeading>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          const name = field(event, "name");
+          void run(async () => {
+            await renameWorkspace(workspace.id, name);
+            await router.invalidate({ sync: true });
+            nameDraft.clear();
+          }, "Could not rename the workspace. Check the name and try again.");
+        }}
+      >
+        <label className="block min-w-48 text-sm">
+          Workspace name
+          <input
+            name="name"
+            value={nameDraft.value}
+            onChange={(event) => nameDraft.set(event.currentTarget.value)}
+            className={inputClass}
+            required
+            maxLength={120}
+          />
+        </label>
+        <button type="submit" className={secondaryClass} disabled={busy}>
+          Rename workspace
+        </button>
+      </form>
       <AccessFeedback />
       {feedback && <ActionFeedback feedback={feedback} />}
-      {workspace.role === "owner" && <MemberManagement id={workspace.id} members={members} />}
     </div>
   );
 }

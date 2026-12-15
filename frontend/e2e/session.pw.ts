@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { fixture, requestId, secondAccount, workspaceId } from "./identity";
 
-async function openWorkspace(page: Page) {
+async function openWorkspace(page: Page, destination = "Settings") {
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await page.getByRole("link", { name: "Design workspace" }).click();
   await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
   await expect(page.getByText("Design workspace", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Workspace administration" }).click();
-  await expect(page.getByRole("heading", { name: "Design workspace" })).toBeVisible();
+  await page.getByRole("link", { name: destination }).click();
+  await expect(page.getByRole("heading", { name: destination })).toBeVisible();
 }
 
 test("recovers an expired session without replaying the unfinished write", async ({ page }) => {
@@ -20,7 +20,7 @@ test("recovers an expired session without replaying the unfinished write", async
   await page.getByRole("button", { name: "Rename workspace" }).click();
   await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
   await expect(page.getByText(`Request ID ${requestId}`)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Design workspace" })).toHaveCount(0);
+  await expect(page.getByText("Design workspace")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByRole("textbox", { name: "Workspace name" })).toHaveValue(
@@ -29,7 +29,9 @@ test("recovers an expired session without replaying the unfinished write", async
   expect(state.renames).toEqual(["Unsaved workspace name"]);
 
   await page.getByRole("button", { name: "Rename workspace" }).click();
-  await expect(page.getByRole("heading", { name: "Unsaved workspace name" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Switch workspace, Unsaved workspace name/ }),
+  ).toBeVisible();
   expect(state.renames).toEqual(["Unsaved workspace name", "Unsaved workspace name"]);
 });
 
@@ -51,7 +53,7 @@ test("clears the previous account's draft when a different account signs in", as
 
 test("offers fresh verification and refreshes access after a role change", async ({ page }) => {
   const state = await fixture(page);
-  await openWorkspace(page);
+  await openWorkspace(page, "Members");
   state.freshlyVerified = false;
   await page.getByLabel("Invitation role").selectOption("editor");
   await page.getByRole("button", { name: "Issue invitation" }).click();
@@ -152,7 +154,7 @@ test("keeps inaccessible deep links private", async ({ page }) => {
 
 test("offers no draft actions when edits are reverted before expiry", async ({ page }) => {
   const state = await fixture(page);
-  await openWorkspace(page);
+  await openWorkspace(page, "Members");
   await page.getByLabel("Invitation role").selectOption("editor");
   await page.getByLabel("Invitation role").selectOption("viewer");
   await page.context().clearCookies();
@@ -160,7 +162,7 @@ test("offers no draft actions when edits are reverted before expiry", async ({ p
   await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeFocused();
   await expect(page.getByText(/draft/i)).toHaveCount(0);
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(page.getByRole("heading", { name: state.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
   expect(state.invitationAttempts).toBe(1);
 });
 
@@ -183,7 +185,7 @@ test("discards a draft and replaces the protected history entry", async ({ page 
   await expect(page).toHaveURL("/");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await page.getByRole("link", { name: state.name }).click();
-  await page.getByRole("link", { name: "Workspace administration" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Workspace name")).toHaveValue(state.name);
   expect(state.renames).toEqual(["Private draft"]);
 });

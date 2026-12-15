@@ -109,7 +109,7 @@ test("viewers see read-only states and can open long names at 320px", async ({ p
   await page.reload();
   const link = page.getByRole("link", { name: "P".repeat(120) });
   await expect(link).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
   await expect(page.getByText(/Members|administration/i)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await link.click();

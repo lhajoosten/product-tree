@@ -2,53 +2,31 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { PageHeading } from "../PageHeading";
-import { createWorkspace, logout } from "../api/identity";
+import { createWorkspace } from "../api/identity";
 import type { SessionSummary } from "../api/generated/types.gen";
+import { WorkspaceLinks } from "./Navigation";
 import { JoinWorkspace } from "./JoinWorkspace";
 import { useIdentityAction } from "./action";
-import {
-  AccessFeedback,
-  ActionFeedback,
-  buttonClass,
-  field,
-  inputClass,
-  secondaryClass,
-} from "./controls";
-import { useIdentityDraft, useIdentityRecovery } from "./recovery";
+import { AccessFeedback, ActionFeedback, buttonClass, field, inputClass } from "./controls";
+import { useIdentityDraft } from "./recovery";
 
 export function WorkspaceList({ session, joining }: { session: SessionSummary; joining: boolean }) {
   const router = useRouter();
   const { busy, feedback, run } = useIdentityAction();
   const workspaceName = useIdentityDraft("new-workspace");
   const [accepted, setAccepted] = useState(false);
-  const recovery = useIdentityRecovery();
+
   const [creating, setCreating] = useState(Boolean(workspaceName.value));
 
   if (joining)
     return <JoinWorkspace account={session.account} onAccepted={() => setAccepted(true)} />;
   return (
-    <div className="picker mx-auto max-w-[600px] space-y-6 sm:mt-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <PageHeading focus>Choose a workspace</PageHeading>
-          <p className="mt-2 wrap-anywhere text-[15px] text-slate-600">
-            Signed in as {session.account.name}
-          </p>
-        </div>
-        <button
-          type="button"
-          className={secondaryClass}
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              await logout();
-              await router.invalidate({ sync: true });
-              recovery?.clear();
-            }, "Could not sign out. Try again.")
-          }
-        >
-          Sign out
-        </button>
+    <div className="picker mx-auto max-w-[600px] space-y-6 mt-7 sm:mt-10">
+      <div>
+        <PageHeading focus>Choose a workspace</PageHeading>
+        <p className="mt-2 wrap-anywhere text-[15px] text-slate-600">
+          Signed in as {session.account.name}
+        </p>
       </div>
       {accepted && (
         <output className="flex items-start gap-3 rounded-lg bg-[#ecf7f0] p-4 text-sm text-teal-900">
@@ -56,41 +34,28 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
         </output>
       )}
       {session.workspaces.length ? (
-        <ul className="divide-y divide-[#d7e4dc] border-y border-[#d7e4dc]">
-          {session.workspaces.map((workspace) => (
-            <li key={workspace.id} className="flex items-center justify-between gap-3 py-4">
-              <Link
-                to="/workspaces/$workspaceId"
-                params={{ workspaceId: workspace.id }}
-                className="flex min-w-0 items-center gap-3 wrap-anywhere text-[15px] font-semibold hover:underline"
-              >
-                <span
-                  aria-hidden="true"
-                  className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#dfeeea] text-teal-900"
-                >
-                  {Array.from(workspace.name)[0]}
-                </span>
-                {workspace.name}
-              </Link>
-              <span className="text-sm capitalize text-stone-700">
-                {workspace.role}{" "}
-                <span aria-hidden="true" className="ml-3 text-lg">
-                  ›
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <WorkspaceLinks workspaces={session.workspaces} />
       ) : (
         <p className="text-stone-700">You do not belong to any workspaces yet.</p>
       )}
-      <div className="flex flex-wrap items-start gap-6 text-sm font-medium text-teal-900">
+      <div className="flex flex-wrap items-start justify-between sm:justify-start gap-x-4 gap-y-3 sm:gap-6 text-sm font-medium text-teal-900">
         <Link
           to="/"
           search={{ join: true }}
           onClick={() => setAccepted(false)}
-          className="hover:underline"
+          className="inline-flex items-center gap-2 hover:underline"
         >
+          <svg
+            width="16"
+            height="16"
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          >
+            <path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM14 5v3m0 3v2m0 3v3" />
+          </svg>
           Join with a code
         </Link>
         <details open={creating} onToggle={(event) => setCreating(event.currentTarget.open)}>

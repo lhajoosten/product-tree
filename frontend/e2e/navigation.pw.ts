@@ -1,0 +1,157 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { fixture, problem, requestId, workspaceId } from "./identity";
+
+const home = `/workspaces/${workspaceId}`;
+const other = `/workspaces/${requestId}`;
+const cedar = { id: requestId, name: "Cedar Collective", role: "viewer" } as const;
+
+async function setup(page: Page) {
+  const state = await fixture(page);
+  state.name = "Northstar Studio";
+  state.joined.push(cedar);
+  await page
+    .context()
+    .addCookies([{ url: "http://localhost:4179", name: "pt_session", value: "browser" }]);
+  const rosters: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/members")) rosters.push(new URL(request.url()).pathname);
+  });
+  await page.route("**/api" + other, (route) => route.fulfill({ json: cedar }));
+  await page.route("**/api" + other + "/products", (route) =>
+    route.fulfill({ json: [{ id: requestId, name: "Field Notes" }] }),
+  );
+  return { state, rosters };
+}
+
+test("switches from Members and rechecks access on Back", async ({ page }) => {
+  const { state, rosters } = await setup(page);
+  await page.route("**/api" + home + "/members", (route) =>
+    route.fulfill({ json: [{ id: requestId, name: "Private member", role: "owner" }] }),
+  );
+  await page.goto("/");
+  await page.getByRole("link", { name: /Northstar Studio.*owner/i }).click();
+  await page.getByRole("link", { name: "Members" }).click();
+  await expect(page.getByLabel("Private member")).toBeVisible();
+  const current = page
+    .getByRole("navigation", { name: "Workspace" })
+    .locator('[aria-current="page"]');
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveAccessibleName("Members");
+  const trigger = page.getByRole("button", { name: /Switch workspace/ });
+  await trigger.press("Enter");
+  const link = page.getByRole("link", { name: /Cedar Collective/ });
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await link.click();
+  await expect(page).toHaveURL(other);
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeFocused();
+  await expect(trigger).toContainText(cedar.name);
+  await expect(current).toHaveAccessibleName("Products");
+  await expect(page.getByText("Field Notes")).toBeVisible();
+  await expect(
+    page.getByText(/Private member|Northstar Studio|Members|Settings|New product/),
+  ).toHaveCount(0);
+  state.member = false;
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeFocused();
+  await expect(page.getByText(/Cedar Collective|Northstar Studio|Private member/)).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to workspaces" }).click();
+  await expect(page.getByText("Northstar Studio")).toHaveCount(0);
+  expect(rosters).toEqual(["/api" + home + "/members"]);
+});
+
+test("keeps an Editor's settings separate from another workspace at 320px", async ({ page }) => {
+  const { state, rosters } = await setup(page);
+  state.role = "editor";
+  state.name = "W".repeat(120);
+  await page.setViewportSize({ width: 320, height: 764 });
+  await page.goto(home + "?tab=members");
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Members" })).toHaveCount(0);
+  await expect(page.getByText("editor", { exact: true })).toBeInViewport();
+  const trigger = page.getByRole("button", { name: /Switch workspace/ });
+  await expect(trigger).toHaveAccessibleName(new RegExp(state.name));
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Workspace" }).locator('[aria-current="page"]'),
+  ).toHaveAccessibleName("Settings");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByLabel("Workspace name").fill("Updated");
+  await page.getByRole("button", { name: "Rename workspace" }).click();
+  await expect(trigger).toContainText("Updated");
+  await page.getByLabel("Workspace name").fill("Unsubmitted");
+  await trigger.click();
+  await page.getByRole("link", { name: /Cedar Collective/ }).click();
+  await expect(page.getByText("Field Notes")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel("Workspace name")).toHaveValue("Updated");
+  expect(rosters).toEqual([]);
+});
+
+test("offers both paths with no memberships and signs out from a new workspace", async ({
+  page,
+}) => {
+  const { state } = await setup(page);
+  state.member = false;
+  state.joined = [];
+  await page.route("**/api/workspaces/", (route) => {
+    state.member = true;
+    return route.fulfill({
+      status: 201,
+      json: { id: workspaceId, name: state.name, role: "owner" },
+    });
+  });
+  await page.route("**/api/auth/session", (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({ status: 204, headers: { "Set-Cookie": "pt_session=; Max-Age=0; Path=/" } })
+      : route.fallback(),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Join with a code" })).toBeVisible();
+  await page.getByText("New workspace", { exact: false }).click();
+  await page.getByLabel("Workspace name").fill(state.name);
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(page).toHaveURL(home);
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  await page.getByRole("button", { name: /Account/ }).press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
+  await expect(page.getByText(state.name)).toHaveCount(0);
+});
+
+test("retries a failed workspace read without showing stale content", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api" + home, (route) => route.abort(), { times: 1 });
+  await page.goto(home);
+  await expect(page.getByText("Northstar Studio")).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeFocused();
+});
+
+test("rechecks a downgrade during an Owner roster read and honors old admin links", async ({
+  page,
+}) => {
+  const { state, rosters } = await setup(page);
+  await page.route("**/api" + home + "/members", (route) => {
+    state.role = "editor";
+    return problem(route, 403, "permission_denied");
+  });
+  await page.goto(home + "?admin=true");
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Members" })).toHaveCount(0);
+  await expect(page.getByText("editor", { exact: true })).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  expect(rosters).toEqual(["/api" + home + "/members"]);
+});

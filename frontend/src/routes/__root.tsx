@@ -1,11 +1,11 @@
 import { Link, createRootRoute } from "@tanstack/react-router";
 
-import App from "../App";
+import App, { Page } from "../App";
 import { PageHeading } from "../PageHeading";
 
 function NotFound() {
   return (
-    <>
+    <Page>
       <PageHeading>Page not found</PageHeading>
       <Link
         to="/"
@@ -13,7 +13,7 @@ function NotFound() {
       >
         Return home
       </Link>
-    </>
+    </Page>
   );
 }
 
