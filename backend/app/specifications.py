@@ -3,8 +3,7 @@
 from uuid import UUID
 
 from app.modules.identity.public import WorkspaceResourceNotFound
-from app.platform.exceptions import FailureContext
-from app.products import SpecificationChanged
+from app.platform.exceptions import ApplicationException, Definition, FailureContext
 from app.schemas.specification import (
     CriterionDetail,
     Specification,
@@ -15,6 +14,12 @@ from app.schemas.specification import (
 from app.tree import Criterion, Pbi, PbiSpecification, Task, TaskCriterion
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+class SpecificationChanged(ApplicationException[FailureContext]):
+    """The revision or referenced children no longer match the reviewed draft."""
+
+    definition = Definition(code="specification_changed", category="conflict", retryable=False)
 
 
 async def _find(db: AsyncSession, product: UUID, pbi: UUID) -> PbiSpecification | None:

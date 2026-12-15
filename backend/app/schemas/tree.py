@@ -1,12 +1,12 @@
 """Creation and planning contracts for the product explorer."""
 
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from app.schemas.products import CardBackground, Name
-from pydantic import BaseModel, Field, model_validator
+from app.modules.products.public import CardBackground, ProductIcon
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-type ProductIcon = Literal["box", "chef", "leaf", "star", "code", "book"]
+type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
 class SetBackground(BaseModel, extra="forbid"):

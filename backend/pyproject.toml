@@ -128,14 +128,15 @@ type = "capabilities"
 [[tool.importlinter.contracts]]
 name = "Application assembly stays outside business code"
 type = "forbidden"
-source_modules = ["app.api", "app.schemas", "app.migrations", "app.platform", "app.identity", "app.products", "app.tree", "app.specifications", "app.modules.*"]
+source_modules = ["app.api", "app.schemas", "app.migrations", "app.platform", "app.identity", "app.tree", "app.specifications", "app.modules.*"]
 forbidden_modules = ["app.main", "app.hooks"]
 
 [[tool.importlinter.contracts]]
 name = "Business logic and persistence stay independent of HTTP"
 type = "forbidden"
 source_modules = [
-    "app.identity", "app.products", "app.tree", "app.specifications",
+    "app.identity", "app.tree", "app.specifications",
+    "app.modules.products.public", "app.modules.products.contracts",
     "app.modules.workspaces.public", "app.modules.workspaces.access", "app.modules.workspaces.events", "app.modules.workspaces.enrollment",
     "app.modules.identity.public", "app.modules.identity.grants", "app.modules.identity.webauthn",
     "app.modules.identity.attempts", "app.modules.identity.operator", "app.modules.identity.config",
@@ -162,16 +163,22 @@ allow_indirect_imports = true
 name = "Infrastructure stays below capabilities"
 type = "forbidden"
 source_modules = ["app.platform"]
-forbidden_modules = ["app.modules.*", "app.identity", "app.products", "app.tree", "app.specifications", "app.api", "app.schemas", "app.migrations"]
+forbidden_modules = ["app.modules.*", "app.identity", "app.tree", "app.specifications", "app.api", "app.schemas", "app.migrations"]
 
 [[tool.importlinter.contracts]]
 name = "Identity stays independent"
 type = "forbidden"
 source_modules = ["app.modules.identity"]
-forbidden_modules = ["app.modules.workspaces", "app.identity", "app.products", "app.tree", "app.specifications", "app.api", "app.schemas"]
+forbidden_modules = ["app.modules.products", "app.modules.workspaces", "app.identity", "app.tree", "app.specifications", "app.api", "app.schemas"]
 
 [[tool.importlinter.contracts]]
 name = "Workspaces stay independent of products and application adapters"
 type = "forbidden"
 source_modules = ["app.modules.workspaces"]
-forbidden_modules = ["app.products", "app.tree", "app.specifications", "app.api", "app.schemas", "app.identity"]
+forbidden_modules = ["app.modules.products", "app.tree", "app.specifications", "app.api", "app.schemas", "app.identity"]
+
+[[tool.importlinter.contracts]]
+name = "Products stay independent of the explorer and legacy adapters"
+type = "forbidden"
+source_modules = ["app.modules.products"]
+forbidden_modules = ["app.tree", "app.specifications", "app.api", "app.schemas", "app.identity"]

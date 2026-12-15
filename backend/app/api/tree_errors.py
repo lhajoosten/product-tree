@@ -1,18 +1,12 @@
-"""HTTP projections of product and tree failures."""
+"""HTTP projections of tree failures."""
 
 from functools import partial
 from typing import Literal
 
 from app.modules.identity.http_errors import identity_responses
 from app.platform.http.errors import Binding, Problem
-from app.products import (
-    AssignmentChanged,
-    BacklogChanged,
-    ProductNameTaken,
-    SpecificationChanged,
-    SprintConflict,
-    SprintNameTaken,
-)
+from app.specifications import SpecificationChanged
+from app.tree import AssignmentChanged, BacklogChanged, SprintConflict, SprintNameTaken
 
 
 class SprintConflictProblem(Problem):
@@ -45,13 +39,7 @@ class AssignmentChangedProblem(Problem):
     code: Literal["assignment_changed"]
 
 
-class ProductNameTakenProblem(Problem):
-    """The name is already in use in this workspace."""
-
-    code: Literal["product_name_taken"]
-
-
-product_bindings = (
+tree_bindings = (
     Binding(SprintConflict, SprintConflictProblem, "Remove the PBI from its current sprint first."),
     Binding(
         SprintNameTaken, SprintNameTakenProblem, "This product already has a sprint with that name."
@@ -67,11 +55,6 @@ product_bindings = (
         AssignmentChangedProblem,
         "Review the current release assignment before rescheduling.",
     ),
-    Binding(
-        ProductNameTaken,
-        ProductNameTakenProblem,
-        "This workspace already has a product with that name.",
-    ),
 )
 
-product_responses = partial(identity_responses, additional=product_bindings)
+tree_responses = partial(identity_responses, additional=tree_bindings)

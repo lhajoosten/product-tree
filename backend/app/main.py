@@ -2,13 +2,15 @@
 
 from typing import Any, override
 
-from app.api.product_errors import product_bindings
-from app.api.routes import health, products, tree
+from app.api.routes import health, tree
+from app.api.tree_errors import tree_bindings
 from app.hooks import lifespan
 from app.modules.identity.config import configured_browser_identity
 from app.modules.identity.dependencies import private_responses
 from app.modules.identity.http_errors import identity_bindings
 from app.modules.identity.routers import authentication_router
+from app.modules.products import routers as products
+from app.modules.products.http_errors import product_bindings
 from app.modules.workspaces import enrollment
 from app.modules.workspaces import routers as workspaces
 from app.modules.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext
@@ -63,7 +65,9 @@ class ProductAPI(ObservedAPI):
 def create_app() -> ProductAPI:
     """Validate configuration and assemble each application explicitly."""
     configured_browser_identity(settings)
-    failures = ExceptionRegistry(*database_bindings, *product_bindings, *identity_bindings)
+    failures = ExceptionRegistry(
+        *database_bindings, *tree_bindings, *product_bindings, *identity_bindings
+    )
     api = ProductAPI(failures)
     api.event_registry = Registry(
         ("domain.workspace", WorkspaceContext),
