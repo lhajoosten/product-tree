@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0
+
+### ✨ Features
+
+- build a release-aware product explorer ([#97](https://github.com/lhajoosten/product-tree/pull/97)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.3.0...v0.4.0](https://github.com/lhajoosten/product-tree/compare/v0.3.0...v0.4.0)
+
 ## v0.3.0
 
 ### ✨ Features
