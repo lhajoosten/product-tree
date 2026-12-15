@@ -199,14 +199,16 @@ class WideEventMiddleware:
                 MutableHeaders(scope=message)["X-Request-ID"] = str(event.request_id)
             await send(message)
 
-        try:
-            with bind(event.state):
+        event.state.request_id = event.request_id
+        with bind(event.state):
+            try:
                 await self.app(scope, receive, send_response)
-        except asyncio.CancelledError:
-            event.cancelled = True
-            raise
-        except Exception:
-            event.failed = True
-            raise
-        finally:
-            event.emit(scope, telemetry, span)
+            except asyncio.CancelledError:
+                event.cancelled = True
+                raise
+            except Exception:
+                event.failed = True
+                logger.error("Unhandled request failure")
+                raise
+            finally:
+                event.emit(scope, telemetry, span)

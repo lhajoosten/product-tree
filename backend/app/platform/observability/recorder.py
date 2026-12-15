@@ -3,7 +3,7 @@
 import logging
 import re
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Literal
@@ -53,6 +53,7 @@ class Contributions:
     """Private working state shared with the lifecycle owner."""
 
     registry: Registry
+    request_id: UUID | None = None
     operation: Operation | None = None
     principal: Identity | None = None
     user: User | None = None
@@ -181,3 +182,20 @@ def record_readiness(*, available: bool, duration_ms: float) -> None:
     state = _current.get()
     if state and not state.closed:
         state.database = Database(readiness=Readiness(available=available, duration_ms=duration_ms))
+
+
+def diagnostic_context() -> dict[str, str]:
+    """Project only identifiers already verified in the active request."""
+    state = _current.get()
+    if state is None or state.closed or state.request_id is None:
+        return {}
+    fields = {"request_id": str(state.request_id)}
+    if state.operation:
+        fields["operation"] = state.operation.name[:128]
+    if state.principal and state.principal.id:
+        fields["actor_id"] = state.principal.id[:128]
+    workspace = state.domain.get("workspace", {}).get("id")
+    if isinstance(workspace, str):
+        with suppress(ValueError):
+            fields["workspace_id"] = str(UUID(workspace))
+    return fields

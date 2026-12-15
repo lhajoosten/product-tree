@@ -312,8 +312,21 @@ jq -s '
 ```
 
 Keep captured logs private and outside version control. The allowlist below
-applies to wide events. Server access logs and tracebacks have independent
-content and retention requirements.
+applies to wide events. The packaged server and Docker entry point emit one
+canonical request event on stdout and bounded JSON diagnostics on stderr.
+They disable Uvicorn access logging because raw request targets may include
+sensitive values. Direct ASGI hosts own their logging before startup and
+after shutdown. The lifespan restores the previous handlers on final exit.
+
+Diagnostics use standard Python logging. Application, Uvicorn, SQLAlchemy,
+psycopg and OpenTelemetry already use this interface. A second logging framework
+would still require integration with those loggers. The handler emits only
+known event codes and bounded deployment fields. During requests it adds the
+request ID, operation, verified actor and workspace IDs, and active trace and
+span IDs when present. Unknown templates become `unclassified`. Arguments,
+tracebacks, SQL and request bodies are excluded. Diagnostic records never enter
+the wide event exporter. CLI results, operator tokens and offline JSON retain
+their existing stdout contracts.
 
 ### Reading a version 1 event
 
