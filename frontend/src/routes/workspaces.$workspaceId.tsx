@@ -42,7 +42,7 @@ function WorkspacePage() {
       key={workspaceId}
       accountId={result.kind === "ready" ? result.accountId : null}
     >
-      {result.kind === "ready" ? <Workspace {...result.data} /> : <SignIn heading="Workspace" />}
+      {result.kind === "ready" ? <Workspace {...result.data} /> : <SignIn />}
     </IdentityRecovery>
   );
 }

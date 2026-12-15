@@ -72,7 +72,7 @@ const transportMessages = {
 
 export function describeIdentityFailure(error: unknown, fallback: string): IdentityFeedback {
   if (error instanceof DOMException && error.name === "NotAllowedError") {
-    return { kind: "error", message: "The passkey request was canceled or timed out." };
+    return { kind: "error", message: "The passkey request was canceled or timed out. Try again." };
   }
   if (!(error instanceof ApiRequestError)) return { kind: "error", message: fallback };
 
