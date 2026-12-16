@@ -321,6 +321,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   await expect(page.getByRole("heading", { name })).toBeVisible();
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
   reads.length = 0;
+  await page.getByRole("button", { name: /Switch workspace/ }).click();
   await page.getByRole("link", { name: "Products", exact: true }).click();
   await expect(page.getByRole("link", { name })).toBeVisible();
   expect(reads).toEqual(["/auth/session", home]);
@@ -809,3 +810,36 @@ for (const appearance of ["light", "dark"]) {
     },
   );
 }
+
+test("keeps product navigation in the header and switches products with the keyboard", async ({
+  page,
+}) => {
+  const { state } = await products(page, [
+    { id: requestId, name },
+    { id: secondAccount, name: "Field notes" },
+  ]);
+  await open(page);
+  await page.getByRole("link", { name }).click();
+  const header = page.getByRole("banner");
+  const backlog = header.getByRole("button", { name: "Backlog", exact: true });
+  await backlog.click();
+  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  await expect(header.getByRole("link", { name: "Members" })).toHaveCount(0);
+  const workspace = header.getByRole("button", { name: /Switch workspace/ });
+  await workspace.click();
+  await expect(header.getByRole("link", { name: "Members" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const picker = header.getByRole("button", { name: /Switch product,/ });
+  await picker.press("Enter");
+  await header.getByRole("link", { name: "Field notes" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Field notes", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  await expect(picker).toContainText(name);
+  state.role = "viewer";
+  await page.reload();
+  await workspace.click();
+  await expect(header.getByRole("link", { name: "Products", exact: true })).toBeVisible();
+  await expect(header.getByRole("link", { name: "Members" })).toHaveCount(0);
+  await expect(header.getByRole("link", { name: "Settings" })).toHaveCount(0);
+});

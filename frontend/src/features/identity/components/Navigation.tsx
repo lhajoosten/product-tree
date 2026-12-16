@@ -1,3 +1,5 @@
+import { tv } from "tailwind-variants";
+import type { ReactNode } from "react";
 import { Box, ChevronDown, ChevronRight, SlidersHorizontal, Users } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { Link, useLinkProps } from "@tanstack/react-router";
@@ -139,7 +141,7 @@ function Destinations({ workspace, active }: Selection) {
   if (workspace.role !== "viewer") tabs.push("settings");
   return (
     <nav aria-label="Workspace" className="border-t border-divider">
-      <div className="mx-auto flex max-w-6xl gap-4 px-4 sm:gap-6 sm:px-8">
+      <div className="mx-auto flex max-w-6xl flex-wrap gap-x-4 px-4 sm:gap-6 sm:px-8">
         {tabs.map((tab) => (
           <DestinationLink key={tab} tab={tab} active={active} workspace={workspace} />
         ))}
@@ -148,17 +150,29 @@ function Destinations({ workspace, active }: Selection) {
   );
 }
 
+const headerBar = tv({
+  base: "relative mx-auto min-h-15 max-w-6xl items-center gap-1 px-4 sm:min-h-16 sm:gap-2 sm:px-8",
+  variants: {
+    product: {
+      false: "flex",
+      true: "grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,2.5fr)_auto]",
+    },
+  },
+});
+
 export function Navigation({
   session,
   selection,
+  productViews,
 }: {
+  productViews?: ReactNode;
   session: SessionSummary;
   selection?: Selection;
 }) {
   const workspace = selection?.workspace;
   return (
     <header className="border-b border-divider bg-header text-sm font-medium">
-      <div className="relative mx-auto flex min-h-15 max-w-6xl items-center gap-1 px-4 sm:min-h-16 sm:gap-2 sm:px-8">
+      <div className={headerBar({ product: !!productViews })}>
         <Link
           to="/"
           onClick={skipCurrentDestination}
@@ -184,6 +198,7 @@ export function Navigation({
                   </>
                 }
               >
+                {productViews && <Destinations workspace={workspace} active="products" />}
                 <WorkspaceLinks
                   workspaces={session.workspaces.filter((item) => item.id !== workspace.id)}
                 />
@@ -194,9 +209,10 @@ export function Navigation({
             </div>
           </>
         )}
+        {productViews}
         <Account name={session.account.name} workspace={workspace} />
       </div>
-      {selection && <Destinations {...selection} />}
+      {selection && !productViews && <Destinations {...selection} />}
     </header>
   );
 }
