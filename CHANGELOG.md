@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.6.0
+
+### ✨ Features
+
+- manage per-product roles and enforce decision rules ([#154](https://github.com/lhajoosten/product-tree/pull/154)) by [@lhajoosten](https://github.com/lhajoosten)
+- show loading states and save confirmations ([#161](https://github.com/lhajoosten/product-tree/pull/161)) by [@lhajoosten](https://github.com/lhajoosten)
+- add typed tree queries and optimistic backlog moves ([#162](https://github.com/lhajoosten/product-tree/pull/162)) by [@lhajoosten](https://github.com/lhajoosten)
+- configure and enforce versioned product policies ([#163](https://github.com/lhajoosten/product-tree/pull/163)) by [@lhajoosten](https://github.com/lhajoosten)
+- configure success and error toasts per mutation ([#172](https://github.com/lhajoosten/product-tree/pull/172)) by [@lhajoosten](https://github.com/lhajoosten)
+- add typed cache writes and read-only refresh recovery ([#173](https://github.com/lhajoosten/product-tree/pull/173)) by [@lhajoosten](https://github.com/lhajoosten)
+- preview tree appearance and serialize tree edits ([#175](https://github.com/lhajoosten/product-tree/pull/175)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- use the tree logo and page titles in browser tabs ([#158](https://github.com/lhajoosten/product-tree/pull/158)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- use literal types for identity and workspace values ([#157](https://github.com/lhajoosten/product-tree/pull/157)) by [@lhajoosten](https://github.com/lhajoosten)
+- updated ignore file for untracking dev-ops documentation ([#174](https://github.com/lhajoosten/product-tree/pull/174)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.5.0...v0.6.0](https://github.com/lhajoosten/product-tree/compare/v0.5.0...v0.6.0)
+
 ## v0.5.0
 
 ### ✨ Features
