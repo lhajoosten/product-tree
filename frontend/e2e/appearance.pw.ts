@@ -1,12 +1,37 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { fixture } from "./identity";
 
-test("resolves System and restores the keyboard choice before startup", async ({ page }) => {
+async function openAppearance(page: Page) {
+  await page.getByRole("button", { name: /Account,/ }).click();
+  return page.getByRole("combobox", { name: "Appearance" });
+}
+
+async function signIn(page: Page) {
   await fixture(page);
+  await page
+    .context()
+    .addCookies([{ url: "http://localhost:4179", name: "pt_session", value: "browser" }]);
+  await page.goto("/");
+}
+
+for (const path of ["/enroll", "/recover"]) {
+  test(path + " shows only branding and retains the link back to sign-in", async ({ page }) => {
+    await fixture(page);
+    await page.goto(path);
+    const header = page.getByRole("banner");
+    await expect(header.getByText("Product Tree")).toBeVisible();
+    await expect(header.getByRole("link", { name: "Home" })).toHaveCount(0);
+    await expect(header.getByRole("combobox", { name: "Appearance" })).toHaveCount(0);
+    await page.getByRole("link", { name: /Back to sign in/ }).click();
+    await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
+  });
+}
+
+test("resolves System and restores the keyboard choice before startup", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/enroll");
-  const theme = page.getByRole("combobox", { name: "Appearance" });
+  await signIn(page);
+  const theme = await openAppearance(page);
   const root = page.locator("html");
   await expect(theme).toHaveValue("system");
   await expect(root).toHaveCSS("color-scheme", "dark");
@@ -26,12 +51,11 @@ test("resolves System and restores the keyboard choice before startup", async ({
 test("handles invalid settings and denied storage without losing the live choice", async ({
   page,
 }) => {
-  await fixture(page);
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/enroll");
+  await signIn(page);
   await page.evaluate(() => localStorage.setItem("product-tree.appearance", "invalid"));
   await page.reload();
-  const theme = page.getByRole("combobox", { name: "Appearance" });
+  const theme = await openAppearance(page);
   await expect(theme).toHaveValue("system");
   await page.addInitScript(() =>
     Object.defineProperty(window, "localStorage", {
@@ -41,6 +65,7 @@ test("handles invalid settings and denied storage without losing the live choice
     }),
   );
   await page.reload();
+  await openAppearance(page);
   await expect(theme).toHaveValue("system");
   await theme.selectOption("light");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
@@ -53,10 +78,11 @@ test("handles invalid settings and denied storage without losing the live choice
 });
 
 test("sign-in follows saved appearance and traces the tree on demand", async ({ page }) => {
-  await fixture(page);
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
-  await page.goto("/enroll");
-  await page.getByRole("combobox", { name: "Appearance" }).selectOption("dark");
+  await signIn(page);
+  const theme = await openAppearance(page);
+  await theme.selectOption("dark");
+  await page.context().clearCookies();
   await page.goto("/");
   const tree = page.getByRole("button", { name: /Trace Product/ });
   await expect(tree).toBeVisible();

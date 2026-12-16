@@ -240,9 +240,8 @@ controls use `px-control-x py-control-y`. Keep layout-specific sizing local.
 
 ### Appearance
 
-Choose System, Light or Dark in the account menu. Sign-in shows only the
-brand and respects the saved choice. Enrollment and recovery retain their
-navigation and appearance controls.
+Choose System, Light or Dark in the account menu. Sign-in, enrollment and
+recovery show only the brand in the header and respect the saved choice.
 System follows operating system changes. The preference is local to this
 browser. When storage is unavailable it lasts until reload. The early script
 in `index.html` sets the initial palette before app startup. The appearance
