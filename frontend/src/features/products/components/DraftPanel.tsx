@@ -92,7 +92,7 @@ function Overview({
       {!task && (
         <>
           <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#d7e4dc] pt-5">
-            <h2 className="text-lg font-semibold">Tasks</h2>
+            <h2 className="section-title">Tasks</h2>
             {editable && (
               <button className={actionButton({ tone: "secondary" })} onClick={() => edit("task")}>
                 Add task
@@ -172,8 +172,8 @@ function DraftBody({
   return (
     <section data-layout="draft" className="mt-6 border-t border-[#d7e4dc] pt-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{heading}</h2>
-        <span className="text-xs text-slate-600">Draft · Revision {draft.revision}</span>
+        <h2 className="section-title">{heading}</h2>
+        <span className="metadata">Draft · Revision {draft.revision}</span>
       </div>
       {editable && editing ? (
         <Editor

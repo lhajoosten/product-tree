@@ -318,7 +318,7 @@ function Details(props: DetailProps) {
         workspace.role !== "viewer" && <BranchEditor {...props} />
       )}
       {current.children.length > 0 && (
-        <ul className="mt-8 divide-y divide-[#d7e4dc] border-y border-[#d7e4dc]">
+        <ul className="mt-8 divide-y divide-[#d7e4dc] border-y border-divider">
           {current.children.map((c) => (
             <li key={c.key}>
               <button
@@ -326,7 +326,7 @@ function Details(props: DetailProps) {
                 onClick={() => select(c.key)}
               >
                 <span>{c.name}</span>
-                <span className="flex shrink-0 items-center gap-2 text-xs text-slate-600">
+                <span className="flex shrink-0 items-center gap-2 metadata">
                   {childrenLabel(c)} <Glyph icon="right" />
                 </span>
               </button>
@@ -354,7 +354,7 @@ function ProductViews() {
       ).map(([name, value]) => (
         <button
           key={name}
-          className="px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-[#def1e7] aria-pressed:text-teal-900"
+          className="px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-selection aria-pressed:text-teal-900"
           aria-pressed={view === value}
           onClick={() =>
             void navigate({
@@ -398,7 +398,7 @@ export function ProductTree({
         />
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d7e4dc] pb-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-divider pb-4 text-sm">
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1">
           {path.map((item) => (
             <span key={item.key} className="flex min-w-0 items-center gap-1">
