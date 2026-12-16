@@ -45,7 +45,7 @@ def workspace_router() -> APIRouter:
     async def create_workspace(body: WorkspaceName, op: Joining) -> WorkspaceSummary:
         """Create an isolated workspace with the current user as Owner."""
         workspace_id = await services.create_workspace(op, body.name)
-        return WorkspaceSummary(id=workspace_id, name=body.name, role=Role.OWNER)
+        return WorkspaceSummary(id=workspace_id, name=body.name, role="owner")
 
     @router.post(
         "/accept-invitation",

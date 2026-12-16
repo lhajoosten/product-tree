@@ -1,25 +1,29 @@
 """Workspace permissions implement the access decision independently of HTTP."""
 
+from typing import get_args
+
 import pytest
 from app.modules.identity.public import PermissionDenied, Role
-from app.modules.workspaces.access import WorkspacePermission, require_permission
+from app.modules.workspaces.access import require_permission
+from app.modules.workspaces.contracts import WorkspacePermission
 
 
 @pytest.mark.parametrize(
     ("role", "allowed"),
     [
-        (Role.OWNER, {"READ_CONTENT", "EDIT_CONTENT", "LIST_MEMBERS", "MANAGE_MEMBERS"}),
-        (Role.EDITOR, {"READ_CONTENT", "EDIT_CONTENT"}),
-        (Role.VIEWER, {"READ_CONTENT"}),
+        ("owner", {"read_content", "edit_content", "list_members", "manage_members"}),
+        ("editor", {"read_content", "edit_content"}),
+        ("viewer", {"read_content"}),
     ],
 )
-def test_permissions(role: Role, allowed: set[str]) -> None:
+def test_permissions(role: Role, allowed: set[WorkspacePermission]) -> None:
     """Any new capability requires an explicit grant."""
     granted = set()
-    for permission in WorkspacePermission:
+    permissions: tuple[WorkspacePermission, ...] = get_args(WorkspacePermission.__value__)
+    for permission in permissions:
         try:
             require_permission(role, permission)
         except PermissionDenied:
             continue
-        granted.add(permission.name)
+        granted.add(permission)
     assert granted == allowed

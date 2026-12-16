@@ -2,9 +2,9 @@
 
 from uuid import UUID, uuid4
 
-from app.modules.identity.public import Role
+from app.modules.identity.public import ROLES, Role
 from app.platform.database import Base
-from sqlalchemy import Enum, ForeignKey, String
+from sqlalchemy import CheckConstraint, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -26,4 +26,6 @@ class Membership(Base):
     account_id: Mapped[UUID] = mapped_column(
         ForeignKey("accounts.id"), primary_key=True, index=True
     )
-    role: Mapped[Role] = mapped_column(Enum(Role, native_enum=False, create_constraint=True))
+    role: Mapped[Role] = mapped_column(String(24))
+
+    __table_args__ = (CheckConstraint(role.in_(ROLES), name="ck_workspace_memberships_role"),)

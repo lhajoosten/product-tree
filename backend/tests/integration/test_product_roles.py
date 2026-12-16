@@ -19,7 +19,7 @@ from app.modules.products.access import (
 )
 from app.modules.products.contracts import ProductRole
 from app.modules.products.entities import ProductGrantChange
-from app.modules.workspaces.access import WorkspacePermission, workspace_operation
+from app.modules.workspaces.access import workspace_operation
 from app.modules.workspaces.entities import Workspace
 from app.modules.workspaces.public import WorkspaceOperation
 from app.platform.config import settings
@@ -84,7 +84,7 @@ class Roles:
                 db,
                 self.editor.cookies.get(COOKIE),
                 self.workspace,
-                WorkspacePermission.EDIT_CONTENT,
+                "edit_content",
             ) as access,
         ):
             await require_decision(WorkspaceOperation(db, access), product, decision, human=human)

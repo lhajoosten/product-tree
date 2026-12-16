@@ -5,7 +5,6 @@ from uuid import UUID
 from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.config import BrowserIdentity
 from app.modules.identity.contracts import (
-    CeremonyKind,
     Principal,
     RegistrationPurpose,
     WorkspaceOperations,
@@ -76,7 +75,7 @@ async def complete_registration(
 ) -> None:
     """Consume the challenge independently of the atomic enrollment transaction."""
     await limit_attempts(db, "registration_verify", peer, limit=20)
-    ceremony = await consume_ceremony(db, identifier, CeremonyKind.REGISTER)
+    ceremony = await consume_ceremony(db, identifier, "register")
     async with transaction(db):
         await finish_registration(db, config, ceremony, credential, workspaces)
 
@@ -98,7 +97,7 @@ async def complete_sign_in(
 ) -> str:
     """Release the first account lock before revoking a possibly unrelated session."""
     await limit_attempts(db, "sign_in_verify", peer, limit=60)
-    ceremony = await consume_ceremony(db, identifier, CeremonyKind.SIGN_IN)
+    ceremony = await consume_ceremony(db, identifier, "sign_in")
     async with transaction(db):
         token = await finish_assertion(db, config, ceremony, credential)
     if previous is not None:
@@ -127,7 +126,7 @@ async def complete_reauthentication(
 ) -> str:
     """Verify and rotate the same session."""
     await limit_attempts(db, "reauth_verify", peer, limit=60)
-    ceremony = await consume_ceremony(db, identifier, CeremonyKind.REAUTHENTICATE)
+    ceremony = await consume_ceremony(db, identifier, "reauthenticate")
     async with transaction(db):
         _, session = await browser_session(db, token)
         return await finish_assertion(db, config, ceremony, credential, session)
