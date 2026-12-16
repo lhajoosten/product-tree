@@ -13,7 +13,7 @@ import { treeQuery } from "@/features/products/lib/tree-query";
 import { BackgroundPicker } from "./CardBackground";
 import { Estimate } from "./Estimate";
 import { PolicyPanel } from "./PolicyPanel";
-import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { Link, useRouter, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { Select } from "@/core/ui/Select";
 import { PageHeading } from "@/core/components/PageHeading";
@@ -341,39 +341,6 @@ function Details(props: DetailProps) {
 }
 
 const productRoute = "/workspaces/$workspaceId_/products/$productId";
-function ProductViews() {
-  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
-  const { view } = useSearch({ from: productRoute });
-
-  return (
-    <nav aria-label="Product views" className="mt-4 flex gap-1">
-      {(
-        [
-          ["Structure", undefined],
-          ["Backlog", "backlog"],
-          ["Sprint", "sprint"],
-        ] as const
-      ).map(([name, value]) => (
-        <button
-          key={name}
-          className="px-3 py-2 text-sm font-medium rounded-lg text-muted hover:bg-hover aria-pressed:bg-selection aria-pressed:text-link"
-          aria-pressed={view === value}
-          onClick={() => {
-            if (view === value) return;
-            void navigate({
-              search: ({ sprint }) => ({ view: value, sprint }),
-              hash: true,
-              resetScroll: false,
-            });
-          }}
-        >
-          {name}
-        </button>
-      ))}{" "}
-    </nav>
-  );
-}
-
 export function ProductTree({
   accountId,
   workspace,
@@ -403,7 +370,10 @@ export function ProductTree({
     >
       <div data-product-navigation>
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-divider pb-4 text-sm">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere"
+          >
             {path.map((item) => (
               <span key={item.key} className="flex min-w-0 items-center gap-1">
                 <button
@@ -425,7 +395,6 @@ export function ProductTree({
             ← All products
           </Link>
         </div>
-        <ProductViews />
       </div>
       {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
       {view === "sprint" ? (

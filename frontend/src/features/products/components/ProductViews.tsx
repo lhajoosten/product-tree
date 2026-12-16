@@ -1,0 +1,91 @@
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Box, ChevronDown } from "@/core/icons";
+import { Dropdown } from "@/core/ui/Dropdown";
+import { useAppQuery, useRouteQuery } from "@/core/query/query";
+import { productQuery, productsQuery } from "@/features/products/lib/product-query";
+
+type Props = { accountId: string; workspaceId: string; productId: string };
+
+function ProductChoices({ accountId, workspaceId, productId }: Props) {
+  // A directory cached before an access change must not appear while reopening.
+  const directory = useAppQuery({
+    ...productsQuery(accountId, workspaceId).options,
+    refetchOnMount: "always",
+  });
+  if (directory.isFetching || directory.isPending) return <output>Loading products…</output>;
+  if (directory.isError)
+    return (
+      <button type="button" className="text-link" onClick={() => void directory.refetch()}>
+        Could not load products. Retry
+      </button>
+    );
+  return (
+    <ul aria-label="Products">
+      {directory.data.map((item) => (
+        <li key={item.id}>
+          <Link
+            to="/workspaces/$workspaceId/products/$productId"
+            params={{ workspaceId, productId: item.id }}
+            aria-current={item.id === productId ? "page" : undefined}
+            className="block rounded-md p-2 wrap-anywhere hover:bg-hover aria-[current=page]:bg-selection"
+          >
+            {item.name}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const productRoute = "/workspaces/$workspaceId_/products/$productId";
+export function ProductViews({ accountId, workspaceId, productId }: Props) {
+  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
+  const { view } = useSearch({ from: productRoute });
+
+  const product = useRouteQuery(productQuery(accountId, workspaceId, productId));
+  return (
+    <nav
+      aria-label="Product views"
+      className="flex items-center gap-1 min-w-0 max-lg:row-start-2 max-lg:col-span-full lg:justify-center"
+    >
+      <div className="min-w-0 max-lg:mr-auto lg:max-w-40">
+        <Dropdown
+          label={`Switch product, ${product.name}`}
+          trigger={
+            <>
+              <Box aria-hidden="true" className="size-4 shrink-0 text-link" />
+              <span className="hidden min-[460px]:block truncate">{product.name}</span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+            </>
+          }
+          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 left-4 lg:top-16 lg:left-1/3"
+        >
+          <ProductChoices accountId={accountId} workspaceId={workspaceId} productId={productId} />
+        </Dropdown>
+      </div>
+      {(
+        [
+          ["Structure", undefined],
+          ["Backlog", "backlog"],
+          ["Sprint", "sprint"],
+        ] as const
+      ).map(([name, value]) => (
+        <button
+          key={name}
+          className="min-h-11 shrink-0 border-b-2 border-transparent px-1.5 sm:px-3 text-muted hover:text-action aria-pressed:border-focus aria-pressed:text-selection-ink aria-pressed:font-semibold"
+          aria-pressed={view === value}
+          onClick={() => {
+            if (view === value) return;
+            void navigate({
+              search: ({ sprint }) => ({ view: value, sprint }),
+              hash: true,
+              resetScroll: false,
+            });
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </nav>
+  );
+}
