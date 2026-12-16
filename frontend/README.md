@@ -515,6 +515,26 @@ confirm. Only changed settings apply to those PBIs. Completed work is excluded.
 
 ## Explorer
 
+### Component contract
+
+`ExplorerProps` in `features/products/components/Explorer.tsx` describes
+a controlled product explorer. Pass a read-only `ExplorerNode` hierarchy
+with a stable key per occurrence. A feature shared by two releases has
+different keys in each path. The component treats keys as opaque.
+`useTreeSelection` owns bookmark translation and selection.
+
+| Input          | Interaction                             | Effect                                                                  |
+| -------------- | --------------------------------------- | ----------------------------------------------------------------------- |
+| `grouping`     | `onGroupChange("product" \| "release")` | Browse a different hierarchy while keeping the current scope.           |
+| `expandedKeys` | `onToggle(key)` or `onCollapse()`       | Expand or fold rows independently of selection.                         |
+| `activeKey`    | `onSelect(key)`                         | Select a path. Pass `null` when unavailable so no row appears selected. |
+
+The caller supplies the product icon, background and subtitle. The component
+owns the mobile disclosure and Escape focus restoration. Its nested lists
+use separate native buttons for expanding and selecting with Enter or Space.
+
+### Using the explorer
+
 Use the header to switch products or move between Structure, Backlog and
 Sprint. Open the workspace menu for Products and available administration.
 The explorer starts **By product**. Changing the grouping only changes
