@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { fixture, problem, requestId, workspaceId } from "./identity";
+import { fixture, problem, requestId, secondAccount, workspaceId } from "./identity";
 
 const home = `/workspaces/${workspaceId}?tab=members`;
 const endpoint = `**/api/workspaces/${workspaceId}/invitations`;
@@ -236,8 +236,26 @@ test("restores only the role after session expiry and never replays issuance", a
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(role).toHaveValue("editor");
   await expect(dialog).toContainText("Northstar Studio");
-  expect(state.invitationAttempts).toBe(1);
+  expect(state.invitationAttempts).toBe(0);
   await submit.click();
   await expect(dialog).toContainText("Invitation ready");
-  expect(state.invitationAttempts).toBe(2);
+  expect(state.invitationAttempts).toBe(1);
+});
+
+test("rechecks the acting account before issuing an invitation", async ({ page }) => {
+  const { state, submit, dialog } = await setup(page);
+  state.account = secondAccount;
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Account, Second account/ })).toBeVisible();
+  expect(state.invitationAttempts).toBe(0);
+});
+
+test("a known downgrade prevents the invitation write", async ({ page }) => {
+  const { state, submit, dialog } = await setup(page);
+  state.role = "viewer";
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText("only Owners can invite people");
+  expect(state.invitationAttempts).toBe(0);
 });

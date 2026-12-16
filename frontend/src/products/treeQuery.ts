@@ -1,3 +1,4 @@
+import { shouldRefreshAfterFailure } from "../identity/action";
 import { useRouteRefresh } from "../api/routeRefresh";
 import type { Draft } from "../api/generated/types.gen";
 import { productKey, routeQuery, useAppMutation, writeQuery } from "../api/query";
@@ -15,6 +16,7 @@ export function useTreeWrite(accountId: string, workspaceId: string, productId: 
     mutationKey: key,
     refreshKey: key,
     refresh: useRouteRefresh(),
+    refreshOnError: shouldRefreshAfterFailure,
   };
 }
 

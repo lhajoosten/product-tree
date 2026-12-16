@@ -271,10 +271,15 @@ test("clearing private data leaves the current account and public data alone", (
   client.setQueryData(first, 1);
   client.setQueryData(second, 2);
   client.setQueryData(["public"], 3);
+  const cache = client.getMutationCache();
+  cache.build(client, { mutationKey: first });
+  const active = cache.build(client, { mutationKey: second });
   retainAccount(client, "b");
+  expect(cache.getAll()).toEqual([active]);
   expect(client.getQueryData(first)).toBeUndefined();
   expect(client.getQueryData(second)).toBe(2);
   retainAccount(client, null);
+  expect(cache.getAll()).toHaveLength(0);
   expect(client.getQueryData(second)).toBeUndefined();
   expect(client.getQueryData(["public"])).toBe(3);
 });

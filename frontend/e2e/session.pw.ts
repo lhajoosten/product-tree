@@ -95,7 +95,15 @@ test("offers fresh verification and refreshes access after a role change", async
 
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Invite member" }).click();
-  state.role = "viewer";
+  // Access can still change after the preflight. Exercise the server denial and its request ID.
+  await page.route(
+    "**/api/workspaces/*/invitations",
+    (route) => {
+      state.role = "viewer";
+      return route.fallback();
+    },
+    { times: 1 },
+  );
   await page.getByRole("button", { name: "Issue invitation" }).click();
   await expect(page.getByText("viewer", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText(
@@ -196,7 +204,7 @@ test("offers no draft actions when edits are reverted before expiry", async ({ p
   await expect(page.getByText(/draft/i)).toHaveCount(0);
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
-  expect(state.invitationAttempts).toBe(1);
+  expect(state.invitationAttempts).toBe(0);
 });
 
 test("discards a draft and replaces the protected history entry", async ({ page }) => {

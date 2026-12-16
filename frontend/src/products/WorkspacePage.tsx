@@ -6,7 +6,7 @@ import { Page } from "../App";
 import { PageHeading } from "../PageHeading";
 import { ApiRequestError } from "../api/failure";
 import { membersQuery, workspaceQuery } from "../identity/workspaceQuery";
-import { getSession } from "../api/identity";
+import { freshSession } from "../identity/sessionQuery";
 import { productsQuery, productQuery } from "./productQuery";
 import type { WorkspaceSummary } from "../api/generated/types.gen";
 import { AccountLayout } from "../identity/AccountLayout";
@@ -71,7 +71,7 @@ export async function loadWorkspacePage(
   client: QueryClient,
 ) {
   try {
-    const session = await getSession(signal);
+    const session = await freshSession(client, signal);
     if (session === null) return { kind: "signed-out" } as const;
     const data = await loadContent(id, view, signal, session.account.id, client);
     return { kind: "ready", session, data } as const;
