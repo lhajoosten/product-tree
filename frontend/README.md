@@ -240,12 +240,16 @@ controls use `px-control-x py-control-y`. Keep layout-specific sizing local.
 
 ### Appearance
 
-Choose System, Light or Dark in the account menu or the signed-out header.
+Choose System, Light or Dark in the account menu. Sign-in shows only the
+brand and respects the saved choice. Enrollment and recovery retain their
+navigation and appearance controls.
 System follows operating system changes. The preference is local to this
 browser. When storage is unavailable it lasts until reload. The early script
 in `index.html` sets the initial palette before app startup. The appearance
 provider then synchronizes the root dark class, skeletons and notifications.
-The transparent logo uses the colour scheme inherited from the page.
+The logo and account illustration inherit the page colour scheme. On wide
+screens, move the pointer over the tree or activate it to trace the hierarchy.
+Reduced motion replaces the moving highlight with a stationary one.
 
 ## Typed forms
 

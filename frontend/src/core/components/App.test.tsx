@@ -58,12 +58,13 @@ test("announces panel loading immediately without flashing a skeleton for quick 
   }
 });
 
-test("renders Home with product branding and current navigation", async () => {
+test("shows only branding in the sign-in header", async () => {
   renderAt("/");
 
-  const navigation = await screen.findByRole("navigation", { name: "Main" });
-  expect(screen.getByText("Product Tree")).toBeInTheDocument();
-  expect(within(navigation).getByRole("link", { name: "Home", current: "page" })).toBeVisible();
+  const header = within(await screen.findByRole("banner"));
+  expect(header.getByText("Product Tree")).toBeVisible();
+  expect(header.queryByRole("link", { name: "Home" })).toBeNull();
+  expect(header.queryByRole("combobox", { name: "Appearance" })).toBeNull();
   expect(
     await within(screen.getByRole("main")).findByRole("heading", {
       name: "Sign in to Product Tree",

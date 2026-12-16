@@ -1,23 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 464 646">
+<svg id="highlight" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 464 646">
+  <style>
+    svg { --brand: #075e48; --route: #057351; --leaf: #8bb29f; --branch: #86b09e; --surface: #e6f0e7; --halo: #cfe2d7; --label: #063e38; --ring: white; }
+    @media (prefers-color-scheme: dark) {
+      svg { --brand: #65e1ca; --route: #65e1ca; --leaf: #497b78; --branch: #477574; --surface: #173235; --halo: #265654; --label: #dcfaf3; --ring: #0b282c; }
+    }
+    /* The #highlight fragment draws only the active path over the base image. */
+    svg:target { --route: #00c989; --brand: #00c989; --halo: #81ffd2; }
+    @media (prefers-color-scheme: dark) {
+      svg:target { --route: #e0fff8; --brand: #e0fff8; --halo: #43d5af; }
+    }
+    svg:target > .context { display: none; }
+    svg:target > .route { stroke-width: 4; }
+  </style>
   <defs>
     <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
-      <circle cx="8" cy="8" r="1" fill="#075e48" opacity=".1"/>
+      <circle cx="8" cy="8" r="1" fill="var(--brand)" opacity=".1"/>
     </pattern>
     <g id="leaves">
       <path fill="none" d="M0 0h30q8 0 8-8t8-8h32M30 0h48M30 0q8 0 8 8t8 8h32"/>
-      <circle r="3"/><circle cx="78" cy="-16" r="3"/><circle cx="78" r="3" fill="#8bb29f"/><circle cx="78" cy="16" r="3"/>
+      <circle r="3"/><circle cx="78" cy="-16" r="3"/><circle cx="78" r="3" fill="var(--leaf)"/><circle cx="78" cy="16" r="3"/>
     </g>
     <g id="branch">
       <path fill="none" d="M0 0h18q20 0 20-20v-6q0-20 20-20h18M18 0h58M18 0q20 0 20 20v6q0 20 20 20h18"/>
-      <circle r="3" fill="#8bb29f"/>
+      <circle r="3" fill="var(--leaf)"/>
       <use href="#leaves" x="76" y="-46"/><use href="#leaves" x="76"/><use href="#leaves" x="76" y="46"/>
     </g>
     <g id="node">
-      <circle r="10" fill="#cfe2d7"/><circle r="6" fill="#057351" stroke="white" stroke-width="2"/>
+      <circle r="10" fill="var(--halo)"/><circle r="6" fill="var(--route)" stroke="var(--ring)" stroke-width="2"/>
     </g>
   </defs>
-  <rect width="464" height="646" fill="url(#grid)"/>
-  <g stroke="#86b09e" fill="#e6f0e7" stroke-width="1.1">
+  <rect class="context" width="464" height="646" fill="url(#grid)"/>
+  <g class="context" stroke="var(--branch)" fill="var(--surface)" stroke-width="1.1">
     <g fill="none">
       <path fill="none" d="M42 343h18q19 0 19 19v149q0 19 19 19h36q19 0 19-19v-5q0-19 19-19h39q19 0 19-19v-5q0-19 19-19h22M134 530q19 0 19 19v84q0 19 19 19h39q19 0 19-19v-29q0-19 19-19h22M211 652q19 0 19 19v32q0 19 19 19h22"/>
       <path fill="none" d="M117 265h17q19 0 19-19V119q0-19 19-19h39q19 0 19-19V-17q0-19 19-19h22M211 100h60M191 299h20q19 0 19 19v18q0 19 19 19h22M271 214h18q19 0 19 19t19 19h20"/>
@@ -29,12 +42,12 @@
     <path d="M271 444h76M289 444q19 0 19 19v8q0 19 19 19h20" fill="none"/>
     <use href="#branch" x="271" y="585"/>
   </g>
-  <path d="M42 343h18q19 0 19-19v-40q0-19 19-19h36q19 0 19 17t19 17h39q19 0 19-19v-47q0-19 19-19h40q19 0 19-18t19-18h51q8 0 8 7t8 7h32" fill="none" stroke="#057351" stroke-width="2.5"/>
-  <rect x="28" y="329" width="28" height="28" rx="8" fill="#075e48"/>
-  <path d="m42 336 7 7-7 7-7-7z" fill="none" stroke="white" stroke-width="2"/>
+  <path class="route" d="M42 343h18q19 0 19-19v-40q0-19 19-19h36q19 0 19 17t19 17h39q19 0 19-19v-47q0-19 19-19h40q19 0 19-18t19-18h51q8 0 8 7t8 7h32" fill="none" stroke="var(--route)" stroke-width="2.5"/>
+  <rect x="28" y="329" width="28" height="28" rx="8" fill="var(--brand)"/>
+  <path d="m42 336 7 7-7 7-7-7z" fill="none" stroke="var(--ring)" stroke-width="2"/>
   <use href="#node" x="117" y="265"/><use href="#node" x="191" y="299"/>
   <use href="#node" x="271" y="214"/><use href="#node" x="347" y="178"/><use href="#node" x="426" y="192"/>
-  <g font-family="system-ui,sans-serif" font-size="12" font-weight="500" text-anchor="middle" fill="#063e38">
+  <g class="context" font-family="system-ui,sans-serif" font-size="12" font-weight="500" text-anchor="middle" fill="var(--label)">
     <text x="42" y="378">Product</text><text x="117" y="247">Release</text>
     <text x="191" y="326">Epic</text><text x="271" y="242">Feature</text>
     <text x="347" y="159">Story</text><text x="426" y="219">Task</text>
