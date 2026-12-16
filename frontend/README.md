@@ -151,7 +151,7 @@ const increment = useAppMutation({
   read-only work and reject it on failure. Avoid listing the same read in both.
   Keep refreshes out of `onSettled` because lifecycle callbacks run once.
   By default a failed write also reconciles. Use `refreshOnError(error)` to
-  limit that work to conflicts when authentication recovery owns access errors.
+  skip redundant reads when authentication recovery owns access errors.
 - A rejected write retains its original error even if the subsequent read fails.
   For an uncertain response, verify current state before offering resubmission.
   A confirmed write with a failed refresh keeps its result, marks affected

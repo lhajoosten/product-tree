@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouteRefresh } from "../api/routeRefresh";
 import { ApiRequestError } from "../api/failure";
+import { shouldRefreshAfterFailure } from "./action";
 import type { MemberSummary, Role } from "../api/generated/types.gen";
 import { accountKey, routeQuery, useAppMutation } from "../api/query";
 import {
@@ -42,7 +43,7 @@ export function useRenameWorkspace(account: string, workspace: string) {
     mutationFn: (name: string) => renameWorkspace(workspace, name),
     refresh: useRouteRefresh(),
     refreshKey: workspaceQuery(account, workspace).options.queryKey,
-    refreshOnError: () => false,
+    refreshOnError: shouldRefreshAfterFailure,
     meta: { toast: { success: "Workspace renamed." } },
   });
 }
@@ -58,10 +59,8 @@ export function useChangeMembership(account: string, workspace: string) {
       role === null ? removeMember(workspace, member) : changeMember(workspace, member, role),
     refreshKey: membersQuery(account, workspace).options.queryKey,
     refreshOnError: (error) =>
-      error instanceof ApiRequestError &&
-      ["identity_conflict", "last_owner_required", "workspace_resource_not_found"].includes(
-        error.code ?? "",
-      ),
+      (error instanceof ApiRequestError && error.code === "workspace_resource_not_found") ||
+      shouldRefreshAfterFailure(error),
     refresh: async () => {
       // Clear directory and personal projections even when the new role cannot reload Members.
       await client.invalidateQueries({

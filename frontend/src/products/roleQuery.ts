@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ProductRole } from "../api/generated/types.gen";
 import { changeGrant, readRoles } from "../api/productRoles";
 import { productKey, defineQuery, useAppQuery, useAppMutation } from "../api/query";
+import { shouldRefreshAfterFailure } from "../identity/action";
 import { membersQuery } from "../identity/workspaceQuery";
 
 type Change = { member: string; role: ProductRole; grant: boolean };
@@ -40,7 +41,7 @@ export function useProductRoles(
       },
     },
     refreshKey: key,
-    refreshOnError: () => false,
+    refreshOnError: shouldRefreshAfterFailure,
     refresh: async () => {
       // A grant can affect the signed-in member's personal responsibilities too.
       await client.invalidateQueries({

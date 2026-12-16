@@ -486,3 +486,22 @@ test("opens product roles lazily and shares one recent member list", async ({ pa
   }
   expect([members, grants]).toEqual([1, 2]);
 });
+
+test("reconciles an unacknowledged grant without replay or confirmation", async ({ page }) => {
+  await roleDirectory(page);
+  const developer = page.getByRole("checkbox", { name: "Developer" });
+  await expect(developer).not.toBeChecked();
+  let writes = 0;
+  await page.route(`**/api${detail}/roles/${secondAccount}/*`, (route) => {
+    writes++;
+    return route.abort();
+  });
+  await page.route(`**/api${detail}/roles`, (route) =>
+    route.fulfill({ json: [{ member_id: secondAccount, role: "developer" }] }),
+  );
+  await developer.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(developer).toBeChecked();
+  await expect(page.getByText("Product role granted.")).toHaveCount(0);
+  expect(writes).toBe(1);
+});
