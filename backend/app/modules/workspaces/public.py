@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.modules.identity.public import Role
+from app.modules.workspaces.entities import Membership
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -25,3 +27,12 @@ class WorkspaceOperation:
 
     db: AsyncSession
     access: WorkspaceAccess
+
+
+async def member_role(op: WorkspaceOperation, member_id: UUID) -> Role | None:
+    """Check a target membership under the workspace administration lock."""
+    return await op.db.scalar(
+        select(Membership.role).where(
+            Membership.workspace_id == op.access.workspace_id, Membership.account_id == member_id
+        )
+    )

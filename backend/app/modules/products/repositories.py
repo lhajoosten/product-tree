@@ -2,11 +2,22 @@
 
 from uuid import UUID
 
-from app.modules.identity.public import WorkspaceResourceNotFound
-from app.modules.products.contracts import CardBackground, ProductIcon, ProductView
-from app.modules.products.entities import Product
+from app.modules.identity.public import (
+    IdentityConflict,
+    PermissionDenied,
+    Role,
+    WorkspaceResourceNotFound,
+)
+from app.modules.products.contracts import (
+    PRODUCT_ROLES,
+    CardBackground,
+    ProductIcon,
+    ProductRole,
+    ProductView,
+)
+from app.modules.products.entities import Product, ProductGrant, ProductGrantChange
 from app.modules.products.exceptions import ProductNameTaken
-from app.modules.workspaces.public import WorkspaceOperation
+from app.modules.workspaces.public import WorkspaceOperation, member_role
 from app.platform.persistence import Reader, Writer
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -95,3 +106,80 @@ async def set_icon(op: WorkspaceOperation, product_id: UUID, icon: ProductIcon) 
         .where(Product.workspace_id == op.access.workspace_id, Product.id == product_id)
         .values(icon=icon)
     )
+
+
+class GrantReader(Reader):
+    """Read grants after resolving the product in this workspace."""
+
+    def __init__(self, op: WorkspaceOperation, product: ProductView) -> None:
+        """Borrow one verified operation and its locked product."""
+        super().__init__(op.db)
+        self.access = op.access
+        self.product_id = product.id
+        self._grants = select(ProductGrant).where(
+            ProductGrant.workspace_id == self.access.workspace_id,
+            ProductGrant.product_id == product.id,
+        )
+
+    async def assignments(self) -> list[ProductGrant]:
+        """Only Owners may inspect other members' grants."""
+        if self.access.role != Role.OWNER:
+            raise PermissionDenied()
+        return await self._list(self._grants.order_by(ProductGrant.member_id, ProductGrant.role))
+
+    async def effective(self) -> list[ProductRole]:
+        """Resolve the current actor's responsibilities in definition order."""
+        if self.access.role == Role.OWNER:
+            return list(PRODUCT_ROLES)
+        if self.access.role != Role.EDITOR:
+            return []
+        rows = await self._list(
+            self._grants.where(ProductGrant.member_id == self.access.account_id)
+        )
+        granted = {row.role for row in rows}
+        return [role for role in PRODUCT_ROLES if role in granted]
+
+
+class GrantWriter(GrantReader, Writer):
+    """Change one assignment under the fresh Owner operation's workspace lock."""
+
+    def __init__(self, op: WorkspaceOperation, product: ProductView) -> None:
+        """Keep the operation for membership validation."""
+        super().__init__(op, product)
+        self._operation = op
+
+    async def change(self, member_id: UUID, role: ProductRole, *, grant: bool) -> None:
+        """Audit actual transitions atomically, leaving retries idempotent."""
+        if self.access.role != Role.OWNER:
+            raise PermissionDenied()
+        target = await member_role(self._operation, member_id)
+        if target is None:
+            raise WorkspaceResourceNotFound()
+        if grant and target != Role.EDITOR:
+            raise IdentityConflict()
+        current = await self._optional(
+            self._grants.where(ProductGrant.member_id == member_id, ProductGrant.role == role)
+        )
+        if grant == (current is not None):
+            return
+        if current is None:
+            self._add(
+                ProductGrant(
+                    workspace_id=self.access.workspace_id,
+                    product_id=self.product_id,
+                    member_id=member_id,
+                    role=role,
+                )
+            )
+        else:
+            await self._delete(current)
+        self._add(
+            ProductGrantChange(
+                workspace_id=self.access.workspace_id,
+                product_id=self.product_id,
+                member_id=member_id,
+                role=role,
+                actor_id=self.access.account_id,
+                granted=grant,
+            )
+        )

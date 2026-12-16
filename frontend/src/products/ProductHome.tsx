@@ -6,6 +6,7 @@ import { PageHeading } from "../PageHeading";
 import type { ProductSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { AccessFeedback, RequestReference } from "../identity/controls";
 import { useIdentityDraft, useIdentityRecovery } from "../identity/recovery";
+import { ProductRoles } from "./ProductRoles";
 import { CreateProduct, productButtonClass } from "./CreateProduct";
 
 function ProductIcon() {
@@ -49,10 +50,10 @@ function EmptyState({
 
 function ProductList({
   products,
-  workspaceId,
+  workspace,
 }: {
   products: ProductSummary[];
-  workspaceId: string;
+  workspace: WorkspaceSummary;
 }) {
   return (
     <ul className="divide-y divide-[#d7e4dc] border-y border-[#d7e4dc]">
@@ -60,7 +61,7 @@ function ProductList({
         <li key={product.id}>
           <Link
             to="/workspaces/$workspaceId/products/$productId"
-            params={{ workspaceId, productId: product.id }}
+            params={{ workspaceId: workspace.id, productId: product.id }}
             className="flex min-h-[60px] items-center gap-3 py-3 text-[15px] font-medium hover:bg-emerald-50"
           >
             <ProductIcon />
@@ -69,6 +70,9 @@ function ProductList({
               <Chevron direction="right" />
             </span>
           </Link>
+          {workspace.role !== "viewer" && (
+            <ProductRoles key={workspace.role} product={product} workspace={workspace} />
+          )}
         </li>
       ))}
     </ul>
@@ -177,7 +181,7 @@ export function ProductHome({
       {empty ? (
         <EmptyState viewer={viewer}>{create}</EmptyState>
       ) : (
-        <ProductList products={items} workspaceId={workspace.id} />
+        <ProductList products={items} workspace={workspace} />
       )}
       {!viewer && dialog && (
         <CreateProduct

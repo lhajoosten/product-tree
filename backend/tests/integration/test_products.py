@@ -9,7 +9,15 @@ import httpx
 import pytest
 from app.platform.config import settings
 
-from .browser import ORIGIN, Authenticator, _bootstrap, _clear_identity, _client, _enroll, _sign_in
+from .browser import (
+    ORIGIN,
+    Authenticator,
+    _bootstrap,
+    _clear_identity,
+    _client,
+    _enroll,
+    _sign_in,
+)
 from .database import engine
 
 

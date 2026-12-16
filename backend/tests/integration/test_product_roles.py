@@ -1,0 +1,326 @@
+"""Product role administration and decision boundaries against PostgreSQL."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from unittest.mock import patch
+from uuid import UUID
+
+import httpx
+import pytest
+from app.modules.identity.entities import Session
+from app.modules.identity.public import PermissionDenied
+from app.modules.identity.secrets import FRESH_LIMIT, digest, now
+from app.modules.products.access import (
+    AssessWork,
+    Decision,
+    Develop,
+    require_decision,
+)
+from app.modules.products.contracts import ProductRole
+from app.modules.products.entities import ProductGrantChange
+from app.modules.workspaces.access import WorkspacePermission, workspace_operation
+from app.modules.workspaces.entities import Workspace
+from app.modules.workspaces.public import WorkspaceOperation
+from app.platform.config import settings
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+
+from .browser import (
+    COOKIE,
+    ORIGIN,
+    Authenticator,
+    _bootstrap,
+    _clear_identity,
+    _client,
+    _enroll,
+    _sign_in,
+)
+from .database import database, engine
+
+
+@dataclass(frozen=True)
+class Roles:
+    """One authenticated pair with two products and no initial assignments."""
+
+    owner: httpx.AsyncClient
+    editor: httpx.AsyncClient
+    owner_id: UUID
+    token: str
+    workspace: UUID
+    account: UUID
+    first: UUID
+    second: UUID
+
+    @property
+    def root(self) -> str:
+        """Scope requests to the enrolled workspace."""
+        return f"/api/workspaces/{self.workspace}"
+
+    @property
+    def member(self) -> str:
+        """Target the initially enrolled Editor."""
+        return f"{self.root}/members/{self.account}"
+
+    def roles(self, product: UUID) -> str:
+        """Address the explicit assignment directory."""
+        return f"{self.root}/products/{product}/roles"
+
+    def grant(self, product: UUID, role: ProductRole) -> str:
+        """Address a single grant for the target member."""
+        return f"{self.roles(product)}/{self.account}/{role}"
+
+    async def effective(self, product: UUID) -> list[str]:
+        """Read current responsibilities through the member session."""
+        response = await self.editor.get(self.roles(product) + "/me")
+        assert response.status_code == 200
+        return response.json()
+
+    async def submit(self, product: UUID, decision: Decision, *, human: bool = True) -> None:
+        """Resolve a fresh workspace operation for every attempted decision."""
+        async with (
+            database.sessions() as db,
+            workspace_operation(
+                db,
+                self.editor.cookies.get(COOKIE),
+                self.workspace,
+                WorkspacePermission.EDIT_CONTENT,
+            ) as access,
+        ):
+            await require_decision(WorkspaceOperation(db, access), product, decision, human=human)
+
+
+async def _setup(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> Roles:
+    _, owner_id, workspace, token = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+
+    async def create(name: str) -> UUID:
+        product = await owner.post(f"{root}/products", json={"name": name})
+        assert product.status_code == 201
+        return UUID(product.json()["id"])
+
+    first, second = await create("First"), await create("Second")
+    assert (await editor.get(f"{root}/products/{first}/roles")).status_code == 401
+    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
+    key = Authenticator()
+    await _enroll(editor, invite.json()["token"], "Editor", key)
+    assert (await _sign_in(editor, key)).status_code == 204
+    account = UUID((await editor.get("/api/auth/session")).json()["account"]["id"])
+    return Roles(owner, editor, owner_id, token, UUID(workspace), account, first, second)
+
+
+async def _history() -> list[ProductGrantChange]:
+    async with database.sessions() as db:
+        return list(
+            await db.scalars(select(ProductGrantChange).order_by(ProductGrantChange.changed_at))
+        )
+
+
+async def _direct_requests(r: Roles) -> None:
+    developer = r.grant(r.first, "developer")
+    other = (await r.owner.post("/api/workspaces/", json={"name": "Other"})).json()["id"]
+    assert (await r.owner.put(developer.replace(str(r.workspace), other))).status_code == 404
+    assert (
+        await r.owner.put(developer.replace(str(r.account), str(UUID(int=0))))
+    ).status_code == 404
+    outside = await r.owner.post(f"/api/workspaces/{other}/products", json={"name": "Outside"})
+    outside_roles = f"/api/workspaces/{other}/products/{outside.json()['id']}/roles"
+    assert (await r.owner.put(f"{outside_roles}/{r.account}/developer")).status_code == 404
+    assert (await r.owner.put(f"{r.roles(r.first)}/{r.account}/custom")).status_code == 422
+    assert (await r.editor.put(developer)).status_code == 403
+    assert (await r.editor.delete(developer)).status_code == 403
+    assert (await r.editor.get(r.roles(r.first))).status_code == 403
+    assert len((await r.owner.get(r.roles(r.first) + "/me")).json()) == 5
+    assert await _history() == []
+
+
+async def _decisions(r: Roles) -> None:
+    reviewer = r.grant(r.first, "technical_reviewer")
+    for url in (r.grant(r.first, "developer"), reviewer, r.grant(r.second, "verifier")):
+        assert (await r.owner.put(url)).status_code == 204
+    assert await r.effective(r.first) == ["developer", "technical_reviewer"]
+    assert await r.effective(r.second) == ["verifier"]
+    review = AssessWork("review", frozenset({r.account}))
+    await r.submit(r.first, review)
+    await r.submit(r.first, Develop())
+    with pytest.raises(PermissionDenied):
+        await r.submit(r.second, review)
+    approval = AssessWork("accept_or_reject", review.implementers)
+    assert (await r.owner.put(r.grant(r.second, "product_approver"))).status_code == 204
+    await r.submit(r.second, approval)
+    with pytest.raises(PermissionDenied):
+        await r.submit(r.second, approval, human=False)
+    assert (await r.editor.delete(reviewer)).status_code == 403
+    assert (await r.owner.delete(reviewer)).status_code == 204
+    with pytest.raises(PermissionDenied):
+        await r.submit(r.first, review)
+    assert await r.effective(r.first) == ["developer"]
+
+
+async def _ownership(r: Roles) -> None:
+    assert (await r.owner.patch(r.member, json={"role": "owner"})).status_code == 204
+    assert len(await r.effective(r.first)) == 5
+    assert (await r.owner.put(r.grant(r.first, "developer"))).status_code == 409
+    people = frozenset({r.account})
+    with pytest.raises(PermissionDenied):
+        await r.submit(r.first, AssessWork("review", people, independent=True))
+    assert (await r.owner.patch(r.member, json={"role": "editor"})).status_code == 204
+    with pytest.raises(PermissionDenied):
+        await r.submit(r.first, AssessWork("review", people))
+    assert await r.effective(r.first) == []
+
+
+async def _inactive_grants(r: Roles) -> None:
+    developer = r.grant(r.first, "developer")
+    assert (await r.owner.put(developer)).status_code == 204
+    assert (await r.owner.patch(r.member, json={"role": "viewer"})).status_code == 204
+    assert await r.effective(r.first) == []
+    assert (await r.owner.put(r.grant(r.first, "verifier"))).status_code == 409
+    assert (await r.owner.get(r.roles(r.first))).json() == [
+        {"member_id": str(r.account), "role": "developer"}
+    ]
+    assert (await r.owner.delete(developer)).status_code == 204
+    assert (await r.owner.patch(r.member, json={"role": "editor"})).status_code == 204
+    assert await r.effective(r.first) == []
+    assert [row.granted for row in await _history()] == [True, False]
+
+
+async def _rejoin(r: Roles) -> None:
+    for product in (r.first, r.second):
+        assert (await r.owner.put(r.grant(product, "developer"))).status_code == 204
+    assert (await r.owner.patch(r.member, json={"role": "viewer"})).status_code == 204
+    assert (await r.owner.delete(r.member)).status_code == 204
+    assert (await r.editor.get(r.roles(r.first) + "/me")).status_code == 404
+    invite = await r.owner.post(f"{r.root}/invitations", json={"role": "editor"})
+    assert (
+        await r.editor.post("/api/workspaces/accept-invitation", json=invite.json())
+    ).status_code == 204
+    assert await r.effective(r.first) == []
+    assert (await r.owner.get(r.roles(r.second))).json() == []
+    assert {row.product_id for row in await _history()} == {r.first, r.second}
+
+
+async def _retries(r: Roles) -> None:
+    reviewer = r.grant(r.first, "technical_reviewer")
+    for method in ("PUT", "PUT", "DELETE", "DELETE"):
+        assert (await r.owner.request(method, reviewer)).status_code == 204
+    history = await _history()
+    assert [row.granted for row in history] == [True, False]
+    for row in history:
+        assert row.actor_id == r.owner_id
+        assert row.member_id == r.account
+        assert row.product_id == r.first
+        assert row.workspace_id == r.workspace
+        assert row.role == "technical_reviewer"
+
+
+async def _expired_verification(r: Roles) -> None:
+    developer = r.grant(r.first, "developer")
+    assert (await r.owner.put(developer)).status_code == 204
+    async with database.sessions.begin() as db:
+        session = await db.get(Session, digest(r.token))
+        assert session is not None
+        session.verified_at = now() - FRESH_LIMIT
+    for response in (
+        await r.owner.put(r.grant(r.first, "verifier")),
+        await r.owner.delete(developer),
+    ):
+        assert response.status_code == 403
+        assert response.json()["code"] == "fresh_authentication_required"
+    assert await r.effective(r.first) == ["developer"]
+    assert [row.granted for row in await _history()] == [True]
+
+
+async def _concurrent_changes(r: Roles) -> None:
+    """Hold the workspace until both Owners are queued, then accept either serial order."""
+    invite = await r.owner.post(f"{r.root}/invitations", json={"role": "owner"})
+    async with _client() as other:
+        key = Authenticator()
+        await _enroll(other, invite.json()["token"], "Other", key)
+        assert (await _sign_in(other, key)).status_code == 204
+        other_id = UUID((await other.get("/api/auth/session")).json()["account"]["id"])
+        url = r.grant(r.first, "developer")
+        async with asyncio.TaskGroup() as tasks, database.sessions.begin() as db:
+            await db.get(Workspace, r.workspace, with_for_update=True)
+            grant = tasks.create_task(r.owner.put(url))
+            revoke = tasks.create_task(other.delete(url))
+            # The second waiter can be blocked by the first rather than the test session.
+            queued = text("SELECT count(DISTINCT pid) = 2 FROM pg_locks WHERE NOT granted")
+            async with asyncio.timeout(5):
+                while not await db.scalar(queued):
+                    assert not grant.done()
+                    assert not revoke.done()
+                    await asyncio.sleep(0.01)
+        assert grant.result().status_code == revoke.result().status_code == 204
+    # Transaction timestamps can precede the wait for the workspace lock.
+    events = [(row.actor_id, row.granted) for row in await _history()]
+    effective = await r.effective(r.first)
+    if effective == ["developer"]:
+        assert events == [(r.owner_id, True)]
+    else:
+        assert effective == []
+        assert len(events) == 2
+        assert set(events) == {(r.owner_id, True), (other_id, False)}
+
+
+async def _invalid_storage(r: Roles) -> None:
+    assert (await r.owner.put(r.grant(r.first, "developer"))).status_code == 204
+    for table in ("product_grants", "product_grant_changes"):
+        with pytest.raises(IntegrityError) as rejected:
+            async with engine.begin() as connection:
+                await connection.execute(text(f"UPDATE {table} SET role = 'custom'"))
+        assert getattr(rejected.value.orig, "sqlstate", None) == "23514"
+
+
+async def _failed_commit(r: Roles) -> None:
+    """Force an audit conflict at commit after the grant write has flushed."""
+    assert (await r.owner.put(r.grant(r.first, "developer"))).status_code == 204
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "ALTER TABLE product_grant_changes ADD CONSTRAINT test_actor UNIQUE (actor_id) DEFERRABLE INITIALLY DEFERRED"
+            )
+        )
+    try:
+        response = await r.owner.put(r.grant(r.first, "verifier"))
+        assert response.status_code == 409
+        assert response.json()["code"] == "data_integrity"
+        assert await r.effective(r.first) == ["developer"]
+        assert [row.role for row in await _history()] == ["developer"]
+    finally:
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("ALTER TABLE product_grant_changes DROP CONSTRAINT test_actor")
+            )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        _direct_requests,
+        _decisions,
+        _ownership,
+        _inactive_grants,
+        _rejoin,
+        _retries,
+        _expired_verification,
+        _concurrent_changes,
+        _invalid_storage,
+        _failed_commit,
+    ],
+)
+def test_product_roles(scenario: Callable[[Roles], Awaitable[None]]) -> None:
+    """Isolate role scenarios in a clean disposable database."""
+
+    async def verify() -> None:
+        await _clear_identity()
+        try:
+            async with _client() as owner, _client() as editor:
+                await scenario(await _setup(owner, editor))
+        finally:
+            await _clear_identity()
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        asyncio.run(verify())

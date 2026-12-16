@@ -2,9 +2,17 @@
 
 import pytest
 from app.main import create_app
+from app.modules.identity.public import (
+    IdentityConflict,
+    PermissionDenied,
+    WorkspaceResourceNotFound,
+)
 from app.modules.products.exceptions import ProductNameTaken
+from app.modules.products.routers import product_router
 from app.platform.config import settings
+from app.platform.exceptions import declared_failures
 from app.platform.http.database import get_session
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 PATH = "/api/workspaces/{workspace_id}/products"
@@ -56,3 +64,18 @@ def test_undeclared_failure(environment: str, monkeypatch: pytest.MonkeyPatch) -
     else:
         with pytest.raises(RuntimeError, match="ProductNameTaken"):
             client.get(url)
+
+
+def test_role_endpoint_failures() -> None:
+    """Keep local failures explicit even when workspace providers declare the same codes."""
+    endpoints = {
+        route.name: set(declared_failures(route.endpoint))
+        for route in product_router().routes
+        if isinstance(route, APIRoute)
+    }
+    missing = {WorkspaceResourceNotFound}
+    restricted = missing | {PermissionDenied}
+    assert endpoints["my_roles"] == missing
+    assert endpoints["list_grants"] == restricted
+    assert endpoints["grant_role"] == restricted | {IdentityConflict}
+    assert endpoints["revoke_role"] == restricted

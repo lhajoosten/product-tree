@@ -307,3 +307,72 @@ test("long product lists scroll below workspace navigation", async ({ page }) =>
   await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+async function roleDirectory(page: Page) {
+  const { state } = await products(page, [{ id: requestId, name }]);
+  state.role = "owner";
+  const attempts: string[] = [];
+  const assigned = new Set<string>();
+  await page.route(`**/api${home}/members`, (route) =>
+    route.fulfill({ json: [{ id: secondAccount, name: "Leo Park", role: "editor" }] }),
+  );
+  await page.route(`**/api${detail}/roles`, (route) =>
+    route.fulfill({ json: Array.from(assigned, (role) => ({ member_id: secondAccount, role })) }),
+  );
+  await page.route(`**/api${detail}/roles/${secondAccount}/*`, (route) => {
+    const role = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+    attempts.push(route.request().method() + " " + role);
+    if (!state.freshlyVerified) return problem(route, 403, "fresh_authentication_required");
+    if (route.request().method() === "PUT") assigned.add(role);
+    else if (route.request().method() === "DELETE") assigned.delete(role);
+    return route.fulfill({ status: 204 });
+  });
+  await open(page);
+  await page.getByRole("button", { name: "Product roles for " + name }).click();
+  return { state, attempts };
+}
+
+test("role changes require explicit resubmission after passkey verification", async ({ page }) => {
+  const { state, attempts } = await roleDirectory(page);
+  const developer = page.getByRole("checkbox", { name: "Developer" });
+  state.freshlyVerified = false;
+  await developer.click();
+  await expect(page.getByRole("alert")).toContainText("Verify your passkey");
+  await expect(developer).not.toBeChecked();
+  await expect(developer).toBeDisabled();
+  await page.getByRole("button", { name: "Verify with a passkey" }).click();
+  await expect(page.getByText(/Passkey verified/)).toBeVisible();
+  await expect(developer).toBeEnabled();
+  await expect(developer).not.toBeChecked();
+  expect(attempts).toEqual(["PUT developer"]);
+  await developer.click();
+  await expect(developer).toBeChecked();
+  expect(attempts).toEqual(["PUT developer", "PUT developer"]);
+});
+
+test("Owners stack and revoke responsibilities for one product", async ({ page }) => {
+  await roleDirectory(page);
+  const developer = page.getByRole("checkbox", { name: "Developer" });
+  await developer.click();
+  await expect(developer).toBeChecked();
+  await page.getByRole("checkbox", { name: "Verifier" }).click();
+  await expect(page.getByText(/Verify criteria with evidence/)).toBeVisible();
+  await expect(page.getByText(/Start, record and submit/)).toBeVisible();
+  await developer.click();
+  await expect(developer).not.toBeChecked();
+  await expect(page.getByText(/Start, record and submit/)).toHaveCount(0);
+  await expect(page.getByText(/Verify criteria with evidence/)).toBeVisible();
+});
+
+test("Editors can see their combined roles without administration controls", async ({ page }) => {
+  const { state } = await products(page, [{ id: requestId, name }]);
+  state.role = "editor";
+  await page.route(`**/api${detail}/roles/me`, (route) =>
+    route.fulfill({ json: ["technical_reviewer", "product_approver"] }),
+  );
+  await open(page);
+  await page.getByRole("button", { name: "Product roles for " + name }).click();
+  await expect(page.getByText("Technical reviewer")).toBeVisible();
+  await expect(page.getByText("Product approver")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
