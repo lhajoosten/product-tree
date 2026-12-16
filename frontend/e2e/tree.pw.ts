@@ -565,6 +565,13 @@ test("edit a draft and follow two tasks with distinct links to matching criteria
   const { draft, state } = await specificationFixture(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await expect(page.getByText(/No tasks yet/)).toBeVisible();
+  let reads = 0;
+  let trees = 0;
+  page.on("request", (request) => {
+    if (request.method() !== "GET") return;
+    if (request.url().endsWith("/specification")) reads++;
+    if (request.url().endsWith("/tree")) trees++;
+  });
   await button("Edit specification").click();
   await page.getByLabel("Goal").fill("Reserve the last portion once");
   await page.getByLabel("Examples").fill("First request succeeds. Second request conflicts.");
@@ -574,6 +581,8 @@ test("edit a draft and follow two tasks with distinct links to matching criteria
   }
   await button("Save specification").click();
   await expect(page.getByText(/No tasks yet/)).toBeVisible();
+  expect(trees).toBe(0);
+  expect(reads).toBe(0);
   const taskNames = ["Reserve portion", "Report conflict"];
   for (const [index, name] of taskNames.entries()) {
     await button("Add task").click();
@@ -584,6 +593,8 @@ test("edit a draft and follow two tasks with distinct links to matching criteria
     await button("Save task").click();
     await expect(button("Add task")).toBeVisible();
   }
+  expect(trees).toBe(2);
+  expect(reads).toBe(0);
   expect(draft.tasks.map((t) => t.criterion_ids)).toEqual(draft.criteria.map((c) => [c.id]));
   await page.reload();
   const nav = page.getByRole("navigation", { name: "Product hierarchy" });
@@ -880,4 +891,35 @@ test("a rejected release preserves the form and current selection", async ({ pag
   await expect(name).toHaveValue("New work");
   await expect(name).toBeEnabled();
   await expect(page.getByRole("heading", { name: product.name })).toBeVisible();
+});
+
+test("switches drafts during a slow read and retries only the selected PBI", async ({ page }) => {
+  const { tree, item, link } = plan();
+  await open(page, tree);
+  const gate = delaySave();
+  const active = tree.pbis[0];
+  let reads = 0;
+  await page.route("**/api" + url + "/tree/pbis/*/specification", async (route) => {
+    if (route.request().url().includes(item.id)) {
+      await gate.promise;
+      return route.fulfill({ json: { ...emptySpecification(), goal: "Previous goal" } });
+    }
+    expect(route.request().url()).toContain(active.id);
+    if (++reads === 1) return route.abort();
+    return route.fulfill({ json: { ...emptySpecification(), goal: "Selected goal" } });
+  });
+  const pending = page.waitForRequest((request) =>
+    request.url().endsWith(item.id + "/specification"),
+  );
+  await page.goto(url + link(first.id));
+  await pending;
+  await page
+    .getByRole("navigation", { name: "Product hierarchy" })
+    .getByRole("button", { name: active.name, exact: true })
+    .click();
+  await page.getByRole("button", { name: "Retry draft" }).click();
+  await expect(page.getByText("Selected goal")).toBeVisible();
+  gate.resolve();
+  await expect(page.getByText("Previous goal")).toHaveCount(0);
+  expect(reads).toBe(2);
 });
