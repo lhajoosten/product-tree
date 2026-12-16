@@ -1,6 +1,6 @@
+import { controlInput } from "@/core/ui/controls";
 import type { ProductPolicy } from "@/api/generated/types.gen";
 import { Select } from "@/core/ui/Select";
-import { inputClass } from "@/features/identity/lib/forms";
 
 export function PolicyFields({
   rules,
@@ -73,7 +73,7 @@ export function PolicyFields({
         <label key={field} className="text-sm font-medium">
           {field === "approvals" ? "Distinct human PBI approvers" : "Distinct Owners per release"}
           <input
-            className={inputClass}
+            className={controlInput()}
             required
             type="number"
             min={1}

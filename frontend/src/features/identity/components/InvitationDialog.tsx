@@ -1,3 +1,4 @@
+import { actionButton } from "@/core/ui/controls";
 import { PasskeyIcon } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { useRouter } from "@tanstack/react-router";
@@ -10,7 +11,6 @@ import { issueInvitation } from "@/api/identity";
 import { InvitationResult } from "./InvitationResult";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback, RequestReference } from "./controls";
-import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
 import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 import { useInvitationOwnerCheck } from "@/features/identity/hooks/use-invitation-owner-check";
 
@@ -50,13 +50,18 @@ function InvitationReview({
         </p>
         <RequestReference requestId={feedback.requestId} />
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={secondaryClass} disabled={busy} onClick={close}>
+          <button
+            type="button"
+            className={actionButton({ tone: "secondary" })}
+            disabled={busy}
+            onClick={close}
+          >
             Cancel
           </button>
           <Button
             loading={busy}
             type="button"
-            className={buttonClass + " flex items-center gap-2"}
+            className={actionButton({ className: "flex items-center gap-2" })}
             onClick={() => void verify()}
           >
             <PasskeyIcon />
@@ -83,10 +88,15 @@ function InvitationReview({
       </p>
       {feedback && <ActionFeedback feedback={feedback} />}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={secondaryClass} disabled={busy} onClick={close}>
+        <button
+          type="button"
+          className={actionButton({ tone: "secondary" })}
+          disabled={busy}
+          onClick={close}
+        >
           Cancel
         </button>
-        <Button loading={busy} type="button" className={buttonClass} onClick={submit}>
+        <Button loading={busy} type="button" className={actionButton()} onClick={submit}>
           Issue invitation
         </Button>
       </div>

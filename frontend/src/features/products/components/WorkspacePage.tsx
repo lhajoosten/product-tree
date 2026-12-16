@@ -45,7 +45,7 @@ function Content({
   }
 }
 
-const workspace = tv({ variants: { tree: { true: "h-full", false: "workspace-page" } } });
+const workspace = tv({ variants: { tree: { true: "h-full", false: "" } } });
 export function WorkspacePage({
   result,
 }: {
@@ -53,7 +53,7 @@ export function WorkspacePage({
 }) {
   if (result.kind === "unavailable") {
     return (
-      <Page>
+      <Page layout="account">
         <AccountLayout illustrated={false}>
           <div className="space-y-5">
             <span
@@ -83,7 +83,7 @@ export function WorkspacePage({
       {result.kind === "ready" ? (
         <Page
           key={result.session.account.id}
-          layout={result.data.kind === "tree" ? "full" : "standard"}
+          layout={result.data.kind === "tree" ? "full" : "workspace"}
           header={
             <Navigation
               session={result.session}
@@ -94,12 +94,12 @@ export function WorkspacePage({
             />
           }
         >
-          <div className={workspace({ tree: result.data.kind === "tree" })}>
+          <div data-view="workspace" className={workspace({ tree: result.data.kind === "tree" })}>
             <Content accountId={result.session.account.id} data={result.data} />
           </div>
         </Page>
       ) : (
-        <Page>
+        <Page layout="account">
           <SignIn />
         </Page>
       )}

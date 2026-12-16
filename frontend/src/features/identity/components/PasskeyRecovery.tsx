@@ -9,7 +9,7 @@ import { AccountLayout } from "./AccountLayout";
 import { GrantCode } from "./GrantCode";
 import { useGrantCode } from "@/features/identity/hooks/use-grant-code";
 import { PasskeySaved } from "./PasskeySaved";
-import { passkeyButtonClass } from "./SignIn";
+import { passkeyButton } from "./SignIn";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
 
@@ -71,7 +71,7 @@ export function PasskeyRecovery() {
         <Button
           loading={busy}
           type="submit"
-          className={passkeyButtonClass + " mt-7"}
+          className={passkeyButton({ className: "mt-7" })}
           aria-describedby={warning}
         >
           <PasskeyIcon />

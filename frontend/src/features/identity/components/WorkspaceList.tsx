@@ -1,3 +1,4 @@
+import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Ticket } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
@@ -11,7 +12,6 @@ import { WorkspaceLinks } from "./Navigation";
 import { JoinWorkspace } from "./JoinWorkspace";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "./controls";
-import { buttonClass, inputClass } from "@/features/identity/lib/forms";
 import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 
 export function WorkspaceList({ session, joining }: { session: SessionSummary; joining: boolean }) {
@@ -43,7 +43,7 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
   if (joining)
     return <JoinWorkspace account={session.account} onAccepted={() => setAccepted(true)} />;
   return (
-    <div className="picker mx-auto max-w-[600px] space-y-6 mt-7 sm:mt-10">
+    <div data-view="picker" className="mx-auto max-w-[600px] space-y-6 mt-7 sm:mt-10">
       <div>
         <PageHeading focus>Choose a workspace</PageHeading>
         <p className="mt-2 wrap-anywhere text-[15px] text-slate-600">
@@ -83,7 +83,7 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
               Workspace name
               <input
                 name="name"
-                className={inputClass}
+                className={controlInput()}
                 required
                 maxLength={120}
                 value={name}
@@ -93,7 +93,12 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
                 }}
               />
             </label>
-            <Button loading={busy} disabled={mutation.busy} type="submit" className={buttonClass}>
+            <Button
+              loading={busy}
+              disabled={mutation.busy}
+              type="submit"
+              className={actionButton()}
+            >
               Create workspace
             </Button>
           </form>

@@ -84,7 +84,7 @@ async function capture(page: Page, name: string, selector: string) {
   layout.breakpoints[result.viewportWidth] = result;
 }
 
-async function captureWidths(page: Page, name: string, selector = ".app") {
+async function captureWidths(page: Page, name: string, selector = "[data-app]") {
   for (const width of [375, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await capture(page, name, selector);

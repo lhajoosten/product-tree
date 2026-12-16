@@ -1,3 +1,4 @@
+import { actionButton } from "@/core/ui/controls";
 import { Copy, VisibilityIcon } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { useEffect, useRef, useState } from "react";
@@ -5,7 +6,6 @@ import { flushSync } from "react-dom";
 import { accountInput } from "./GrantCode";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
-import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
 
 type Props = {
   workspace: string;
@@ -70,7 +70,7 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
           <input
             id="issued-code"
             ref={input}
-            className={accountInput + " pr-12"}
+            className={accountInput({ className: "pr-12" })}
             readOnly
             autoComplete="off"
             spellCheck={false}
@@ -101,7 +101,7 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
             loading={pending === "select"}
             type="button"
             disabled={busy}
-            className={secondaryClass}
+            className={actionButton({ tone: "secondary" })}
             onClick={() => access("select", select)}
           >
             Select code
@@ -109,13 +109,18 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
         </div>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" className={secondaryClass} disabled={busy} onClick={close}>
+        <button
+          type="button"
+          className={actionButton({ tone: "secondary" })}
+          disabled={busy}
+          onClick={close}
+        >
           Done
         </button>
         <Button
           loading={pending === "copy"}
           type="button"
-          className={buttonClass + " inline-flex items-center gap-2"}
+          className={actionButton({ className: "inline-flex items-center gap-2" })}
           disabled={busy}
           onClick={() => {
             setCopy("idle");

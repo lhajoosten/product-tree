@@ -1,14 +1,16 @@
+import { actionButton } from "@/core/ui/controls";
+import { tv } from "tailwind-variants";
 import { Button } from "@/core/ui/Button";
 import { BackgroundPicker } from "./CardBackground";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef } from "react";
 import { ActionFeedback } from "@/features/identity/components/controls";
-import { secondaryClass } from "@/features/identity/lib/forms";
 import type { ProductFormOptions, ProductCheck } from "@/features/products/hooks/use-product-form";
 import { useProductForm } from "@/features/products/hooks/use-product-form";
 
-export const productButtonClass =
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-60";
+export const productButton = tv({
+  base: "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-60",
+});
 
 function SaveNotice({ check, workspaceId }: { check: ProductCheck; workspaceId: string }) {
   if (check.kind === "required")
@@ -130,10 +132,15 @@ export function CreateProduct(
         {check && <SaveNotice check={check} workspaceId={workspace.id} />}
         {feedback && <ActionFeedback feedback={feedback} />}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={busy} className={secondaryClass} onClick={dismiss}>
+          <button
+            type="button"
+            disabled={busy}
+            className={actionButton({ tone: "secondary" })}
+            onClick={dismiss}
+          >
             Cancel
           </button>
-          <Button loading={busy} type="submit" className={productButtonClass} disabled={!canSubmit}>
+          <Button loading={busy} type="submit" className={productButton()} disabled={!canSubmit}>
             {retryRead ? "Refresh list" : "Create product"}
           </Button>
         </div>

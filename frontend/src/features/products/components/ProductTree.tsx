@@ -1,3 +1,4 @@
+import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import type { Measure } from "@/features/products/lib/progress";
 import { ExecutionPanel } from "./ExecutionPanel";
@@ -18,7 +19,6 @@ import type { TreeChange } from "@/api/tree";
 import type { Item, ProductIcon, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
-import { buttonClass, inputClass } from "@/features/identity/lib/forms";
 import { Explorer, SplitPane } from "./Explorer";
 import { Glyph } from "@/core/icons";
 import { DraftPanel } from "./DraftPanel";
@@ -107,14 +107,14 @@ function AddItem({
             {kind === "pbi" ? "PBI title" : "New " + kind + " name"}
           </span>
           <input
-            className={inputClass}
+            className={controlInput()}
             required
             maxLength={120}
             value={name}
             onChange={(event) => create.setFieldValue("name", event.target.value)}
           />
         </label>
-        <Button loading={pending === kind} disabled={!name.trim()} className={buttonClass}>
+        <Button loading={pending === kind} disabled={!name.trim()} className={actionButton()}>
           Create {label}
         </Button>
       </form>
@@ -136,7 +136,11 @@ function AddItem({
               ...choices.map((item) => ({ value: item.id, label: item.name })),
             ]}
           />
-          <Button loading={pending === "plan_" + kind} className={buttonClass} disabled={!existing}>
+          <Button
+            loading={pending === "plan_" + kind}
+            className={actionButton()}
+            disabled={!existing}
+          >
             Include {kind}
           </Button>
         </form>
@@ -338,8 +342,7 @@ const productRoute = "/workspaces/$workspaceId_/products/$productId";
 function ProductViews() {
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const { view } = useSearch({ from: productRoute });
-  const style =
-    "px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-[#def1e7] aria-pressed:text-teal-900";
+
   return (
     <nav aria-label="Product views" className="mt-4 flex gap-1">
       {(
@@ -351,7 +354,7 @@ function ProductViews() {
       ).map(([name, value]) => (
         <button
           key={name}
-          className={style}
+          className="px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-[#def1e7] aria-pressed:text-teal-900"
           aria-pressed={view === value}
           onClick={() =>
             void navigate({

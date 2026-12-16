@@ -1,3 +1,4 @@
+import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Button } from "@/core/ui/Button";
 import { FormTextField } from "@/core/form/fields";
@@ -6,7 +7,6 @@ import type { Action, Execution, TreeSnapshot, WorkStatus } from "@/api/generate
 import type { DraftPath } from "@/api/specification";
 import { ActionFeedback } from "@/features/identity/components/controls";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
-import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
 import { useExecution } from "@/features/products/hooks/use-execution";
 import { labels, stages } from "@/features/products/lib/execution";
 
@@ -43,7 +43,7 @@ function Decision({
         {work.actions.map((action) => (
           <Button
             type="button"
-            className={secondaryClass}
+            className={actionButton({ tone: "secondary" })}
             key={action}
             onClick={() => choose(action)}
           >
@@ -80,12 +80,12 @@ function Decision({
           )}
         </form.Field>
         <div className="flex flex-wrap gap-2">
-          <Button className={buttonClass} loading={busy} disabled={required && !note.trim()}>
+          <Button className={actionButton()} loading={busy} disabled={required && !note.trim()}>
             {"Confirm · " + labels[choice]}
           </Button>
           <Button
             type="button"
-            className={secondaryClass}
+            className={actionButton({ tone: "secondary" })}
             onClick={() => {
               form.reset();
               choose(undefined);
@@ -134,7 +134,7 @@ function Actions({ accountId, path, tree, taskId }: Props) {
   const action = useIdentityAction();
   if (query.isError)
     return (
-      <Button className={secondaryClass} onClick={() => void query.refetch()}>
+      <Button className={actionButton({ tone: "secondary" })} onClick={() => void query.refetch()}>
         Could not load work. Retry
       </Button>
     );
@@ -176,7 +176,11 @@ export function ExecutionPanel(props: Props) {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-3">
-      <Button className={secondaryClass} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button
+        className={actionButton({ tone: "secondary" })}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
         {open ? "Hide actions" : "Actions and history"}
       </Button>
       {open && <Actions {...props} />}

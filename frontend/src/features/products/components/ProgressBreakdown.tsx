@@ -1,21 +1,27 @@
+import { tv } from "tailwind-variants";
 import type { Draft, Stage } from "../../../api/generated/types.gen";
 import { Button } from "../../../core/ui/Button";
 import { stages } from "../lib/execution";
 import { distribution, type Measure } from "../lib/progress";
 
-const colors: Record<Stage, string> = {
-  draft: "bg-slate-400",
-  ready: "bg-sky-600",
-  todo: "bg-slate-500",
-  in_progress: "bg-blue-700",
-  in_review: "bg-violet-600",
-  completed: "bg-cyan-600",
-  implemented: "bg-teal-700",
-  ready_for_test: "bg-amber-600",
-  approved_for_release: "bg-lime-700",
-  done: "bg-green-800",
-  cancelled: "bg-stone-600",
-};
+const marker = tv({
+  variants: {
+    stage: {
+      draft: "bg-slate-400",
+      ready: "bg-sky-600",
+      todo: "bg-slate-500",
+      in_progress: "bg-blue-700",
+      in_review: "bg-violet-600",
+      completed: "bg-cyan-600",
+      implemented: "bg-teal-700",
+      ready_for_test: "bg-amber-600",
+      approved_for_release: "bg-lime-700",
+      done: "bg-green-800",
+      cancelled: "bg-stone-600",
+    } satisfies Record<Stage, string>,
+    dot: { true: "size-2.5 rounded-full" },
+  },
+});
 const order: Stage[] = [
   "draft",
   "ready",
@@ -70,7 +76,7 @@ export function ProgressBreakdown({
               {visible.map((stage) => (
                 <span
                   key={stage}
-                  className={colors[stage]}
+                  className={marker({ stage })}
                   style={{ flexGrow: result.stages.get(stage) }}
                 />
               ))}
@@ -78,7 +84,7 @@ export function ProgressBreakdown({
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm tabular-nums">
               {visible.map((stage) => (
                 <li key={stage} className="flex items-center gap-2">
-                  <span aria-hidden="true" className={"size-2.5 rounded-full " + colors[stage]} />
+                  <span aria-hidden="true" className={marker({ stage, dot: true })} />
                   {stages[stage]} · {result.stages.get(stage)} / {result.total} {unit}
                 </li>
               ))}

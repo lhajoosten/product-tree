@@ -9,7 +9,7 @@ import { AccessFeedback, RequestReference } from "@/features/identity/components
 import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 import { ProductRoles } from "./ProductRoles";
-import { CreateProduct, productButtonClass } from "./CreateProduct";
+import { CreateProduct, productButton } from "./CreateProduct";
 
 function ProductIcon() {
   return <Box aria-hidden="true" className="size-5 shrink-0 text-[#18654e]" strokeWidth="1.6" />;
@@ -138,7 +138,7 @@ export function ProductHome({
     <button
       type="button"
       ref={trigger}
-      className={productButtonClass}
+      className={productButton()}
       onClick={() => setDialog("new")}
     >
       <span aria-hidden="true">＋</span>
@@ -146,7 +146,7 @@ export function ProductHome({
     </button>
   );
   return (
-    <section className="product-page">
+    <section data-view="products">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <PageHeading focus>Products</PageHeading>
         {!empty && create}

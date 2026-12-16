@@ -1,3 +1,4 @@
+import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Button } from "@/core/ui/Button";
 import { skipped, useRouteQuery } from "@/core/query/query";
@@ -10,7 +11,6 @@ import { InvitationDialog } from "./InvitationDialog";
 import { Roster } from "./Roster";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "./controls";
-import { buttonClass, inputClass, secondaryClass } from "@/features/identity/lib/forms";
 import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 
 export function MemberManagement({
@@ -33,7 +33,7 @@ export function MemberManagement({
         <button
           type="button"
           ref={invite}
-          className={buttonClass}
+          className={actionButton()}
           aria-haspopup="dialog"
           onClick={() => setInviting(true)}
         >
@@ -96,12 +96,17 @@ export function WorkspaceSettings({
               form.setFieldValue("name", event.currentTarget.value);
               nameDraft.set(event.currentTarget.value);
             }}
-            className={inputClass}
+            className={controlInput()}
             required
             maxLength={120}
           />
         </label>
-        <Button loading={busy} disabled={mutation.busy} type="submit" className={secondaryClass}>
+        <Button
+          loading={busy}
+          disabled={mutation.busy}
+          type="submit"
+          className={actionButton({ tone: "secondary" })}
+        >
           Rename workspace
         </Button>
       </form>

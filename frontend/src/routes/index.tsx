@@ -13,11 +13,11 @@ function Home() {
   return (
     <IdentityRecovery accountId={session?.account.id ?? null}>
       {session ? (
-        <Page header={<Navigation session={session} />}>
+        <Page layout="picker" header={<Navigation session={session} />}>
           <WorkspaceList key={session.account.id} session={session} joining={join === true} />
         </Page>
       ) : (
-        <Page>
+        <Page layout="account">
           <SignIn joining={join} />
         </Page>
       )}

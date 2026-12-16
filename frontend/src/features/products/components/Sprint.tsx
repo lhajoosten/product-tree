@@ -1,3 +1,4 @@
+import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
 import { Button } from "@/core/ui/Button";
@@ -13,7 +14,6 @@ import { useSprintMembership } from "@/features/products/hooks/use-sprint-member
 import { Select } from "@/core/ui/Select";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
-import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
 import { backlogItems, type Branch } from "@/features/products/lib/hierarchy";
 import { PbiList } from "./PbiList";
 
@@ -82,7 +82,7 @@ function NewSprint({
         </form.Field>
         <Button
           loading={action.busy}
-          className={buttonClass}
+          className={actionButton()}
           disabled={mutation.busy || !name.trim()}
         >
           Create sprint
@@ -90,7 +90,7 @@ function NewSprint({
         {cancel && (
           <button
             type="button"
-            className={secondaryClass}
+            className={actionButton({ tone: "secondary" })}
             disabled={action.busy || mutation.busy}
             onClick={cancel}
           >
@@ -116,7 +116,7 @@ function PlanPicker({ plans, selected, choose, start }: PickerProps) {
         onValueChange={(id) => void choose(id)}
       />
       {start && (
-        <button className={secondaryClass} onClick={start}>
+        <button className={actionButton({ tone: "secondary" })} onClick={start}>
           New sprint
         </button>
       )}
@@ -153,7 +153,7 @@ function Membership({
       {item.estimate_minutes && <p>{item.estimate_minutes} min</p>}
       <Button
         loading={loading}
-        className={secondaryClass}
+        className={actionButton({ tone: "secondary" })}
         aria-label={
           (current ? "Remove " : "Add ") + item.name + (current ? " from " : " to ") + plan.name
         }
@@ -183,7 +183,7 @@ function BoardToggle({
 }) {
   if (!visible) return null;
   return (
-    <button className={secondaryClass} aria-pressed={board} onClick={toggle}>
+    <button className={actionButton({ tone: "secondary" })} aria-pressed={board} onClick={toggle}>
       {board ? "Sprint list" : "Work board"}
     </button>
   );
@@ -278,7 +278,7 @@ function SprintItems({
         </div>
         <BoardToggle visible={!showBacklog} board={board} toggle={() => setBoard(!board)} />
         {editable && (
-          <button className={buttonClass} disabled={busy} onClick={() => setPlanning(!planning)}>
+          <button className={actionButton()} disabled={busy} onClick={() => setPlanning(!planning)}>
             {showBacklog ? "View sprint" : "Plan from backlog"}
           </button>
         )}
