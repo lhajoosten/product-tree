@@ -57,6 +57,13 @@ test("locks the sole Owner and promotes the right account despite duplicate name
   await expect(page.getByText("Only Owner")).toBeVisible();
   await expect(page.getByText("You", { exact: true })).toHaveCount(1);
   const manage = page.getByRole("button", { name: /Manage Workspace owner/ });
+  const table = page.getByRole("table", { name: "Workspace members" });
+  await table.getByRole("button", { name: "Role" }).press("Enter");
+  await expect(table.getByRole("columnheader", { name: "Role" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  await expect(table.getByRole("row").nth(1)).toContainText(other.id);
   await expect(manage).toHaveCount(1);
   await manage.click();
   await expect(dialog).toContainText("Northstar Studio");
