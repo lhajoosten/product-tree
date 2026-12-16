@@ -675,8 +675,35 @@ test("a stale save keeps local edits for review", async ({ page }) => {
   await page.getByRole("button", { name: "Save specification" }).click();
   await expect(page.getByRole("alert")).toContainText("draft changed");
   await expect(page.getByLabel("Goal")).toHaveValue("Local changes");
-  await page.reload();
+  await page.route("**/tree/pbis/*/specification", (route) => route.abort(), { times: 1 });
+  await page.getByRole("button", { name: "Review saved version" }).click();
+  await expect(page.getByText("Could not load the saved version.")).toBeVisible();
+  await page.getByRole("button", { name: "Review saved version" }).click();
   await expect(page.getByText("Newer changes")).toBeVisible();
+  await expect(page.getByLabel("Goal")).toHaveValue("Local changes");
+  await page.getByRole("button", { name: "Discard edits and use saved version" }).click();
+  await expect(page.getByLabel("Goal")).toHaveCount(0);
+  await expect(page.getByText("Newer changes")).toBeVisible();
+  expect(draft.goal).toBe("Newer changes");
+});
+
+test("dirty editors guard navigation and allow deliberate cancellation", async ({ page }) => {
+  await specificationFixture(page);
+  const card = page
+    .getByRole("navigation", { name: "Product hierarchy" })
+    .getByRole("button", { name: "Card", exact: true });
+  await page.getByRole("button", { name: "Edit specification" }).click();
+  await page.getByLabel("Goal").fill("Unsaved");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await card.click();
+  await expect(page.getByLabel("Goal")).toHaveValue("Unsaved");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByText("No goal yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Add task" }).click();
+  await page.getByLabel("Task name").fill("Unsaved task");
+  page.once("dialog", (dialog) => dialog.accept());
+  await card.click();
+  await expect(page.getByRole("heading", { name: "Card", level: 1 })).toBeVisible();
 });
 
 function sprintTree() {
