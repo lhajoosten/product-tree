@@ -38,11 +38,13 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 export function Page({
   children,
   header,
+  layout = "standard",
 }: {
   children: React.ReactNode;
   header?: React.ReactNode;
+  layout?: "standard" | "full";
 }) {
-  return (
+  const content = (
     <>
       {header ?? (
         <header className="border-b border-stone-200 bg-white">
@@ -60,7 +62,20 @@ export function Page({
           </div>
         </header>
       )}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">{children}</main>
+      <main
+        className={
+          layout === "full"
+            ? "min-h-0 w-full overflow-auto [scrollbar-width:thin]"
+            : "mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12"
+        }
+      >
+        {children}
+      </main>
     </>
+  );
+  return layout === "full" ? (
+    <div className="grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">{content}</div>
+  ) : (
+    content
   );
 }

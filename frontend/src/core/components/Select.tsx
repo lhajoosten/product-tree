@@ -46,7 +46,7 @@ export function Select<const T extends string>({
           }}
           className={
             compact
-              ? "min-w-0 appearance-none rounded-md bg-transparent py-1 pr-5 pl-1 hover:bg-emerald-50"
+              ? "min-h-[30px] min-w-0 cursor-pointer appearance-none rounded-md bg-transparent text-[13px] py-1 pr-5 pl-1 hover:bg-emerald-50"
               : "w-full min-w-0 appearance-none rounded-md border border-stone-400 bg-white py-2 pr-9 pl-3 text-sm disabled:opacity-60"
           }
         >

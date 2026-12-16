@@ -187,7 +187,7 @@ test("changes and clears the shared card without changing its icon", async ({ pa
     pbis: [],
   });
   await page.getByText("Coast", { exact: true }).click();
-  await expect(page.locator(".banner .coast")).toBeVisible();
+  await expect(page.locator("[data-slot=product-banner] [data-artwork=coast]")).toBeVisible();
   await expect(page.getByText("Product tree updated.")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("radio", { name: /coast/i })).toBeChecked();
@@ -196,9 +196,9 @@ test("changes and clears the shared card without changing its icon", async ({ pa
   await expect(page.getByRole("button", { name: "chef" })).toHaveAttribute("aria-pressed", "true");
   state.role = "viewer";
   await page.reload();
-  await expect(page.locator(".banner")).toContainText(product.name);
+  await expect(page.locator("[data-slot=product-banner]")).toContainText(product.name);
   await expect(page.getByRole("radio")).toHaveCount(0);
-  await expect(page.locator(".banner .vista, .banner .landscape")).toHaveCount(0);
+  await expect(page.locator("[data-slot=product-banner] [data-artwork]")).toHaveCount(0);
 });
 
 function delaySave() {
@@ -862,21 +862,20 @@ for (const appearance of ["icon", "background"]) {
     if (appearance === "icon") {
       await icon.click();
       await expect(icon).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator(".banner button svg path").first()).toHaveAttribute(
-        "d",
-        (await icon.locator("svg path").last().getAttribute("d")) ?? "",
-      );
+      await expect(
+        page.locator("[data-slot=product-banner] button svg path").first(),
+      ).toHaveAttribute("d", (await icon.locator("svg path").last().getAttribute("d")) ?? "");
     } else {
       await page.getByText("Dunes", { exact: true }).click();
       await expect(background).toBeChecked();
-      await expect(page.locator(".banner .dunes")).toBeVisible();
+      await expect(page.locator("[data-slot=product-banner] [data-artwork=dunes]")).toBeVisible();
     }
     await expect(page.getByText("Product tree updated.")).toHaveCount(0);
     finish();
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(icon).toHaveAttribute("aria-pressed", "false");
     await expect(background).not.toBeChecked();
-    await expect(page.locator(".banner .coast")).toBeVisible();
+    await expect(page.locator("[data-slot=product-banner] [data-artwork=coast]")).toBeVisible();
     await expect.poll(() => reads).toBe(1);
   });
 }
@@ -977,4 +976,54 @@ test("an expired tree write runs a single access check without replay", async ({
   await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
   expect(checks).toBe(1);
   expect(writes).toBe(1);
+});
+
+test("explorer shows the active path and scrolls independently at the split breakpoint", async ({
+  page,
+}) => {
+  const { tree, item, link } = plan();
+  tree.background = "mountains";
+  tree.tasks = [{ id: crypto.randomUUID(), name: "Collect information", pbi_id: item.id }];
+  tree.epics.push(
+    ...Array.from({ length: 25 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      name: "Long epic " + index + "x".repeat(90),
+      release_ids: [first.id],
+    })),
+  );
+  await page.setViewportSize({ width: 740, height: 640 });
+  await open(page, tree, link(first.id));
+  const aside = page
+    .getByRole("complementary")
+    .filter({ has: page.getByRole("navigation", { name: "Product hierarchy" }) });
+  const nav = aside.getByRole("navigation");
+  const content = page.getByRole("region", { name: "Product content" });
+  const slider = page.getByRole("slider", { name: "Explorer width" });
+  await expect(slider).toBeVisible();
+  await expect(nav.locator("[data-artwork=mountains]")).toBeVisible();
+  const active = nav.getByRole("button", { name: item.name, exact: true });
+  await expect(active).toHaveAttribute("aria-current", "true");
+  await expect(active).toHaveCSS("background-color", "rgb(214, 238, 227)");
+  await expect(nav.getByRole("button", { name: "Collect information", exact: true })).toBeVisible();
+  const banner = nav.getByRole("button", { name: /^Meal Picker/ });
+  await banner.press("Tab");
+  const twist = nav.getByRole("button", { name: "Collapse Meal Picker" });
+  await expect(twist).toBeFocused();
+  await expect(twist).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+  await expect(twist).toHaveCSS("outline-width", "2px");
+  const offset = () => content.evaluate((el) => el.scrollTop);
+  const previous = await offset();
+  await nav
+    .getByText(/^Long epic 24/)
+    .first()
+    .scrollIntoViewIfNeeded();
+  expect(await aside.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await offset()).toBe(previous);
+  expect(await aside.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await page.setViewportSize({ width: 739, height: 640 });
+  await expect(slider).toBeHidden();
+  const bottom = await aside.evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(await content.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+    bottom,
+  );
 });

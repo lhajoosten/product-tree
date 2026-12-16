@@ -322,8 +322,8 @@ test("creates a plain card with the keyboard and resets cancelled choices", asyn
   await expect(page).toHaveURL(detail);
   await page.reload();
   await expect(page.getByRole("radio", { name: /blank/i })).toBeChecked();
-  await expect(page.locator(".banner")).toContainText(name);
-  await expect(page.locator(".banner .vista, .banner .landscape")).toHaveCount(0);
+  await expect(page.locator("[data-slot=product-banner]")).toContainText(name);
+  await expect(page.locator("[data-slot=product-banner] [data-artwork]")).toHaveCount(0);
 });
 
 test("long product lists scroll below workspace navigation", async ({ page }) => {

@@ -89,6 +89,7 @@ export function WorkspacePage({
       {result.kind === "ready" ? (
         <Page
           key={result.session.account.id}
+          layout={result.data.kind === "tree" ? "full" : "standard"}
           header={
             <Navigation
               session={result.session}
@@ -99,7 +100,7 @@ export function WorkspacePage({
             />
           }
         >
-          <div className={result.data.kind === "tree" ? "tree-layout" : "workspace-page"}>
+          <div className={result.data.kind === "tree" ? "h-full" : "workspace-page"}>
             <Content accountId={result.session.account.id} data={result.data} />
           </div>
         </Page>

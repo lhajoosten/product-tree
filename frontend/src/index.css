@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./features/products/components/explorer.css";
 
 @keyframes progress {
   from {
@@ -99,7 +98,7 @@
   }
 }
 
-.app:has(.workspace-page, .tree-layout) {
+.app:has(.workspace-page) {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   height: 100dvh;
@@ -109,9 +108,7 @@
     overflow: auto;
     scrollbar-width: thin;
   }
-}
 
-.app:has(.workspace-page) {
   background: white;
   color: #112d36;
   main {
