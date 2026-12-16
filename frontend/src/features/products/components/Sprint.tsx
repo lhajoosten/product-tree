@@ -240,6 +240,34 @@ function SprintList({
   );
 }
 
+function SprintScope({
+  name,
+  planned,
+  available,
+  total,
+  planning,
+}: {
+  name: string;
+  planned: number;
+  available: number;
+  total: number;
+  planning: boolean;
+}) {
+  return (
+    <div>
+      <h2 className="font-semibold">{name}</h2>
+      <p className="text-sm text-muted">
+        {planned} of {available} {available === 1 ? "PBI" : "PBIs"} in this sprint
+      </p>
+      {!planning && !planned && total > 0 && (
+        <p className="mt-1 text-sm text-muted">
+          {total} sprint {total === 1 ? "PBI" : "PBIs"} outside this selection.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SprintItems({
   accountId,
   tree,
@@ -279,13 +307,13 @@ function SprintItems({
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{scope.name}</h2>
-          <p className="text-sm text-muted">
-            {planned.length} of {backlog.length} {backlog.length === 1 ? "PBI" : "PBIs"} in this
-            sprint
-          </p>
-        </div>
+        <SprintScope
+          name={scope.name}
+          planned={planned.length}
+          available={backlog.length}
+          total={plan.pbi_ids.length}
+          planning={showBacklog}
+        />
         <BoardToggle
           visible={!showBacklog}
           board={board}
@@ -302,12 +330,6 @@ function SprintItems({
         )}
       </div>
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      {!showBacklog && !planned.length && plan.pbi_ids.length > 0 && (
-        <p className="my-3 text-sm text-muted">
-          {plan.pbi_ids.length} sprint {plan.pbi_ids.length === 1 ? "PBI" : "PBIs"} outside this
-          selection.
-        </p>
-      )}
       {board && !showBacklog ? (
         <SprintBoard
           items={planned}
