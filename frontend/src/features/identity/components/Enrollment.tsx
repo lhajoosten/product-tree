@@ -1,3 +1,4 @@
+import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { PasskeyIcon } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { Link } from "@tanstack/react-router";
@@ -11,12 +12,25 @@ import { PasskeySaved } from "./PasskeySaved";
 import { passkeyButtonClass } from "./SignIn";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
-import { field } from "@/features/identity/lib/forms";
 
 export function Enrollment() {
   const [saved, setSaved] = useState(false);
   const [token, setToken] = useState("");
   const code = useGrantCode(token, setToken);
+  const entry = useAppForm({ defaultValues: { name: "" }, onSubmit: submit });
+  const name = useStore(entry.store, (state) => state.values.name);
+  function submit(): Promise<void> {
+    return run(
+      () =>
+        code.submit(async (grant) => {
+          await registerPasskey({ purpose: "enrollment", token: grant, name: name.trim() });
+          setToken("");
+          setSaved(true);
+        }),
+      "Could not create a passkey. Try again with a supported browser.",
+    );
+  }
+
   const { busy, feedback, run } = useIdentityAction();
   const hint = useId();
   if (saved) return <PasskeySaved />;
@@ -40,16 +54,8 @@ export function Enrollment() {
         className="mt-6 space-y-5"
         autoComplete="off"
         onSubmit={(event) => {
-          const name = field(event, "name");
-          void run(
-            () =>
-              code.submit(async (grant) => {
-                await registerPasskey({ purpose: "enrollment", token: grant, name });
-                setToken("");
-                setSaved(true);
-              }),
-            "Could not create a passkey. Try again with a supported browser.",
-          );
+          event.preventDefault();
+          void entry.handleSubmit();
         }}
       >
         <GrantCode label="Invitation or setup code" code={code} disabled={busy} />
@@ -58,6 +64,8 @@ export function Enrollment() {
             Display name
             <input
               name="name"
+              value={name}
+              onChange={(event) => entry.setFieldValue("name", event.currentTarget.value)}
               disabled={busy}
               className={accountInput}
               required

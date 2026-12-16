@@ -1,3 +1,4 @@
+import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Ticket } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -10,7 +11,7 @@ import { WorkspaceLinks } from "./Navigation";
 import { JoinWorkspace } from "./JoinWorkspace";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "./controls";
-import { buttonClass, field, inputClass } from "@/features/identity/lib/forms";
+import { buttonClass, inputClass } from "@/features/identity/lib/forms";
 import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 
 export function WorkspaceList({ session, joining }: { session: SessionSummary; joining: boolean }) {
@@ -18,6 +19,23 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
   const mutation = useWorkspaceCreation(session.account.id);
   const { busy, feedback, run } = useIdentityAction();
   const workspaceName = useIdentityDraft("new-workspace");
+  const form = useAppForm({
+    defaultValues: { name: workspaceName.value },
+    onSubmit: ({ value }) => {
+      const name = value.name.trim();
+      return run(async () => {
+        const href = router.state.location.href;
+        const workspace = await mutation.run(name);
+        if (workspace === skipped || router.state.location.href !== href) return;
+        workspaceName.clear();
+        await router.navigate({
+          to: "/workspaces/$workspaceId",
+          params: { workspaceId: workspace.id },
+        });
+      }, "Could not create the workspace. Check the name and try again.");
+    },
+  });
+  const name = useStore(form.store, (state) => state.values.name);
   const [accepted, setAccepted] = useState(false);
 
   const [creating, setCreating] = useState(Boolean(workspaceName.value));
@@ -57,17 +75,8 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
           <form
             className="mt-3 flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
-              const name = field(event, "name");
-              void run(async () => {
-                const href = router.state.location.href;
-                const workspace = await mutation.run(name);
-                if (workspace === skipped || router.state.location.href !== href) return;
-                workspaceName.clear();
-                await router.navigate({
-                  to: "/workspaces/$workspaceId",
-                  params: { workspaceId: workspace.id },
-                });
-              }, "Could not create the workspace. Check the name and try again.");
+              event.preventDefault();
+              void form.handleSubmit();
             }}
           >
             <label className="block min-w-48 text-sm">
@@ -77,8 +86,11 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
                 className={inputClass}
                 required
                 maxLength={120}
-                value={workspaceName.value}
-                onChange={(event) => workspaceName.set(event.currentTarget.value)}
+                value={name}
+                onChange={(event) => {
+                  form.setFieldValue("name", event.currentTarget.value);
+                  workspaceName.set(event.currentTarget.value);
+                }}
               />
             </label>
             <Button loading={busy} disabled={mutation.busy} type="submit" className={buttonClass}>
