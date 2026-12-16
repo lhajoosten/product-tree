@@ -1,3 +1,4 @@
+import { useListOrigin } from "@/features/products/hooks/use-list-origin";
 import { useSpecification } from "@/features/products/hooks/use-specification";
 import { SpecificationSummary, TaskSummary } from "./SpecificationSummary";
 import { estimateLabel } from "./Estimate";
@@ -52,6 +53,7 @@ function Inspection({ accountId, workspaceId, productId, item, tree }: Props) {
 export function PbiInspector(props: Props) {
   const { item, tree, byProduct, position, count, onDismiss } = props;
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
+  const { remember } = useListOrigin();
   const dialog = useRef<HTMLDialogElement>(null);
   const dismiss = useEffectEvent(onDismiss);
   useLayoutEffect(() => {
@@ -81,6 +83,7 @@ export function PbiInspector(props: Props) {
   const release = tree.releases.find((r) => r.id === item.release_id);
   const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
   function openFull() {
+    remember(item.id, dialog.current?.closest("[data-product-content]")?.scrollTop ?? 0);
     const prefix = byProduct ? "product" : (item.release_id ?? "unscheduled");
     void navigate({ search: ({ sprint }) => ({ sprint }), hash: prefix + "/pbi/" + item.id });
   }

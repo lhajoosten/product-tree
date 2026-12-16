@@ -255,7 +255,12 @@ export function SplitPane({
           }
         }}
       />
-      <section key={contentKey} aria-label="Product content" className={content()}>
+      <section
+        data-product-content
+        key={contentKey}
+        aria-label="Product content"
+        className={content()}
+      >
         {children}
       </section>
     </div>

@@ -1,3 +1,4 @@
+import { useRestoreRow } from "@/features/products/hooks/use-restore-row";
 import { useMemo, type ReactNode } from "react";
 import type { Draft, TreeSnapshot } from "@/api/generated/types.gen";
 import type { Branch } from "@/features/products/lib/hierarchy";
@@ -25,6 +26,7 @@ type Props = {
 };
 
 export function PbiList({ context, tree, scope, items, busy, label, empty, renderActions }: Props) {
+  const list = useRestoreRow();
   const { features, releases } = useMemo(() => locations(tree), [tree]);
   const { select, inspection } = usePbiInspection(items);
   if (!items.length)
@@ -36,6 +38,7 @@ export function PbiList({ context, tree, scope, items, busy, label, empty, rende
   return (
     <>
       <ol
+        ref={list}
         aria-label={label}
         aria-busy={busy}
         className="mt-5 divide-y divide-divider border-y border-divider"
@@ -52,6 +55,7 @@ export function PbiList({ context, tree, scope, items, busy, label, empty, rende
               <h2 className="font-semibold">
                 <button
                   className="cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
+                  data-row-id={item.id}
                   aria-haspopup="dialog"
                   aria-expanded={inspection?.item.id === item.id}
                   onClick={(event) => select({ id: item.id, opener: event.currentTarget })}

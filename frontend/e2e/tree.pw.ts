@@ -482,6 +482,10 @@ test("inspect a PBI below the fold and return to the same filtered row", async (
   await panel.getByRole("button", { name: "Open full PBI" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Payment 12" })).toBeInViewport();
   expect(await offset()).toBe(0);
+  await page.getByRole("button", { name: "Back to backlog" }).click();
+  await expect(row).toBeFocused();
+  expect(await offset()).toBe(y);
+  expect(page.url().endsWith("?view=backlog" + epicLink)).toBe(true);
 });
 
 test("narrow product pages keep navigation above long content", async ({ page }) => {
@@ -1354,4 +1358,39 @@ test("inspector isolates delayed specifications, retries locally and shows linke
   await titles(page).getByRole("button", { name: "Invoice" }).click();
   await expect(panel).toContainText("Prevent overselling");
   await expect(panel.getByRole("button", { name: /Edit/ })).toHaveCount(0);
+});
+
+test("full item leads with the reviewed goal, followed by task links and mobile planning", async ({
+  page,
+}) => {
+  const { tree, item, link } = plan();
+  const task = {
+    id: crypto.randomUUID(),
+    name: "Count orders",
+    change: "Count only confirmed orders",
+    limits: "",
+    criterion_ids: [],
+  };
+  tree.tasks = [{ id: task.id, pbi_id: item.id, name: task.name }];
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Next delivery", pbi_ids: [item.id] }];
+  const draft = {
+    ...emptySpecification(),
+    goal: "Prevent overselling",
+    scope: "Only fulfilled orders",
+    tasks: [task],
+  };
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, tree, link(first.id), draft);
+  const content = page.getByRole("region", { name: "Product content" });
+  const goal = content.getByText(draft.goal);
+  await expect(goal).toBeInViewport();
+  const properties = content.getByRole("region", { name: "Planning and history" });
+  await expect(properties).toContainText("Next delivery");
+  const taskLink = content.getByRole("button", { name: "Count orders", exact: true });
+  expect(await taskLink.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+    await properties.evaluate((el) => el.getBoundingClientRect().top),
+  );
+  await taskLink.click();
+  await expect(page.getByRole("heading", { level: 1, name: task.name })).toBeFocused();
+  await expect(page.getByText(task.change)).toBeVisible();
 });

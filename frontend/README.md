@@ -605,6 +605,10 @@ Select a title in the backlog or sprint list to inspect the goal, criteria,
 rules, tasks and planning details. A failed specification read can be retried
 inside the panel. Use **Open full PBI** for the complete specification.
 Escape returns focus to the selected row without moving the list.
+The full item opens with the specification and linked tasks. Planning and
+history sit alongside the text on wide screens and below it on smaller
+screens. Use **Back to backlog** or **Back to sprint** in the same visit to
+restore the original selection, view and scroll position.
 
 Select a PBI in Structure and choose **Edit specification**. Owners and Editors
 can save a partial draft with a goal, scope boundaries, domain rules, examples,
