@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { ProductRole } from "../../../api/generated/types.gen";
-import { changeGrant, readRoles } from "../../../api/productRoles";
-import { productKey, defineQuery, useAppQuery, useAppMutation } from "../../../core/query/query";
-import { shouldRefreshAfterFailure } from "../../identity/lib/feedback";
-import { membersQuery } from "../../identity/lib/workspace-query";
+import type { ProductRole } from "@/api/generated/types.gen";
+import { changeGrant, readRoles } from "@/api/productRoles";
+import { productKey, defineQuery, useAppQuery, useAppMutation } from "@/core/query/query";
+import { shouldRefreshAfterFailure } from "@/features/identity/lib/feedback";
+import { membersQuery } from "@/features/identity/lib/workspace-query";
 
 type Change = { member: string; role: ProductRole; grant: boolean };
 

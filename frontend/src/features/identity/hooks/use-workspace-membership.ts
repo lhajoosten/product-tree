@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouteRefresh } from "../../../core/query/routeRefresh";
-import { ApiRequestError } from "../../../api/failure";
-import { shouldRefreshAfterFailure } from "../lib/feedback";
-import type { MemberSummary, Role } from "../../../api/generated/types.gen";
-import { useAppMutation } from "../../../core/query/query";
-import { changeMember, removeMember } from "../../../api/identity";
-import { workspaceKey, membersQuery } from "../lib/workspace-query";
+import { useRouteRefresh } from "@/core/query/routeRefresh";
+import { ApiRequestError } from "@/api/failure";
+import { shouldRefreshAfterFailure } from "@/features/identity/lib/feedback";
+import type { MemberSummary, Role } from "@/api/generated/types.gen";
+import { useAppMutation } from "@/core/query/query";
+import { changeMember, removeMember } from "@/api/identity";
+import { workspaceKey, membersQuery } from "@/features/identity/lib/workspace-query";
 
 type Change = { member: MemberSummary; role: Role | null };
 

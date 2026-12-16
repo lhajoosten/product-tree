@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { retainAccount } from "../../../core/query/query";
+import { retainAccount } from "@/core/query/query";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import type { DraftState } from "../lib/recovery";
-import { empty, recoveryContext } from "../lib/recovery";
+import type { DraftState } from "@/features/identity/lib/recovery";
+import { empty, recoveryContext } from "@/features/identity/lib/recovery";
 
 export function IdentityRecovery({
   accountId,

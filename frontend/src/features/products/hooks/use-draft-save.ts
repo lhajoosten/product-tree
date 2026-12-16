@@ -1,8 +1,8 @@
-import { execution } from "../lib/execution";
-import { useAppMutation } from "../../../core/query/query";
-import { saveSpecification, type DraftEdit, type DraftPath } from "../../../api/specification";
+import { execution } from "@/features/products/lib/execution";
+import { useAppMutation } from "@/core/query/query";
+import { saveSpecification, type DraftEdit, type DraftPath } from "@/api/specification";
 import { useTreeWrite } from "./use-tree-write";
-import { specification } from "../lib/specification-query";
+import { specification } from "@/features/products/lib/specification-query";
 
 export function useDraftSave(accountId: string, path: DraftPath, task: boolean) {
   const tree = useTreeWrite(accountId, path.workspace_id, path.product_id);

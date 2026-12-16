@@ -3,16 +3,26 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { createAppRouter } from "../router";
+import { createAppRouter } from "@/core/router";
 
 vi.mock("../../api/identity", () => ({ getSession: async () => null }));
 
 beforeEach(() => {
+  // A slow lazy route can mount the loading skeleton before the page.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   // The router scrolls after navigation. jsdom has no layout or scroll implementation.
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -30,7 +40,9 @@ test("renders Home with product branding and current navigation", async () => {
   expect(screen.getByText("Product Tree")).toBeInTheDocument();
   expect(within(navigation).getByRole("link", { name: "Home", current: "page" })).toBeVisible();
   expect(
-    within(screen.getByRole("main")).getByRole("heading", { name: "Sign in to Product Tree" }),
+    await within(screen.getByRole("main")).findByRole("heading", {
+      name: "Sign in to Product Tree",
+    }),
   ).toBeVisible();
 });
 

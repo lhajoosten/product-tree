@@ -1,11 +1,11 @@
-import { Box, ChevronDown, ChevronRight, SlidersHorizontal, Users } from "../../../core/icons";
-import { Button } from "../../../core/ui/Button";
+import { Box, ChevronDown, ChevronRight, SlidersHorizontal, Users } from "@/core/icons";
+import { Button } from "@/core/ui/Button";
 import { Link, useLinkProps } from "@tanstack/react-router";
-import { Dropdown } from "../../../core/ui/Dropdown";
-import { Brand } from "../../../core/components/App";
-import type { SessionSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { logout } from "../../../api/identity";
-import { useIdentityAction } from "../hooks/use-identity-action";
+import { Dropdown } from "@/core/ui/Dropdown";
+import { Brand } from "@/core/components/App";
+import type { SessionSummary, WorkspaceSummary } from "@/api/generated/types.gen";
+import { logout } from "@/api/identity";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
 
 export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] }) {

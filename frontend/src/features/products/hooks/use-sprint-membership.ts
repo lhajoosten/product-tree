@@ -1,6 +1,6 @@
-import type { TreeSnapshot } from "../../../api/generated/types.gen";
-import { useAppMutation, writeQuery } from "../../../core/query/query";
-import { assignSprint } from "../../../api/tree";
+import type { TreeSnapshot } from "@/api/generated/types.gen";
+import { useAppMutation, writeQuery } from "@/core/query/query";
+import { assignSprint } from "@/api/tree";
 import { useTreeWrite } from "./use-tree-write";
 
 type Membership = { id: string; sprint: string; included: boolean };

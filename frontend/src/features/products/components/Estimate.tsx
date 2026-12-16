@@ -1,10 +1,10 @@
-import { useAppForm, useStore } from "../../../core/form/use-app-form";
-import { Button } from "../../../core/ui/Button";
-import { useEstimate } from "../hooks/use-estimate";
-import type { Draft, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { ActionFeedback } from "../../identity/components/controls";
-import { inputClass, secondaryClass } from "../../identity/lib/forms";
+import { useAppForm, useStore } from "@/core/form/use-app-form";
+import { Button } from "@/core/ui/Button";
+import { useEstimate } from "@/features/products/hooks/use-estimate";
+import type { Draft, WorkspaceSummary } from "@/api/generated/types.gen";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { ActionFeedback } from "@/features/identity/components/controls";
+import { inputClass, secondaryClass } from "@/features/identity/lib/forms";
 
 export function estimateLabel(item: Draft) {
   switch (item.estimate_rule) {

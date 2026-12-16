@@ -9,7 +9,7 @@ import {
   type QueryKey,
   type UseMutationOptions,
 } from "@tanstack/react-query";
-import { notifyError, notifyRefreshFailure, notifySuccess } from "../notifications";
+import { notifyError, notifyRefreshFailure, notifySuccess } from "@/core/notifications";
 import { reserveWrites, type OptimisticWrite } from "./optimistic-cache";
 
 export const skipped = Symbol("skipped");

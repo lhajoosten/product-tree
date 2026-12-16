@@ -4,7 +4,7 @@ import { act, render, renderHook, waitFor, fireEvent } from "@testing-library/re
 import type { ReactNode } from "react";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { optimisticUpdate, routeQuery, useRouteMutation, useRouteQuery } from "./query";
-import { treeQuery } from "../../features/products/lib/tree-query";
+import { treeQuery } from "@/features/products/lib/tree-query";
 
 afterEach(() => {
   vi.restoreAllMocks();

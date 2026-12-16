@@ -1,12 +1,12 @@
-import { Button } from "../../../core/ui/Button";
+import { Button } from "@/core/ui/Button";
 import { useEffect, useRef } from "react";
-import type { MemberSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { Select } from "../../../core/ui/Select";
-import { roles, roleOptions } from "../lib/roles";
+import type { MemberSummary, WorkspaceSummary } from "@/api/generated/types.gen";
+import { Select } from "@/core/ui/Select";
+import { roles, roleOptions } from "@/features/identity/lib/roles";
 import { ActionFeedback } from "./controls";
-import { buttonClass, secondaryClass } from "../lib/forms";
-import type { MemberFormOptions } from "../hooks/use-member-form";
-import { useMemberForm } from "../hooks/use-member-form";
+import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
+import type { MemberFormOptions } from "@/features/identity/hooks/use-member-form";
+import { useMemberForm } from "@/features/identity/hooks/use-member-form";
 
 function Review({
   member,

@@ -1,13 +1,13 @@
-import { useAppForm, useStore } from "../../../core/form/use-app-form";
-import { zCardBackground } from "../../../api/generated/zod.gen";
+import { useAppForm, useStore } from "@/core/form/use-app-form";
+import { zCardBackground } from "@/api/generated/zod.gen";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { ApiRequestError } from "../../../api/failure";
-import type { ProductSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { skipped } from "../../../core/query/query";
+import { ApiRequestError } from "@/api/failure";
+import type { ProductSummary, WorkspaceSummary } from "@/api/generated/types.gen";
+import { skipped } from "@/core/query/query";
 import { useProductCreation } from "./use-product-creation";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { useIdentityDraft } from "../../identity/hooks/use-identity-draft";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 
 export type ProductFormOptions = {
   workspace: WorkspaceSummary;

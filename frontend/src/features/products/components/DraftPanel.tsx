@@ -1,14 +1,14 @@
-import { LoadingLayout } from "../../../core/components/LoadingPage";
+import { LoadingLayout } from "@/core/components/LoadingPage";
 import { useState } from "react";
-import { skipped } from "../../../core/query/query";
-import { useSpecification } from "../hooks/use-specification";
-import { useDraftSave } from "../hooks/use-draft-save";
-import type { Specification, TaskDetail } from "../../../api/generated/types.gen";
-import type { DraftEdit, DraftPath } from "../../../api/specification";
-import { describeIdentityFailure } from "../../identity/lib/feedback";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { ActionFeedback } from "../../identity/components/controls";
-import { secondaryClass } from "../../identity/lib/forms";
+import { skipped } from "@/core/query/query";
+import { useSpecification } from "@/features/products/hooks/use-specification";
+import { useDraftSave } from "@/features/products/hooks/use-draft-save";
+import type { Specification, TaskDetail } from "@/api/generated/types.gen";
+import type { DraftEdit, DraftPath } from "@/api/specification";
+import { describeIdentityFailure } from "@/features/identity/lib/feedback";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { ActionFeedback } from "@/features/identity/components/controls";
+import { secondaryClass } from "@/features/identity/lib/forms";
 import { sections, SpecificationForm, TaskForm } from "./DraftForms";
 
 type Props = { accountId: string; path: DraftPath; taskId?: string; editable: boolean };

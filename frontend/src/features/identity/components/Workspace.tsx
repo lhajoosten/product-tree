@@ -1,17 +1,17 @@
-import { useAppForm, useStore } from "../../../core/form/use-app-form";
-import { Button } from "../../../core/ui/Button";
-import { skipped, useRouteQuery } from "../../../core/query/query";
+import { useAppForm, useStore } from "@/core/form/use-app-form";
+import { Button } from "@/core/ui/Button";
+import { skipped, useRouteQuery } from "@/core/query/query";
 import { useRef } from "react";
-import { PageHeading } from "../../../core/components/PageHeading";
-import { membersQuery } from "../lib/workspace-query";
-import { useWorkspaceRename } from "../hooks/use-workspace-rename";
-import type { WorkspaceSummary } from "../../../api/generated/types.gen";
+import { PageHeading } from "@/core/components/PageHeading";
+import { membersQuery } from "@/features/identity/lib/workspace-query";
+import { useWorkspaceRename } from "@/features/identity/hooks/use-workspace-rename";
+import type { WorkspaceSummary } from "@/api/generated/types.gen";
 import { InvitationDialog } from "./InvitationDialog";
 import { Roster } from "./Roster";
-import { useIdentityAction } from "../hooks/use-identity-action";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "./controls";
-import { buttonClass, inputClass, secondaryClass } from "../lib/forms";
-import { useIdentityDraft } from "../hooks/use-identity-draft";
+import { buttonClass, inputClass, secondaryClass } from "@/features/identity/lib/forms";
+import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 
 export function MemberManagement({
   workspace,

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { watchBones } from "./e2e/watchBones.ts";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vitest/config";
@@ -6,6 +7,12 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [tanstackRouter({ autoCodeSplitting: true }), react(), tailwindcss(), watchBones()],
+
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
 
   // The capture-only entry is loaded dynamically. Discover it before the first navigation.
   optimizeDeps: { include: ["boneyard-js"] },

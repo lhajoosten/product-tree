@@ -1,8 +1,8 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Skeleton } from "boneyard-js/react";
-import layouts from "../../layouts.bones.json";
+import layouts from "@/layouts.bones.json";
 
-import { findSkeleton, type Layout } from "../skeletons";
+import { findSkeleton, type Layout } from "@/core/skeletons";
 
 export function LoadingLayout({ name, message }: { name: Layout; message: string }) {
   return (

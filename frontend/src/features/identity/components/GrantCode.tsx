@@ -1,7 +1,7 @@
-import { VisibilityIcon } from "../../../core/icons";
+import { VisibilityIcon } from "@/core/icons";
 import { useId, useState } from "react";
 import { RequestReference } from "./controls";
-import { useGrantCode } from "../hooks/use-grant-code";
+import { useGrantCode } from "@/features/identity/hooks/use-grant-code";
 
 export const accountInput =
   "mt-1.5 block min-w-0 w-full rounded-md border border-[#c3d3ca] px-3 py-2.5 text-[15px] font-normal aria-invalid:border-red-700";

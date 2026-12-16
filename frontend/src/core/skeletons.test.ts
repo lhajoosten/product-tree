@@ -1,8 +1,8 @@
-import type { FileRoutesByFullPath } from "../routeTree.gen";
+import type { FileRoutesByFullPath } from "@/routeTree.gen";
 import { expect, test } from "vitest";
 import { createAppRouter } from "./router";
 import { skeletons, findSkeleton, isRegisteredPath, type SkeletonRoute } from "./skeletons";
-import layouts from "../layouts.bones.json";
+import layouts from "@/layouts.bones.json";
 
 test("only synchronous routes can opt out of skeletons", () => {
   const coverage: Record<keyof FileRoutesByFullPath, SkeletonRoute | null> = skeletons;

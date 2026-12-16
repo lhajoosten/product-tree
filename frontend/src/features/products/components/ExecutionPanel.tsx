@@ -1,14 +1,14 @@
-import { useAppForm, useStore } from "../../../core/form/use-app-form";
-import { Button } from "../../../core/ui/Button";
-import { FormTextField } from "../../../core/form/fields";
+import { useAppForm, useStore } from "@/core/form/use-app-form";
+import { Button } from "@/core/ui/Button";
+import { FormTextField } from "@/core/form/fields";
 import { useState } from "react";
-import type { Action, Execution, TreeSnapshot, WorkStatus } from "../../../api/generated/types.gen";
-import type { DraftPath } from "../../../api/specification";
-import { ActionFeedback } from "../../identity/components/controls";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { buttonClass, secondaryClass } from "../../identity/lib/forms";
-import { useExecution } from "../hooks/use-execution";
-import { labels, stages } from "../lib/execution";
+import type { Action, Execution, TreeSnapshot, WorkStatus } from "@/api/generated/types.gen";
+import type { DraftPath } from "@/api/specification";
+import { ActionFeedback } from "@/features/identity/components/controls";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
+import { useExecution } from "@/features/products/hooks/use-execution";
+import { labels, stages } from "@/features/products/lib/execution";
 
 type Props = { accountId: string; path: DraftPath; tree: TreeSnapshot; taskId?: string };
 

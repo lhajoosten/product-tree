@@ -1,19 +1,19 @@
 import { tv } from "tailwind-variants";
-import { Lock } from "../../../core/icons";
+import { Lock } from "@/core/icons";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Page } from "../../../core/components/App";
-import { PageHeading } from "../../../core/components/PageHeading";
-import { AccountLayout } from "../../identity/components/AccountLayout";
-import { SignIn } from "../../identity/components/SignIn";
-import { Navigation } from "../../identity/components/Navigation";
-import { MemberManagement, WorkspaceSettings } from "../../identity/components/Workspace";
-import { RequestReference } from "../../identity/components/controls";
-import { IdentityRecovery } from "../../identity/components/IdentityRecovery";
-import { useIdentityRecovery } from "../../identity/hooks/use-identity-recovery";
+import { Page } from "@/core/components/App";
+import { PageHeading } from "@/core/components/PageHeading";
+import { AccountLayout } from "@/features/identity/components/AccountLayout";
+import { SignIn } from "@/features/identity/components/SignIn";
+import { Navigation } from "@/features/identity/components/Navigation";
+import { MemberManagement, WorkspaceSettings } from "@/features/identity/components/Workspace";
+import { RequestReference } from "@/features/identity/components/controls";
+import { IdentityRecovery } from "@/features/identity/components/IdentityRecovery";
+import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 import { ProductTree } from "./ProductTree";
 import { ProductHome } from "./ProductHome";
-import { loadContent, loadWorkspacePage } from "../lib/workspace-page";
+import { loadContent, loadWorkspacePage } from "@/features/products/lib/workspace-page";
 
 function Content({
   data,

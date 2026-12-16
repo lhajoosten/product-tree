@@ -1,5 +1,5 @@
-import { useAppMutation, writeQuery } from "../../../core/query/query";
-import { changeTree, type TreeChange } from "../../../api/tree";
+import { useAppMutation, writeQuery } from "@/core/query/query";
+import { changeTree, type TreeChange } from "@/api/tree";
 import { useTreeWrite } from "./use-tree-write";
 
 export function useTreeChange(accountId: string, workspaceId: string, productId: string) {

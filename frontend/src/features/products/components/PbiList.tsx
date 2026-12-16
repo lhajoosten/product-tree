@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from "react";
-import type { Draft, TreeSnapshot } from "../../../api/generated/types.gen";
-import type { Branch } from "../lib/hierarchy";
+import type { Draft, TreeSnapshot } from "@/api/generated/types.gen";
+import type { Branch } from "@/features/products/lib/hierarchy";
 import { PbiInspector } from "./PbiInspector";
-import { usePbiInspection } from "../hooks/use-pbi-inspection";
+import { usePbiInspection } from "@/features/products/hooks/use-pbi-inspection";
 
 function locations(tree: TreeSnapshot) {
   const epics = new Map(tree.epics.map((item) => [item.id, item.name]));

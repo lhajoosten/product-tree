@@ -1,15 +1,11 @@
-import { Button, Spinner } from "../../../core/ui/Button";
-import { LoadingLayout } from "../../../core/components/LoadingPage";
+import { Button, Spinner } from "@/core/ui/Button";
+import { LoadingLayout } from "@/core/components/LoadingPage";
 import { useState } from "react";
-import type {
-  ProductRole,
-  ProductSummary,
-  WorkspaceSummary,
-} from "../../../api/generated/types.gen";
-import { zProductRole } from "../../../api/generated/zod.gen";
-import { useProductRoles } from "../hooks/use-product-roles";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { ActionFeedback } from "../../identity/components/controls";
+import type { ProductRole, ProductSummary, WorkspaceSummary } from "@/api/generated/types.gen";
+import { zProductRole } from "@/api/generated/zod.gen";
+import { useProductRoles } from "@/features/products/hooks/use-product-roles";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { ActionFeedback } from "@/features/identity/components/controls";
 
 const labels: Record<ProductRole, [string, string]> = {
   developer: ["Developer", "Start, record and submit implementation work"],

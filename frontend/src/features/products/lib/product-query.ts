@@ -1,6 +1,6 @@
-import { workspaceKey } from "../../identity/lib/workspace-query";
-import { productKey, routeQuery } from "../../../core/query/query";
-import { readProduct, listProducts } from "../../../api/products";
+import { workspaceKey } from "@/features/identity/lib/workspace-query";
+import { productKey, routeQuery } from "@/core/query/query";
+import { readProduct, listProducts } from "@/api/products";
 
 export function productsQuery(account: string, workspace: string) {
   return routeQuery([...workspaceKey(account, workspace), "products"], (signal) =>

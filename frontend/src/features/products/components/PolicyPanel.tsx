@@ -1,16 +1,16 @@
-import { useAppForm, useStore } from "../../../core/form/use-app-form";
-import { Button } from "../../../core/ui/Button";
-import { LoadingLayout } from "../../../core/components/LoadingPage";
+import { useAppForm, useStore } from "@/core/form/use-app-form";
+import { Button } from "@/core/ui/Button";
+import { LoadingLayout } from "@/core/components/LoadingPage";
 import { useState } from "react";
-import { skipped } from "../../../core/query/query";
-import { usePolicy } from "../hooks/use-policy";
-import { usePolicyActions } from "../hooks/use-policy-actions";
-import type { Draft, PolicyVersion } from "../../../api/generated/types.gen";
-import type { PolicyPath } from "../../../api/policy";
-import { Select } from "../../../core/ui/Select";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { ActionFeedback } from "../../identity/components/controls";
-import { buttonClass, inputClass, secondaryClass } from "../../identity/lib/forms";
+import { skipped } from "@/core/query/query";
+import { usePolicy } from "@/features/products/hooks/use-policy";
+import { usePolicyActions } from "@/features/products/hooks/use-policy-actions";
+import type { Draft, PolicyVersion } from "@/api/generated/types.gen";
+import type { PolicyPath } from "@/api/policy";
+import { Select } from "@/core/ui/Select";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { ActionFeedback } from "@/features/identity/components/controls";
+import { buttonClass, inputClass, secondaryClass } from "@/features/identity/lib/forms";
 import { PolicyFields } from "./PolicyFields";
 
 type Props = { accountId: string; path: PolicyPath; owner: boolean; pbis: Draft[] };

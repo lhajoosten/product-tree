@@ -1,5 +1,5 @@
-import { ApiRequestError } from "../../../api/failure";
-import type { ApiFailure } from "../../../api/generated/types.gen";
+import { ApiRequestError } from "@/api/failure";
+import type { ApiFailure } from "@/api/generated/types.gen";
 
 type FeedbackKind = "error" | "sign-in" | "verify" | "access" | "notice";
 

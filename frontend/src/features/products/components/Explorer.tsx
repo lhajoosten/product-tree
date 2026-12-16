@@ -1,10 +1,10 @@
 import { tv } from "tailwind-variants";
-import { Glyph } from "../../../core/icons";
-import { Select } from "../../../core/ui/Select";
+import { Glyph } from "@/core/icons";
+import { Select } from "@/core/ui/Select";
 import { useState } from "react";
 import { Artwork } from "./CardBackground";
-import type { CardBackground, ProductIcon } from "../../../api/generated/types.gen";
-import type { Branch, Level } from "../lib/hierarchy";
+import type { CardBackground, ProductIcon } from "@/api/generated/types.gen";
+import type { Branch, Level } from "@/features/products/lib/hierarchy";
 
 const marks: Record<Level, React.ComponentProps<typeof Glyph>["icon"]> = {
   product: "box",

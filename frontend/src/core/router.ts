@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type PropsWithChildren } from "react";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
 
-import { routeTree } from "../routeTree.gen";
+import { routeTree } from "@/routeTree.gen";
 
 export function createAppRouter(history?: RouterHistory) {
   const queryClient = new QueryClient();
