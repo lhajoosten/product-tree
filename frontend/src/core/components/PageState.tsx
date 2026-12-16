@@ -22,7 +22,7 @@ export function PageState(props: PageStateProps) {
           loading={kind === "error" && props.retrying}
           type="button"
           onClick={onRetry}
-          className="mt-4 min-h-10 rounded-md bg-teal-800 px-4 text-sm font-medium text-white hover:bg-teal-900"
+          className="mt-4 min-h-10 rounded-md bg-action px-4 text-sm font-medium text-white hover:bg-action-hover"
         >
           Try again
         </Button>
