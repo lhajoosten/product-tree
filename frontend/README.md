@@ -51,13 +51,13 @@ Vite server on 127.0.0.1:4181. CI runs the read-only check after installing
 Chromium.
 
 To verify live capture in Compose, wait for the first `[boneyard] Capturing`
-log entry. Temporarily lengthen the heading in `src/identity/components/WorkspaceList.tsx`
+log entry. Temporarily lengthen the heading in `src/features/identity/components/WorkspaceList.tsx`
 until it wraps. Look for `Capturing account, join` and check the JSON diff
 on the host. Restore the heading and verify the original JSON returns.
 
 ### Adding a page or panel
 
-1. Register the generated route's full path in `src/skeletons.ts`. Use `null`
+1. Register the generated route's full path in `src/core/skeletons.ts`. Use `null`
    only for synchronous pages. `pnpm check` compares the registry with the
    generated routes and rejects exemptions for loaders and before-load hooks.
 2. Provide a default view with a unique name and a selector that becomes visible
@@ -101,14 +101,22 @@ verification prompts and sensitive invitation results inline.
 
 ## Feature layout
 
-Keep product and identity code inside its feature directory.
+Put each feature under `src/features/<feature>/`. Shared UI belongs in
+`src/core/components/`, app infrastructure in `src/core/` and query wrappers
+in `src/core/query/`. Keep file-based routes in `src/routes/` and API transport
+and generated clients in `src/api/`.
 
-- Put React views in `components/` alongside their feature styles.
+- Put React views in `components/` as `.tsx` files. Style them with Tailwind
+  utilities, variants and slots. Only the global `src/index.css` entry and
+  the existing Explorer stylesheet pending #182 are allowed.
 - Put each custom hook in `hooks/use-<feature>-<optional-scope>.ts`, using
   kebab case for the filename and camel case for the export. For example,
   `use-product-roles.ts` exports `useProductRoles`.
 - Keep query definitions, pure helpers, shared feature types and their tests
-  in `lib/`. Shared query wrappers and validated transport stay in `src/api/`.
+  in `lib/` as `.ts` files. Co-locate tests with the modules they cover.
+
+Both `pnpm lint` and `pnpm lint:fix` check this structure. The checker reports
+misplaced files and mismatched hook names without moving files automatically.
 
 ## Server data
 
@@ -158,7 +166,7 @@ owner directories use separate keys.
 
 Use `useRouteMutation` for one route snapshot or `useAppMutation` for domain
 writes with shared keys, custom refreshes or multiple entries. See
-`src/products/hooks/use-tree-write.ts` for the shared tree mutation key. Appearance,
+`src/features/products/hooks/use-tree-write.ts` for the shared tree mutation key. Appearance,
 backlog priority and sprint membership preview changes immediately. Creation,
 access changes and revision-sensitive saves wait for confirmation.
 

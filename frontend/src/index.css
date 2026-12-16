@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "./products/components/explorer.css";
+@import "./features/products/components/explorer.css";
 
 @keyframes progress {
   from {

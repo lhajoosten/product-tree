@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Page } from "../App";
-import { freshSession } from "../identity/lib/session-query";
-import { SignIn } from "../identity/components/SignIn";
-import { Navigation } from "../identity/components/Navigation";
-import { WorkspaceList } from "../identity/components/WorkspaceList";
-import { IdentityLoadError } from "../identity/components/controls";
-import { IdentityRecovery } from "../identity/components/IdentityRecovery";
+import { Page } from "../core/components/App";
+import { freshSession } from "../features/identity/lib/session-query";
+import { SignIn } from "../features/identity/components/SignIn";
+import { Navigation } from "../features/identity/components/Navigation";
+import { WorkspaceList } from "../features/identity/components/WorkspaceList";
+import { IdentityLoadError } from "../features/identity/components/controls";
+import { IdentityRecovery } from "../features/identity/components/IdentityRecovery";
 
 function Home() {
   const { join } = Route.useSearch();
