@@ -4,214 +4,34 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "dbd8e8b2fc67ac18c5b53a74c12c97ed126d861c",
-  "source": "dd1c154a23ebb84371d792bffc11161a69a5a247",
-  "previousVersion": "0.5.0",
+  "baseline": "5936b1ef97c95febb1f7cc4286a45e0fb172c41a",
+  "source": "d7c7b6a4b60212032022ae649062bb17712ff266",
+  "previousVersion": "0.6.0",
   "changes": [
     {
-      "number": 154,
-      "title": "feat(products): manage per-product roles and enforce decision rules",
+      "number": 212,
+      "title": "chore(frontend): enforce design system rules with Oxlint",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 157,
-      "title": "refactor(identity): use literal types for identity and workspace values",
+      "number": 213,
+      "title": "refactor(frontend): enforce feature paths and hooks in Oxlint",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 158,
-      "title": "fix(frontend): use the tree logo and page titles in browser tabs",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 161,
-      "title": "feat(frontend): show loading states and save confirmations",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 162,
-      "title": "feat(frontend): add typed tree queries and optimistic backlog moves",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 163,
-      "title": "feat(products): configure and enforce versioned product policies",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 172,
-      "title": "feat(frontend): configure success and error toasts per mutation",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 173,
-      "title": "feat(frontend): add typed cache writes and read-only refresh recovery",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 174,
-      "title": "chore(git): updated ignore file for untracking dev-ops documentation",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 175,
-      "title": "feat(frontend): preview tree appearance and serialize tree edits",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 176,
-      "title": "feat(frontend): preview sprint membership and confirm planning saves",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 177,
-      "title": "refactor(frontend): cache draft revisions and reconcile task summaries",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 178,
-      "title": "refactor(frontend): scope product queries and role mutations",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 179,
-      "title": "refactor(frontend): reconcile workspace and membership changes",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 180,
-      "title": "refactor(frontend): isolate fresh session and invitation checks",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 181,
-      "title": "refactor(frontend): group components and hooks by feature",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 184,
-      "title": "refactor(frontend): enforce feature layout and hook naming",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 185,
-      "title": "refactor(frontend): style the product explorer with Tailwind",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 197,
-      "title": "refactor(frontend): implement lazy loading for workspace and product routes",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 198,
-      "title": "chore(frontend): update pre-commit hooks and README for frontend checks",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 199,
-      "title": "refactor(frontend): adopt Tailwind Variants and shared theme tokens",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 200,
-      "title": "refactor(frontend): centralize icons and extract card artwork",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 201,
-      "title": "feat(frontend): add accessible controls under core UI",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 202,
-      "title": "feat(products): record PBI and task execution transitions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 203,
-      "title": "refactor(frontend): use typed slots for Explorer controls",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 204,
-      "title": "feat(products): share sprint execution and PBI progress",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 205,
-      "title": "feat(frontend): bind TanStack Form to typed UI fields",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 206,
-      "title": "feat(products): show lifecycle distribution by count and effort",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 207,
-      "title": "refactor(imports): simplify to use absolute paths for better readability and maintainability",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 208,
-      "title": "refactor(frontend): migrate product and identity forms to TanStack Form",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 209,
-      "title": "feat(frontend): add typed TanStack Table integration",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 210,
-      "title": "refactor(frontend): render member and role directories as tables",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 211,
-      "title": "refactor(frontend): move page layouts and control styles into variants",
+      "number": 215,
+      "title": "fix(frontend): prevent skeleton flashes and responsive layout jumps",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.6.0",
+  "version": "0.6.1",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "d7207791059d2701555e4e7b6f95b1ee6626bed01b867b70d00d3f77f803ea8a"
+      "sha256": "0d4208794ca27302fe9f19250535231d4e63d0516f705c90015c26c0f19e0922"
     }
   ]
 }

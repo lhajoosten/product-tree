@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.6.1
+
+### 🐛 Fixes
+
+- prevent skeleton flashes and responsive layout jumps ([#215](https://github.com/lhajoosten/product-tree/pull/215)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- enforce design system rules with Oxlint ([#212](https://github.com/lhajoosten/product-tree/pull/212)) by [@lhajoosten](https://github.com/lhajoosten)
+- enforce feature paths and hooks in Oxlint ([#213](https://github.com/lhajoosten/product-tree/pull/213)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.6.0...v0.6.1](https://github.com/lhajoosten/product-tree/compare/v0.6.0...v0.6.1)
+
 ## v0.6.0
 
 ### ✨ Features
