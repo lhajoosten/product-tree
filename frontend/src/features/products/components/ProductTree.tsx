@@ -197,7 +197,7 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
                 loading={action.pending === icon}
                 key={icon}
                 type="button"
-                className="rounded-lg border border-[#d1ded7] p-2.5 hover:bg-emerald-50 aria-pressed:border-teal-700 aria-pressed:bg-[#dcf3e8] aria-pressed:text-teal-900"
+                className="rounded-lg border border-divider p-2.5 hover:bg-hover aria-pressed:border-focus aria-pressed:bg-selection aria-pressed:text-link"
                 aria-label={icon}
                 title={icon}
                 aria-pressed={icon === tree.icon}
@@ -285,20 +285,20 @@ function Details(props: DetailProps) {
   const work = current.kind === "pbi" || current.kind === "task";
   return (
     <div className="max-w-3xl">
-      <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-teal-800 uppercase">
+      <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-action uppercase">
         {workLabel(current, tree)}
       </p>
       <PageHeading focus>{current.name}</PageHeading>
       {!work && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-muted">
           {current.count} {current.count === 1 ? "PBI" : "PBIs"}
         </p>
       )}
       {current.kind === "product" && !tree.releases.length && (
-        <p className="mt-5 text-slate-600">This product has no releases yet</p>
+        <p className="mt-5 text-muted">This product has no releases yet</p>
       )}
       {current.kind === "unscheduled" && (
-        <p className="mt-3 text-sm text-slate-600">
+        <p className="mt-3 text-sm text-muted">
           All epics and features are available here. Only PBIs without a release are shown.
         </p>
       )}
@@ -318,11 +318,11 @@ function Details(props: DetailProps) {
         workspace.role !== "viewer" && <BranchEditor {...props} />
       )}
       {current.children.length > 0 && (
-        <ul className="mt-8 divide-y divide-[#d7e4dc] border-y border-divider">
+        <ul className="mt-8 divide-y divide-divider border-y border-divider">
           {current.children.map((c) => (
             <li key={c.key}>
               <button
-                className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm font-medium hover:text-teal-800"
+                className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm font-medium hover:text-action"
                 onClick={() => select(c.key)}
               >
                 <span>{c.name}</span>
@@ -354,7 +354,7 @@ function ProductViews() {
       ).map(([name, value]) => (
         <button
           key={name}
-          className="px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-selection aria-pressed:text-teal-900"
+          className="px-3 py-2 text-sm font-medium rounded-lg text-muted hover:bg-hover aria-pressed:bg-selection aria-pressed:text-link"
           aria-pressed={view === value}
           onClick={() =>
             void navigate({
@@ -403,7 +403,7 @@ export function ProductTree({
           {path.map((item) => (
             <span key={item.key} className="flex min-w-0 items-center gap-1">
               <button
-                className="min-w-0 text-left text-teal-900 hover:underline aria-current:font-semibold"
+                className="min-w-0 text-left text-link hover:underline aria-current:font-semibold"
                 aria-current={item === current || undefined}
                 onClick={() => select(item.key)}
               >
@@ -416,7 +416,7 @@ export function ProductTree({
         <Link
           to="/workspaces/$workspaceId"
           params={{ workspaceId: workspace.id }}
-          className="text-teal-900 hover:underline"
+          className="text-link hover:underline"
         >
           ← All products
         </Link>

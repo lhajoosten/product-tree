@@ -10,7 +10,14 @@ export function LoadingLayout({ name, message }: { name: Layout; message: string
     <>
       <output className="sr-only">{message}</output>
       <div aria-hidden="true">
-        <Skeleton name={name} initialBones={layouts[name]} loading color="#e2e8e4" animate="pulse">
+        <Skeleton
+          name={name}
+          initialBones={layouts[name]}
+          loading
+          color="#e2e8e4"
+          darkColor="#304357"
+          animate="pulse"
+        >
           {null}
         </Skeleton>
       </div>

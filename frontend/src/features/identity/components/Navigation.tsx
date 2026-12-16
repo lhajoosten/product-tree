@@ -16,11 +16,11 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
           <Link
             to="/workspaces/$workspaceId"
             params={{ workspaceId: workspace.id }}
-            className="flex items-center gap-3 py-4 text-[15px] font-semibold hover:bg-emerald-50"
+            className="flex items-center gap-3 py-4 text-[15px] font-semibold hover:bg-hover"
           >
             <span
               aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#dfeeea] text-teal-900"
+              className="grid size-9 shrink-0 place-items-center rounded-lg bg-badge text-link"
             >
               {Array.from(workspace.name)[0]}
             </span>
@@ -28,7 +28,7 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
             <span className="ml-auto text-sm font-normal capitalize text-muted">
               {workspace.role}
             </span>
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />
           </Link>
         </li>
       ))}
@@ -46,7 +46,7 @@ export function Avatar({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-8 place-items-center rounded-full bg-[#e6efe9] text-xs"
+      className="grid size-8 place-items-center rounded-full bg-badge text-xs"
     >
       {initials}
     </span>
@@ -83,7 +83,7 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
         <Button
           loading={busy}
           type="button"
-          className="w-full rounded-md p-2 text-left hover:bg-emerald-50"
+          className="w-full rounded-md p-2 text-left hover:bg-hover"
           onClick={() =>
             void run(async () => {
               await logout();
@@ -116,7 +116,7 @@ function DestinationLink({ workspace, active, tab }: Selection & { tab: Destinat
     <a
       {...props}
       aria-current={active === tab ? "page" : undefined}
-      className="flex min-h-[46px] items-center gap-1 border-b-2 border-transparent hover:text-teal-800 aria-[current=page]:border-[#075e48] aria-[current=page]:font-semibold aria-[current=page]:text-selection-ink sm:gap-2"
+      className="flex min-h-[46px] items-center gap-1 border-b-2 border-transparent hover:text-action aria-[current=page]:border-focus aria-[current=page]:font-semibold aria-[current=page]:text-selection-ink sm:gap-2"
     >
       <TabIcon aria-hidden="true" className="hidden size-4 min-[360px]:block" strokeWidth="1.6" />
       {labels[tab]}
@@ -155,7 +155,7 @@ export function Navigation({
         </Link>
         {workspace && (
           <>
-            <span aria-hidden="true" className="hidden pl-2 text-lg text-slate-400 sm:inline">
+            <span aria-hidden="true" className="hidden pl-2 text-lg text-muted sm:inline">
               /
             </span>
             <div className="min-w-0">
@@ -165,14 +165,14 @@ export function Navigation({
                 trigger={
                   <>
                     <span className="truncate font-semibold">{workspace.name}</span>
-                    <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
+                    <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
                   </>
                 }
               >
                 <WorkspaceLinks
                   workspaces={session.workspaces.filter((item) => item.id !== workspace.id)}
                 />
-                <Link className="mt-2 block p-2 text-teal-900 hover:underline" to="/">
+                <Link className="mt-2 block p-2 text-link hover:underline" to="/">
                   All workspaces
                 </Link>
               </Dropdown>

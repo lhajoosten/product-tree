@@ -69,11 +69,11 @@ export function ProductRoles({
     );
   }
   return (
-    <div className="pb-3 text-sm text-slate-700">
+    <div className="pb-3 text-sm text-muted">
       <Button
         loading={action.pending === "load"}
         type="button"
-        className="font-medium text-emerald-800 hover:underline"
+        className="font-medium text-link hover:underline"
         disabled={roles.mutation.busy || action.busy}
         aria-expanded={!!data}
         aria-label={`Product roles for ${product.name}`}
@@ -94,7 +94,7 @@ export function ProductRoles({
         />
       )}
       {data && (
-        <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-[#f0f5f0] p-4">
+        <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-subtle p-4">
           {data.kind === "personal" && <Summary roles={data.roles} />}
           {data.kind === "directory" && (
             <RoleDirectory

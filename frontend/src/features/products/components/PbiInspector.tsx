@@ -55,20 +55,20 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
       onCancel={onDismiss}
       className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(24rem,40vw)]"
     >
-      <div className="flex items-center justify-between border-b border-divider bg-[#f5f9f6] px-5 py-3">
-        <span className="text-sm font-semibold text-teal-900">PBI details</span>
+      <div className="flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
+        <span className="text-sm font-semibold text-link">PBI details</span>
         <IconButton label="Close details" onPress={onDismiss}>
           <X aria-hidden="true" size="18" strokeWidth="1.7" />
         </IconButton>
       </div>
       <div className="p-6 wrap-anywhere">
-        <span className="rounded-md bg-[#e8f3ec] px-2 py-1 text-xs font-medium text-teal-900">
+        <span className="rounded-md bg-badge px-2 py-1 text-xs font-medium text-link">
           {stages[item.stage ?? "draft"]}
         </span>
         <h2 id="inspected-title" className="mt-3 text-2xl font-semibold tracking-tight">
           {item.name}
         </h2>
-        <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-4 border-y border-divider py-5 text-sm [&_dt]:text-slate-600 [&_dd]:font-medium">
+        <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-4 border-y border-divider py-5 text-sm [&_dt]:text-muted [&_dd]:font-medium">
           <dt>Epic</dt>
           <dd>{epic?.name}</dd>
           <dt>Feature</dt>

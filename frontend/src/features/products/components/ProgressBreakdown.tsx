@@ -49,17 +49,17 @@ export function ProgressBreakdown({
   return (
     <section
       aria-label="Lifecycle distribution"
-      className="my-4 rounded-xl border border-teal-900/15 bg-raised p-4"
+      className="my-4 rounded-xl border border-divider bg-raised p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Lifecycle distribution</h2>
-        <fieldset aria-label="Progress measure" className="flex gap-1 rounded-lg bg-slate-100 p-1">
+        <fieldset aria-label="Progress measure" className="flex gap-1 rounded-lg bg-subtle p-1">
           {(["items", "minutes"] as const).map((value) => (
             <Button
               key={value}
               aria-pressed={measure === value}
               onClick={() => setMeasure(value)}
-              className="rounded-md px-3 py-1 text-sm font-medium aria-pressed:bg-raised aria-pressed:text-teal-900 aria-pressed:shadow-sm"
+              className="rounded-md px-3 py-1 text-sm font-medium aria-pressed:bg-raised aria-pressed:text-link aria-pressed:shadow-sm"
             >
               {value === "items" ? "Item count" : "Estimated effort"}
             </Button>
@@ -71,7 +71,7 @@ export function ProgressBreakdown({
           <>
             <div
               aria-hidden="true"
-              className="my-3 flex h-3 overflow-hidden rounded-full bg-slate-100"
+              className="my-3 flex h-3 overflow-hidden rounded-full bg-subtle"
             >
               {visible.map((stage) => (
                 <span

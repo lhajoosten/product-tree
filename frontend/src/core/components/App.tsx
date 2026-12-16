@@ -41,13 +41,13 @@ const page = tv({
   slots: {
     root: "min-h-dvh bg-surface text-foreground",
     main: "",
-    header: "border-b border-stone-200 bg-surface",
+    header: "border-b border-divider bg-surface",
     bar: "mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 sm:px-8",
   },
   variants: {
     layout: {
       standard: {
-        root: "bg-stone-50 text-stone-950",
+        root: "bg-subtle text-foreground",
         main: "mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12",
       },
       picker: { main: "mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12" },
@@ -88,7 +88,7 @@ export function Page({
               <Link
                 to="/"
                 activeOptions={{ exact: true }}
-                className="inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium hover:bg-stone-100 aria-[current=page]:bg-teal-50 aria-[current=page]:text-teal-900"
+                className="inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium hover:bg-hover aria-[current=page]:bg-badge aria-[current=page]:text-link"
               >
                 Home
               </Link>

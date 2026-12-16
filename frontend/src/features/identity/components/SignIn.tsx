@@ -35,7 +35,7 @@ function SignInIntro({
     return (
       <>
         <PageHeading>Sign in to join</PageHeading>
-        <p className="mt-3 mb-7 text-[15px] leading-relaxed text-slate-600">
+        <p className="mt-3 mb-7 text-[15px] leading-relaxed text-muted">
           Use your existing passkey. You’ll confirm your account and enter the invitation code next.
         </p>
       </>
@@ -45,13 +45,13 @@ function SignInIntro({
       {expired && (
         <Clock
           aria-hidden="true"
-          className="mb-5 size-11 rounded-full bg-[#e2f3eb] p-2.5 text-[#075e48]"
+          className="mb-5 size-11 rounded-full bg-badge p-2.5 text-selection-ink"
         />
       )}
       <PageHeading focus={expired} title={expired ? undefined : "Sign in to Product Tree"}>
         {expired ? "Sign in to continue" : "Sign in to Product Tree"}
       </PageHeading>
-      <p className="mt-3 mb-7 text-[15px] leading-[1.55] text-slate-600">
+      <p className="mt-3 mb-7 text-[15px] leading-[1.55] text-muted">
         {hasDraft
           ? "Your session ended before you could save. Sign in with the same account to return to your draft."
           : expired
@@ -63,7 +63,7 @@ function SignInIntro({
 }
 
 export const passkeyButton = tv({
-  base: "flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 text-[15px] font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-70",
+  base: "flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-brand px-3 text-[15px] font-semibold text-on-action shadow-sm hover:bg-brand-hover disabled:opacity-70",
 });
 
 export function SignInAction({
@@ -94,14 +94,14 @@ export function SignInAction({
         <PasskeyIcon />
         Sign in with a passkey
       </Button>
-      <output className="block mt-3 text-sm text-slate-600">
+      <output className="block mt-3 text-sm text-muted">
         {busy && "Follow the prompt on your device to confirm your passkey."}
       </output>
       {feedback && <ActionFeedback feedback={feedback} />}
       {onDiscard && (
         <button
           type="button"
-          className="min-h-11 w-full text-sm font-medium text-teal-900 hover:underline"
+          className="min-h-11 w-full text-sm font-medium text-link hover:underline"
           disabled={busy}
           onClick={onDiscard}
         >
@@ -133,7 +133,7 @@ export function SignIn({ joining = false }: { joining?: boolean }) {
       />
       <RequestReference requestId={recovery?.state.requestId} />
       {!expired && (
-        <div className="mt-4 border-t border-[#d7e4dc] pt-3">
+        <div className="mt-4 border-t border-divider pt-3">
           {links
             .filter((link) => !joining || link.to !== "/enroll")
             .map(({ to, label, icon: Icon }) => (
@@ -144,14 +144,11 @@ export function SignIn({ joining = false }: { joining?: boolean }) {
               >
                 <Icon
                   aria-hidden="true"
-                  className="size-4.5 shrink-0 text-[#396a59]"
+                  className="size-4.5 shrink-0 text-muted"
                   strokeWidth="1.7"
                 />
                 {label}
-                <ChevronRight
-                  aria-hidden="true"
-                  className="ml-auto size-4 shrink-0 text-[#396a59]"
-                />
+                <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted" />
               </Link>
             ))}
         </div>

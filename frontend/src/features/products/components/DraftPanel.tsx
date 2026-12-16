@@ -26,16 +26,14 @@ function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) 
         {task ? "Relevant criteria" : "Acceptance criteria"}
       </h3>
       {entries.length === 0 && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-muted">
           {task ? "No criteria linked." : "No criteria yet."}
         </p>
       )}
       <ul className="mt-2 space-y-2">
         {entries.map((c) => (
           <li className="flex items-start gap-3 text-sm" key={c.id}>
-            <span className="rounded bg-[#e8f3ec] px-2 py-0.5 font-medium text-teal-900">
-              AC{c.number}
-            </span>
+            <span className="rounded bg-badge px-2 py-0.5 font-medium text-link">AC{c.number}</span>
             <span className="whitespace-pre-wrap">{c.text}</span>
           </li>
         ))}
@@ -58,7 +56,7 @@ function Summary({ draft, task }: { draft: Specification; task?: TaskDetail }) {
         {fields.map(([label, value]) => (
           <div key={label}>
             <dt className="font-semibold">{label}</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-slate-600">{value || "—"}</dd>
+            <dd className="mt-1 whitespace-pre-wrap text-muted">{value || "—"}</dd>
           </div>
         ))}
       </dl>
@@ -91,7 +89,7 @@ function Overview({
       )}
       {!task && (
         <>
-          <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#d7e4dc] pt-5">
+          <div className="mt-6 flex items-center justify-between gap-2 border-t border-divider pt-5">
             <h2 className="section-title">Tasks</h2>
             {editable && (
               <button className={actionButton({ tone: "secondary" })} onClick={() => edit("task")}>
@@ -100,9 +98,7 @@ function Overview({
             )}
           </div>
           {draft.tasks.length === 0 && (
-            <p className="mt-2 text-sm text-slate-600">
-              No tasks yet. This PBI can stand on its own.
-            </p>
+            <p className="mt-2 text-sm text-muted">No tasks yet. This PBI can stand on its own.</p>
           )}
         </>
       )}
@@ -170,7 +166,7 @@ function DraftBody({
       ? "New task"
       : "Specification";
   return (
-    <section data-layout="draft" className="mt-6 border-t border-[#d7e4dc] pt-5">
+    <section data-layout="draft" className="mt-6 border-t border-divider pt-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2 className="section-title">{heading}</h2>
         <span className="metadata">Draft · Revision {draft.revision}</span>

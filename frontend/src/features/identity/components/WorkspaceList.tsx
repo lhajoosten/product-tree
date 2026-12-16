@@ -46,21 +46,21 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
     <div data-view="picker" className="mx-auto max-w-[600px] space-y-6 mt-7 sm:mt-10">
       <div>
         <PageHeading focus>Choose a workspace</PageHeading>
-        <p className="mt-2 wrap-anywhere text-[15px] text-slate-600">
+        <p className="mt-2 wrap-anywhere text-[15px] text-muted">
           Signed in as {session.account.name}
         </p>
       </div>
       {accepted && (
-        <output className="flex items-start gap-3 rounded-lg bg-[#ecf7f0] p-4 text-sm text-teal-900">
+        <output className="flex items-start gap-3 rounded-lg bg-badge p-4 text-sm text-link">
           <span aria-hidden="true">✓</span>Invitation accepted. Choose a workspace to open.
         </output>
       )}
       {session.workspaces.length ? (
         <WorkspaceLinks workspaces={session.workspaces} />
       ) : (
-        <p className="text-stone-700">You do not belong to any workspaces yet.</p>
+        <p className="text-muted">You do not belong to any workspaces yet.</p>
       )}
-      <div className="flex flex-wrap items-start justify-between sm:justify-start gap-x-4 gap-y-3 sm:gap-6 text-sm font-medium text-teal-900">
+      <div className="flex flex-wrap items-start justify-between sm:justify-start gap-x-4 gap-y-3 sm:gap-6 text-sm font-medium text-link">
         <Link
           to="/"
           search={{ join: true }}

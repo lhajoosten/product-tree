@@ -13,7 +13,7 @@ export function PageState(props: PageStateProps) {
   return (
     <>
       <PageHeading>{heading}</PageHeading>
-      <div className="mt-3 text-stone-700">
+      <div className="mt-3 text-muted">
         <output className="block">{kind === "loading" && message}</output>
         {kind !== "loading" && <p>{message}</p>}
       </div>
@@ -22,7 +22,7 @@ export function PageState(props: PageStateProps) {
           loading={kind === "error" && props.retrying}
           type="button"
           onClick={onRetry}
-          className="mt-4 min-h-10 rounded-md bg-action px-4 text-sm font-medium text-white hover:bg-action-hover"
+          className="mt-4 min-h-10 rounded-md bg-action px-4 text-sm font-medium text-on-action hover:bg-action-hover"
         >
           Try again
         </Button>

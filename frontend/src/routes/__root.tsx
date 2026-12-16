@@ -10,7 +10,7 @@ function NotFound() {
       <PageHeading>Page not found</PageHeading>
       <Link
         to="/"
-        className="mt-4 inline-block rounded-sm text-teal-800 underline underline-offset-4"
+        className="mt-4 inline-block rounded-sm text-action underline underline-offset-4"
       >
         Return home
       </Link>

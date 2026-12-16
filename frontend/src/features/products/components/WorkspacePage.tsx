@@ -58,17 +58,17 @@ export function WorkspacePage({
           <div className="space-y-5">
             <span
               aria-hidden="true"
-              className="grid size-11 place-items-center rounded-full bg-[#e2f3eb] text-[#075e48]"
+              className="grid size-11 place-items-center rounded-full bg-badge text-selection-ink"
             >
               <Lock aria-hidden="true" size="20" strokeWidth="1.7" />
             </span>
             <PageHeading focus>Workspace unavailable</PageHeading>
-            <p className="text-[15px] text-slate-600">
+            <p className="text-[15px] text-muted">
               Check the link or ask the person who shared it to confirm your access.
             </p>
             <Link
               to="/"
-              className="block rounded-lg bg-[#075e48] p-3 text-center text-sm font-semibold text-white hover:bg-[#064c3b]"
+              className="block rounded-lg bg-brand p-3 text-center text-sm font-semibold text-on-action hover:bg-brand-hover"
             >
               ← Back to workspaces
             </Link>

@@ -60,7 +60,7 @@ export function JoinWorkspace({
   return (
     <div className="mx-auto max-w-sm space-y-5">
       <PageHeading focus>Join with a code</PageHeading>
-      <p className="wrap-anywhere text-slate-600">Signed in as {account.name}</p>
+      <p className="wrap-anywhere text-muted">Signed in as {account.name}</p>
       <form
         ref={form}
         className="space-y-5"
