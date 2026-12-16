@@ -1,3 +1,4 @@
+import { actionButton } from "@/core/ui/controls";
 import { LoadingLayout } from "@/core/components/LoadingPage";
 import { useState } from "react";
 import { skipped } from "@/core/query/query";
@@ -8,7 +9,6 @@ import type { DraftEdit, DraftPath } from "@/api/specification";
 import { describeIdentityFailure } from "@/features/identity/lib/feedback";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "@/features/identity/components/controls";
-import { secondaryClass } from "@/features/identity/lib/forms";
 import { sections, SpecificationForm, TaskForm } from "./DraftForms";
 
 type Props = { accountId: string; path: DraftPath; taskId?: string; editable: boolean };
@@ -83,7 +83,7 @@ function Overview({
       <Summary draft={draft} task={task} />
       {editable && (
         <button
-          className={secondaryClass + " mt-5"}
+          className={actionButton({ tone: "secondary", className: "mt-5" })}
           onClick={() => edit(task ? "task" : "specification")}
         >
           {task ? "Edit task" : "Edit specification"}
@@ -94,7 +94,7 @@ function Overview({
           <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#d7e4dc] pt-5">
             <h2 className="text-lg font-semibold">Tasks</h2>
             {editable && (
-              <button className={secondaryClass} onClick={() => edit("task")}>
+              <button className={actionButton({ tone: "secondary" })} onClick={() => edit("task")}>
                 Add task
               </button>
             )}
@@ -205,7 +205,10 @@ export function DraftPanel(props: Props) {
         <ActionFeedback
           feedback={describeIdentityFailure(result.error, "Could not load the draft.")}
         />
-        <button className={secondaryClass} onClick={() => void result.refetch()}>
+        <button
+          className={actionButton({ tone: "secondary" })}
+          onClick={() => void result.refetch()}
+        >
           Retry draft
         </button>
       </div>

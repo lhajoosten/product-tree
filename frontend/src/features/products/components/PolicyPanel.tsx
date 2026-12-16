@@ -1,3 +1,4 @@
+import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Button } from "@/core/ui/Button";
 import { LoadingLayout } from "@/core/components/LoadingPage";
@@ -10,7 +11,6 @@ import type { PolicyPath } from "@/api/policy";
 import { Select } from "@/core/ui/Select";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "@/features/identity/components/controls";
-import { buttonClass, inputClass, secondaryClass } from "@/features/identity/lib/forms";
 import { PolicyFields } from "./PolicyFields";
 
 type Props = { accountId: string; path: PolicyPath; owner: boolean; pbis: Draft[] };
@@ -31,7 +31,7 @@ export function PolicyPanel(props: Props) {
       <Button
         data-policy-trigger
         loading={action.busy}
-        className={secondaryClass}
+        className={actionButton({ tone: "secondary" })}
         aria-expanded={!!policy}
         onClick={() => (policy ? setExpanded(false) : open())}
       >
@@ -128,7 +128,7 @@ function PolicyForm({
               <input
                 required={scope === "unfinished"}
                 maxLength={1000}
-                className={inputClass}
+                className={controlInput()}
                 value={reason}
                 onChange={(event) => form.setFieldValue("reason", event.target.value)}
               />
@@ -136,7 +136,7 @@ function PolicyForm({
             {affected && <Impact ids={affected} pbis={pbis} />}
             <Button
               loading={action.pending === "submit"}
-              className={buttonClass}
+              className={actionButton()}
               disabled={!canSave}
             >
               {preview

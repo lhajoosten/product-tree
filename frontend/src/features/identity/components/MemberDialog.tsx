@@ -1,10 +1,10 @@
+import { actionButton } from "@/core/ui/controls";
 import { Button } from "@/core/ui/Button";
 import { useEffect, useRef } from "react";
 import type { MemberSummary, WorkspaceSummary } from "@/api/generated/types.gen";
 import { Select } from "@/core/ui/Select";
 import { roles, roleOptions } from "@/features/identity/lib/roles";
 import { ActionFeedback } from "./controls";
-import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
 import type { MemberFormOptions } from "@/features/identity/hooks/use-member-form";
 import { useMemberForm } from "@/features/identity/hooks/use-member-form";
 
@@ -108,7 +108,7 @@ export function MemberDialog(props: MemberFormOptions & { duplicate: boolean }) 
           disabled={action.busy}
           ref={cancelButton}
           onClick={cancel}
-          className={secondaryClass}
+          className={actionButton({ tone: "secondary" })}
         >
           Cancel
         </button>
@@ -117,11 +117,7 @@ export function MemberDialog(props: MemberFormOptions & { duplicate: boolean }) 
           type="button"
           disabled={!canSave}
           onClick={save}
-          className={
-            removing
-              ? "rounded-md bg-red-800 px-3 py-2 font-semibold text-white disabled:opacity-60"
-              : buttonClass
-          }
+          className={actionButton({ tone: removing ? "danger" : "primary" })}
         >
           {removing ? "Confirm removal" : "Save role"}
         </Button>

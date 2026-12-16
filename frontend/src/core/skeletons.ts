@@ -26,7 +26,7 @@ const registry = {
     message: "Loading account…",
     defaultView: {
       name: "account",
-      ready: ".picker",
+      ready: '[data-view="picker"]',
       sources: ["features/identity/components/WorkspaceList.tsx"],
     },
     variants: [
@@ -46,7 +46,7 @@ const registry = {
     message: "Loading workspace…",
     defaultView: {
       name: "products",
-      ready: ".product-page",
+      ready: '[data-view="products"]',
       sources: [
         "features/products/components/ProductHome.tsx",
         "features/products/components/ProductRoles.tsx",
@@ -58,7 +58,7 @@ const registry = {
         name: "settings",
         example: "?tab=settings",
         matches: (search) => search.get("tab") === "settings",
-        ready: ".workspace-page input[name=name]",
+        ready: '[data-view="workspace"] input[name=name]',
         sources: ["features/identity/components/Workspace.tsx"],
       },
       {

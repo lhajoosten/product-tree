@@ -1,10 +1,12 @@
+import { tv } from "tailwind-variants";
 import { VisibilityIcon } from "@/core/icons";
 import { useId, useState } from "react";
 import { RequestReference } from "./controls";
 import { useGrantCode } from "@/features/identity/hooks/use-grant-code";
 
-export const accountInput =
-  "mt-1.5 block min-w-0 w-full rounded-md border border-[#c3d3ca] px-3 py-2.5 text-[15px] font-normal aria-invalid:border-red-700";
+export const accountInput = tv({
+  base: "mt-1.5 block min-w-0 w-full rounded-md border border-[#c3d3ca] px-3 py-2.5 text-[15px] font-normal aria-invalid:border-red-700",
+});
 
 export function GrantCode({
   label,
@@ -27,7 +29,7 @@ export function GrantCode({
       <div className="relative">
         <input
           id={id}
-          className={accountInput + " pr-12"}
+          className={accountInput({ className: "pr-12" })}
           type={visible ? "text" : "password"}
           autoComplete="off"
           autoCapitalize="none"

@@ -9,7 +9,7 @@ import { AccountLayout } from "./AccountLayout";
 import { accountInput, GrantCode } from "./GrantCode";
 import { useGrantCode } from "@/features/identity/hooks/use-grant-code";
 import { PasskeySaved } from "./PasskeySaved";
-import { passkeyButtonClass } from "./SignIn";
+import { passkeyButton } from "./SignIn";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
 
@@ -67,7 +67,7 @@ export function Enrollment() {
               value={name}
               onChange={(event) => entry.setFieldValue("name", event.currentTarget.value)}
               disabled={busy}
-              className={accountInput}
+              className={accountInput()}
               required
               pattern=".*\S.*"
               maxLength={120}
@@ -80,7 +80,7 @@ export function Enrollment() {
           </p>
         </div>
         {feedback && <ActionFeedback feedback={feedback} />}
-        <Button loading={busy} type="submit" className={passkeyButtonClass + " mt-7"}>
+        <Button loading={busy} type="submit" className={passkeyButton({ className: "mt-7" })}>
           <PasskeyIcon />
           Create passkey
         </Button>

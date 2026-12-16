@@ -1,10 +1,10 @@
+import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
 import { Checkbox } from "@/core/ui/Checkbox";
 import { Button } from "@/core/ui/Button";
 import type { Specification, TaskDetail, CriterionEdit } from "@/api/generated/types.gen";
 import type { DraftEdit } from "@/api/specification";
-import { buttonClass, secondaryClass, inputClass } from "@/features/identity/lib/forms";
 import { useEditorFocus } from "@/features/products/hooks/use-editor-focus";
 
 export const sections = [
@@ -25,10 +25,10 @@ type Props = {
 function Actions({ busy, title, cancel }: { busy: boolean; title: string; cancel: () => void }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button loading={busy} className={buttonClass}>
+      <Button loading={busy} className={actionButton()}>
         {title}
       </Button>
-      <button type="button" className={secondaryClass} onClick={cancel}>
+      <button type="button" className={actionButton({ tone: "secondary" })} onClick={cancel}>
         Cancel
       </button>
     </div>
@@ -67,7 +67,7 @@ export function SpecificationForm({ busy, draft, save, cancel }: Props) {
               <textarea
                 required
                 maxLength={2000}
-                className={inputClass + " min-w-0 flex-1"}
+                className={controlInput({ className: "min-w-0 flex-1" })}
                 value={criterion.text}
                 onChange={(event) =>
                   form.setFieldValue(`criteria[${index}].text`, event.target.value)
@@ -78,7 +78,7 @@ export function SpecificationForm({ busy, draft, save, cancel }: Props) {
               <button
                 type="button"
                 aria-label={"Remove AC" + (index + 1)}
-                className={secondaryClass}
+                className={actionButton({ tone: "secondary" })}
                 onClick={() => void form.removeFieldValue("criteria", index)}
               >
                 Remove
@@ -88,7 +88,7 @@ export function SpecificationForm({ busy, draft, save, cancel }: Props) {
         ))}
         <button
           type="button"
-          className={secondaryClass}
+          className={actionButton({ tone: "secondary" })}
           onClick={() => form.pushFieldValue("criteria", { id: null, text: "" })}
         >
           Add criterion
@@ -124,7 +124,7 @@ export function TaskForm({ busy, draft, task, save, cancel }: Props & { task?: T
       <label className="block text-sm font-medium">
         Task name
         <input
-          className={inputClass + " mt-1 block w-full font-normal"}
+          className={controlInput({ className: "mt-1 block w-full font-normal" })}
           required
           maxLength={120}
           pattern={".*\\S.*"}

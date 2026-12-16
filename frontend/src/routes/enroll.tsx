@@ -4,7 +4,7 @@ import { Enrollment } from "@/features/identity/components/Enrollment";
 
 function EnrollmentPage() {
   return (
-    <Page>
+    <Page layout="account">
       <Enrollment />
     </Page>
   );

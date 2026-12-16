@@ -1,3 +1,4 @@
+import { tv } from "tailwind-variants";
 import { ChevronRight, CircleHelp, Clock, PasskeyIcon, Ticket } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -61,8 +62,9 @@ function SignInIntro({
   );
 }
 
-export const passkeyButtonClass =
-  "flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 text-[15px] font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-70";
+export const passkeyButton = tv({
+  base: "flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 text-[15px] font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-70",
+});
 
 export function SignInAction({
   saved = false,
@@ -79,7 +81,7 @@ export function SignInAction({
       <Button
         loading={busy}
         type="button"
-        className={passkeyButtonClass}
+        className={passkeyButton()}
         onClick={() =>
           void run(async () => {
             await signInWithPasskey();

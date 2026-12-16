@@ -203,3 +203,21 @@ test("aligns workspace controls and keeps the current role with the account", as
   await page.getByRole("link", { name: /Cedar Collective/ }).click();
   await expect(account.getByText("viewer", { exact: true })).toBeVisible();
 });
+
+test("sign-in keeps the account action in view across the illustration breakpoint", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto("/");
+  const signIn = page.getByRole("button", { name: "Sign in with a passkey" });
+  const illustration = page.getByAltText("Product → Release → Epic → Feature → Story → Task");
+  await expect(signIn).toBeInViewport();
+  await expect(illustration).toBeHidden();
+  await signIn.focus();
+  await page.setViewportSize({ width: 920, height: 844 });
+  await expect(illustration).toBeInViewport();
+  await expect(signIn).toBeFocused();
+  await expect(signIn).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(920);
+});
