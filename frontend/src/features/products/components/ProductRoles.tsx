@@ -81,7 +81,11 @@ export function ProductRoles({
       >
         Product roles {data ? "−" : "+"}
       </Button>
-      {action.pending === "load" && <LoadingLayout name="roles" message="Loading product roles…" />}
+      {action.pending === "load" && (
+        <div className="mt-2">
+          <LoadingLayout name="roles" message="Loading product roles…" />
+        </div>
+      )}
       {action.feedback && (
         <ActionFeedback
           feedback={action.feedback}

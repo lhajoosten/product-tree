@@ -24,6 +24,25 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* The shell survives the router replacing its pending component. */
+  [data-route-shell] {
+    transition: opacity 120ms ease-out;
+  }
+
+  [data-route-shell]:has(> [data-loading-page]) {
+    opacity: 0.65;
+    transition: none;
+  }
+
+  [data-layout] {
+    transition: opacity 120ms ease-out;
+    @starting-style {
+      opacity: 0.65;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-boneyard-bone] {
     animation: none !important;

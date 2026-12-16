@@ -41,7 +41,9 @@ main heading of each page so the shell can focus it after client-side navigation
 
 ## Loading states and notifications
 
-The router shows a Boneyard skeleton after 200 ms on slow loads. Drafts, product policies and
+The router shows a Boneyard skeleton after 200 ms on slow loads and keeps it
+visible for at least 180 ms. Content fades in over 120 ms unless reduced motion
+is enabled. Drafts, product policies and
 product roles load in place. Pages without a loader, such as passkey enrollment
 and recovery, render immediately. Navigation and actions share a progress bar.
 
@@ -52,7 +54,9 @@ and the generated API client. For local development outside Docker, install
 the browser once with `pnpm exec playwright install --only-shell chromium`.
 Vite captures the registered views on startup and after a 500 ms pause in edits.
 Shared and unfamiliar files trigger a full capture. Changes to known view-specific
-modules only recapture those views. Each capture covers five responsive widths.
+modules only recapture those views. Captures include the 740px explorer
+breakpoint and 1152px content limit. Full-width product views also cover larger
+desktops up to 1920px.
 The browser uses local fixtures and blocks unmatched API calls. It needs no
 backend or signed-in session. Check the Vite log for capture errors.
 

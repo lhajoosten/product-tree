@@ -13,6 +13,7 @@ type Variant = View & {
   matches: (search: URLSearchParams, hash: string) => boolean;
 };
 export type SkeletonRoute = {
+  fullWidth?: boolean;
   message: string;
   defaultView: View;
   variants: Variant[];
@@ -74,6 +75,7 @@ const registry = {
     ],
   },
   "/workspaces/$workspaceId/products/$productId": {
+    fullWidth: true,
     message: "Loading product…",
     defaultView: {
       name: "tree",
@@ -129,5 +131,5 @@ export function findSkeleton(fullPath: unknown, search: string, hash: string) {
   if (!route) return undefined;
   const params = new URLSearchParams(search);
   const view = route.variants.find((variant) => variant.matches(params, hash)) ?? route.defaultView;
-  return { name: view.name, message: route.message };
+  return { name: view.name, message: route.message, fullWidth: route.fullWidth ?? false };
 }

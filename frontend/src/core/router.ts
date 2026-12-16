@@ -12,7 +12,7 @@ export function createAppRouter(history?: RouterHistory) {
     history,
     defaultPendingComponent: LoadingPage,
     defaultPendingMs: 200,
-    defaultPendingMinMs: 0,
+    defaultPendingMinMs: 180,
     context: { queryClient },
     Wrap: ({ children }: PropsWithChildren) =>
       createElement(QueryClientProvider, { client: queryClient }, children),

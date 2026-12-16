@@ -74,6 +74,49 @@ function submit(page: Page) {
   return page.getByRole("dialog").getByRole("button", { name: "Create product" }).click();
 }
 
+for (const width of [375, 750, 1280, 1440, 1920]) {
+  test(
+    "aligns the Products skeleton with the signed-in header at " + width,
+    async ({ page, baseURL }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await products(page);
+      await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+      const logo = page.locator('[data-boneyard="products"] [data-boneyard-bone]').first();
+      let left = 0;
+      // Measure in the browser so assertion polling cannot inflate the visible time.
+      await page.addInitScript(() => {
+        let mountedAt: number | undefined;
+        const observer = new MutationObserver(() => {
+          if (document.querySelector('[data-boneyard="products"] [data-boneyard-bone]')) {
+            mountedAt ??= performance.now();
+          } else if (mountedAt !== undefined) {
+            performance.measure("skeleton", { start: mountedAt });
+            observer.disconnect();
+          }
+        });
+        observer.observe(document, { childList: true, subtree: true });
+      });
+      await page.route("**/api/auth/session", async (route) => {
+        await expect(logo).toBeVisible();
+        await expect(page.locator("[data-route-shell]")).toHaveCSS("opacity", "0.65");
+        left = await logo.evaluate((el) => el.getBoundingClientRect().left);
+        await route.fallback();
+      });
+      await page.goto(home);
+      const image = page.locator("header img").first();
+      await expect(image).toBeVisible();
+      expect(
+        Math.abs((await image.evaluate((el) => el.getBoundingClientRect().left)) - left),
+      ).toBeLessThan(3);
+      const duration = await page.evaluate(
+        () => performance.getEntriesByName("skeleton")[0].duration,
+      );
+      expect(duration).toBeGreaterThanOrEqual(160);
+      await expect(page.locator("[data-route-shell]")).toHaveCSS("opacity", "1");
+    },
+  );
+}
+
 for (const { name: layout, destination, message } of captureViews(requestId)) {
   test("shows the " + layout + " skeleton until the session resolves", async ({ page }) => {
     await products(page);
@@ -83,6 +126,7 @@ for (const { name: layout, destination, message } of captureViews(requestId)) {
       await expect(page.getByText(message)).toBeVisible();
       await expect(bone).toBeVisible();
       await expect(bone).toHaveCSS("animation-name", "none");
+      await expect(page.locator("[data-route-shell]")).toHaveCSS("transition-duration", "0s");
       await route.fallback();
     });
     await page.goto(destination);
@@ -372,16 +416,22 @@ test("loads roles inside the selected product without replacing the page", async
   await products(page, [{ id: requestId, name }]);
   await open(page);
   const toggle = page.getByRole("button", { name: "Product roles for " + name });
+  const placeholder = page.locator('[data-boneyard="roles"]');
+  let top = 0;
   const skeleton = page.locator('[data-boneyard="roles"] [data-boneyard-bone]').first();
   await page.route(`**/api${detail}/roles`, async (route) => {
     await expect(toggle).toHaveAttribute("aria-busy", "true");
     await expect(skeleton).toBeVisible();
+    top = await placeholder.evaluate((el) => el.getBoundingClientRect().top);
     await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
     await route.fulfill({ json: [] });
   });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(skeleton).toHaveCount(0);
+  expect(
+    await page.locator('[data-layout="roles"]').evaluate((el) => el.getBoundingClientRect().top),
+  ).toBe(top);
 });
 
 test("role changes require explicit resubmission after passkey verification", async ({ page }) => {

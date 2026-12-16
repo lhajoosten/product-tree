@@ -84,8 +84,11 @@ async function capture(page: Page, name: string, selector: string) {
   layout.breakpoints[result.viewportWidth] = result;
 }
 
-async function captureWidths(page: Page, name: string, selector = "[data-app]") {
-  for (const width of [375, 640, 768, 1024, 1280]) {
+async function captureWidths(page: Page, name: string, selector: string, fullWidth = false) {
+  // The explorer switches to columns at 740px. Workspace content stops growing at 72rem.
+  const widths = [375, 640, 740, 768, 1024, 1152, 1280];
+  if (fullWidth) widths.push(1440, 1536, 1920);
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await capture(page, name, selector);
   }
@@ -97,10 +100,10 @@ async function generate(page: Page, baseURL: string) {
   const all = captureViews(pbis[0].id);
   const views = affectedViews(all, devURL ? process.argv.slice(4) : []);
   console.log("Capturing", views.map((view) => view.name).join(", "));
-  for (const { name, destination, ready, panel } of views) {
+  for (const { name, destination, ready, panel, fullWidth } of views) {
     await page.goto(destination);
     await page.locator(ready).first().waitFor();
-    await captureWidths(page, name);
+    await captureWidths(page, name, "[data-app]", fullWidth);
     if (panel) {
       if (panel.open) await page.locator(panel.open).first().click();
       await captureWidths(page, panel.name, `[data-layout="${panel.name}"]`);
