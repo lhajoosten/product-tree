@@ -37,11 +37,11 @@ export function PasskeyRecovery() {
 
   return (
     <AccountLayout>
-      <Link to="/" className="mb-5 inline-block text-sm font-medium text-teal-900 hover:underline">
+      <Link to="/" className="mb-5 inline-block text-sm font-medium text-link hover:underline">
         ← Back to sign in
       </Link>
       <PageHeading>Replace your passkey</PageHeading>
-      <p className="mt-3 text-[15px] leading-relaxed text-slate-600">
+      <p className="mt-3 text-[15px] leading-relaxed text-muted">
         Contact the person who runs Product Tree for your team. They’ll verify your identity outside
         the app and send a single-use token.
       </p>
@@ -62,7 +62,7 @@ export function PasskeyRecovery() {
         />
         <p
           id={warning}
-          className="flex items-start gap-2 rounded-lg bg-[#f2f6f1] p-4 text-sm leading-5 text-slate-700"
+          className="flex items-start gap-2 rounded-lg bg-subtle p-4 text-sm leading-5 text-muted"
         >
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth="1.7" />
           Replacing your passkey disables all previous passkeys and signs you out on all devices.

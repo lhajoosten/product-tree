@@ -1,3 +1,4 @@
+import { delaySave } from "./delaySave";
 import { captureViews } from "./layouts";
 import { zProductCreate } from "../src/api/generated/zod.gen";
 import { expect, test } from "@playwright/test";
@@ -751,3 +752,60 @@ test("back navigation checks the session before restoring private data", async (
   await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
 });
+
+for (const appearance of ["light", "dark"]) {
+  test(
+    "keeps product creation readable and keyboard accessible in " + appearance,
+    async ({ page }) => {
+      await products(page);
+      await open(page);
+      await page.evaluate(
+        (dark) => document.documentElement.classList.toggle("dark", dark),
+        appearance === "dark",
+      );
+      const trigger = page.getByRole("button", { name: "Create product" });
+      await trigger.press("Enter");
+      const dialog = page.getByRole("dialog");
+      const input = dialog.getByLabel("Product name");
+      await expect(input).toBeFocused();
+      const dark = appearance === "dark";
+      await expect(dialog).toHaveCSS(
+        "background-color",
+        dark ? "rgb(23, 38, 56)" : "rgb(255, 255, 255)",
+      );
+      await expect(input).toHaveCSS("color", dark ? "rgb(237, 244, 252)" : "rgb(17, 45, 54)");
+      const action = dialog.getByRole("button", { name: "Create product" });
+      await input.fill("   ");
+      await action.click();
+      await expect(input).toHaveAccessibleDescription(/Enter a product name/);
+      if (dark) await expect(dialog.getByRole("alert")).toHaveCSS("color", "rgb(255, 169, 175)");
+      await input.fill(name);
+      await expect(action).toBeEnabled();
+      await action.hover();
+      await expect(action).toHaveCSS(
+        "background-color",
+        dark ? "rgb(145, 245, 222)" : "rgb(6, 76, 59)",
+      );
+      const pending = delaySave();
+      await page.route(
+        `**/api${path}`,
+        async (route) => {
+          await pending.promise;
+          await problem(route, 500, "database_error");
+        },
+        { times: 1 },
+      );
+      await action.click();
+      try {
+        await expect(action).toBeDisabled();
+        await expect(action).toHaveAttribute("aria-busy", "true");
+      } finally {
+        pending.resolve();
+      }
+      await expect(action).toBeEnabled();
+      await expect(input).toHaveValue(name);
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    },
+  );
+}

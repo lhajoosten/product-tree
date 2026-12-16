@@ -7,17 +7,17 @@ import { distribution, type Measure } from "../lib/progress";
 const marker = tv({
   variants: {
     stage: {
-      draft: "bg-slate-400",
-      ready: "bg-sky-600",
-      todo: "bg-slate-500",
-      in_progress: "bg-blue-700",
-      in_review: "bg-violet-600",
-      completed: "bg-cyan-600",
-      implemented: "bg-teal-700",
-      ready_for_test: "bg-amber-600",
-      approved_for_release: "bg-lime-700",
-      done: "bg-green-800",
-      cancelled: "bg-stone-600",
+      draft: "bg-stage-draft",
+      ready: "bg-stage-ready",
+      todo: "bg-stage-todo",
+      in_progress: "bg-stage-in-progress",
+      in_review: "bg-stage-in-review",
+      completed: "bg-stage-completed",
+      implemented: "bg-stage-implemented",
+      ready_for_test: "bg-stage-ready-for-test",
+      approved_for_release: "bg-stage-approved-for-release",
+      done: "bg-stage-done",
+      cancelled: "bg-stage-cancelled",
     } satisfies Record<Stage, string>,
     dot: { true: "size-2.5 rounded-full" },
   },
@@ -49,17 +49,17 @@ export function ProgressBreakdown({
   return (
     <section
       aria-label="Lifecycle distribution"
-      className="my-4 rounded-xl border border-teal-900/15 bg-white p-4"
+      className="my-4 rounded-xl border border-divider bg-raised p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Lifecycle distribution</h2>
-        <fieldset aria-label="Progress measure" className="flex gap-1 rounded-lg bg-slate-100 p-1">
+        <fieldset aria-label="Progress measure" className="flex gap-1 rounded-lg bg-subtle p-1">
           {(["items", "minutes"] as const).map((value) => (
             <Button
               key={value}
               aria-pressed={measure === value}
               onClick={() => setMeasure(value)}
-              className="rounded-md px-3 py-1 text-sm font-medium aria-pressed:bg-white aria-pressed:text-teal-900 aria-pressed:shadow-sm"
+              className="rounded-md px-3 py-1 text-sm font-medium aria-pressed:bg-raised aria-pressed:text-link aria-pressed:shadow-sm"
             >
               {value === "items" ? "Item count" : "Estimated effort"}
             </Button>
@@ -71,7 +71,7 @@ export function ProgressBreakdown({
           <>
             <div
               aria-hidden="true"
-              className="my-3 flex h-3 overflow-hidden rounded-full bg-slate-100"
+              className="my-3 flex h-3 overflow-hidden rounded-full bg-subtle"
             >
               {visible.map((stage) => (
                 <span
@@ -95,7 +95,7 @@ export function ProgressBreakdown({
             {result.count ? "No estimated effort available." : "No PBIs in scope."}
           </p>
         )}
-        <p className="mt-2 text-xs text-slate-600">
+        <p className="mt-2 metadata">
           {result.estimated} of {result.count} PBIs estimated · {result.count - result.estimated}{" "}
           missing. Weights use current PBI estimates. Time spent and task counts do not affect them.
         </p>

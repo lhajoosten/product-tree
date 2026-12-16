@@ -40,7 +40,7 @@ function Move({
       loading={loading}
       aria-label={"Move " + name + " " + direction}
       aria-disabled={disabled}
-      className="grid size-9 place-items-center rounded-lg border border-[#d7e4dc] text-teal-900 hover:bg-emerald-50 aria-disabled:cursor-default aria-disabled:border-transparent aria-disabled:text-slate-400 aria-disabled:hover:bg-transparent"
+      className="grid size-9 place-items-center rounded-lg border border-divider text-link hover:bg-hover aria-disabled:cursor-default aria-disabled:border-transparent aria-disabled:text-muted aria-disabled:hover:bg-transparent"
       onClick={() => {
         if (!disabled) move();
       }}
@@ -73,9 +73,9 @@ export function Backlog({ accountId, workspace, productId, tree, scope, choice }
       )}
       {scope && (
         <>
-          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-sm text-slate-600">
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted">
             <span>
-              <strong className="font-semibold text-teal-900">{scope.name}</strong> · {items.length}{" "}
+              <strong className="font-semibold text-link">{scope.name}</strong> · {items.length}{" "}
               {items.length === 1 ? "PBI" : "PBIs"}
             </span>
             <span>Highest priority first</span>

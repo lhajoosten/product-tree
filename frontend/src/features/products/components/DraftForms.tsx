@@ -63,7 +63,7 @@ export function SpecificationForm({ busy, draft, save, cancel }: Props) {
         {criteria.map((criterion, index) => (
           <div className="flex items-start gap-2" key={criterion.id ?? index}>
             <label className="flex flex-1 items-baseline gap-2 text-sm">
-              <span className="font-medium text-teal-900">AC{index + 1}</span>
+              <span className="font-medium text-link">AC{index + 1}</span>
               <textarea
                 required
                 maxLength={2000}
@@ -143,7 +143,7 @@ export function TaskForm({ busy, draft, task, save, cancel }: Props & { task?: T
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-semibold">Relevant criteria</legend>
         {draft.criteria.length === 0 && (
-          <p className="text-sm text-slate-600">No criteria yet. You can link them later.</p>
+          <p className="text-sm text-muted">No criteria yet. You can link them later.</p>
         )}
         {draft.criteria.map(({ id, text }, index) => (
           <Checkbox
@@ -156,7 +156,7 @@ export function TaskForm({ busy, draft, task, save, cancel }: Props & { task?: T
               )
             }
           >
-            <span className="font-medium text-teal-900">AC{index + 1}</span>
+            <span className="font-medium text-link">AC{index + 1}</span>
             <span className="whitespace-pre-wrap">{text}</span>
           </Checkbox>
         ))}

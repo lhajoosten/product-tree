@@ -1,3 +1,4 @@
+import { delaySave } from "./delaySave";
 import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
@@ -202,14 +203,6 @@ test("changes and clears the shared card without changing its icon", async ({ pa
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.locator("[data-slot=product-banner] [data-artwork]")).toHaveCount(0);
 });
-
-function delaySave() {
-  let resolve = () => {};
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 function plan() {
   const pbis = ["Card", "Cash", "Invoice"].map((name, index) => ({

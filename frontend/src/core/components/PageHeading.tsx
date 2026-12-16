@@ -22,7 +22,7 @@ export function PageHeading({
   }, [title]);
 
   return (
-    <h1 ref={heading} tabIndex={-1} className="w-fit rounded-sm text-2xl font-semibold sm:text-3xl">
+    <h1 ref={heading} tabIndex={-1} className="w-fit rounded-sm page-title">
       {children}
     </h1>
   );

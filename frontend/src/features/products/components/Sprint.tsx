@@ -142,15 +142,15 @@ function Membership({
 }) {
   if (current && current.id !== plan.id)
     return (
-      <span className="col-start-3 row-span-2 row-start-1 max-w-24 text-xs text-slate-600 sm:max-w-44">
+      <span className="col-start-3 row-span-2 row-start-1 max-w-24 text-xs text-muted sm:max-w-44">
         In {current.name}
       </span>
     );
   const blocked = !current && item.estimate_rule === "before_planning" && !item.estimate_minutes;
   return (
-    <div className="col-start-3 row-start-1 row-span-2 max-w-32 space-y-1 text-right text-xs text-slate-600 sm:max-w-52">
+    <div className="col-start-3 row-start-1 row-span-2 max-w-32 space-y-1 text-right text-xs text-muted sm:max-w-52">
       <p>{estimateLabel(item)}</p>
-      {blocked && <p className="font-medium text-amber-900">Open the PBI to add an estimate.</p>}
+      {blocked && <p className="font-medium text-warning">Open the PBI to add an estimate.</p>}
       {item.estimate_minutes && <p>{item.estimate_minutes} min</p>}
       <Button
         loading={loading}
@@ -272,7 +272,7 @@ function SprintItems({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold">{scope.name}</h2>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             {planned.length} of {backlog.length} {backlog.length === 1 ? "PBI" : "PBIs"} in this
             sprint
           </p>

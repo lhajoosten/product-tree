@@ -36,7 +36,7 @@ function Review({
         />
       )}
       {warning && (
-        <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
+        <p className="rounded-lg bg-warning-surface p-3 text-warning">
           Outstanding invitations issued by {member.name} for {workspace.name} will stop working.
         </p>
       )}
@@ -82,7 +82,7 @@ export function MemberDialog(props: MemberFormOptions & { duplicate: boolean }) 
         event.preventDefault();
         cancel();
       }}
-      className="m-auto w-[calc(100%-28px)] max-w-md space-y-4 rounded-2xl bg-white p-5 text-sm wrap-anywhere text-[#112d36] shadow-xl backdrop:bg-[#162f28]/35 sm:p-7"
+      className="m-auto w-[calc(100%-28px)] max-w-md space-y-4 rounded-2xl bg-raised p-5 text-sm wrap-anywhere text-foreground shadow-xl backdrop:bg-scrim sm:p-7"
     >
       <h2 id="manage-heading" className="text-xl font-semibold">
         {removing ? "Remove" : "Manage"} {member.name}
@@ -98,7 +98,7 @@ export function MemberDialog(props: MemberFormOptions & { duplicate: boolean }) 
             type="button"
             disabled={blocked}
             onClick={change.startRemoval}
-            className="mr-auto min-h-10 max-sm:basis-full text-left font-semibold text-red-800 hover:underline"
+            className="mr-auto min-h-10 max-sm:basis-full text-left font-semibold text-error hover:underline"
           >
             Remove member
           </button>

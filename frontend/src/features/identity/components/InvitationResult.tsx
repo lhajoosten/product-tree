@@ -88,7 +88,7 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
             <VisibilityIcon visible={visible} />
           </Button>
         </div>
-        <p className="mt-2 text-[13px] text-slate-600">
+        <p className="mt-2 text-[13px] text-muted">
           Share privately. Single-use. Expires in 24 hours.
         </p>
       </div>

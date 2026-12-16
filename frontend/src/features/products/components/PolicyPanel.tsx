@@ -27,7 +27,7 @@ export function PolicyPanel(props: Props) {
     }, "Could not load product policy.");
   }
   return (
-    <section className="mt-6 space-y-4 rounded-xl border border-[#d7e4dc] p-4">
+    <section className="mt-6 space-y-4 rounded-xl border border-divider p-4">
       <Button
         data-policy-trigger
         loading={action.busy}
@@ -104,7 +104,7 @@ function PolicyForm({
             setAffected(undefined);
           }}
         />
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           All defined criteria must pass. Implementing pull requests must merge and pass provider
           checks. Dependency overrides always need another authorized human. Release authorization
           is separate from acceptance.
@@ -162,7 +162,7 @@ function PolicyForm({
 function Impact({ ids, pbis }: { ids: string[]; pbis: Draft[] }) {
   const names = new Map(pbis.map((item) => [item.id, item.name]));
   return (
-    <output className="block rounded-lg bg-emerald-50 p-3 text-sm">
+    <output className="block rounded-lg bg-hover p-3 text-sm">
       <span>
         {ids.length} unfinished PBIs affected, including their tasks. Only changed rules apply.
       </span>

@@ -25,16 +25,16 @@ const marks: Record<Level, React.ComponentProps<typeof Glyph>["icon"]> = {
 const explorerStyles = tv({
   slots: {
     resizer:
-      "hidden min-[740px]:block w-2 h-auto min-w-0 appearance-none self-stretch border-0 cursor-col-resize touch-none bg-[linear-gradient(to_right,#f5f9f6_3px,#d2e0d9_3px_4px,transparent_4px)] [&:is(:hover,:focus-visible,:active)]:[background:#b4dbcd] [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:opacity-0",
+      "hidden min-[740px]:block w-2 h-auto min-w-0 appearance-none self-stretch border-0 cursor-col-resize touch-none bg-[linear-gradient(to_right,var(--color-explorer)_3px,var(--color-divider)_3px_4px,transparent_4px)] [&:is(:hover,:focus-visible,:active)]:[background:var(--color-selection)] [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:opacity-0",
     content: productContent(),
     explorer:
-      " min-w-0 bg-[#f5f9f6] pt-2 pr-3 pb-6 pl-4 text-[14px] text-[#162f37] max-[740px]:max-h-[40%] max-[740px]:pr-4",
+      " min-w-0 bg-explorer pt-2 pr-3 pb-6 pl-4 text-[14px] text-explorer-ink max-[740px]:max-h-[40%] max-[740px]:pr-4",
     banner:
-      "relative isolate mx-0.5 mt-0.5 mb-[13px] flex h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] has-[[aria-current]]:outline-2 has-[[aria-current]]:outline-offset-1 has-[[aria-current]]:outline-[#148269]",
+      "relative isolate mx-0.5 mt-0.5 mb-[13px] flex h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] has-[[aria-current]]:outline-2 has-[[aria-current]]:outline-offset-1 has-[[aria-current]]:outline-focus",
 
     title: "flex-1 pb-2.5 text-[16px] tracking-[-0.015em] [&>svg]:mb-[19px]",
     toggle: "w-6 flex-none justify-center [&[aria-expanded=true]>svg]:rotate-90 pb-[22px]",
-    collapse: "p-1 items-center hover:bg-[#e2eee8]",
+    collapse: "p-1 items-center hover:bg-explorer-hover",
   },
   compoundSlots: [
     {
@@ -57,17 +57,17 @@ const explorerStyles = tv({
 
 const branch = tv({
   slots: {
-    root: "relative before:absolute before:left-0 before:top-0 before:h-[18px] before:border-l before:border-b before:border-[#bfcec8] after:absolute after:left-0 after:top-[18px] after:bottom-0 after:border-l after:border-[#bfcec8] last:after:hidden",
+    root: "relative before:absolute before:left-0 before:top-0 before:h-[18px] before:border-l before:border-b before:border-tree-line after:absolute after:left-0 after:top-[18px] after:bottom-0 after:border-l after:border-tree-line last:after:hidden",
     row: "ml-2.5 flex h-9 items-center",
     label:
-      "flex-1 p-1 aria-[current=true]:bg-[#d6eee3] aria-[current=true]:text-[#075e48] aria-[current=true]:font-semibold",
-    toggle: "w-6 flex-none justify-center text-[#536963] [&[aria-expanded=true]>svg]:rotate-90",
+      "flex-1 p-1 aria-[current=true]:bg-explorer-selection aria-[current=true]:text-selection-ink aria-[current=true]:font-semibold",
+    toggle: "w-6 flex-none justify-center text-muted [&[aria-expanded=true]>svg]:rotate-90",
   },
   compoundSlots: [
     {
       slots: ["label", "toggle"],
       class:
-        "flex min-h-[30px] min-w-0 cursor-pointer gap-2 rounded-md text-left [&>svg]:flex-none items-center hover:bg-[#e2eee8]",
+        "flex min-h-[30px] min-w-0 cursor-pointer gap-2 rounded-md text-left [&>svg]:flex-none items-center hover:bg-explorer-hover",
     },
   ],
   variants: {
@@ -75,9 +75,9 @@ const branch = tv({
       product: {},
       release: {},
       unscheduled: {},
-      epic: { label: "[&>svg]:text-[#087d68]" },
-      feature: { label: "[&>svg]:text-[#4367a1]" },
-      pbi: { label: "[&>svg]:text-[#965924]" },
+      epic: { label: "[&>svg]:text-action" },
+      feature: { label: "[&>svg]:text-feature" },
+      pbi: { label: "[&>svg]:text-pbi" },
       task: {},
     },
     leaf: { true: { root: "before:w-[33px]" }, false: { root: "before:w-[11px]" } },
@@ -85,7 +85,7 @@ const branch = tv({
   compoundVariants: [
     {
       kind: ["release", "unscheduled"],
-      class: { row: "h-10 font-semibold [&_svg]:text-[#576e77]" },
+      class: { row: "h-10 font-semibold [&_svg]:text-muted" },
     },
   ],
 });
@@ -165,7 +165,7 @@ export function Explorer({
   const { explorer: pane, collapse: collapseButton, banner, title, toggle } = explorerStyles();
   return (
     <aside className={pane()}>
-      <div className="mb-[9px] flex items-center gap-2 text-[#45615b]">
+      <div className="mb-[9px] flex items-center gap-2 text-muted">
         <h2 className="mr-auto text-[11px] font-[750] tracking-[0.1em] uppercase">Explorer</h2>
         <Select
           variant="compact"

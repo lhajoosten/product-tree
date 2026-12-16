@@ -1,12 +1,68 @@
 @import "tailwindcss";
 
-@theme inline {
+@theme {
+  --color-on-action: var(--color-white);
+  --color-brand: #075e48;
+  --color-brand-hover: #064c3b;
+  --color-link: var(--color-teal-900);
+  --color-hover: var(--color-emerald-50);
+  --color-subtle: #f0f5f0;
+  --color-badge: #e8f3ec;
+  --color-input: var(--color-stone-500);
+  --color-error: var(--color-red-800);
+  --color-danger: var(--color-red-800);
+  --color-warning: var(--color-amber-950);
+  --color-warning-surface: var(--color-amber-50);
+  --color-scrim: #162f2859;
+  --color-track: var(--color-teal-100);
+  --color-tree-line: #bfcec8;
+  --color-feature: #4367a1;
+  --color-pbi: #965924;
+  --color-header: var(--color-white);
+  --color-explorer: #f5f9f6;
+  --color-explorer-ink: #162f37;
+  --color-explorer-hover: #e2eee8;
+  --color-explorer-selection: #d6eee3;
+  --color-selection: #def1e7;
+  --color-selection-ink: #075e48;
+  --color-raised: var(--color-white);
+  --color-muted: var(--color-slate-600);
+  --spacing-control-x: 0.75rem;
+  --spacing-control-y: 0.5rem;
+  --color-stage-draft: var(--color-slate-400);
+  --color-stage-ready: var(--color-sky-600);
+  --color-stage-todo: var(--color-slate-500);
+  --color-stage-in-progress: var(--color-blue-700);
+  --color-stage-in-review: var(--color-violet-600);
+  --color-stage-completed: var(--color-cyan-600);
+  --color-stage-implemented: var(--color-teal-700);
+  --color-stage-ready-for-test: var(--color-amber-600);
+  --color-stage-approved-for-release: var(--color-lime-700);
+  --color-stage-done: var(--color-green-800);
+  --color-stage-cancelled: var(--color-stone-600);
+
   --color-surface: var(--color-white);
   --color-foreground: #112d36;
   --color-divider: #d7e4dc;
   --color-action: var(--color-teal-800);
   --color-action-hover: var(--color-teal-900);
   --color-focus: var(--color-teal-700);
+}
+
+@utility page-title {
+  @apply text-2xl font-semibold sm:text-3xl;
+}
+
+@utility section-title {
+  @apply text-lg font-semibold;
+}
+
+@utility metadata {
+  @apply text-xs text-muted;
+}
+
+@utility identifier {
+  @apply font-mono text-xs tabular-nums;
 }
 
 @keyframes progress {
@@ -19,6 +75,57 @@
 }
 
 @layer base {
+  :root.dark {
+    color-scheme: dark;
+    --color-surface: #101b2a;
+    --color-foreground: #edf4fc;
+    --color-header: #091320;
+    --color-explorer: #0b1624;
+    --color-explorer-ink: #edf4fc;
+    --color-explorer-hover: #172f40;
+    --color-explorer-selection: #16383e;
+    --color-selection: #16383e;
+    --color-selection-ink: #65e1ca;
+    --color-raised: #172638;
+    --color-muted: #a0b2c8;
+    --color-divider: #304357;
+    --color-action: #65e1ca;
+    --color-action-hover: #91f5de;
+    --color-on-action: #092a29;
+    --color-focus: #65e1ca;
+    --color-brand: #65e1ca;
+    --color-brand-hover: #91f5de;
+    --color-link: #75e7d3;
+    --color-hover: #20394c;
+    --color-subtle: #1c3045;
+    --color-badge: #16383e;
+    --color-input: #849ab1;
+    --color-error: #ffa9af;
+    --color-danger: #ff9a9f;
+    --color-warning: #ffdda4;
+    --color-warning-surface: #46341e;
+    --color-scrim: #020a1699;
+    --color-track: #254754;
+    --color-tree-line: #42586f;
+    --color-feature: #8ebeff;
+    --color-pbi: #ffbf78;
+    --color-stage-draft: #a0b2c8;
+    --color-stage-ready: #8ebeff;
+    --color-stage-todo: #889fba;
+    --color-stage-in-progress: #ffbf78;
+    --color-stage-in-review: #c3a4ff;
+    --color-stage-completed: #60d3ef;
+    --color-stage-implemented: #55c5be;
+    --color-stage-ready-for-test: #f6d763;
+    --color-stage-approved-for-release: #b0db76;
+    --color-stage-done: #65e1ca;
+    --color-stage-cancelled: #b8b2ae;
+  }
+
+  body {
+    @apply bg-surface text-foreground;
+  }
+
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-focus;
   }

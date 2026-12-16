@@ -45,7 +45,7 @@ function InvitationReview({
           Verify your passkey to continue creating {role === "viewer" ? "a" : "an"}{" "}
           <strong>{roles[role]}</strong> invitation for <strong>{workspace}</strong>.
         </p>
-        <p className="rounded-lg bg-[#f0f5f0] p-3">
+        <p className="rounded-lg bg-subtle p-3">
           You’ll review the invitation before creating the code.
         </p>
         <RequestReference requestId={feedback.requestId} />
@@ -83,7 +83,7 @@ function InvitationReview({
         disabled={busy}
         onValueChange={change}
       />
-      <p className="rounded-lg bg-[#f0f5f0] p-3" aria-live="polite">
+      <p className="rounded-lg bg-subtle p-3" aria-live="polite">
         {permissions[role]}
       </p>
       {feedback && <ActionFeedback feedback={feedback} />}
@@ -166,7 +166,7 @@ export function InvitationDialog(props: InvitationProps) {
         close();
       }}
       aria-labelledby="invite-title"
-      className="m-auto w-[calc(100%-28px)] max-w-[438px] space-y-4 rounded-2xl bg-white p-5 text-sm wrap-anywhere text-[#112d36] shadow-xl backdrop:bg-[#162f28]/35 sm:p-7"
+      className="m-auto w-[calc(100%-28px)] max-w-[438px] space-y-4 rounded-2xl bg-raised p-5 text-sm wrap-anywhere text-foreground shadow-xl backdrop:bg-scrim sm:p-7"
     >
       <div className="flex items-center justify-between gap-2">
         <h2

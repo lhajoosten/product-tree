@@ -20,15 +20,14 @@ const select = tv({
       field: {
         root: "block flex-auto text-sm font-medium",
         label: "mb-2 block",
-        control:
-          "w-full border border-stone-400 bg-surface py-2 pr-9 pl-3 text-sm disabled:opacity-60",
+        control: "w-full border border-input bg-surface py-2 pr-9 pl-3 text-sm disabled:opacity-60",
         indicator: "right-3",
       },
       compact: {
         root: "inline-flex",
         label: "sr-only",
         control:
-          "min-h-[30px] cursor-pointer bg-transparent text-[13px] py-1 pr-5 pl-1 hover:bg-emerald-50",
+          "min-h-[30px] cursor-pointer bg-transparent text-[13px] py-1 pr-5 pl-1 hover:bg-hover",
         indicator: "right-0",
       },
     },
@@ -78,7 +77,7 @@ export function Select<const T extends string>({
           ))}
         </select>
         <span className={indicator()}>
-          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
         </span>
       </span>
     </label>

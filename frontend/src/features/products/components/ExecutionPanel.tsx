@@ -33,7 +33,7 @@ function Decision({
   const note = useStore(form.store, (state) => state.values.note);
   if (!work.actions.length)
     return (
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         No action available. Check your role, task status and start requirements.
       </p>
     );
@@ -106,11 +106,11 @@ function Timeline({ view, tree }: { view: Execution; tree: TreeSnapshot }) {
       <summary className="cursor-pointer font-medium">History ({view.history.length})</summary>
       <ol className="mt-2 grid gap-2">
         {view.history.map((event) => (
-          <li key={event.version} className="border-l-2 border-teal-700 pl-3 wrap-anywhere">
+          <li key={event.version} className="border-l-2 border-focus pl-3 wrap-anywhere">
             <strong>{event.task_id ? (names.get(event.task_id) ?? "Task") : "PBI"}</strong> ·{" "}
             {labels[event.action]} · {stages[event.previous]} → {stages[event.result]}
             {event.reason && <p>{event.reason}</p>}
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-muted">
               {new Date(event.occurred_at).toLocaleString()} · {event.actor_id}
             </p>
           </li>

@@ -5,8 +5,8 @@ const field = tv({
   slots: {
     root: "min-w-0 flex-auto text-sm font-medium",
     control:
-      "block w-full rounded-md border border-stone-400 bg-surface px-3 py-2 text-sm disabled:opacity-60 aria-invalid:border-red-700",
-    message: "block mt-1 text-red-800",
+      "block w-full rounded-md border border-input bg-surface px-control-x py-control-y text-sm disabled:opacity-60 aria-invalid:border-error",
+    message: "block mt-1 text-error",
   },
   variants: {
     multiline: { true: { control: "mt-1 resize-y font-normal" }, false: { control: "mt-2" } },

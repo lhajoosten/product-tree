@@ -27,7 +27,7 @@ export function Checkbox({ children, checked, onChange, disabled, onBlur, error 
         {children}
       </label>
       {error && (
-        <span role="alert" id={id} className="text-sm text-red-800">
+        <span role="alert" id={id} className="text-sm text-error">
           {error}
         </span>
       )}

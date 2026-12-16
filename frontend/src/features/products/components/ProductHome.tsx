@@ -12,7 +12,7 @@ import { ProductRoles } from "./ProductRoles";
 import { CreateProduct, productButton } from "./CreateProduct";
 
 function ProductIcon() {
-  return <Box aria-hidden="true" className="size-5 shrink-0 text-[#18654e]" strokeWidth="1.6" />;
+  return <Box aria-hidden="true" className="size-5 shrink-0 text-link" strokeWidth="1.6" />;
 }
 
 function EmptyState({
@@ -23,12 +23,12 @@ function EmptyState({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center border-t border-[#d7e4dc] pt-20 text-center">
-      <span className="mb-5 grid size-11 place-items-center rounded-xl bg-[#e2f3eb]">
+    <div className="flex flex-col items-center border-t border-divider pt-20 text-center">
+      <span className="mb-5 grid size-11 place-items-center rounded-xl bg-badge">
         <ProductIcon />
       </span>
       <h2 className="text-[22px] leading-tight font-semibold tracking-tight">No products yet</h2>
-      <p className="mt-2 mb-6 text-[15px] text-slate-600">
+      <p className="mt-2 mb-6 text-[15px] text-muted">
         {viewer
           ? "You have read-only access. Products will appear here when the team creates them."
           : "Create a product to start its tree."}
@@ -48,18 +48,18 @@ function ProductList({
   workspace: WorkspaceSummary;
 }) {
   return (
-    <ul className="divide-y divide-[#d7e4dc] border-y border-[#d7e4dc]">
+    <ul className="divide-y divide-divider border-y border-divider">
       {products.map((product) => (
         <li key={product.id}>
           <Link
             to="/workspaces/$workspaceId/products/$productId"
             params={{ workspaceId: workspace.id, productId: product.id }}
-            className="flex min-h-[60px] items-center gap-3 py-3 text-[15px] font-medium hover:bg-emerald-50"
+            className="flex min-h-[60px] items-center gap-3 py-3 text-[15px] font-medium hover:bg-hover"
           >
             <ProductIcon />
             <span className="wrap-anywhere">{product.name}</span>
             <span aria-hidden="true" className="ml-auto">
-              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />
             </span>
           </Link>
           {workspace.role !== "viewer" && (
@@ -90,7 +90,7 @@ function ProductAccess({
     return (
       <>
         {viewer && !empty && (
-          <p className="-mt-2 mb-6 flex items-start gap-2 text-sm text-slate-600">
+          <p className="-mt-2 mb-6 flex items-start gap-2 text-sm text-muted">
             <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth="1.6" />
             You can open products and read their trees.
           </p>
@@ -99,7 +99,7 @@ function ProductAccess({
       </>
     );
   return (
-    <div className="mb-6 space-y-2 rounded-lg bg-[#f0f5f0] p-4 text-sm">
+    <div className="mb-6 space-y-2 rounded-lg bg-subtle p-4 text-sm">
       <p role="alert" className="flex items-start gap-2">
         <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth="1.7" />
         <span>

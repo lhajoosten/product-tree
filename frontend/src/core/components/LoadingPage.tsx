@@ -14,6 +14,7 @@ function Bones({ name, bones }: { name: string; bones: ResponsiveBones }) {
       select="viewport"
       loading
       color="#e2e8e4"
+      darkColor="#304357"
       animate="pulse"
     >
       {null}
