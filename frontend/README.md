@@ -515,6 +515,15 @@ confirm. Only changed settings apply to those PBIs. Completed work is excluded.
 
 ## Explorer
 
+Use the header to switch products or move between Structure, Backlog and
+Sprint. Open the workspace menu for Products and available administration.
+The explorer starts **By product**. Changing the grouping only changes
+what you browse. Select an item to filter the current view. In Backlog and
+Sprint, clear the branch or release separately, or choose **Show whole
+product**. Widening keeps your sprint and board or planning mode.
+Below 740 px, open **Explorer** to browse. Escape closes it and returns
+focus to the button. Selecting an item closes it and opens the selection.
+
 Owners and Editors can choose a **Card background** when creating a product.
 Choose Mountains (the default), Coast, Dunes or Blank for a plain card.
 Select the product in the explorer to change its background for everyone.

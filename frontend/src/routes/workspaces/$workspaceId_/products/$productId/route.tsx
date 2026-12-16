@@ -9,7 +9,11 @@ function TreeRoute() {
 }
 
 export const Route = createFileRoute("/workspaces/$workspaceId_/products/$productId")({
-  validateSearch: (search): { view?: "backlog" | "sprint"; sprint?: string } => ({
+  validateSearch: (
+    search,
+  ): { view?: "backlog" | "sprint"; sprint?: string; board?: boolean; planning?: boolean } => ({
+    board: search.board === true || undefined,
+    planning: search.planning === true || undefined,
     view: search.view === "backlog" || search.view === "sprint" ? search.view : undefined,
     sprint: typeof search.sprint === "string" ? search.sprint : undefined,
   }),

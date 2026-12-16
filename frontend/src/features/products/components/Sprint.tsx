@@ -240,6 +240,34 @@ function SprintList({
   );
 }
 
+function SprintScope({
+  name,
+  planned,
+  available,
+  total,
+  planning,
+}: {
+  name: string;
+  planned: number;
+  available: number;
+  total: number;
+  planning: boolean;
+}) {
+  return (
+    <div>
+      <h2 className="font-semibold">{name}</h2>
+      <p className="text-sm text-muted">
+        {planned} of {available} {available === 1 ? "PBI" : "PBIs"} in this sprint
+      </p>
+      {!planning && !planned && total > 0 && (
+        <p className="mt-1 text-sm text-muted">
+          {total} sprint {total === 1 ? "PBI" : "PBIs"} outside this selection.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SprintItems({
   accountId,
   tree,
@@ -250,8 +278,17 @@ function SprintItems({
 }: Props & { scope: Branch; plan: SprintPlan }) {
   const mutation = useSprintMembership(accountId, workspace.id, productId);
   const action = useIdentityAction();
-  const [board, setBoard] = useState(false);
-  const [planning, setPlanning] = useState(false);
+  const { board = false, planning = false } = useSearch({
+    from: "/workspaces/$workspaceId_/products/$productId",
+  });
+  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
+  function mode(settings: { board?: boolean; planning?: boolean }) {
+    void navigate({
+      search: (previous) => ({ ...previous, ...settings }),
+      hash: true,
+      resetScroll: false,
+    });
+  }
   const editable = workspace.role !== "viewer";
   const showBacklog = editable && planning;
   const members = useMemo(() => sprintMemberships(tree.sprints), [tree.sprints]);
@@ -270,16 +307,24 @@ function SprintItems({
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">{scope.name}</h2>
-          <p className="text-sm text-muted">
-            {planned.length} of {backlog.length} {backlog.length === 1 ? "PBI" : "PBIs"} in this
-            sprint
-          </p>
-        </div>
-        <BoardToggle visible={!showBacklog} board={board} toggle={() => setBoard(!board)} />
+        <SprintScope
+          name={scope.name}
+          planned={planned.length}
+          available={backlog.length}
+          total={plan.pbi_ids.length}
+          planning={showBacklog}
+        />
+        <BoardToggle
+          visible={!showBacklog}
+          board={board}
+          toggle={() => mode({ board: !board || undefined })}
+        />
         {editable && (
-          <button className={actionButton()} disabled={busy} onClick={() => setPlanning(!planning)}>
+          <button
+            className={actionButton()}
+            disabled={busy}
+            onClick={() => mode({ planning: !planning || undefined })}
+          >
             {showBacklog ? "View sprint" : "Plan from backlog"}
           </button>
         )}
@@ -323,7 +368,7 @@ export function Sprint(props: Props) {
   useEffect(() => {
     if (!sprint && selectedId)
       void navigate({
-        search: { view: "sprint", sprint: selectedId },
+        search: (previous) => ({ ...previous, view: "sprint", sprint: selectedId }),
         hash: true,
         replace: true,
         resetScroll: false,
