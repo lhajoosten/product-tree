@@ -1,4 +1,5 @@
 import { Button } from "../components/Button";
+import { estimateLabel } from "./Estimate";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeading } from "../PageHeading";
@@ -123,18 +124,24 @@ function Membership({
         In {current.name}
       </span>
     );
+  const blocked = !current && item.estimate_rule === "before_planning" && !item.estimate_minutes;
   return (
-    <Button
-      loading={loading}
-      className={secondaryClass + " col-start-3 row-start-1 row-span-2"}
-      aria-label={
-        (current ? "Remove " : "Add ") + item.name + (current ? " from " : " to ") + plan.name
-      }
-      disabled={busy}
-      onClick={() => change(item.id, !current)}
-    >
-      {current ? "Remove" : "Add"}
-    </Button>
+    <div className="col-start-3 row-start-1 row-span-2 max-w-32 space-y-1 text-right text-xs text-slate-600 sm:max-w-52">
+      <p>{estimateLabel(item)}</p>
+      {blocked && <p className="font-medium text-amber-900">Open the PBI to add an estimate.</p>}
+      {item.estimate_minutes && <p>{item.estimate_minutes} min</p>}
+      <Button
+        loading={loading}
+        className={secondaryClass}
+        aria-label={
+          (current ? "Remove " : "Add ") + item.name + (current ? " from " : " to ") + plan.name
+        }
+        disabled={busy || blocked}
+        onClick={() => change(item.id, !current)}
+      >
+        {current ? "Remove" : "Add"}
+      </Button>
+    </div>
   );
 }
 

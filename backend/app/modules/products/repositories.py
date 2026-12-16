@@ -14,8 +14,15 @@ from app.modules.products.contracts import (
     ProductRole,
     ProductView,
 )
-from app.modules.products.entities import Product, ProductGrant, ProductGrantChange
+from app.modules.products.entities import (
+    PinnedPolicy,
+    PolicyChange,
+    Product,
+    ProductGrant,
+    ProductGrantChange,
+)
 from app.modules.products.exceptions import ProductNameTaken
+from app.modules.products.policy import DEFAULT_POLICY, EstimateRule, PolicyVersion, ProductPolicy
 from app.modules.workspaces.public import WorkspaceOperation, member_role
 from app.platform.persistence import Reader, Writer
 from sqlalchemy import func, select, update
@@ -182,3 +189,99 @@ class GrantWriter(GrantReader, Writer):
                 granted=grant,
             )
         )
+
+
+async def current_policy(op: WorkspaceOperation, product_id: UUID) -> PolicyVersion:
+    """Read the latest revision of the already locked product."""
+    row = await op.db.scalar(
+        select(PolicyChange)
+        .where(PolicyChange.product_id == product_id)
+        .order_by(PolicyChange.revision.desc())
+        .limit(1)
+    )
+    if row is None:
+        return PolicyVersion(revision=0, rules=DEFAULT_POLICY)
+    return PolicyVersion(revision=row.revision, rules=ProductPolicy.model_validate(row.rules))
+
+
+class PolicyWriter(Writer):
+    """Policy changes share the workspace and product locks with planning writes."""
+
+    def __init__(self, op: WorkspaceOperation, product: ProductView) -> None:
+        """Accept only a current Owner."""
+        super().__init__(op.db)
+        if op.access.role != "owner":
+            raise PermissionDenied()
+        self._op = op
+        self.product_id = product.id
+
+    async def current(self) -> PolicyVersion:
+        """Read the revision protected by the lock."""
+        return await current_policy(self._op, self.product_id)
+
+    async def unfinished(self) -> list[PinnedPolicy]:
+        """Only started, unfinished work can receive a change."""
+        return await self._list(
+            select(PinnedPolicy)
+            .where(PinnedPolicy.product_id == self.product_id, PinnedPolicy.finished.is_(False))
+            .order_by(PinnedPolicy.pbi_id)
+        )
+
+    def record(
+        self, version: PolicyVersion, reason: str | None, affected: list[UUID] | None
+    ) -> None:
+        """Keep the original scope even if work later completes."""
+        self._add(
+            PolicyChange(
+                product_id=self.product_id,
+                revision=version.revision,
+                rules=version.rules.model_dump(),
+                actor_id=self._op.access.account_id,
+                reason=reason,
+                apply_unfinished=affected is not None,
+                affected=affected or [],
+            )
+        )
+
+
+async def estimate_rules(
+    op: WorkspaceOperation, product_id: UUID, pbi_id: UUID | None = None
+) -> tuple[EstimateRule, dict[UUID, EstimateRule]]:
+    """Read pinned exceptions in one query even when displaying the entire backlog."""
+    current = await current_policy(op, product_id)
+    query = select(PinnedPolicy).where(PinnedPolicy.product_id == product_id)
+    if pbi_id is not None:
+        query = query.where(PinnedPolicy.pbi_id == pbi_id)
+    pins = await op.db.scalars(query)
+    return current.rules.estimate, {
+        pin.pbi_id: ProductPolicy.model_validate(pin.rules).estimate for pin in pins
+    }
+
+
+async def pinned_policy(op: WorkspaceOperation, product_id: UUID, pbi_id: UUID) -> PinnedPolicy:
+    """A work assessment cannot fall back to today's policy if the pin is missing."""
+    row = await op.db.get(PinnedPolicy, (product_id, pbi_id))
+    if row is None:
+        raise WorkspaceResourceNotFound()
+    return row
+
+
+async def pin_policy(
+    op: WorkspaceOperation, product_id: UUID, pbi_id: UUID, *, estimated: bool, criteria: bool
+) -> int:
+    """Pin only at first start, using facts resolved by the tree under the same lock."""
+    existing = await op.db.get(PinnedPolicy, (product_id, pbi_id))
+    if existing is not None:
+        return existing.start_revision
+    version = await current_policy(op, product_id)
+    version.rules.require_start(estimated=estimated, criteria=criteria)
+    op.db.add(
+        PinnedPolicy(
+            product_id=product_id,
+            pbi_id=pbi_id,
+            start_revision=version.revision,
+            rules=version.rules.model_dump(),
+        )
+    )
+    await op.db.flush()
+    return version.revision

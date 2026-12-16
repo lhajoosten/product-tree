@@ -43,3 +43,19 @@ class SprintConflict(ConflictException):
 
     code = "sprint_conflict"
     message = "Remove the PBI from its current sprint first."
+
+
+@final
+class EstimateChanged(ConflictException):
+    """The estimate changed since the user opened the PBI."""
+
+    code = "estimate_changed"
+    message = "Reload the PBI to review the current estimate."
+
+
+@final
+class EstimateRequired(ConflictException):
+    """This sprint addition needs an estimate."""
+
+    code = "estimate_required"
+    message = "Estimate this PBI before adding it to a sprint."

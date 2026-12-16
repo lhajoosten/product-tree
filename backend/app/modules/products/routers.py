@@ -8,16 +8,20 @@ from app.modules.identity.public import (
     PermissionDenied,
     WorkspaceResourceNotFound,
 )
+from app.modules.products import services
 from app.modules.products.contracts import ProductRole
 from app.modules.products.dependencies import (
     ManageGrants,
+    ManagePolicy,
     OwnRoles,
     ReadGrants,
+    ReadPolicy,
     ReadProducts,
     WriteProducts,
 )
-from app.modules.products.exceptions import ProductNameTaken
-from app.modules.products.schemas import Assignment, ProductCreate, ProductSummary
+from app.modules.products.exceptions import PolicyChanged, ProductNameTaken
+from app.modules.products.policy import PolicyVersion
+from app.modules.products.schemas import Assignment, PolicyUpdate, ProductCreate, ProductSummary
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
 from fastapi import APIRouter
@@ -86,5 +90,23 @@ def product_router() -> APIRouter:
     async def revoke_role(member_id: UUID, role: ProductRole, writer: ManageGrants) -> None:
         """Remove an explicit assignment, including an inactive one."""
         await writer.change(member_id, role, grant=False)
+
+    @router.get("/{product_id}/policy", dependencies=[operation("product.policy.read")])
+    @raises(WorkspaceResourceNotFound)
+    async def read_policy(policy: ReadPolicy) -> PolicyVersion:
+        """Read the policy for drafts and new work."""
+        return policy
+
+    @router.post("/{product_id}/policy/preview", dependencies=[operation("product.policy.preview")])
+    @raises(WorkspaceResourceNotFound, PermissionDenied, PolicyChanged)
+    async def preview_policy(body: PolicyVersion, writer: ManagePolicy) -> list[UUID]:
+        """Identify every unfinished PBI whose effective rules would change."""
+        return await services.preview_policy(writer, body)
+
+    @router.put("/{product_id}/policy", dependencies=[operation("product.policy.change")])
+    @raises(WorkspaceResourceNotFound, PermissionDenied, PolicyChanged)
+    async def save_policy(body: PolicyUpdate, writer: ManagePolicy) -> PolicyVersion:
+        """Apply to new work unless the Owner confirms the entire affected set."""
+        return await services.change_policy(writer, body, body.reason, body.affected)
 
     return router

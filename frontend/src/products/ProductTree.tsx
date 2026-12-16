@@ -2,6 +2,8 @@ import { Button } from "../components/Button";
 import { useRouteQuery } from "../api/query";
 import { treeQuery } from "./treeQuery";
 import { BackgroundPicker } from "./CardBackground";
+import { Estimate } from "./Estimate";
+import { PolicyPanel } from "./PolicyPanel";
 import { Link, useNavigate, useRouter, useRouterState, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Select } from "../components/Select";
@@ -191,6 +193,7 @@ function WorkDetails({ current, tree, workspace, product }: DetailProps) {
   const pbi =
     current.kind === "pbi" ? current.id : tree.tasks?.find((t) => t.id === current.id)?.pbi_id;
   if (!pbi) return null;
+  const item = tree.pbis.find((row) => row.id === pbi);
   return (
     <>
       {current.kind === "pbi" && (
@@ -200,6 +203,14 @@ function WorkDetails({ current, tree, workspace, product }: DetailProps) {
           current={current}
           releases={tree.releases}
           editable={editable}
+        />
+      )}
+      {item && current.kind === "pbi" && (
+        <Estimate
+          key={item.id + "/" + item.estimate_minutes}
+          workspace={workspace}
+          productId={product.id}
+          item={item}
         />
       )}
       <DraftPanel
@@ -241,6 +252,14 @@ function Details(props: DetailProps) {
         </p>
       )}
       <AccessFeedback />
+      {current.kind === "product" && (
+        <PolicyPanel
+          key={props.product.id}
+          path={{ workspace_id: workspace.id, product_id: props.product.id }}
+          owner={workspace.role === "owner"}
+          pbis={tree.pbis}
+        />
+      )}
       {work ? (
         <WorkDetails {...props} />
       ) : (

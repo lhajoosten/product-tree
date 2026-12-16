@@ -13,8 +13,10 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    Uuid,
     func,
 )
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -72,4 +74,34 @@ class ProductGrantChange(Base):
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
         CheckConstraint(role.in_(PRODUCT_ROLES), name="ck_product_grant_changes_role"),
+    )
+
+
+class PolicyChange(Base):
+    """Append a complete snapshot and the scope confirmed under the product lock."""
+
+    __tablename__ = "product_policy_changes"
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    revision: Mapped[int] = mapped_column(primary_key=True)
+    rules: Mapped[dict[str, str | int]] = mapped_column(JSONB)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    reason: Mapped[str | None]
+    apply_unfinished: Mapped[bool]
+    affected: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
+
+
+class PinnedPolicy(Base):
+    """One effective snapshot per started PBI. Tasks always consult this same row."""
+
+    __tablename__ = "pbi_policies"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    pbi_id: Mapped[UUID] = mapped_column(primary_key=True)
+    start_revision: Mapped[int]
+    rules: Mapped[dict[str, str | int]] = mapped_column(JSONB)
+    finished: Mapped[bool] = mapped_column(default=False)
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], ["pbis.product_id", "pbis.id"]),
     )

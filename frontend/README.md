@@ -161,6 +161,14 @@ another submission. A matching name links to the existing product. If the
 check fails, **Refresh list** repeats only the read. After session expiry,
 a restored draft still requires an explicit save.
 
+## Product policy
+
+Select the product in **Structure** and open **Product policy**. Members can
+inspect the rules. Owners can change them after recent passkey verification.
+**New work only** leaves started PBIs and their tasks on their existing rules.
+To change unfinished work too, enter a reason, preview the affected PBIs and
+confirm. Only changed settings apply to those PBIs. Completed work is excluded.
+
 ## Explorer
 
 Owners and Editors can choose a **Card background** when creating a product.
@@ -220,6 +228,11 @@ are disabled while saving. If a save fails, review the refreshed list before
 retrying.
 
 ## Sprint planning
+
+Owners and Editors can set a positive whole-minute estimate in the PBI's
+Structure view. Clear the field and save to remove the estimate. A planning
+requirement blocks adding an unestimated PBI to a sprint. An execution
+requirement permits planning. Neither rule prevents saving an incomplete draft.
 
 Open **Sprint** to see planned PBIs in backlog order for the selected branch.
 Choose the product to include every release and unscheduled work. Switch

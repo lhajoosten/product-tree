@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
+  zPolicyUpdate,
+  zEstimateEdit,
+  zPolicyVersion,
   zReleaseAssignment,
   zSprintAssignment,
   zNewSprint,
@@ -696,4 +699,84 @@ test("refresh sprint conflicts without moving a PBI out of another plan", async 
   await page.reload();
   await expect(page.getByRole("button", { name: "Remove Card from Second" })).toBeVisible();
   expect(writes).toBe(1);
+});
+
+test("previews changes, discards stale previews and shows saved rules to Editors", async ({
+  page,
+}) => {
+  const { tree, item } = plan();
+  let current = zPolicyVersion.parse({
+    revision: 0,
+    rules: {
+      estimate: "optional",
+      review: "required",
+      criteria: "before_execution",
+      verification: "manual_or_automated",
+      separation: "solo",
+      pull_requests: "code_changes",
+      approvals: 1,
+      release_authorizations: 1,
+    },
+  });
+  await page.route("**/api" + url + "/policy", (route) => {
+    if (route.request().method() === "PUT") {
+      const body = zPolicyUpdate.parse(route.request().postDataJSON());
+      expect(body.affected).toEqual([item.id]);
+      expect(body.reason).toBe("Require a second person");
+      current = { revision: body.revision + 1, rules: body.rules };
+    }
+    return route.fulfill({ json: current });
+  });
+  await page.route("**/api" + url + "/policy/preview", (route) => {
+    const proposal = zPolicyVersion.parse(route.request().postDataJSON());
+    expect(proposal.rules.separation).toBe("independent");
+    return route.fulfill({ json: [item.id] });
+  });
+  const state = await open(page, tree);
+  const panel = page.getByRole("button", { name: "Product policy" });
+  await panel.click();
+  await expect(page.getByLabel("Apply changes to")).toHaveValue("new");
+  await page.getByLabel("Separation of duties").selectOption("independent");
+  await page.getByLabel("Reason for change").fill("Require a second person");
+  await page.getByLabel("Apply changes to").selectOption("unfinished");
+  const preview = page.getByRole("button", { name: "Preview affected work" });
+  await preview.click();
+  await expect(page.getByRole("status").filter({ hasText: item.name })).toBeVisible();
+  await page.getByLabel("Technical review").selectOption("optional");
+  await preview.click();
+  await page.getByRole("button", { name: "Confirm policy change" }).click();
+  await expect(page.getByText("Policy saved.")).toBeVisible();
+  state.role = "editor";
+  await page.reload();
+  await panel.click();
+  await expect(page.getByLabel("Technical review")).toHaveValue("optional");
+  await expect(page.getByLabel("Separation of duties")).toBeDisabled();
+  await expect(page.getByLabel("Reason for change")).toHaveCount(0);
+});
+
+test("requires a planning estimate only for an unestimated addition", async ({ page }) => {
+  const { tree, item, link } = plan();
+  item.estimate_rule = "before_planning";
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Now", pbi_ids: [] }];
+  await page.route("**/api" + url + "/tree/pbis/" + item.id + "/estimate", (route) => {
+    const edit = zEstimateEdit.parse(route.request().postDataJSON());
+    expect(edit).toEqual({ expected_minutes: null, estimate_minutes: 35 });
+    item.estimate_minutes = edit.estimate_minutes;
+    return route.fulfill({ status: 204 });
+  });
+  const click = async (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await open(page, tree);
+  await click("Sprint");
+  await click("Plan from backlog");
+  const add = page.getByRole("button", { name: "Add Invoice to Now" });
+  await expect(add).toBeDisabled();
+  await expect(page.getByText("Open the PBI to add an estimate.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Cash to Now" })).toBeEnabled();
+  await page.goto(url + link(first.id));
+  await page.getByLabel("Estimate (minutes)").fill("35");
+  await click("Save estimate");
+  await expect(page.getByText(/planning · 35 min/)).toBeVisible();
+  await click("Sprint");
+  await click("Plan from backlog");
+  await expect(add).toBeEnabled();
 });

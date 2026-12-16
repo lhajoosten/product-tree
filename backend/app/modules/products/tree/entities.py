@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from app.platform.database import Base
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -76,10 +77,12 @@ class Pbi(NamedItem, Base):
     """A draft always has a feature and optionally one planned release."""
 
     __tablename__ = "pbis"
+    estimate_minutes: Mapped[int | None]
     priority: Mapped[int]
     feature_id: Mapped[UUID]
     release_id: Mapped[UUID | None]
     __table_args__ = (
+        CheckConstraint("estimate_minutes > 0", name="ck_pbi_estimate"),
         UniqueConstraint(
             "product_id",
             "priority",

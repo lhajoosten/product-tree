@@ -1,12 +1,18 @@
 """Human decisions within a verified product write operation."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 from uuid import UUID
 
 from app.modules.identity.public import PermissionDenied
 from app.modules.products.contracts import ProductRole
-from app.modules.products.repositories import GrantReader, lock_product
+from app.modules.products.policy import ProductPolicy
+from app.modules.products.repositories import (
+    GrantReader,
+    current_policy,
+    lock_product,
+    pinned_policy,
+)
 from app.modules.workspaces.public import WorkspaceOperation
 
 type WorkDecision = Literal["review", "verify", "accept_or_reject"]
@@ -19,6 +25,7 @@ class AssessWork:
     decision: WorkDecision
     implementers: frozenset[UUID]
     independent: bool = False
+    pbi_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +91,14 @@ async def require_decision(
     product = await lock_product(op, product_id, read=False)
     if not human:
         raise PermissionDenied()
+    if isinstance(decision, (AssessWork, DecideBaseline)):
+        if isinstance(decision, AssessWork) and decision.pbi_id is not None:
+            pin = await pinned_policy(op, product_id, decision.pbi_id)
+            rules = ProductPolicy.model_validate(pin.rules)
+        else:
+            rules = (await current_policy(op, product_id)).rules
+        if rules.separation == "independent":
+            decision = replace(decision, independent=True)
     role = required_role(op.access.account_id, decision)
     if role not in await GrantReader(op, product).effective():
         raise PermissionDenied()
