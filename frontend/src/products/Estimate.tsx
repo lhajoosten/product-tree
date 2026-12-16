@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { Draft, WorkspaceSummary } from "../api/generated/types.gen";
@@ -39,10 +40,14 @@ export function Estimate({
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            void action.run(async () => {
-              await estimatePbi(workspace.id, productId, item, minutes ? Number(minutes) : null);
-              await router.invalidate({ sync: true });
-            }, "Could not save this estimate.");
+            void action.run(
+              async () => {
+                await estimatePbi(workspace.id, productId, item, minutes ? Number(minutes) : null);
+                await router.invalidate({ sync: true });
+              },
+              "Could not save this estimate.",
+              { success: "Estimate saved." },
+            );
           }}
         >
           <label className="font-medium">
@@ -58,9 +63,9 @@ export function Estimate({
               onChange={(event) => setMinutes(event.target.value)}
             />
           </label>
-          <button className={secondaryClass} disabled={action.busy || minutes === current}>
+          <Button loading={action.busy} className={secondaryClass} disabled={minutes === current}>
             Save estimate
-          </button>
+          </Button>
         </form>
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}

@@ -24,7 +24,7 @@ main heading of each page so the shell can focus it after client-side navigation
 
 ## Loading states and notifications
 
-The router shows a Boneyard skeleton after 200 ms on slow loads. Drafts and
+The router shows a Boneyard skeleton after 200 ms on slow loads. Drafts, product policies and
 product roles load in place. Pages without a loader, such as passkey enrollment
 and recovery, render immediately. Navigation and actions share a progress bar.
 
@@ -42,7 +42,7 @@ Review and commit changes to `src/layouts.bones.json` alongside the component.
 `pnpm generate:bones` forces a full refresh. `pnpm check:bones` performs the
 same capture without writing and fails on drift. Both commands start their own
 Vite server on 127.0.0.1:4181. CI runs the read-only check after installing
-Chromium. The Docker image contains a copy of the source tree. Run generation
+Chromium. The Docker preview skips capture because it runs a copy of the source. Run generation
 in the checkout to persist changes when using the Docker preview.
 
 ### Adding a page or panel

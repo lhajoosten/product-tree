@@ -1,6 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { chromium, type Page } from "@playwright/test";
-import { captureViews, affectedViews } from "./layouts.ts";
+import { captureViews, affectedViews, initialPolicy } from "./layouts.ts";
 import { createServer } from "vite";
 import type { ResponsiveBones } from "boneyard-js";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
@@ -57,6 +57,9 @@ async function prepare(page: Page) {
     route.fulfill({ json: [summary, item("Store"), item("Payments")] }),
   );
   await page.route("**/api" + product, (route) => route.fulfill({ json: summary }));
+  await page.route("**/api" + product + "/policy", (route) =>
+    route.fulfill({ json: initialPolicy }),
+  );
   await page.route("**/api" + product + "/roles", (route) => route.fulfill({ json: [] }));
   await page.route("**/api" + product + "/tree", (route) => route.fulfill({ json: tree }));
   await page.route("**/api" + product + "/tree/pbis/*/specification", (route) =>

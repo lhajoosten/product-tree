@@ -62,7 +62,11 @@ const registry = {
   },
   "/workspaces/$workspaceId/products/$productId": {
     message: "Loading product…",
-    defaultView: { name: "tree", ready: "fieldset[aria-label='Product icon']" },
+    defaultView: {
+      name: "tree",
+      ready: "fieldset[aria-label='Product icon']",
+      panel: { name: "policy", open: "button[data-policy-trigger]" },
+    },
     variants: [
       {
         name: "backlog",
