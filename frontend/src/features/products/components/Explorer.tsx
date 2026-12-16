@@ -1,5 +1,5 @@
 import { Glyph } from "../../../core/icons";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { useState } from "react";
 import { Artwork } from "./CardBackground";
 import type { CardBackground, ProductIcon } from "../../../api/generated/types.gen";

@@ -1,5 +1,5 @@
 import { ChevronRight, CircleHelp, Clock, PasskeyIcon, Ticket } from "../../../core/icons";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { Link, useRouter } from "@tanstack/react-router";
 import { PageHeading } from "../../../core/components/PageHeading";
 import { signInWithPasskey } from "../../../api/identity";

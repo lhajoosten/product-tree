@@ -1,5 +1,5 @@
 import type { ProductPolicy } from "../../../api/generated/types.gen";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { inputClass } from "../../identity/lib/forms";
 
 export function PolicyFields({

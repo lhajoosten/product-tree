@@ -1,4 +1,6 @@
-import { Button } from "../../../core/components/Button";
+import { TextField } from "../../../core/ui/TextField";
+import { Checkbox } from "../../../core/ui/Checkbox";
+import { Button } from "../../../core/ui/Button";
 import { useState } from "react";
 import type { Specification, TaskDetail, CriterionEdit } from "../../../api/generated/types.gen";
 import type { DraftEdit } from "../../../api/specification";
@@ -19,29 +21,6 @@ type Props = {
   save: (edit: DraftEdit) => void;
   cancel: () => void;
 };
-
-function Notes({
-  label,
-  value,
-  update,
-}: {
-  label: string;
-  value: string;
-  update: (value: string) => void;
-}) {
-  return (
-    <label className="block text-sm font-medium">
-      {label}
-      <textarea
-        className={inputClass + " mt-1 block w-full resize-y font-normal"}
-        rows={3}
-        maxLength={10000}
-        value={value}
-        onChange={(event) => update(event.target.value)}
-      />
-    </label>
-  );
-}
 
 function Actions({ busy, title, cancel }: { busy: boolean; title: string; cancel: () => void }) {
   return (
@@ -71,11 +50,13 @@ export function SpecificationForm({ busy, draft, save, cancel }: Props) {
       }}
     >
       {sections.map(([key, label]) => (
-        <Notes
+        <TextField
+          multiline
+          maxLength={10000}
           key={key}
           label={label}
           value={notes[key]}
-          update={(value) => setNotes({ ...notes, [key]: value })}
+          onChange={(value) => setNotes({ ...notes, [key]: value })}
         />
       ))}
       <fieldset className="space-y-3">
@@ -153,28 +134,30 @@ export function TaskForm({ busy, draft, task, save, cancel }: Props & { task?: T
           onChange={(event) => setName(event.target.value)}
         />
       </label>
-      <Notes label="Intended change" value={change} update={setChange} />
-      <Notes label="Limits" value={limits} update={setLimits} />
+      <TextField
+        multiline
+        maxLength={10000}
+        label="Intended change"
+        value={change}
+        onChange={setChange}
+      />
+      <TextField multiline maxLength={10000} label="Limits" value={limits} onChange={setLimits} />
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-semibold">Relevant criteria</legend>
         {draft.criteria.length === 0 && (
           <p className="text-sm text-slate-600">No criteria yet. You can link them later.</p>
         )}
         {draft.criteria.map(({ id, text }, index) => (
-          <label className="flex items-baseline gap-2 text-sm" key={id}>
-            <input
-              type="checkbox"
-              className="accent-teal-800"
-              checked={links.includes(id)}
-              onChange={(event) =>
-                setLinks(
-                  event.target.checked ? [...links, id] : links.filter((link) => link !== id),
-                )
-              }
-            />
+          <Checkbox
+            key={id}
+            checked={links.includes(id)}
+            onChange={(checked) =>
+              setLinks(checked ? [...links, id] : links.filter((link) => link !== id))
+            }
+          >
             <span className="font-medium text-teal-900">AC{index + 1}</span>
             <span className="whitespace-pre-wrap">{text}</span>
-          </label>
+          </Checkbox>
         ))}
       </fieldset>
       <Actions busy={busy} title="Save task" cancel={cancel} />

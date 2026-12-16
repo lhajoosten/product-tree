@@ -1,9 +1,9 @@
 import { PasskeyIcon } from "../../../core/icons";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Role, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { roles, roleOptions } from "../lib/roles";
 import { zRole } from "../../../api/generated/zod.gen";
 import { issueInvitation } from "../../../api/identity";

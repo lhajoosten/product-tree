@@ -1,5 +1,5 @@
 import { Lock, PasskeyIcon } from "../../../core/icons";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { PageHeading } from "../../../core/components/PageHeading";

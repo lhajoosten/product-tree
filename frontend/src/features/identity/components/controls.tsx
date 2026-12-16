@@ -1,4 +1,4 @@
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Page } from "../../../core/components/App";
 import { PageState } from "../../../core/components/PageState";

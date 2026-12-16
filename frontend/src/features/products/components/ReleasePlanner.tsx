@@ -1,6 +1,6 @@
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useReleaseAssignment } from "../hooks/use-release-assignment";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { useState } from "react";
 import type { Item } from "../../../api/generated/types.gen";
 import { useIdentityAction } from "../../identity/hooks/use-identity-action";

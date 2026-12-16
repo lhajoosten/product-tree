@@ -1,4 +1,4 @@
-import { Spinner } from "../../../core/components/Button";
+import { Spinner } from "../../../core/ui/Button";
 import { useId } from "react";
 import type { CardBackground } from "../../../api/generated/types.gen";
 import { zCardBackground } from "../../../api/generated/zod.gen";

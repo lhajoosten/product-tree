@@ -133,6 +133,28 @@ Use `core/icons` for Lucide and custom interface icons. Keep mappings from store
 identifiers in their feature. Put decorative SVG illustrations in the feature's
 `assets/` directory and use empty alternative text.
 
+## UI primitives
+
+Use `core/ui` for domain-independent controls. Keep routing, session and query
+logic in callers. React Aria Components provides keyboard and press handling
+for `IconButton` and field semantics for `TextField`. Pass a visible `label`,
+controlled `value`, `onChange` and optional `description` and `error` strings.
+Use `multiline` for notes. Icon buttons require an accessible `label` and
+`onPress`. Use `Checkbox` with `checked` and a boolean change handler.
+
+```tsx
+<TextField label="Sprint name" value={name} onChange={setName} required />
+<IconButton label="Close details" onPress={onDismiss}>
+  <X aria-hidden="true" />
+</IconButton>
+```
+
+`Button` keeps native submit behaviour. Pass `loading` for a pending action
+and use `aria-disabled` for controls that must keep focus during the request.
+`Select` retains native keyboard and mobile choice handling with typed options.
+`Dropdown` is a native popover disclosure for mixed links and actions, with
+Tab navigation, Escape dismissal and native focus return.
+
 ## Component styling
 
 Keep static utilities inline. Use native Tailwind modifiers such as

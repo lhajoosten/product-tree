@@ -1,7 +1,7 @@
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useEffect, useRef } from "react";
 import type { MemberSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { roles, roleOptions } from "../lib/roles";
 import { ActionFeedback } from "./controls";
 import { buttonClass, secondaryClass } from "../lib/forms";

@@ -1,5 +1,5 @@
 import { Copy, VisibilityIcon } from "../../../core/icons";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { accountInput } from "./GrantCode";

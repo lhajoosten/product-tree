@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp } from "../../../core/icons";
 import { skipped } from "../../../core/query/query";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useMemo } from "react";
 import { PbiList } from "./PbiList";
 import { PageHeading } from "../../../core/components/PageHeading";

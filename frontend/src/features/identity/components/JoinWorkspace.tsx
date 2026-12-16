@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { freshSession } from "../lib/session-query";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { PageHeading } from "../../../core/components/PageHeading";
