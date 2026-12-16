@@ -128,6 +128,22 @@ and generated clients in `src/api/`.
 
 Both `pnpm lint` and `pnpm lint:fix` check this structure. The checker reports
 misplaced files and mismatched hook names without moving files automatically.
+Keep app compositions such as routed pages and feedback in `core/components`.
+Features own domain decisions, server actions and screen layouts.
+
+The source checker enforces these import boundaries, including re-exports.
+
+| Dependency                        | Owner        |
+| --------------------------------- | ------------ |
+| Lucide React and inline SVG icons | `core/icons` |
+| React Aria Components             | `core/ui`    |
+| TanStack Form                     | `core/form`  |
+| TanStack Table                    | `core/table` |
+
+The checker rejects conditional expressions and class concatenation in JSX,
+common class combiners and recognizable standalone utility strings and maps.
+It checks syntax and common utility names. Review indirect helpers and custom
+tokens as well. Use semantic roles or stable data attributes in browser tests.
 
 Use `core/icons` for Lucide and custom interface icons. Keep mappings from stored
 identifiers in their feature. Put decorative SVG illustrations in the feature's
@@ -143,10 +159,22 @@ Use `multiline` for notes. Icon buttons require an accessible `label` and
 `onPress`. Use `Checkbox` with `checked` and a boolean change handler.
 
 ```tsx
-<TextField label="Sprint name" value={name} onChange={setName} required />
-<IconButton label="Close details" onPress={onDismiss}>
-  <X aria-hidden="true" />
-</IconButton>
+import { useState } from "react";
+import { X } from "@/core/icons";
+import { IconButton } from "@/core/ui/IconButton";
+import { TextField } from "@/core/ui/TextField";
+
+function Details({ onDismiss }: { onDismiss: () => void }) {
+  const [name, setName] = useState("");
+  return (
+    <>
+      <TextField label="Sprint name" value={name} onChange={setName} required />
+      <IconButton label="Close details" onPress={onDismiss}>
+        <X aria-hidden="true" />
+      </IconButton>
+    </>
+  );
+}
 ```
 
 `Button` keeps native submit behaviour. Pass `loading` for a pending action
@@ -235,6 +263,25 @@ Define columns with `columnsFor<Row>()` and its typed `accessor` and `display`
 helpers. Keep column definitions stable across renders. Pass the resulting
 `columns`, query `data` and a stable `getRowId` to `useAppTable`. Render
 `<DataTable label="Members" table={table} />` from `core/table`.
+
+```tsx
+import { columnsFor, useAppTable } from "@/core/table/use-app-table";
+import { DataTable } from "@/core/table/DataTable";
+
+type Member = { id: string; name: string };
+const member = columnsFor<Member>();
+const columns = member.columns([member.accessor("name", { header: "Member" })]);
+
+function Directory({ members }: { members: Member[] }) {
+  const table = useAppTable({
+    data: members,
+    columns,
+    getRowId: (row) => row.id,
+    sorting: true,
+  });
+  return <DataTable label="Members" table={table} />;
+}
+```
 
 The default preserves server order and shows all supplied rows. Enable
 `sorting`, `filtering` or a positive `pageSize` only for complete local data.

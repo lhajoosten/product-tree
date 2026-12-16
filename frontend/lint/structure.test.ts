@@ -62,3 +62,48 @@ test("the lint command scans new features and reports the expected hook filename
     rmSync(cwd, { recursive: true });
   }
 });
+
+const view = "features/orders/components/Order.tsx";
+test.each([
+  [
+    view,
+    'const labels={hidden:"Keep this hidden",active:"In progress"}; <div className={root({active:state==="open"})}/>',
+  ],
+  [view, '<div className="flex items-center"/>'],
+  [
+    view,
+    'const a = tv({slots:{root:"flex"},variants:{open:{true:{root:"block"}}}}); <div className={a({open}).root()}/>',
+  ],
+  [view, 'const labels={open:"Open now", closed:"Closed"}; <div className={root({className})}/>'],
+  ["core/ui/Input.tsx", 'import {Input} from "react-aria-components"'],
+  ["core/icons/index.ts", 'export {Check} from "lucide-react"'],
+  ["core/icons/Star.tsx", "<svg><path/></svg>"],
+  ["core/form/example.ts", 'import {useForm} from "@tanstack/react-form"'],
+  ["core/table/example.ts", 'export type {Column} from "@tanstack/react-table"'],
+  ["core/query/test.ts", 'import {useQuery} from "@tanstack/react-query"'],
+  ["features/orders/assets/card.svg", "<svg/>"],
+])("permits %s with %s", (path, source) => expect(violation(path, () => source)).toBeUndefined());
+
+test.each([
+  [view, '<div className={open?"flex":"hidden"}/>'],
+  [view, '<div className={open && "flex"}/>'],
+  [view, '<div className={base + " flex"}/>'],
+  [view, "<div className={`flex ${size}`}/>"],
+  [view, '<div className={clsx("flex",{hidden})}/>'],
+  [view, 'const styles={active:"flex",other:"hidden"} as const'],
+  [view, 'const mountains={sky:"absolute inset-0",peak:"bg-blue-500"}'],
+  [view, 'const base="flex items-center"; <div className={base}/>'],
+  [view, 'const css=ok?"block":"hidden"; <div className={css}/>'],
+  [view, 'const x=require("lucide-react")'],
+  [view, 'const classes=clsx(flag && "p-1"); <div className={classes}/>'],
+  [view, '<div className={root({className:active?"p-2":"p-3"})}/>'],
+  [view, '<Menu panelClassName={highlight && "shadow-lg"}/>'],
+  [view, "<svg><path/></svg>"],
+  ["core/components/Nav.tsx", 'import {Check} from "lucide-react"'],
+  ["routes/index.tsx", 'export * from "react-aria-components"'],
+  ["main.tsx", 'export {useTable} from "@tanstack/react-table"'],
+  [view, 'import("@tanstack/react-form")'],
+  [view, 'import type {Column} from "@tanstack/react-table"'],
+  [view, 'import Icon from "lucide-react/icons/check"'],
+  ["core/ui/Panel.scss", ""],
+])("rejects %s with %s", (path, source) => expect(violation(path, () => source)).toBeTruthy());
