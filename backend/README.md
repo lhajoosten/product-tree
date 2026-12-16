@@ -178,7 +178,9 @@ From the repository root, run `task backend:sync` once to install the test
 dependencies. Use `task backend:test` for the fast suite without Docker and
 `task backend:test-integration` for the database suite. The latter requires
 Bash and a local Docker daemon. CI runs the same script from `backend/` with
-`bash scripts/test-integration.sh` after the fast tests.
+`bash scripts/test-integration.sh` after the fast tests. GitHub Actions pulls
+`postgres:18` from Docker Hub first. If that pull fails, it tries the Docker
+Official Image on Amazon ECR Public. The job fails if neither pull succeeds.
 
 Each invocation starts a fresh `postgres:18` container on a Docker-assigned
 loopback port, waits for TCP readiness and sets `DATABASE_URL` for the test

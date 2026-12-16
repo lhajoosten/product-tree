@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+image=postgres:18
+# Hosted runners can fail Docker Hub authentication even for public images.
+if [[ ${GITHUB_ACTIONS:-} == true ]] && ! docker pull --quiet "$image"; then
+    echo "Docker Hub pull failed. Trying the Docker Official Image on Amazon ECR Public." >&2
+    image="public.ecr.aws/docker/library/$image"
+    docker pull --quiet "$image"
+fi
+
 # Docker chooses a free loopback port and owns the anonymous data volume.
 container=$(docker run --detach --rm --publish 127.0.0.1::5432 \
     --env POSTGRES_USER=test_runner --env POSTGRES_PASSWORD=test_only \
-    --env POSTGRES_DB=product_tree_test postgres:18)
+    --env POSTGRES_DB=product_tree_test "$image")
 trap 'docker rm --force --volumes "$container" >/dev/null' EXIT
 
 # The temporary server used by the image during initialization only accepts sockets.
