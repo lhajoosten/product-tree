@@ -1,10 +1,9 @@
 import { globSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parseSync, Visitor } from "vite";
-import { presentation } from "./presentation.ts";
 
 const shared = new Set(["api", "assets", "core", "routes", "test"]);
-const entrypoints = new Set(["index.css", "routeTree.gen.ts", "layouts.bones.json"]);
+const entrypoints = new Set(["main.tsx", "index.css", "routeTree.gen.ts", "layouts.bones.json"]);
 
 function hookFile(name: string) {
   return (
@@ -15,7 +14,7 @@ function hookFile(name: string) {
   );
 }
 
-function analyze(path: string, source: string) {
+function hooks(path: string, source: string) {
   const { program, errors } = parseSync(path, source);
   if (errors.length) throw new Error(path + " could not be parsed: " + errors[0].message);
   const names: string[] = [];
@@ -55,7 +54,7 @@ function analyze(path: string, source: string) {
       }
     },
   }).visit(program);
-  return { names, exported, problem: presentation(path, program) };
+  return { names, exported };
 }
 
 // Paths are relative to src.
@@ -65,9 +64,7 @@ export function violation(path: string, read: () => string): string | undefined 
     return "Use Tailwind utilities, variants and slots instead of a component stylesheet.";
   const [root, feature, group, file, ...rest] = path.split("/");
   if (/^features\/[^/]+\/assets\/[^/]+\.svg$/.test(path)) return undefined;
-  if (path.startsWith("api/generated/")) return undefined;
-  if ((shared.has(root) && feature) || path === "main.tsx")
-    return /\.[jt]sx?$/.test(path) ? analyze(path, read()).problem : undefined;
+  if (shared.has(root) && feature) return undefined;
   if (
     root !== "features" ||
     !feature ||
@@ -76,11 +73,10 @@ export function violation(path: string, read: () => string): string | undefined 
     !["components", "hooks", "lib"].includes(group)
   )
     return "Use features/<feature>/{components,hooks,lib,assets}/<file> or place shared code in core/.";
-  if (/\.test\.tsx?$/.test(file)) return analyze(path, read()).problem;
+  if (/\.test\.tsx?$/.test(file)) return undefined;
   const extension = group === "components" ? ".tsx" : ".ts";
   if (!file.endsWith(extension)) return "Expected a " + extension + " file in " + group + "/.";
-  const { names, exported, problem } = analyze(path, read());
-  if (problem) return problem;
+  const { names, exported } = hooks(path, read());
   if (group !== "hooks") {
     if (names.length) return "Move " + names[0] + " to hooks/" + hookFile(names[0]) + ".";
     return undefined;

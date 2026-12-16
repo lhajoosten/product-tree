@@ -19,5 +19,11 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["lint/*.ts", "vite.config.ts", "openapi-ts.config.ts", "playwright.config.ts"]
+  "include": [
+    "lint/*.ts",
+    "oxlint.config.ts",
+    "vite.config.ts",
+    "openapi-ts.config.ts",
+    "playwright.config.ts"
+  ]
 }

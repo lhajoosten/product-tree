@@ -16,8 +16,8 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "pnpm generate:routes && tsc -b",
-    "lint": "pnpx oxlint --type-aware && node lint/structure.ts",
-    "lint:fix": "pnpx oxlint --type-aware --fix && node lint/structure.ts",
+    "lint": "oxlint --type-aware && node lint/structure.ts",
+    "lint:fix": "oxlint --type-aware --fix && node lint/structure.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test": "vitest run",
@@ -42,6 +42,7 @@
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.0.0-next-20260930190945",
+    "@oxlint/plugins": "1.97.0",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/router-cli": "^1.168.2",
