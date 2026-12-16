@@ -2,6 +2,7 @@ import { Box, ChevronDown, ChevronRight, SlidersHorizontal, Users } from "@/core
 import { Button } from "@/core/ui/Button";
 import { Link, useLinkProps } from "@tanstack/react-router";
 import { Dropdown } from "@/core/ui/Dropdown";
+import { AppearanceSelect } from "@/core/components/Appearance";
 import { Brand } from "@/core/components/App";
 import type { SessionSummary, WorkspaceSummary } from "@/api/generated/types.gen";
 import { logout } from "@/api/identity";
@@ -94,6 +95,7 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
         >
           Sign out
         </Button>
+        <AppearanceSelect />
         {feedback && <ActionFeedback feedback={feedback} />}
       </Dropdown>
     </div>

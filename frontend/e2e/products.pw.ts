@@ -588,10 +588,10 @@ for (const appearance of ["light", "dark"]) {
     async ({ page }) => {
       await products(page);
       await open(page);
-      await page.evaluate(
-        (dark) => document.documentElement.classList.toggle("dark", dark),
-        appearance === "dark",
-      );
+      await page.getByRole("button", { name: /Account,/ }).click();
+      const theme = page.getByRole("combobox", { name: "Appearance" });
+      await theme.selectOption(appearance);
+      await theme.press("Escape");
       const trigger = page.getByRole("button", { name: "Create product" });
       await trigger.press("Enter");
       const dialog = page.getByRole("dialog");
