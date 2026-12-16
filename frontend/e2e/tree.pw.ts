@@ -923,3 +923,36 @@ test("switches drafts during a slow read and retries only the selected PBI", asy
   await expect(page.getByText("Previous goal")).toHaveCount(0);
   expect(reads).toBe(2);
 });
+
+test("a reopened editor keeps the reviewed revision when a prior save finishes", async ({
+  page,
+}) => {
+  const { draft } = await specificationFixture(page);
+  const gate = delaySave();
+  await page.route("**/tree/pbis/*/specification", async (route) => {
+    if (route.request().method() === "PUT") await gate.promise;
+    return route.fallback();
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Edit specification").click();
+  await page.getByLabel("Goal").fill("First save");
+  const pending = page.waitForRequest(
+    (r) => r.method() === "PUT" && r.url().endsWith("/specification"),
+  );
+  await button("Save specification").click();
+  await pending;
+  const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  await nav.getByRole("button", { name: "Card", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Card", level: 1 })).toBeVisible();
+  await nav.getByRole("button", { name: "Invoice", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Invoice", level: 1 })).toBeVisible();
+  await button("Edit specification").click();
+  await expect(page.getByLabel("Goal")).toBeDisabled();
+  gate.resolve();
+  await expect(page.getByLabel("Goal")).toBeEnabled();
+  await page.getByLabel("Goal").fill("Different goal");
+  await button("Save specification").click();
+  await expect(page.getByRole("alert")).toContainText("draft changed");
+  expect(draft.goal).toBe("First save");
+  await expect(page.getByLabel("Goal")).toHaveValue("Different goal");
+});

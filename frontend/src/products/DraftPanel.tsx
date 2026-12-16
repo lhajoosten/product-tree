@@ -10,7 +10,7 @@ import { sections, SpecificationForm, TaskForm } from "./DraftForms";
 
 type Props = { accountId: string; path: DraftPath; taskId?: string; editable: boolean };
 
-type Mode = "read" | "specification" | "task";
+type Mode = "specification" | "task";
 
 function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) {
   const links = new Set(task?.criterion_ids);
@@ -118,7 +118,7 @@ function Editor({
   accountId: string;
   path: DraftPath;
   draft: Specification;
-  mode: Exclude<Mode, "read">;
+  mode: Mode;
   task?: TaskDetail;
   finish: () => void;
 }) {
@@ -144,32 +144,50 @@ function Editor({
   );
 }
 
-function DraftBody({ accountId, draft, taskId, path, editable }: { draft: Specification } & Props) {
-  const [mode, setMode] = useState<Mode>("read");
+function DraftBody({
+  accountId,
+  draft: latest,
+  taskId,
+  path,
+  editable,
+}: { draft: Specification } & Props) {
+  // An earlier save can settle after this editor opens. Keep field values and
+  // their concurrency precondition bound to the same reviewed snapshot.
+  const [editing, setEditing] = useState<{ mode: Mode; draft: Specification }>();
+  const draft = editing?.draft ?? latest;
 
   const selected = draft.tasks.find((t) => t.id === taskId);
   if (taskId && !selected) return <p role="alert">This task is unavailable. Reload the tree.</p>;
   function finish() {
-    setMode("read");
+    setEditing(undefined);
   }
-  const heading = selected ? "Task details" : mode === "task" ? "New task" : "Specification";
+  const heading = selected
+    ? "Task details"
+    : editing?.mode === "task"
+      ? "New task"
+      : "Specification";
   return (
     <section data-layout="draft" className="mt-6 border-t border-[#d7e4dc] pt-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{heading}</h2>
         <span className="text-xs text-slate-600">Draft · Revision {draft.revision}</span>
       </div>
-      {editable && mode !== "read" ? (
+      {editable && editing ? (
         <Editor
           accountId={accountId}
           path={path}
           draft={draft}
           task={selected}
-          mode={mode}
+          mode={editing.mode}
           finish={finish}
         />
       ) : (
-        <Overview draft={draft} task={selected} editable={editable} edit={setMode} />
+        <Overview
+          draft={draft}
+          task={selected}
+          editable={editable}
+          edit={(mode) => setEditing({ mode, draft: latest })}
+        />
       )}
     </section>
   );
