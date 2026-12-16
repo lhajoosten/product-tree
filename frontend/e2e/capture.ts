@@ -81,6 +81,7 @@ async function generate(page: Page, baseURL: string) {
     if (fullWidth) await captureProduct(page, name);
     else await captureWidths(page, name, "[data-app]");
     if (panel) {
+      if (panel.beforeOpen) await page.locator(panel.beforeOpen).click();
       if (panel.open) await page.locator(panel.open).first().click();
       await captureWidths(page, panel.name, `[data-layout="${panel.name}"]`);
     }

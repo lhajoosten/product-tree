@@ -6,7 +6,7 @@ type View = {
   ready: string;
   // Only list modules whose layout impact is confined to the indicated views.
   sources?: string[];
-  panel?: { name: Layout; open?: string };
+  panel?: { name: Layout; open?: string; beforeOpen?: string };
 };
 type Variant = View & {
   example: string;
@@ -79,8 +79,12 @@ const registry = {
     message: "Loading product…",
     defaultView: {
       name: "tree",
-      ready: "fieldset[aria-label='Product icon']",
-      panel: { name: "policy", open: "button[data-policy-trigger]" },
+      ready: "[data-structure-counts]",
+      panel: {
+        name: "policy",
+        beforeOpen: "[data-settings-trigger]",
+        open: "button[data-policy-trigger]",
+      },
     },
     variants: [
       {

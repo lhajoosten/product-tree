@@ -548,6 +548,7 @@ test("creates a plain card with the keyboard and resets cancelled choices", asyn
   await submit(page);
   await expect(page).toHaveURL(detail);
   await page.reload();
+  await page.getByText("Product settings", { exact: true }).click();
   await expect(page.getByRole("radio", { name: /blank/i })).toBeChecked();
   await expect(page.locator("[data-slot=product-banner]")).toContainText(name);
   await expect(page.locator("[data-slot=product-banner] [data-artwork]")).toHaveCount(0);

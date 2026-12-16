@@ -1,3 +1,5 @@
+import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
+import { backlogItems } from "../lib/hierarchy";
 import { ListContext } from "@/features/products/lib/list-origin";
 import { useListNavigation } from "@/features/products/hooks/use-list-navigation";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
@@ -39,11 +41,13 @@ const icons: ProductIcon[] = ["box", "chef", "book", "leaf", "code", "star"];
 type Save = (change: TreeChange) => Promise<void>;
 type Props = { workspace: WorkspaceSummary; product: Item; tree: TreeSnapshot };
 
-function child(parent: Branch, name: string): TreeChange {
+function child(parent: Branch, name: string, rootKind: "epic" | "release"): TreeChange {
   const release_id = parent.release;
   switch (parent.kind) {
     case "product":
-      return { kind: "release", name };
+      return rootKind === "epic"
+        ? { kind: "epic", release_id: null, name }
+        : { kind: "release", name };
     case "release":
     case "unscheduled":
       return { kind: "epic", release_id, name };
@@ -66,11 +70,13 @@ function options(parent: Branch, tree: TreeSnapshot) {
 }
 
 function AddItem({
+  rootKind = "release",
   pending,
   parent,
   save,
   tree,
 }: {
+  rootKind?: "epic" | "release";
   pending?: string;
   parent: Branch;
   save: Save;
@@ -79,7 +85,7 @@ function AddItem({
   const create = useAppForm({
     defaultValues: { name: "" },
     onSubmit: async ({ value: { name } }) => {
-      if (name.trim()) await save(child(parent, name.trim()));
+      if (name.trim()) await save(child(parent, name.trim(), rootKind));
     },
   });
   const name = useStore(create.store, (state) => state.values.name);
@@ -97,7 +103,7 @@ function AddItem({
   const existing = useStore(plan.store, (state) => state.values.existing);
   if (parent.kind === "pbi") return null;
   const choices = options(parent, tree);
-  const kind = child(parent, "").kind;
+  const kind = child(parent, "", rootKind).kind;
   const label = kind === "pbi" ? "draft PBI" : kind;
   return (
     <div className="space-y-5">
@@ -157,7 +163,15 @@ function AddItem({
 
 type DetailProps = { accountId: string; current: Branch; select: (key: string) => void } & Props;
 
-function BranchEditor({ accountId, workspace, product, tree, current, select }: DetailProps) {
+function BranchEditor({
+  accountId,
+  workspace,
+  product,
+  tree,
+  current,
+  select,
+  appearance = false,
+}: DetailProps & { appearance?: boolean }) {
   const router = useRouter();
   const mutation = useTreeChange(accountId, workspace.id, product.id);
   const action = useIdentityAction();
@@ -177,7 +191,7 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
           select(item.id);
           return;
         }
-        const scope = current.key.split("/")[0];
+        const scope = current.key.split("/")[0] || "product";
         select(scope + "/" + change.kind.replace("plan_", "") + "/" + item.id);
       },
       "Could not save this change. Check the tree before retrying.",
@@ -193,8 +207,21 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
   }
   return (
     <fieldset disabled={action.busy || mutation.busy} className="mt-7 min-w-0 space-y-5">
-      <AddItem pending={action.pending} parent={current} save={save} tree={tree} />
-      {current.kind === "product" && (
+      {!appearance && (
+        <>
+          {current.kind === "product" && (
+            <AddItem
+              pending={action.pending}
+              parent={current}
+              rootKind="epic"
+              save={save}
+              tree={tree}
+            />
+          )}
+          <AddItem pending={action.pending} parent={current} save={save} tree={tree} />
+        </>
+      )}
+      {appearance && (
         <fieldset aria-label="Product icon">
           <p className="mb-2 text-sm font-medium">Product icon</p>
           <div className="flex flex-wrap gap-2">
@@ -215,7 +242,7 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
           </div>
         </fieldset>
       )}
-      {current.kind === "product" && (
+      {appearance && (
         <BackgroundPicker
           pending={action.pending}
           value={tree.background}
@@ -334,32 +361,61 @@ function workLabel(current: Branch, tree: TreeSnapshot) {
   return current.kind;
 }
 
-function BranchDetails(props: DetailProps) {
+function ProductSettings(props: DetailProps) {
+  const { workspace, tree } = props;
+  return (
+    <details className="mt-6 border-t border-divider py-4">
+      <summary data-settings-trigger className="cursor-pointer font-semibold text-link">
+        Product settings
+      </summary>
+      {workspace.role !== "viewer" && <BranchEditor {...props} appearance />}
+      <PolicyPanel
+        accountId={props.accountId}
+        key={props.product.id}
+        path={{ workspace_id: workspace.id, product_id: props.product.id }}
+        owner={workspace.role === "owner"}
+        pbis={tree.pbis}
+      />
+    </details>
+  );
+}
+
+function StructureCounts({
+  root,
+  tree,
+  count,
+}: {
+  root: boolean;
+  tree: TreeSnapshot;
+  count: number;
+}) {
+  return (
+    <p data-structure-counts className="mt-2 text-sm text-muted">
+      {root && (
+        <>
+          {tree.epics.length} {tree.epics.length === 1 ? "epic" : "epics"} · {tree.features.length}{" "}
+          {tree.features.length === 1 ? "feature" : "features"} ·{" "}
+        </>
+      )}
+      {count} {count === 1 ? "PBI" : "PBIs"}
+    </p>
+  );
+}
+type OverviewProps = DetailProps & { choice: MeasureChoice };
+function BranchDetails(props: OverviewProps) {
   const { workspace, tree, current, select } = props;
+  const items = backlogItems(tree, current);
+  const root = current.kind === "product";
   return (
     <>
-      <p className="mt-2 text-sm text-muted">
-        {current.count} {current.count === 1 ? "PBI" : "PBIs"}
-      </p>
-      {current.kind === "product" && !tree.releases.length && (
-        <p className="mt-5 text-muted">This product has no releases yet</p>
-      )}
+      <StructureCounts root={root} tree={tree} count={items.length} />
+      {items.length > 0 && <ProgressBreakdown items={items} {...props.choice} />}
       {current.kind === "unscheduled" && (
         <p className="mt-3 text-sm text-muted">
           All epics and features are available here. Only PBIs without a release are shown.
         </p>
       )}
 
-      {current.kind === "product" && (
-        <PolicyPanel
-          accountId={props.accountId}
-          key={props.product.id}
-          path={{ workspace_id: workspace.id, product_id: props.product.id }}
-          owner={workspace.role === "owner"}
-          pbis={tree.pbis}
-        />
-      )}
-      {workspace.role !== "viewer" && <BranchEditor {...props} />}
       {current.children.length > 0 && (
         <ul className="mt-8 divide-y divide-divider border-y border-divider">
           {current.children.map((c) => (
@@ -377,11 +433,20 @@ function BranchDetails(props: DetailProps) {
           ))}
         </ul>
       )}
+
+      {root && !tree.epics.length && workspace.role !== "viewer" && (
+        <p className="mt-5 text-muted">Start with an epic. You can plan a release later.</p>
+      )}
+      {workspace.role !== "viewer" && <BranchEditor {...props} />}
+      {root && !tree.releases.length && (
+        <p className="mt-5 text-sm text-muted">This product has no releases yet</p>
+      )}
+      {root && <ProductSettings {...props} />}
     </>
   );
 }
 
-function Details(props: DetailProps) {
+function Details(props: OverviewProps) {
   const { tree, current } = props;
   const work = current.kind === "pbi" || current.kind === "task";
   return (
@@ -517,6 +582,7 @@ export function ProductTree({
         ) : (
           path.length > 0 && (
             <Details
+              choice={{ measure, setMeasure }}
               accountId={accountId}
               workspace={workspace}
               product={product}

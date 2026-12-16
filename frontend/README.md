@@ -531,7 +531,8 @@ a restored draft still requires an explicit save.
 
 ## Product policy
 
-Select the product in **Structure** and open **Product policy**. Members can
+Select the product in **Structure** and open **Product settings** for the
+icon, card background and **Product policy**. Members can
 inspect the rules. Owners can change them after recent passkey verification.
 **New work only** leaves started PBIs and their tasks on their existing rules.
 To change unfinished work too, enter a reason, preview the affected PBIs and
@@ -577,10 +578,11 @@ focus to the button. Selecting an item closes it and opens the selection.
 
 Owners and Editors can choose a **Card background** when creating a product.
 Choose Mountains (the default), Coast, Dunes or Blank for a plain card.
-Select the product in the explorer to change its background for everyone.
-Changes there save immediately and leave the icon unchanged.
+Use **Product settings** in Structure to change the icon or background for everyone.
+Changes save immediately. Changing the background leaves the icon unchanged.
 
-Select a product to create a release or pick its shared icon. Under a release,
+Structure shows unique work counts and progress for the selected branch.
+Create your first epic directly on the product. Under a release,
 create or include an epic, then create or include a feature. Adding an existing
 branch preserves its identity. Select a feature to create a draft PBI with
 just a title. Use **Unscheduled** to start without a release. **By product**
