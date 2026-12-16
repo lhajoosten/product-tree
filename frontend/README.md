@@ -637,7 +637,11 @@ authority.
 
 Switch between **Structure** and **Backlog** to keep the current selection.
 Choose the product to see all PBIs, including unscheduled work. New items
-start at the top. The numbers show positions within the visible list.
+start at the top. Row numbers show product rank even when filters hide other work.
+Search by title or feature. **Open work** excludes done and cancelled items.
+**No sprint** includes work with and without a release. **Clear filters**
+keeps the selected branch. **Progress** shows the filtered distribution.
+Filters stay in memory while this product is open.
 
 Select a PBI title to inspect its details without leaving the list. Press
 Escape or use **Close details** to return focus to that title. **Open full
