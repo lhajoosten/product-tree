@@ -331,7 +331,10 @@ can still see cached data, so verify access before mounting private views.
 
 For protected routes use `routeQuery`. The loader checks session, workspace
 and product on every entry before reusing a product list or tree for up to
-15 seconds. Expired and invalidated snapshots block until a fresh read succeeds.
+15 seconds. Older successful snapshots render after those checks while a
+background read updates the view. A transient failure leaves the snapshot
+visible with a warning. Access failures replace the protected view. Missing,
+failed and explicitly invalidated entries require a blocking read.
 Product creation and tree writes invalidate their snapshots. Selecting the
 current destination again does not navigate.
 `useRouteQuery` subscribes without refetching on mount, focus or reconnect.

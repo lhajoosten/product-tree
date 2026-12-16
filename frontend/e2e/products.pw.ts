@@ -338,6 +338,53 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
 });
 
+for (const outcome of ["success", "offline", "denied", "expired session"] as const) {
+  test("expired product list refreshes in place on Back: " + outcome, async ({ page }) => {
+    const now = Date.now();
+    await page.clock.setFixedTime(now);
+    await products(page, [{ id: requestId, name }]);
+    await open(page);
+    await page.getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await page.clock.setFixedTime(now + 16_000);
+    const cached = page.getByRole("link", { name });
+    const reads: string[] = [];
+    page.on("request", (request) => reads.push(new URL(request.url()).pathname));
+    let release = () => {};
+    const refresh = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api" + path, async (route) => {
+      await refresh;
+      if (outcome === "expired session") return route.fulfill({ status: 401 });
+      if (outcome === "denied") return problem(route, 403, "permission_denied");
+      if (outcome === "offline") return route.abort();
+      return route.fulfill({ json: [{ id: requestId, name: "Updated product" }] });
+    });
+    try {
+      await page.goBack();
+      await expect(cached).toBeVisible();
+      await expect(page.locator("[data-loading-page]")).toHaveCount(0);
+      expect(reads).toEqual(["/api/auth/session", "/api" + home, "/api" + path]);
+    } finally {
+      release();
+    }
+    if (outcome === "success") {
+      await expect(page.getByRole("link", { name: "Updated product" })).toBeVisible();
+    } else if (outcome === "offline") {
+      await expect(
+        page.getByText("Could not refresh. Showing previously loaded data."),
+      ).toBeVisible();
+      await expect(cached).toBeVisible();
+    } else {
+      await expect(
+        page.getByRole("heading", { name: "Unable to load your workspace" }),
+      ).toBeVisible();
+      await expect(cached).toHaveCount(0);
+    }
+  });
+}
+
 test("active product views and workspace tabs do not start a new load", async ({ page }) => {
   await products(page, [{ id: requestId, name }]);
   await open(page);
@@ -369,6 +416,47 @@ test("active product views and workspace tabs do not start a new load", async ({
     "/api/auth/session",
     "/api/auth/session",
     "/api" + home,
+  ]);
+});
+
+test("Back checks product access before rendering an expired tree and refreshing it", async ({
+  page,
+}) => {
+  const now = Date.now();
+  await page.clock.setFixedTime(now);
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("link", { name: "All products" }).click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  await page.clock.setFixedTime(now + 16_000);
+  const hierarchy = page.getByRole("navigation", { name: "Product hierarchy" });
+  const reads: string[] = [];
+  page.on("request", (request) => reads.push(new URL(request.url()).pathname));
+  await page.route("**/api" + detail, async (route) => {
+    await expect(hierarchy).toHaveCount(0);
+    await route.fallback();
+  });
+  await page.route("**/api" + detail + "/tree", async (route) => {
+    await expect(hierarchy.locator('[data-artwork="mountains"]')).toBeVisible();
+    await route.fulfill({
+      json: {
+        background: "coast",
+        icon: "box",
+        releases: [],
+        epics: [],
+        features: [],
+        pbis: [],
+      },
+    });
+  });
+  await page.goBack();
+  await expect(hierarchy.locator('[data-artwork="coast"]')).toBeVisible();
+  expect(reads).toEqual([
+    "/api/auth/session",
+    "/api" + home,
+    "/api" + detail,
+    "/api" + detail + "/tree",
   ]);
 });
 

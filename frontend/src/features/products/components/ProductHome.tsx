@@ -1,5 +1,5 @@
 import { Box, ChevronRight, Eye, Lock } from "@/core/icons";
-import { useRouteQuery } from "@/core/query/query";
+import { useProductSnapshot } from "@/features/products/hooks/use-product-snapshot";
 import { productsQuery } from "@/features/products/lib/product-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -128,7 +128,7 @@ export function ProductHome({
   const [dialog, setDialog] = useState<"new" | "restored" | null>(
     draft.value || preset.value !== "mountains" ? "restored" : null,
   );
-  const items = useRouteQuery(productsQuery(accountId, workspace.id));
+  const items = useProductSnapshot(productsQuery(accountId, workspace.id));
   const empty = items.length === 0;
   useEffect(() => {
     if (viewer && draft.value) draft.clear();

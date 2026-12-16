@@ -6,6 +6,7 @@ import { ExecutionPanel } from "./ExecutionPanel";
 import { stages } from "@/features/products/lib/execution";
 import { productQuery } from "@/features/products/lib/product-query";
 import { Button } from "@/core/ui/Button";
+import { useProductSnapshot } from "@/features/products/hooks/use-product-snapshot";
 import { skipped, useRouteQuery } from "@/core/query/query";
 import { useTreeChange } from "@/features/products/hooks/use-tree-change";
 import { treeQuery } from "@/features/products/lib/tree-query";
@@ -380,7 +381,7 @@ export function ProductTree({
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
   const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
-  const tree = useRouteQuery(treeQuery(accountId, workspace.id, product.id));
+  const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
   const { root, path, current, opened, toggle, select, collapse } = useTreeSelection(product, tree);
   const release = tree.releases.find((item) => item.id === current.release);

@@ -47,8 +47,8 @@ export function useAppQuery<T>(options: ReturnType<typeof defineQuery<T>>, enabl
   return useQuery({ ...options, enabled });
 }
 
-// Blocking loaders own access checks and freshness. A mounted subscriber uses
-// the loaded result without starting a second read.
+// Loaders own access checks and freshness. Only authorized snapshots opt into
+// background refresh. Failed or explicitly invalidated entries need a blocking read.
 export function routeQuery<T>(queryKey: QueryKey, read: (signal: AbortSignal) => Promise<T>) {
   const options = {
     ...defineQuery(queryKey, read, Infinity),
@@ -61,7 +61,11 @@ export function routeQuery<T>(queryKey: QueryKey, read: (signal: AbortSignal) =>
     const cancel = () => void client.cancelQueries({ queryKey, exact: true });
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      const data = await client.fetchQuery({ ...options, staleTime });
+      const state = client.getQueryState(queryKey);
+      const data =
+        staleTime > 0 && state?.status === "success" && !state.isInvalidated
+          ? await client.ensureQueryData({ ...options, staleTime, revalidateIfStale: true })
+          : await client.fetchQuery({ ...options, staleTime: 0 });
       signal.throwIfAborted();
       return data;
     } finally {
@@ -71,7 +75,14 @@ export function routeQuery<T>(queryKey: QueryKey, read: (signal: AbortSignal) =>
   return { options, load };
 }
 
-type RouteQuery<T> = ReturnType<typeof routeQuery<T>>;
+// A read started before the write must not satisfy the post-write refresh.
+export async function invalidateSnapshot(client: QueryClient, queryKey: QueryKey) {
+  const filters = { queryKey, exact: true };
+  await client.cancelQueries(filters);
+  await client.invalidateQueries({ ...filters, refetchType: "none" });
+}
+
+export type RouteQuery<T> = ReturnType<typeof routeQuery<T>>;
 
 export function useRouteQuery<T>(query: RouteQuery<T>) {
   return useSuspenseQuery(query.options).data;
