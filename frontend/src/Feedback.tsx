@@ -1,6 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { Toaster, toast } from "sonner";
+import { Toaster } from "sonner";
+import { notifySuccess } from "./notifications";
 
 // A handled conflict or uncertain write can resolve without confirming the change.
 export type Action = () => Promise<boolean | void>;
@@ -20,7 +21,7 @@ export function Feedback({ children }: { children: ReactNode }) {
     setPending((count) => count + 1);
     try {
       const confirmed = await action();
-      if (success && confirmed !== false) toast.success(success);
+      if (confirmed !== false) notifySuccess(success);
     } finally {
       setPending((count) => count - 1);
     }

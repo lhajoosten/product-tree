@@ -7,6 +7,7 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
+import { notifySuccess } from "../notifications";
 
 // The blocking route loader owns freshness and access checks. Components subscribe
 // to the same entry without a second request on mount, focus or reconnect.
@@ -59,13 +60,21 @@ export async function optimisticUpdate<T>(
   };
 }
 
+type MutationMeta<Result, Variables> = {
+  toast?: {
+    success: string | ((result: Result, variables: Variables) => string | undefined);
+  };
+};
+
 export function useRouteMutation<T, Variables, Result>(
   query: RouteQuery<T>,
   {
     write,
     optimistic,
     refresh,
+    meta,
   }: {
+    meta?: MutationMeta<Result, Variables>;
     write: (variables: Variables) => Promise<Result>;
     optimistic?: (current: T, variables: Variables) => T;
     refresh: () => Promise<void>;
@@ -78,6 +87,7 @@ export function useRouteMutation<T, Variables, Result>(
   const mutation = useMutation({
     mutationKey: queryKey,
     mutationFn: write,
+    meta,
     networkMode: "always",
     onMutate: (variables) =>
       optimistic
@@ -89,7 +99,13 @@ export function useRouteMutation<T, Variables, Result>(
   // Cover repeated clicks before React renders and moves across a remount.
   async function run(variables: Variables) {
     if (client.isMutating(filter)) return undefined;
-    return mutation.mutateAsync(variables);
+    // Wait for settlement, including refresh. A handled conflict can resolve to false.
+    const result = await mutation.mutateAsync(variables);
+    const message = meta?.toast?.success;
+    if (result !== false) {
+      notifySuccess(typeof message === "function" ? message(result, variables) : message);
+    }
+    return result;
   }
   return { run, busy };
 }

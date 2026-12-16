@@ -389,6 +389,7 @@ test("rejected priority changes refresh the saved order without widening the sco
   await expect(titles(page)).toHaveText(["Card", "Invoice"]);
   await page.getByRole("button", { name: "Move Card down" }).click();
   await expect(page.getByRole("alert")).toContainText("backlog changed");
+  await expect(page.getByText("Backlog priority updated.")).toHaveCount(0);
   await expect(titles(page)).toHaveText(["Invoice", "Card"]);
   expect(writes).toBe(1);
 });
@@ -466,7 +467,10 @@ test("inspect the latest selection across a delayed save and clear it on scope c
   await list.getByRole("button", { name: "Invoice" }).click();
   const panel = page.getByRole("dialog", { name: "Invoice" });
   await expect(panel).toContainText("1 of 2");
+  const confirmation = page.getByText("Backlog priority updated.", { exact: true });
+  await expect(confirmation).toHaveCount(0);
   finish();
+  await expect(confirmation).toBeVisible();
   await expect(page.getByRole("button", { name: "Move Card up" })).toBeEnabled();
   await expect(panel).toContainText("1 of 2");
   await page

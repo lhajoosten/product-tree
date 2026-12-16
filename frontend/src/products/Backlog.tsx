@@ -66,7 +66,7 @@ export function Backlog({ accountId, workspace, productId, tree, scope }: Props)
     void action.run(
       () => priority.run({ item, neighbor }),
       "Could not save this priority change. Review the backlog and try again.",
-      { target: item.id + direction, success: "Backlog priority updated." },
+      { target: item.id + direction },
     );
   }
   return (
