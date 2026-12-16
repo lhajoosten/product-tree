@@ -20,7 +20,7 @@ export function SprintBoard({ items, tree, accountId, workspaceId, productId }: 
   const count = items.reduce((sum, item) => sum + (groups.get(item.id)?.length ?? 1), 0);
   return (
     <section aria-label="Sprint work" className="mt-4">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-muted">
         {count} {count === 1 ? "work item" : "work items"}
       </p>
       <ul className="mt-3 grid gap-4 lg:grid-cols-2">
@@ -28,10 +28,10 @@ export function SprintBoard({ items, tree, accountId, workspaceId, productId }: 
           const tasks = groups.get(item.id);
           const path = { workspace_id: workspaceId, product_id: productId, pbi_id: item.id };
           return (
-            <li key={item.id} className="min-w-0 rounded-xl border border-teal-900/15 bg-white p-4">
+            <li key={item.id} className="min-w-0 rounded-xl border border-divider bg-raised p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold wrap-anywhere">{item.name}</h3>
-                <span className="rounded-md bg-teal-50 px-2 py-1 text-xs font-medium text-teal-900">
+                <span className="rounded-md bg-badge px-2 py-1 text-xs font-medium text-link">
                   {stages[item.stage ?? "draft"]}
                 </span>
               </div>
@@ -41,7 +41,7 @@ export function SprintBoard({ items, tree, accountId, workspaceId, productId }: 
               {tasks && (
                 <ul>
                   {tasks.map((task) => (
-                    <li className="mt-3 border-t border-slate-200 pt-3" key={task.id}>
+                    <li className="mt-3 border-t border-divider pt-3" key={task.id}>
                       <div className="flex justify-between gap-2 text-sm">
                         <span className="wrap-anywhere">{task.name}</span>
                         <span className="shrink-0">{stages[task.stage ?? "todo"]}</span>

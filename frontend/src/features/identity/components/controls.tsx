@@ -8,7 +8,7 @@ import type { IdentityFeedback } from "@/features/identity/lib/feedback";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 
 export function RequestReference({ requestId }: { requestId?: string }) {
-  return requestId && <p className="break-all text-xs text-stone-700">Request ID {requestId}</p>;
+  return requestId && <p className="break-all text-xs text-muted">Request ID {requestId}</p>;
 }
 
 export function ActionFeedback({
@@ -23,9 +23,9 @@ export function ActionFeedback({
   return (
     <div className="space-y-2">
       {feedback.kind === "notice" ? (
-        <output className="block text-sm text-stone-700">{feedback.message}</output>
+        <output className="block text-sm text-muted">{feedback.message}</output>
       ) : (
-        <p role="alert" className="text-sm text-red-800">
+        <p role="alert" className="text-sm text-error">
           {feedback.message}
         </p>
       )}

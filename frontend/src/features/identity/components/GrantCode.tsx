@@ -5,7 +5,7 @@ import { RequestReference } from "./controls";
 import { useGrantCode } from "@/features/identity/hooks/use-grant-code";
 
 export const accountInput = tv({
-  base: "mt-1.5 block min-w-0 w-full rounded-md border border-[#c3d3ca] px-3 py-2.5 text-[15px] font-normal aria-invalid:border-red-700",
+  base: "mt-1.5 block min-w-0 w-full rounded-md border border-input px-3 py-2.5 text-[15px] font-normal aria-invalid:border-error",
 });
 
 export function GrantCode({
@@ -48,7 +48,7 @@ export function GrantCode({
         />
         <button
           type="button"
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-[#526c5f]"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted"
           aria-label={`${visible ? "Hide" : "Show"} ${code.kind}`}
           onClick={() => setVisible(!visible)}
         >
@@ -56,13 +56,13 @@ export function GrantCode({
         </button>
       </div>
       {hint && (
-        <p id={id + "-hint"} className="mt-1.5 text-[13px] text-slate-600">
+        <p id={id + "-hint"} className="mt-1.5 text-[13px] text-muted">
           {hint}
         </p>
       )}
       {code.error && (
         <>
-          <p role="alert" id={id + "-error"} className="mt-2 text-sm text-red-700">
+          <p role="alert" id={id + "-error"} className="mt-2 text-sm text-error">
             {code.error.message}
           </p>
           <RequestReference requestId={code.error.requestId} />

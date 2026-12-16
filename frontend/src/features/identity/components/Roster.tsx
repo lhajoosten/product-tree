@@ -19,7 +19,7 @@ type Props = {
 
 function OnlyOwner() {
   return (
-    <span className="flex items-center gap-1 text-[13px] text-slate-600">
+    <span className="flex items-center gap-1 text-[13px] text-muted">
       <Lock aria-hidden="true" size="14" strokeWidth="1.7" />
       Only Owner
     </span>
@@ -48,8 +48,8 @@ const columns = column.columns([
           </span>
           <div className="min-w-0">
             <span className="font-semibold">{member.name}</span>
-            {self && <span className="ml-2 text-xs text-slate-600">You</span>}
-            {duplicate && <span className="block text-xs text-slate-600">{member.id}</span>}
+            {self && <span className="ml-2 text-xs text-muted">You</span>}
+            {duplicate && <span className="block text-xs text-muted">{member.id}</span>}
           </div>
         </div>
       );
@@ -58,7 +58,7 @@ const columns = column.columns([
   column.accessor((row) => row.member.role, {
     id: "role",
     header: "Role",
-    cell: (info) => <span className="text-slate-600 capitalize">{info.getValue()}</span>,
+    cell: (info) => <span className="text-muted capitalize">{info.getValue()}</span>,
   }),
   column.display({
     id: "manage",
@@ -70,7 +70,7 @@ const columns = column.columns([
       ) : (
         <button
           type="button"
-          className="min-h-9 font-semibold text-teal-900 hover:underline"
+          className="min-h-9 font-semibold text-link hover:underline"
           aria-label={`Manage ${member.name}${self ? " (you)" : ""}${duplicate ? " " + member.id : ""}`}
           ref={trigger}
           onClick={onManage}
@@ -156,7 +156,7 @@ export function Roster({ workspace, members, accountId, fallback }: Props) {
       {notice && <ActionFeedback feedback={notice} />}
       <DataTable label="Workspace members" table={table} />
       {locked && (
-        <p className="text-[13px] text-slate-600">
+        <p className="text-[13px] text-muted">
           Assign another Owner before changing your own access.
         </p>
       )}

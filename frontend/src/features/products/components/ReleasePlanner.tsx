@@ -81,9 +81,9 @@ export function ReleasePlanner({
     }, "Could not save this assignment. Review the current release before retrying.");
   }
   return (
-    <section className="mt-6 max-w-lg space-y-3 rounded-xl border border-[#d7e4dc] p-5">
+    <section className="mt-6 max-w-lg space-y-3 rounded-xl border border-divider p-5">
       <h2 className="text-sm font-semibold">Planned release</h2>
-      <p aria-live="polite" className="font-medium text-teal-900">
+      <p aria-live="polite" className="font-medium text-link">
         {release?.name ?? "Unscheduled"}
       </p>
       {editable && releases.length > 0 && (

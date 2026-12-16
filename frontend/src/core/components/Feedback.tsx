@@ -31,9 +31,9 @@ export function Feedback({ children }: { children: ReactNode }) {
     <ActionContext value={track}>
       {children}
       {(loading || pending > 0) && (
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-1 overflow-hidden bg-teal-100">
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-1 overflow-hidden bg-track">
           <progress className="sr-only" aria-label={pending ? "Working" : "Loading"} />
-          <div className="h-full bg-teal-700 motion-safe:w-1/3 motion-safe:animate-[progress_1.2s_ease-in-out_infinite]" />
+          <div className="h-full bg-focus motion-safe:w-1/3 motion-safe:animate-[progress_1.2s_ease-in-out_infinite]" />
         </div>
       )}
       <Toaster

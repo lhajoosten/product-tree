@@ -9,7 +9,7 @@ import type { ProductFormOptions, ProductCheck } from "@/features/products/hooks
 import { useProductForm } from "@/features/products/hooks/use-product-form";
 
 export const productButton = tv({
-  base: "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-60",
+  base: "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-on-action shadow-sm hover:bg-brand-hover disabled:opacity-60",
 });
 
 function SaveNotice({ check, workspaceId }: { check: ProductCheck; workspaceId: string }) {
@@ -69,7 +69,7 @@ export function CreateProduct(
         event.preventDefault();
         dismiss();
       }}
-      className="m-auto w-[calc(100%-28px)] max-w-[438px] rounded-2xl bg-white p-5 text-[#152f29] shadow-2xl backdrop:bg-[#162f28]/35 sm:p-7"
+      className="m-auto w-[calc(100%-28px)] max-w-[438px] rounded-2xl bg-raised p-5 text-foreground shadow-2xl backdrop:bg-scrim sm:p-7"
     >
       <form
         onSubmit={(event) => {
@@ -93,12 +93,12 @@ export function CreateProduct(
               ×
             </button>
           </div>
-          <p className="mt-3 text-slate-600">
+          <p className="mt-3 text-muted">
             Creating in <strong>{workspace.name}</strong>
           </p>
         </div>
         {restored && (
-          <output className="block rounded-lg bg-[#ecf7f0] p-3 text-teal-900">
+          <output className="block rounded-lg bg-badge p-3 text-link">
             ✓ Draft restored. Review the name before saving.
           </output>
         )}
@@ -117,13 +117,13 @@ export function CreateProduct(
                   aria-required="true"
                   aria-invalid={invalid}
                   aria-describedby={invalid ? id + "-error" : undefined}
-                  className="mt-2 block w-full rounded-md border border-[#c3d3ca] px-3 py-3 font-normal focus:border-teal-800 focus:ring-3 focus:ring-teal-100 focus:outline-hidden"
+                  className="mt-2 block w-full rounded-md border border-input px-3 py-3 font-normal focus:border-focus focus:ring-3 focus:ring-track focus:outline-hidden"
                 />
               )}
             </form.Field>
           </label>
           {invalid && (
-            <p id={id + "-error"} role="alert" className="mt-2 text-red-800">
+            <p id={id + "-error"} role="alert" className="mt-2 text-error">
               Enter a product name.
             </p>
           )}

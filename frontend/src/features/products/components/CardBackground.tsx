@@ -10,7 +10,7 @@ import coast from "@/features/products/assets/coast.svg";
 
 const card = tv({
   slots: {
-    root: "relative isolate mb-1.5 block aspect-[2/1] overflow-hidden rounded-md bg-[#164d43] ring-offset-2 peer-checked:ring-2 peer-checked:ring-teal-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-teal-900",
+    root: "relative isolate mb-1.5 block aspect-[2/1] overflow-hidden rounded-md bg-[#164d43] ring-offset-2 ring-offset-surface peer-checked:ring-2 peer-checked:ring-focus peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus",
     artwork: "absolute inset-0 -z-10 size-full",
     overlay: "absolute inset-0 grid place-items-center bg-black/40 text-white",
   },
@@ -63,7 +63,7 @@ export function BackgroundPicker({
                 </span>
               )}
             </span>
-            <span className="peer-checked:font-semibold peer-checked:text-teal-800">
+            <span className="peer-checked:font-semibold peer-checked:text-action">
               {option[0].toUpperCase() + option.slice(1)}
             </span>
           </label>

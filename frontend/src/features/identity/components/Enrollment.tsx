@@ -36,16 +36,16 @@ export function Enrollment() {
   if (saved) return <PasskeySaved />;
   return (
     <AccountLayout>
-      <Link to="/" className="mb-5 inline-block text-sm font-medium text-teal-900 hover:underline">
+      <Link to="/" className="mb-5 inline-block text-sm font-medium text-link hover:underline">
         ← Back to sign in
       </Link>
       <PageHeading>Set up your account</PageHeading>
-      <p className="my-3 text-[15px] text-slate-600">
+      <p className="my-3 text-[15px] text-muted">
         Already have a passkey?{" "}
         <Link
           to="/"
           search={{ join: true }}
-          className="inline-block font-semibold text-teal-900 hover:underline"
+          className="inline-block font-semibold text-link hover:underline"
         >
           Sign in to join <span aria-hidden="true">→</span>
         </Link>
@@ -75,7 +75,7 @@ export function Enrollment() {
               aria-describedby={hint}
             />
           </label>
-          <p id={hint} className="mt-1.5 text-[13px] text-slate-600">
+          <p id={hint} className="mt-1.5 text-[13px] text-muted">
             Your teammates will see this name.
           </p>
         </div>
@@ -84,7 +84,7 @@ export function Enrollment() {
           <PasskeyIcon />
           Create passkey
         </Button>
-        <p className="-mt-2 text-center text-[13px] text-slate-600">
+        <p className="-mt-2 text-center text-[13px] text-muted">
           Your device will ask you to save a passkey.
         </p>
       </form>
