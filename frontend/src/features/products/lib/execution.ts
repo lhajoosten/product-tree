@@ -19,6 +19,9 @@ export const stages: Record<Stage, string> = {
   in_review: "In review",
   completed: "Completed",
   implemented: "Implemented",
+  ready_for_test: "Ready for test",
+  approved_for_release: "Approved for release",
+  done: "Done",
   cancelled: "Cancelled",
 };
 export const labels: Record<Action, string> = {

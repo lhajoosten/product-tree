@@ -1,3 +1,4 @@
+import type { Measure } from "../lib/progress";
 import { ExecutionPanel } from "./ExecutionPanel";
 import { stages } from "@/features/products/lib/execution";
 import { productQuery } from "@/features/products/lib/product-query";
@@ -359,6 +360,7 @@ export function ProductTree({
   workspace,
   productId,
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
+  const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useRouteQuery(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
@@ -415,6 +417,7 @@ export function ProductTree({
         />
       ) : view === "backlog" ? (
         <Backlog
+          choice={{ measure, setMeasure }}
           accountId={accountId}
           workspace={workspace}
           productId={product.id}
