@@ -128,7 +128,7 @@ function Editor({
   const action = useIdentityAction();
   const mutation = useDraftSave(accountId, path, mode === "task");
   function save(edit: DraftEdit) {
-    void action.run(async () => {
+    return action.run(async () => {
       if ((await mutation.run(edit)) !== skipped) finish();
     }, "Could not save this draft. Review the current PBI before retrying.");
   }

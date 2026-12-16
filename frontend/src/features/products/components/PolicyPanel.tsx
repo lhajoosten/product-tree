@@ -1,3 +1,4 @@
+import { useAppForm, useStore } from "../../../core/form/use-app-form";
 import { Button } from "../../../core/ui/Button";
 import { LoadingLayout } from "../../../core/components/LoadingPage";
 import { useState } from "react";
@@ -53,15 +54,20 @@ function PolicyForm({
 }: Props & { policy: PolicyVersion; saved: () => void }) {
   const mutations = usePolicyActions(accountId, path);
   const action = useIdentityAction();
-  const [rules, setRules] = useState(policy.rules);
-  const [scope, setScope] = useState<"new" | "unfinished">("new");
-  const [reason, setReason] = useState("");
+  const defaults: { rules: PolicyVersion["rules"]; scope: "new" | "unfinished"; reason: string } = {
+    rules: policy.rules,
+    scope: "new",
+    reason: "",
+  };
+  const form = useAppForm({ defaultValues: defaults, onSubmit: () => submit() });
+  const { rules, scope, reason } = useStore(form.store, (state) => state.values);
   const [affected, setAffected] = useState<string[]>();
   const preview = scope === "unfinished" && !affected;
   const canSave =
     (scope === "new" || !!reason.trim()) && JSON.stringify(rules) !== JSON.stringify(policy.rules);
-  function submit() {
-    void action.run(async () => {
+  async function submit() {
+    if (!owner || !canSave) return;
+    await action.run(async () => {
       const proposal = { revision: policy.revision, rules };
       if (preview) {
         const ids = await mutations.preview.run(proposal);
@@ -81,7 +87,7 @@ function PolicyForm({
       data-layout="policy"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        void form.handleSubmit();
       }}
     >
       <fieldset
@@ -94,7 +100,7 @@ function PolicyForm({
         <PolicyFields
           rules={rules}
           change={(next) => {
-            setRules(next);
+            form.setFieldValue("rules", next);
             setAffected(undefined);
           }}
         />
@@ -109,7 +115,7 @@ function PolicyForm({
               label="Apply changes to"
               value={scope}
               onValueChange={(value) => {
-                setScope(value);
+                form.setFieldValue("scope", value);
                 setAffected(undefined);
               }}
               options={[
@@ -124,7 +130,7 @@ function PolicyForm({
                 maxLength={1000}
                 className={inputClass}
                 value={reason}
-                onChange={(event) => setReason(event.target.value)}
+                onChange={(event) => form.setFieldValue("reason", event.target.value)}
               />
             </label>
             {affected && <Impact ids={affected} pbis={pbis} />}

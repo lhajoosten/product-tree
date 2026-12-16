@@ -222,6 +222,13 @@ Reset only after confirmed success or explicit cancellation. Query mutations
 own cache updates and toast metadata. Offer a read retry if refresh fails
 after a successful save. Keep recovery drafts scoped to the current account.
 
+Product and identity forms use the shared hook for editable values and submission.
+Keep one-time codes in the grant-code flow so they stay out of form developer tools.
+Recovery drafts mirror only fields that must survive an interrupted session.
+Keep revision tokens, policy previews and reconciliation outcomes with their
+feature actions. Immediate commands such as product appearance changes,
+backlog moves and passkey verification use the existing action hooks directly.
+
 ## Server data
 
 ### Reads and private cache lifetime

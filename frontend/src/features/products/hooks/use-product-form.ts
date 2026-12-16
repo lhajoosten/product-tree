@@ -1,3 +1,4 @@
+import { useAppForm, useStore } from "../../../core/form/use-app-form";
 import { zCardBackground } from "../../../api/generated/zod.gen";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -21,10 +22,19 @@ export function useProductForm({ workspace, accountId }: ProductFormOptions) {
   const draft = useIdentityDraft("product-name");
   const { busy, feedback, run } = useIdentityAction();
   const [check, setCheck] = useState<ProductCheck>();
-  const [invalid, setInvalid] = useState(false);
-  const name = draft.value.trim();
+
   const preset = useIdentityDraft("product-background", "mountains");
-  const background = zCardBackground.parse(preset.value);
+  const form = useAppForm({
+    defaultValues: { name: draft.value, background: zCardBackground.parse(preset.value) },
+    validators: {
+      onSubmit: ({ value }) =>
+        value.name.trim() ? undefined : { fields: { name: "Enter a product name." } },
+    },
+    onSubmit: () => submit(),
+  });
+  const { name: rawName, background } = useStore(form.store, (state) => state.values);
+  const name = rawName.trim();
+  const invalid = useStore(form.store, (state) => !!state.fieldMeta.name?.errors.length);
 
   async function refresh() {
     // A lost response can follow a committed write. Only offer retry after a successful read.
@@ -62,32 +72,33 @@ export function useProductForm({ workspace, accountId }: ProductFormOptions) {
 
   const canSubmit = !mutation.busy && !busy && !(check?.kind === "checked" && check.match);
 
-  function submit() {
+  async function submit() {
     if (!canSubmit) return;
     if (check?.kind === "required") {
-      void run(refresh, "Could not refresh the product list.");
-    } else if (!name) {
-      setInvalid(true);
+      await run(refresh, "Could not refresh the product list.");
     } else {
-      void run(save, "Could not create the product. Review the name and try again.");
+      await run(save, "Could not create the product. Review the name and try again.");
     }
   }
 
   function edit(value: string) {
     draft.set(value);
-    setInvalid(false);
+    form.setFieldValue("name", value);
     if (check?.kind === "checked") setCheck(undefined);
   }
   return {
     background,
-    choose: preset.set,
-    value: draft.value,
+    choose: (next: typeof background) => {
+      form.setFieldValue("background", next);
+      preset.set(next);
+    },
+    value: rawName,
     edit,
     busy,
     feedback,
     check,
     invalid,
     canSubmit,
-    submit,
+    form,
   };
 }

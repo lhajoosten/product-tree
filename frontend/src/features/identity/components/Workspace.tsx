@@ -1,3 +1,4 @@
+import { useAppForm, useStore } from "../../../core/form/use-app-form";
 import { Button } from "../../../core/ui/Button";
 import { skipped, useRouteQuery } from "../../../core/query/query";
 import { useRef } from "react";
@@ -9,7 +10,7 @@ import { InvitationDialog } from "./InvitationDialog";
 import { Roster } from "./Roster";
 import { useIdentityAction } from "../hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "./controls";
-import { buttonClass, field, inputClass, secondaryClass } from "../lib/forms";
+import { buttonClass, inputClass, secondaryClass } from "../lib/forms";
 import { useIdentityDraft } from "../hooks/use-identity-draft";
 
 export function MemberManagement({
@@ -65,6 +66,16 @@ export function WorkspaceSettings({
   const mutation = useWorkspaceRename(accountId, workspace.id);
   const { busy, feedback, run } = useIdentityAction();
   const nameDraft = useIdentityDraft("workspace-name", workspace.name);
+  const form = useAppForm({
+    defaultValues: { name: nameDraft.value },
+    onSubmit: ({ value }) => {
+      const name = value.name.trim();
+      return run(async () => {
+        if ((await mutation.run(name)) !== skipped) nameDraft.clear();
+      }, "Could not rename the workspace. Check the name and try again.");
+    },
+  });
+  const name = useStore(form.store, (state) => state.values.name);
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -72,18 +83,19 @@ export function WorkspaceSettings({
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
-          const name = field(event, "name");
-          void run(async () => {
-            if ((await mutation.run(name)) !== skipped) nameDraft.clear();
-          }, "Could not rename the workspace. Check the name and try again.");
+          event.preventDefault();
+          void form.handleSubmit();
         }}
       >
         <label className="block min-w-48 text-sm">
           Workspace name
           <input
             name="name"
-            value={nameDraft.value}
-            onChange={(event) => nameDraft.set(event.currentTarget.value)}
+            value={name}
+            onChange={(event) => {
+              form.setFieldValue("name", event.currentTarget.value);
+              nameDraft.set(event.currentTarget.value);
+            }}
             className={inputClass}
             required
             maxLength={120}

@@ -1,7 +1,7 @@
+import { useAppForm, useStore } from "../../../core/form/use-app-form";
 import { Button } from "../../../core/ui/Button";
 import { useReleaseAssignment } from "../hooks/use-release-assignment";
 import { Select } from "../../../core/ui/Select";
-import { useState } from "react";
 import type { Item } from "../../../api/generated/types.gen";
 import { useIdentityAction } from "../../identity/hooks/use-identity-action";
 import { ActionFeedback } from "../../identity/components/controls";
@@ -17,24 +17,30 @@ function AssignmentForm({
 }: {
   current: string | null;
   releases: Item[];
-  save: (destination: string | null) => void;
+  save: (destination: string | null) => Promise<void>;
   busy: boolean;
   loading: boolean;
 }) {
-  const [destination, setDestination] = useState(current);
+  const form = useAppForm({
+    defaultValues: { destination: current },
+    onSubmit: async ({ value: { destination } }) => {
+      if (!busy && destination !== current) await save(destination);
+    },
+  });
+  const destination = useStore(form.store, (state) => state.values.destination);
   return (
     <form
       className="mt-4 flex flex-wrap items-end gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy && destination !== current) save(destination);
+        void form.handleSubmit();
       }}
     >
       <Select
         label="Move to"
         disabled={busy}
         value={destination ?? ""}
-        onValueChange={(value) => setDestination(value || null)}
+        onValueChange={(value) => form.setFieldValue("destination", value || null)}
         options={[
           { value: "", label: "Unscheduled" },
           ...releases.map((item) => ({ value: item.id, label: item.name })),
@@ -66,7 +72,7 @@ export function ReleasePlanner({
   const action = useIdentityAction();
   const release = releases.find((r) => r.id === current.release);
   function save(destination: string | null) {
-    void action.run(async () => {
+    return action.run(async () => {
       await mutation.run({ expected_release_id: current.release, release_id: destination });
     }, "Could not save this assignment. Review the current release before retrying.");
   }

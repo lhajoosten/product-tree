@@ -1,5 +1,6 @@
+import { useAppForm, useStore } from "../../../core/form/use-app-form";
 import { Button } from "../../../core/ui/Button";
-import { TextField } from "../../../core/ui/TextField";
+import { FormTextField } from "../../../core/form/fields";
 import { useState } from "react";
 import type { Action, Execution, TreeSnapshot, WorkStatus } from "../../../api/generated/types.gen";
 import type { DraftPath } from "../../../api/specification";
@@ -18,10 +19,18 @@ function Decision({
 }: {
   work: WorkStatus;
   busy: boolean;
-  save: (action: Action, reason: string) => void;
+  save: (action: Action, reason: string) => Promise<void>;
 }) {
-  const [note, setNote] = useState("");
   const [choice, choose] = useState<Action>();
+  const form = useAppForm({
+    defaultValues: { note: "" },
+    onSubmit: async ({ value }) => {
+      if (!choice || busy || !work.actions.includes(choice)) return;
+      const reason = value.note.trim();
+      if (!required || reason) await save(choice, reason);
+    },
+  });
+  const note = useStore(form.store, (state) => state.values.note);
   if (!work.actions.length)
     return (
       <p className="text-sm text-slate-600">
@@ -49,25 +58,27 @@ function Decision({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        const reason = note.trim();
-        if (!required || reason) save(choice, reason);
+        void form.handleSubmit();
       }}
     >
       <fieldset disabled={busy} className="grid gap-3">
-        <TextField
-          label={
-            evidence
-              ? "Non-code deliverable, revision and evidence"
-              : required
-                ? "Reason"
-                : "Note (optional)"
-          }
-          value={note}
-          onChange={setNote}
-          required={required}
-          maxLength={1000}
-          disabled={busy}
-        />
+        <form.Field name="note">
+          {(field) => (
+            <FormTextField
+              field={field}
+              label={
+                evidence
+                  ? "Non-code deliverable, revision and evidence"
+                  : required
+                    ? "Reason"
+                    : "Note (optional)"
+              }
+              required={required}
+              maxLength={1000}
+              disabled={busy}
+            />
+          )}
+        </form.Field>
         <div className="flex flex-wrap gap-2">
           <Button className={buttonClass} loading={busy} disabled={required && !note.trim()}>
             {"Confirm · " + labels[choice]}
@@ -76,7 +87,7 @@ function Decision({
             type="button"
             className={secondaryClass}
             onClick={() => {
-              setNote("");
+              form.reset();
               choose(undefined);
             }}
           >
@@ -143,7 +154,7 @@ function Actions({ accountId, path, tree, taskId }: Props) {
           work={work}
           busy={action.busy || mutation.busy || query.isFetching}
           save={(choice, reason) =>
-            void action.run(async () => {
+            action.run(async () => {
               await mutation.run({
                 version: view.version,
                 spec_revision: view.spec_revision,

@@ -109,6 +109,7 @@ test("creates, reloads and reopens a product with keyboard focus", async ({ page
   await expect(input).toHaveAccessibleDescription(/Enter a product name/);
   expect(writes).toEqual([]);
   await input.fill("  " + name + "  ");
+  await expect(input).toHaveAttribute("aria-invalid", "false");
   await page.route(
     `**/api${path}`,
     async (route) => {
