@@ -51,7 +51,7 @@ Vite server on 127.0.0.1:4181. CI runs the read-only check after installing
 Chromium.
 
 To verify live capture in Compose, wait for the first `[boneyard] Capturing`
-log entry. Temporarily lengthen the heading in `src/identity/WorkspaceList.tsx`
+log entry. Temporarily lengthen the heading in `src/identity/components/WorkspaceList.tsx`
 until it wraps. Look for `Capturing account, join` and check the JSON diff
 on the host. Restore the heading and verify the original JSON returns.
 
@@ -98,6 +98,17 @@ For actions outside Query, pass the message to `useIdentityAction().run`.
 The shared Sonner host survives navigation. Reads omit the message. Return
 `false` for handled conflicts or unconfirmed writes. Keep actionable errors,
 verification prompts and sensitive invitation results inline.
+
+## Feature layout
+
+Keep product and identity code inside its feature directory.
+
+- Put React views in `components/` alongside their feature styles.
+- Put each custom hook in `hooks/use-<feature>-<optional-scope>.ts`, using
+  kebab case for the filename and camel case for the export. For example,
+  `use-product-roles.ts` exports `useProductRoles`.
+- Keep query definitions, pure helpers, shared feature types and their tests
+  in `lib/`. Shared query wrappers and validated transport stay in `src/api/`.
 
 ## Server data
 
@@ -147,7 +158,7 @@ owner directories use separate keys.
 
 Use `useRouteMutation` for one route snapshot or `useAppMutation` for domain
 writes with shared keys, custom refreshes or multiple entries. See
-`src/products/treeQuery.ts` for the shared tree mutation key. Appearance,
+`src/products/hooks/use-tree-write.ts` for the shared tree mutation key. Appearance,
 backlog priority and sprint membership preview changes immediately. Creation,
 access changes and revision-sensitive saves wait for confirmation.
 

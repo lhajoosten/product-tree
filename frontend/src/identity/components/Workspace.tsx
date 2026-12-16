@@ -1,0 +1,100 @@
+import { Button } from "../../components/Button";
+import { skipped, useRouteQuery } from "../../api/query";
+import { useRef } from "react";
+import { PageHeading } from "../../PageHeading";
+import { membersQuery } from "../lib/workspace-query";
+import { useWorkspaceRename } from "../hooks/use-workspace-rename";
+import type { WorkspaceSummary } from "../../api/generated/types.gen";
+import { InvitationDialog } from "./InvitationDialog";
+import { Roster } from "./Roster";
+import { useIdentityAction } from "../hooks/use-identity-action";
+import { AccessFeedback, ActionFeedback } from "./controls";
+import { buttonClass, field, inputClass, secondaryClass } from "../lib/forms";
+import { useIdentityDraft } from "../hooks/use-identity-draft";
+
+export function MemberManagement({
+  workspace,
+  accountId,
+  inviting,
+  setInviting,
+}: {
+  workspace: WorkspaceSummary;
+  accountId: string;
+  inviting: boolean;
+  setInviting: (open: boolean) => void;
+}) {
+  const members = useRouteQuery(membersQuery(accountId, workspace.id));
+  const invite = useRef<HTMLButtonElement>(null);
+  return (
+    <section aria-label="Workspace membership" className="space-y-6">
+      <div className="flex items-center justify-between gap-2">
+        <PageHeading focus>Members</PageHeading>
+        <button
+          type="button"
+          ref={invite}
+          className={buttonClass}
+          aria-haspopup="dialog"
+          onClick={() => setInviting(true)}
+        >
+          <span aria-hidden="true">＋ </span>Invite member
+        </button>
+      </div>
+      <AccessFeedback />
+      {inviting && (
+        <InvitationDialog
+          workspace={workspace}
+          accountId={accountId}
+          onClose={() => {
+            setInviting(false);
+            invite.current?.focus();
+          }}
+        />
+      )}
+      <Roster workspace={workspace} members={members} accountId={accountId} fallback={invite} />
+    </section>
+  );
+}
+
+export function WorkspaceSettings({
+  accountId,
+  workspace,
+}: {
+  accountId: string;
+  workspace: WorkspaceSummary;
+}) {
+  const mutation = useWorkspaceRename(accountId, workspace.id);
+  const { busy, feedback, run } = useIdentityAction();
+  const nameDraft = useIdentityDraft("workspace-name", workspace.name);
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <PageHeading focus>Settings</PageHeading>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          const name = field(event, "name");
+          void run(async () => {
+            if ((await mutation.run(name)) !== skipped) nameDraft.clear();
+          }, "Could not rename the workspace. Check the name and try again.");
+        }}
+      >
+        <label className="block min-w-48 text-sm">
+          Workspace name
+          <input
+            name="name"
+            value={nameDraft.value}
+            onChange={(event) => nameDraft.set(event.currentTarget.value)}
+            className={inputClass}
+            required
+            maxLength={120}
+          />
+        </label>
+        <Button loading={busy} disabled={mutation.busy} type="submit" className={secondaryClass}>
+          Rename workspace
+        </Button>
+      </form>
+      <AccessFeedback />
+      {feedback && <ActionFeedback feedback={feedback} />}
+    </div>
+  );
+}
