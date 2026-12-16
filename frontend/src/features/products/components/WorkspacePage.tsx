@@ -1,3 +1,4 @@
+import { tv } from "tailwind-variants";
 import { Lock } from "@/core/icons";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -44,6 +45,7 @@ function Content({
   }
 }
 
+const workspace = tv({ variants: { tree: { true: "h-full", false: "workspace-page" } } });
 export function WorkspacePage({
   result,
 }: {
@@ -92,7 +94,7 @@ export function WorkspacePage({
             />
           }
         >
-          <div className={result.data.kind === "tree" ? "h-full" : "workspace-page"}>
+          <div className={workspace({ tree: result.data.kind === "tree" })}>
             <Content accountId={result.session.account.id} data={result.data} />
           </div>
         </Page>

@@ -1,5 +1,6 @@
 import { TextField } from "@/core/ui/TextField";
 import { Button } from "@/core/ui/Button";
+import { SprintBoard } from "./SprintBoard";
 import { estimateLabel } from "./Estimate";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -155,6 +156,79 @@ function Membership({
   );
 }
 
+function sprintMemberships(plans: TreeSnapshot["sprints"]) {
+  const members = new Map<string, SprintPlan>();
+  for (const plan of plans ?? []) for (const id of plan.pbi_ids) members.set(id, plan);
+  return members;
+}
+
+function BoardToggle({
+  visible,
+  board,
+  toggle,
+}: {
+  visible: boolean;
+  board: boolean;
+  toggle: () => void;
+}) {
+  if (!visible) return null;
+  return (
+    <button className={secondaryClass} aria-pressed={board} onClick={toggle}>
+      {board ? "Sprint list" : "Work board"}
+    </button>
+  );
+}
+
+function SprintList({
+  tree,
+  scope,
+  busy,
+  backlog,
+  planned,
+  editable,
+  showBacklog,
+  plan,
+  members,
+  pending,
+  change,
+}: {
+  tree: TreeSnapshot;
+  scope: Branch;
+  busy: boolean;
+  backlog: Draft[];
+  planned: Draft[];
+  editable: boolean;
+  showBacklog: boolean;
+  plan: SprintPlan;
+  members: Map<string, SprintPlan>;
+  pending?: string;
+  change: (id: string, included: boolean) => void;
+}) {
+  return (
+    <PbiList
+      key={showBacklog ? "planning" : "planned"}
+      tree={tree}
+      scope={scope}
+      busy={busy}
+      items={showBacklog ? backlog : planned}
+      label={showBacklog ? "Sprint backlog candidates" : "Sprint PBIs"}
+      empty={showBacklog ? "No PBIs in this selection." : "No sprint PBIs in this selection."}
+      renderActions={(item) =>
+        editable && (
+          <Membership
+            item={item}
+            plan={plan}
+            current={members.get(item.id)}
+            busy={busy}
+            loading={pending === item.id}
+            change={change}
+          />
+        )
+      }
+    />
+  );
+}
+
 function SprintItems({
   accountId,
   tree,
@@ -165,16 +239,14 @@ function SprintItems({
 }: Props & { scope: Branch; plan: SprintPlan }) {
   const mutation = useSprintMembership(accountId, workspace.id, productId);
   const action = useIdentityAction();
+  const [board, setBoard] = useState(false);
   const [planning, setPlanning] = useState(false);
   const editable = workspace.role !== "viewer";
   const showBacklog = editable && planning;
-  const members = useMemo(() => {
-    const map = new Map<string, SprintPlan>();
-    for (const sprint of tree.sprints ?? []) for (const id of sprint.pbi_ids) map.set(id, sprint);
-    return map;
-  }, [tree.sprints]);
+  const members = useMemo(() => sprintMemberships(tree.sprints), [tree.sprints]);
   const backlog = useMemo(() => backlogItems(tree, scope), [scope, tree]);
   const planned = backlog.filter((item) => members.get(item.id)?.id === plan.id);
+  const busy = action.busy || mutation.busy;
   function change(id: string, included: boolean) {
     void action.run(
       async () => {
@@ -194,38 +266,37 @@ function SprintItems({
             sprint
           </p>
         </div>
+        <BoardToggle visible={!showBacklog} board={board} toggle={() => setBoard(!board)} />
         {editable && (
-          <button
-            className={buttonClass}
-            disabled={action.busy || mutation.busy}
-            onClick={() => setPlanning(!planning)}
-          >
+          <button className={buttonClass} disabled={busy} onClick={() => setPlanning(!planning)}>
             {showBacklog ? "View sprint" : "Plan from backlog"}
           </button>
         )}
       </div>
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      <PbiList
-        key={showBacklog ? "planning" : "planned"}
-        tree={tree}
-        scope={scope}
-        busy={action.busy || mutation.busy}
-        items={showBacklog ? backlog : planned}
-        label={showBacklog ? "Sprint backlog candidates" : "Sprint PBIs"}
-        empty={showBacklog ? "No PBIs in this selection." : "No sprint PBIs in this selection."}
-        renderActions={(item) =>
-          editable && (
-            <Membership
-              item={item}
-              plan={plan}
-              current={members.get(item.id)}
-              busy={action.busy || mutation.busy}
-              loading={action.pending === item.id}
-              change={change}
-            />
-          )
-        }
-      />
+      {board && !showBacklog ? (
+        <SprintBoard
+          items={planned}
+          accountId={accountId}
+          tree={tree}
+          workspaceId={workspace.id}
+          productId={productId}
+        />
+      ) : (
+        <SprintList
+          tree={tree}
+          scope={scope}
+          busy={busy}
+          backlog={backlog}
+          planned={planned}
+          editable={editable}
+          showBacklog={showBacklog}
+          plan={plan}
+          members={members}
+          pending={action.pending}
+          change={change}
+        />
+      )}
     </div>
   );
 }

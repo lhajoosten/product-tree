@@ -1,3 +1,4 @@
+import { execution } from "@/features/products/lib/execution";
 import { useAppMutation } from "@/core/query/query";
 import { saveSpecification, type DraftEdit, type DraftPath } from "@/api/specification";
 import { useTreeWrite } from "./use-tree-write";
@@ -8,6 +9,7 @@ export function useDraftSave(accountId: string, path: DraftPath, task: boolean) 
   const key = specification(accountId, path).queryKey;
   return useAppMutation({
     ...(task ? tree : { mutationKey: tree.mutationKey }),
+    invalidate: [{ queryKey: execution(accountId, path).queryKey, exact: true }],
     mutationFn: (edit: DraftEdit) => saveSpecification(path, edit),
     onSuccess: async (saved, _, __, { client }) => {
       await client.cancelQueries({ queryKey: key, exact: true });

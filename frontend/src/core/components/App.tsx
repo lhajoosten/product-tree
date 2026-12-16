@@ -1,3 +1,4 @@
+import { tv } from "tailwind-variants";
 import { Feedback } from "./Feedback";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
@@ -35,6 +36,15 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
+const page = tv({
+  slots: { root: "grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)]", main: "" },
+  variants: {
+    layout: {
+      standard: { main: "mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12" },
+      full: { main: "min-h-0 w-full overflow-auto [scrollbar-width:thin]" },
+    },
+  },
+});
 export function Page({
   children,
   header,
@@ -44,6 +54,7 @@ export function Page({
   header?: React.ReactNode;
   layout?: "standard" | "full";
 }) {
+  const { root, main } = page({ layout });
   const content = (
     <>
       {header ?? (
@@ -62,20 +73,8 @@ export function Page({
           </div>
         </header>
       )}
-      <main
-        className={
-          layout === "full"
-            ? "min-h-0 w-full overflow-auto [scrollbar-width:thin]"
-            : "mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12"
-        }
-      >
-        {children}
-      </main>
+      <main className={main()}>{children}</main>
     </>
   );
-  return layout === "full" ? (
-    <div className="grid h-dvh grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">{content}</div>
-  ) : (
-    content
-  );
+  return layout === "full" ? <div className={root()}>{content}</div> : content;
 }

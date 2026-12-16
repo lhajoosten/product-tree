@@ -1,4 +1,5 @@
 import { IconButton } from "@/core/ui/IconButton";
+import { stages } from "@/features/products/lib/execution";
 import { X } from "@/core/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
@@ -62,7 +63,7 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
       </div>
       <div className="p-6 wrap-anywhere">
         <span className="rounded-md bg-[#e8f3ec] px-2 py-1 text-xs font-medium text-teal-900">
-          Draft
+          {stages[item.stage ?? "draft"]}
         </span>
         <h2 id="inspected-title" className="mt-3 text-2xl font-semibold tracking-tight">
           {item.name}

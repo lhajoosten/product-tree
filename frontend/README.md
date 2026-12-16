@@ -181,6 +181,47 @@ Derive props with `VariantProps<typeof action>` and call the slots returned by
 tokens for recurring design roles in the Tailwind theme in `src/index.css`.
 Keep one-off layout measurements local.
 
+## Typed forms
+
+Import `useAppForm` from `core/form/use-app-form` and `FormTextField` or
+`FormCheckbox` from `core/form/fields`. Pass the inferred field directly to
+check its value type. Use a matching Zod contract and parse explicitly when
+the payload requires transformations.
+
+```tsx
+const schema = z.object({ name: z.string().trim().min(1, "Enter a name") });
+
+function NameForm({ save }: { save: (input: z.output<typeof schema>) => Promise<void> }) {
+  const form = useAppForm({
+    defaultValues: { name: "" },
+    validators: { onSubmit: schema },
+    onSubmit: ({ value }) => save(schema.parse(value)),
+  });
+
+  return (
+    <form.AppForm>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.Field name="name">
+          {(field) => <FormTextField field={field} label="Name" />}
+        </form.Field>
+        <form.SubmitButton>Save</form.SubmitButton>
+      </form>
+    </form.AppForm>
+  );
+}
+```
+
+Await the feature action in `onSubmit`. Handle rejected writes in the action,
+preserve edits and pass server field errors to the field's `error` prop.
+Reset only after confirmed success or explicit cancellation. Query mutations
+own cache updates and toast metadata. Offer a read retry if refresh fails
+after a successful save. Keep recovery drafts scoped to the current account.
+
 ## Server data
 
 ### Reads and private cache lifetime
@@ -495,3 +536,16 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 Generate the API client, then run `pnpm build`, `pnpm exec playwright install --only-shell chromium`,
 and `pnpm test:browser`. The tests use Chromium virtual passkeys and controlled responses to exercise
 sign-in, session expiry, account changes, and workspace permissions through the generated client.
+
+### Sprint execution
+
+Select **Sprint → Work board** to see work under the current branch. A PBI
+without tasks counts once. When it has tasks, only those tasks count. Mark
+the parent ready before starting its tasks. **Actions and history** reads the
+same current decisions in the board and full item details. Submit code for
+review or provide versioned evidence for an eligible non-code deliverable.
+Reviewing work never accepts the PBI or publishes a release.
+
+The tree carries stage summaries. Fetch the full timeline on demand. Send
+both reviewed versions with each action and wait for confirmation. After a
+conflict, review the refreshed work before choosing an action again.
