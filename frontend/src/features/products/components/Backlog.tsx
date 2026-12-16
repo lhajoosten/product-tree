@@ -1,3 +1,4 @@
+import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { ArrowDown, ArrowUp } from "../../../core/icons";
 import { skipped } from "../../../core/query/query";
 import { Button } from "../../../core/ui/Button";
@@ -16,6 +17,7 @@ type Props = {
   productId: string;
   tree: TreeSnapshot;
   scope: Branch | undefined;
+  choice: MeasureChoice;
 };
 
 function Move({
@@ -47,7 +49,7 @@ function Move({
   );
 }
 
-export function Backlog({ accountId, workspace, productId, tree, scope }: Props) {
+export function Backlog({ accountId, workspace, productId, tree, scope, choice }: Props) {
   const priority = useBacklogPriority(accountId, workspace.id, productId);
   const action = useIdentityAction();
   const busy = action.busy || priority.busy;
@@ -77,6 +79,7 @@ export function Backlog({ accountId, workspace, productId, tree, scope }: Props)
             </span>
             <span>Highest priority first</span>
           </div>
+          <ProgressBreakdown items={items} {...choice} />
           <PbiList
             tree={tree}
             scope={scope}
