@@ -222,6 +222,20 @@ Reset only after confirmed success or explicit cancellation. Query mutations
 own cache updates and toast metadata. Offer a read retry if refresh fails
 after a successful save. Keep recovery drafts scoped to the current account.
 
+## Data tables
+
+Define columns with `columnsFor<Row>()` and its typed `accessor` and `display`
+helpers. Keep column definitions stable across renders. Pass the resulting
+`columns`, query `data` and a stable `getRowId` to `useAppTable`. Render
+`<DataTable label="Members" table={table} />` from `core/table`.
+
+The default preserves server order and shows all supplied rows. Enable
+`sorting`, `filtering` or a positive `pageSize` only for complete local data.
+Set `selection` to opt in and supply a labelled checkbox display column
+bound to the row selection API. Keep server sorting and pagination in the
+query key for remote collections. Never sort a manually ordered backlog
+before computing move targets.
+
 ## Server data
 
 ### Reads and private cache lifetime
