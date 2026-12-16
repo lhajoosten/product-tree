@@ -1,3 +1,4 @@
+import { productEntry } from "@/features/products/lib/product-entry";
 import { Box, ChevronRight, Eye, Lock } from "@/core/icons";
 import { useProductSnapshot } from "@/features/products/hooks/use-product-snapshot";
 import { productsQuery } from "@/features/products/lib/product-query";
@@ -53,6 +54,7 @@ function ProductList({
         <li key={product.id}>
           <Link
             to="/workspaces/$workspaceId/products/$productId"
+            {...productEntry(accountId, product.id)}
             params={{ workspaceId: workspace.id, productId: product.id }}
             className="flex min-h-[60px] items-center gap-3 py-3 text-[15px] font-medium hover:bg-hover"
           >

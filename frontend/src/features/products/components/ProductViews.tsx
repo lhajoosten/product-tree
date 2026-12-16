@@ -1,3 +1,4 @@
+import { productEntry } from "@/features/products/lib/product-entry";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Box, ChevronDown } from "@/core/icons";
 import { Dropdown } from "@/core/ui/Dropdown";
@@ -25,6 +26,7 @@ function ProductChoices({ accountId, workspaceId, productId }: Props) {
         <li key={item.id}>
           <Link
             to="/workspaces/$workspaceId/products/$productId"
+            {...productEntry(accountId, item.id)}
             params={{ workspaceId, productId: item.id }}
             aria-current={item.id === productId ? "page" : undefined}
             className="block rounded-md p-2 wrap-anywhere hover:bg-hover aria-[current=page]:bg-selection"

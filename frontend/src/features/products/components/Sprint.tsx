@@ -357,6 +357,18 @@ function SprintItems({
   );
 }
 
+function SprintHeading({ requested, selected }: { requested?: string; selected?: SprintPlan }) {
+  return (
+    <>
+      <PageHeading focus>Sprint</PageHeading>
+      {requested && !selected && (
+        <output>This sprint is unavailable. Choose another sprint or open Backlog.</output>
+      )}
+      <AccessFeedback />
+    </>
+  );
+}
+
 export function Sprint(props: Props) {
   const { tree, workspace, productId, scope } = props;
   const { sprint } = useSearch({ from: "/workspaces/$workspaceId_/products/$productId" });
@@ -383,8 +395,7 @@ export function Sprint(props: Props) {
   }
   return (
     <div data-product-body className={productBody({ list: true })}>
-      <PageHeading focus>Sprint</PageHeading>
-      <AccessFeedback />
+      <SprintHeading requested={sprint} selected={selected} />
       <div className="mt-5 max-w-lg">
         {creating ? (
           <NewSprint

@@ -535,6 +535,13 @@ use separate native buttons for expanding and selecting with Enter or Space.
 
 ### Using the explorer
 
+Opening a product from the directory or product switcher starts in Backlog.
+This browser remembers the last valid view, scope and sprint mode for each
+account and product when local storage is available. The saved identifiers
+are only used to build those links. Bookmarks, refresh, Back and Forward
+use the URL directly. A bare product URL still opens Structure, including
+the link used to set up a newly created product.
+
 Use the header to switch products or move between Structure, Backlog and
 Sprint. Open the workspace menu for Products and available administration.
 The explorer starts **By product**. Changing the grouping only changes
