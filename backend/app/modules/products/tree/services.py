@@ -195,6 +195,7 @@ async def save_specification(
         raise SpecificationChanged()
     if spec is None:
         spec = await tree.create_specification(pbi)
+    await _require_editable(tree, pbi, edit)
     criteria = await tree.criteria(spec.id)
     if isinstance(edit, TaskChange):
         await _edit_task(tree, spec.id, criteria, edit)
@@ -251,3 +252,22 @@ async def pin_for_start(
     await require_decision(op, product_id, Develop(), human=human)
     estimated, criteria = await repo.start_facts(op, product_id, pbi_id)
     return await pin_policy(op, product_id, pbi_id, estimated=estimated, criteria=criteria)
+
+
+async def _require_editable(
+    tree: repo.TreeWriter, pbi: UUID, edit: DraftChange | TaskChange
+) -> None:
+    """Preserve reviewed evidence until affected work is explicitly reopened."""
+    history = await tree.history(pbi)
+    if not history:
+        return
+    latest = {e.task_id: e.result for e in history}
+    if latest.get(None) == "cancelled":
+        raise SpecificationChanged()
+    if isinstance(edit, TaskChange) and edit.id is None:
+        if latest.get(None) in ("in_review", "implemented"):
+            raise SpecificationChanged()
+        return
+    affected = [latest.get(edit.id)] if isinstance(edit, TaskChange) else list(latest.values())
+    if any(stage in ("in_review", "completed", "implemented") for stage in affected):
+        raise SpecificationChanged()

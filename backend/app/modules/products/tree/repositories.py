@@ -16,6 +16,7 @@ from app.modules.products.public import (
 from app.modules.products.tree.entities import (
     Criterion,
     Epic,
+    ExecutionEvent,
     Feature,
     NamedItem,
     Pbi,
@@ -79,7 +80,7 @@ class TreeReader(Reader):
         """Bind the authorized session to the locked product."""
         super().__init__(op.db)
         self.product = product
-        self._op = op
+        self.operation = op
 
     async def require_item[T: NamedItem](self, model: type[T], item: UUID) -> T:
         """Reject missing and cross-product references alike."""
@@ -87,6 +88,14 @@ class TreeReader(Reader):
         if row is None:
             raise WorkspaceResourceNotFound()
         return row
+
+    async def history(self, pbi: UUID) -> list[ExecutionEvent]:
+        """Read one ordered stream scoped to the locked product."""
+        return await self._list(
+            select(ExecutionEvent)
+            .where(ExecutionEvent.product_id == self.product.id, ExecutionEvent.pbi_id == pbi)
+            .order_by(ExecutionEvent.version)
+        )
 
     async def highest_priority(self) -> int:
         """Read the highest existing position under the product lock."""
@@ -131,7 +140,7 @@ class TreeReader(Reader):
         members: dict[UUID, list[UUID]] = {}
         for row in memberships:
             members.setdefault(row.sprint_id, []).append(row.pbi_id)
-        default, pinned = await estimate_rules(self._op, self.product.id)
+        default, pinned = await estimate_rules(self.operation, self.product.id)
         return TreeRows(
             default_estimate=default,
             pinned_estimates=pinned,
@@ -203,18 +212,23 @@ class TreeReader(Reader):
 class TreeWriter(TreeReader, Writer):
     """Stage changes against the exclusively locked product."""
 
+    async def append_event(self, event: ExecutionEvent) -> None:
+        """Flush the server timestamp before returning history."""
+        self._add(event)
+        await self._flush()
+
     async def estimate_rule(self, pbi_id: UUID) -> EstimateRule:
         """Resolve the effective planning rule under the write lock."""
-        default, pinned = await estimate_rules(self._op, self.product.id, pbi_id)
+        default, pinned = await estimate_rules(self.operation, self.product.id, pbi_id)
         return pinned.get(pbi_id, default)
 
     async def change_background(self, value: CardBackground) -> None:
         """Delegate changes to Products."""
-        await set_background(self._op, self.product.id, value)
+        await set_background(self.operation, self.product.id, value)
 
     async def change_icon(self, value: ProductIcon) -> None:
         """Delegate changes to Products."""
-        await set_icon(self._op, self.product.id, value)
+        await set_icon(self.operation, self.product.id, value)
 
     async def remove_sprint_membership(self, membership: SprintMembership) -> None:
         """Remove the reviewed sprint membership."""
@@ -259,7 +273,7 @@ class TreeWriter(TreeReader, Writer):
                 pbi_id=item.id,
                 previous_release_id=item.release_id,
                 release_id=release_id,
-                changed_by=self._op.access.account_id,
+                changed_by=self.operation.access.account_id,
             )
         )
         item.release_id = release_id

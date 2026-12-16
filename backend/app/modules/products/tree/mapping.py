@@ -1,11 +1,14 @@
 """Map explorer read results and reviewed edits at the HTTP boundary."""
 
 from app.modules.products.public import CardBackground, ProductIcon, ProductView
+from app.modules.products.tree.execution import Progress
 from app.modules.products.tree.repositories import SpecificationRows, TreeRows
 from app.modules.products.tree.schemas import (
     BacklogPosition,
     CriterionDetail,
     Draft,
+    Execution,
+    HistoryEntry,
     Item,
     ScopedEpic,
     ScopedFeature,
@@ -16,6 +19,7 @@ from app.modules.products.tree.schemas import (
     TaskEdit,
     TaskSummary,
     TreeSnapshot,
+    WorkStatus,
 )
 from app.modules.products.tree.services import DraftChange, Position, TaskChange
 from pydantic import TypeAdapter
@@ -105,4 +109,15 @@ def specification(rows: SpecificationRows | None) -> Specification:
             )
             for t in rows.tasks
         ],
+    )
+
+
+def execution_view(view: Progress) -> Execution:
+    """Map the current stream without exposing persistence details."""
+    return Execution(
+        version=len(view.history),
+        spec_revision=view.spec_revision,
+        parent=WorkStatus.model_validate(view.parent, from_attributes=True),
+        tasks=[WorkStatus.model_validate(work, from_attributes=True) for work in view.tasks],
+        history=[HistoryEntry.model_validate(event) for event in view.history],
     )

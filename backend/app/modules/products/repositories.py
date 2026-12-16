@@ -285,3 +285,13 @@ async def pin_policy(
     )
     await op.db.flush()
     return version.revision
+
+
+async def execution_policy(op: WorkspaceOperation, product_id: UUID, pbi_id: UUID) -> ProductPolicy:
+    """Resolve the effective rules without exposing a mutable policy row."""
+    pin = await op.db.get(PinnedPolicy, (product_id, pbi_id))
+    return (
+        ProductPolicy.model_validate(pin.rules)
+        if pin
+        else (await current_policy(op, product_id)).rules
+    )

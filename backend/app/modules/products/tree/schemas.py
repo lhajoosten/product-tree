@@ -1,9 +1,11 @@
 """Creation and planning contracts for the product explorer."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from app.modules.products.public import CardBackground, EstimateRule, ProductIcon
+from app.modules.products.tree.lifecycle import Action, Stage
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -254,3 +256,51 @@ class Specification(Context):
     revision: int
     criteria: list[CriterionDetail]
     tasks: list[TaskDetail]
+
+
+class ExecutionEdit(BaseModel, extra="forbid"):
+    """Review both execution order and the full specification revision."""
+
+    version: int = Field(strict=True, ge=0)
+    spec_revision: int = Field(strict=True, ge=0)
+    task_id: UUID | None
+    action: Action
+    reason: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+        | None
+    ) = None
+
+
+class HistoryEntry(BaseModel, from_attributes=True):
+    """One attributable transition and its impact on parent progress."""
+
+    version: int
+    task_id: UUID | None
+    action: Action
+    actor_id: UUID
+    occurred_at: datetime
+    previous: Stage
+    result: Stage
+    parent_before: Stage
+    parent_after: Stage
+    reason: str | None
+    spec_revision: int
+    policy_revision: int | None
+
+
+class WorkStatus(BaseModel):
+    """The allowed decisions are scoped to this account and revision."""
+
+    task_id: UUID | None
+    stage: Stage
+    actions: list[Action]
+
+
+class Execution(BaseModel):
+    """One PBI, its executable work and the timeline used to reconstruct progress."""
+
+    version: int
+    spec_revision: int
+    parent: WorkStatus
+    tasks: list[WorkStatus]
+    history: list[HistoryEntry]

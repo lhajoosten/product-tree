@@ -5,15 +5,18 @@ from uuid import UUID
 
 from app.modules.identity.dependencies import IdentityRoute
 from app.modules.identity.public import (
+    PermissionDenied,
     WorkspaceResourceNotFound,
 )
-from app.modules.products.tree import mapping, services
+from app.modules.products.public import StartRequirementsMissing
+from app.modules.products.tree import execution, mapping, services
 from app.modules.products.tree.dependencies import EditTree, ReadTree
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
     EstimateChanged,
     EstimateRequired,
+    ExecutionChanged,
     SpecificationChanged,
     SprintConflict,
     SprintNameTaken,
@@ -21,6 +24,8 @@ from app.modules.products.tree.exceptions import (
 from app.modules.products.tree.schemas import (
     BacklogSwap,
     EstimateEdit,
+    Execution,
+    ExecutionEdit,
     Item,
     NewEpic,
     NewFeature,
@@ -166,5 +171,20 @@ def tree_router() -> APIRouter:
     async def estimate_pbi(pbi_id: UUID, body: EstimateEdit, tree: EditTree) -> None:
         """Set or clear a reviewed PBI effort estimate in whole minutes."""
         await services.estimate_pbi(tree, pbi_id, body.expected_minutes, body.estimate_minutes)
+
+    @router.get("/pbis/{pbi_id}/execution", dependencies=[operation("tree.execution")])
+    @raises(WorkspaceResourceNotFound)
+    async def get_execution(pbi_id: UUID, tree: ReadTree) -> Execution:
+        """Resolve current progress, available actions and history."""
+        return mapping.execution_view(await execution.progress(tree, pbi_id))
+
+    @router.post("/pbis/{pbi_id}/execution", dependencies=[operation("tree.execute")])
+    @raises(WorkspaceResourceNotFound, PermissionDenied, StartRequirementsMissing, ExecutionChanged)
+    async def change_execution(pbi_id: UUID, body: ExecutionEdit, tree: EditTree) -> Execution:
+        """Record one decision on the reviewed work."""
+        change = execution.Change(
+            body.version, body.spec_revision, body.task_id, body.action, body.reason
+        )
+        return mapping.execution_view(await execution.apply(tree, pbi_id, change))
 
     return router
