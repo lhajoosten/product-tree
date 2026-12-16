@@ -1,3 +1,4 @@
+import { productBody } from "@/core/ui/product-layout";
 import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import type { Measure } from "@/features/products/lib/progress";
@@ -284,8 +285,8 @@ function Details(props: DetailProps) {
   const { workspace, tree, current, select } = props;
   const work = current.kind === "pbi" || current.kind === "task";
   return (
-    <div className="max-w-3xl">
-      <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-teal-800 uppercase">
+    <div data-product-body className={productBody({ list: false })}>
+      <p className="mb-2 text-xs font-semibold tracking-widest text-teal-800 uppercase">
         {workLabel(current, tree)}
       </p>
       <PageHeading focus>{current.name}</PageHeading>
@@ -399,30 +400,32 @@ export function ProductTree({
         />
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d7e4dc] pb-4 text-sm">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1">
-          {path.map((item) => (
-            <span key={item.key} className="flex min-w-0 items-center gap-1">
-              <button
-                className="min-w-0 text-left text-teal-900 hover:underline aria-current:font-semibold"
-                aria-current={item === current || undefined}
-                onClick={() => select(item.key)}
-              >
-                {item.name}
-              </button>
-              {item !== current && <Glyph icon="right" />}
-            </span>
-          ))}
-        </nav>
-        <Link
-          to="/workspaces/$workspaceId"
-          params={{ workspaceId: workspace.id }}
-          className="text-teal-900 hover:underline"
-        >
-          ← All products
-        </Link>
+      <div data-product-navigation>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d7e4dc] pb-4 text-sm">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1">
+            {path.map((item) => (
+              <span key={item.key} className="flex min-w-0 items-center gap-1">
+                <button
+                  className="min-w-0 text-left text-teal-900 hover:underline aria-current:font-semibold"
+                  aria-current={item === current || undefined}
+                  onClick={() => select(item.key)}
+                >
+                  {item.name}
+                </button>
+                {item !== current && <Glyph icon="right" />}
+              </span>
+            ))}
+          </nav>
+          <Link
+            to="/workspaces/$workspaceId"
+            params={{ workspaceId: workspace.id }}
+            className="text-teal-900 hover:underline"
+          >
+            ← All products
+          </Link>
+        </div>
+        <ProductViews />
       </div>
-      <ProductViews />
       {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
       {view === "sprint" ? (
         <Sprint

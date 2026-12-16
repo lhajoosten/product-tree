@@ -41,12 +41,13 @@ main heading of each page so the shell can focus it after client-side navigation
 
 ## Loading states and notifications
 
-The router shows a Boneyard skeleton after 200 ms (350 ms for product views
-with three sequential access checks) and keeps it
-visible for at least 180 ms. Content fades in over 120 ms unless reduced motion
-is enabled. Drafts, product policies and
-product roles load in place. Pages without a loader, such as passkey enrollment
-and recovery, render immediately. Navigation and actions share a progress bar.
+The router shows a Boneyard skeleton after 200 ms on Home, 250 ms on workspace
+pages and 350 ms on product views to allow for their sequential access checks.
+Once shown, a route skeleton stays visible for at least 180 ms. Content fades
+in over 120 ms unless reduced motion is enabled. Drafts, product policies and
+product roles announce loading immediately and show an inline skeleton only
+after 150 ms. Pages without a loader, such as passkey enrollment and recovery,
+render immediately. Navigation and actions share a progress bar.
 
 ### Automatic skeleton capture
 
@@ -56,8 +57,9 @@ the browser once with `pnpm exec playwright install --only-shell chromium`.
 Vite captures the registered views on startup and after a 500 ms pause in edits.
 Shared and unfamiliar files trigger a full capture. Changes to known view-specific
 modules only recapture those views. Captures include the 740px explorer
-breakpoint and 1152px content limit. Full-width product views also cover larger
-desktops up to 1920px.
+breakpoint and 1152px content limit. Product views capture the header,
+explorer, navigation and body separately up to 1920px. Each region uses
+the viewport breakpoint with the same width constraints as its loaded view.
 The browser uses local fixtures and blocks unmatched API calls. It needs no
 backend or signed-in session. Check the Vite log for capture errors.
 
@@ -81,9 +83,8 @@ on the host. Restore the heading and verify the original JSON returns.
    once the data has loaded. Add variants with a matching rule and an example
    URL suffix. A nested panel can supply its own name and optional opener.
    Only list `sources` for files whose effects are confined to the specified views.
-3. Extend the fixtures in `e2e/capture.ts` and parameter substitutions in
-   `e2e/layouts.ts` as needed. The capture script and delayed-load browser tests
-   use the same examples. Verify the generated output and run `pnpm check`.
+3. Extend the fixtures and parameter substitutions in `e2e/layouts.ts` as needed.
+   The capture script and delayed-load browser tests use the same examples. Verify the generated output and run `pnpm check`.
 
 ### Action feedback
 

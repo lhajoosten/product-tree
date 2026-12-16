@@ -16,6 +16,8 @@ export const Route = createFileRoute("/workspaces/$workspaceId")({
   },
   loaderDeps: ({ search }) =>
     ({ view: search.tab ?? (search.admin ? "admin" : "products") }) as const,
+  // Allow the session and membership checks to complete on a warm return.
+  pendingMs: 250,
   loader: {
     handler: ({ params, context, deps, abortController }) =>
       loadWorkspacePage(params.workspaceId, deps.view, abortController.signal, context.queryClient),

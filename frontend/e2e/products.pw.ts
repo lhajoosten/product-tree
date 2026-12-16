@@ -359,6 +359,17 @@ test("active product views and workspace tabs do not start a new load", async ({
   }
   await expect(page.getByRole("heading", { name })).toBeVisible();
   expect(calls).toEqual([]);
+  const homeLink = page.getByRole("link", { name: "Home", exact: true });
+  await homeLink.click();
+  await expect(page.getByRole("heading", { name: "Choose a workspace" })).toBeVisible();
+  await homeLink.click();
+  await page.getByRole("link", { name: /Design workspace/ }).click();
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+  expect(calls.map((url) => new URL(url).pathname)).toEqual([
+    "/api/auth/session",
+    "/api/auth/session",
+    "/api" + home,
+  ]);
 });
 
 test("rechecks the product before reusing a tree when product access is lost", async ({ page }) => {

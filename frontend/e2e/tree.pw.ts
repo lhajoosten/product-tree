@@ -233,7 +233,7 @@ function plan() {
   return { tree, item, link, api };
 }
 
-for (const width of [739, 740, 750, 768, 1440, 1920]) {
+for (const width of [739, 740, 750, 768, 820, 1366, 1440, 1728, 1920]) {
   test("aligns the explorer banner at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, plan().tree);
@@ -244,7 +244,7 @@ for (const width of [739, 740, 750, 768, 1440, 1920]) {
     });
     let difference: number | undefined;
     await page.route("**/api/auth/session", async (route) => {
-      const bones = page.locator('[data-boneyard="tree"] [data-boneyard-bone]');
+      const bones = page.locator('[data-boneyard="tree-explorer"] [data-boneyard-bone]');
       await expect(bones.first()).toBeVisible();
       difference = await bones.evaluateAll(
         (elements, target) =>

@@ -1,3 +1,9 @@
+import {
+  initialExplorerWidth,
+  paneColumns,
+  productSplit,
+  productContent,
+} from "@/core/ui/product-layout";
 import { tv } from "tailwind-variants";
 import { Glyph } from "@/core/icons";
 import { Select } from "@/core/ui/Select";
@@ -18,10 +24,9 @@ const marks: Record<Level, React.ComponentProps<typeof Glyph>["icon"]> = {
 
 const explorerStyles = tv({
   slots: {
-    root: "flex h-full flex-col min-[740px]:grid min-[740px]:grid-rows-[minmax(0,1fr)]",
     resizer:
       "hidden min-[740px]:block w-2 h-auto min-w-0 appearance-none self-stretch border-0 cursor-col-resize touch-none bg-[linear-gradient(to_right,#f5f9f6_3px,#d2e0d9_3px_4px,transparent_4px)] [&:is(:hover,:focus-visible,:active)]:[background:#b4dbcd] [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:opacity-0",
-    content: " min-w-0 flex-1 wrap-anywhere px-5 py-5 lg:px-10",
+    content: productContent(),
     explorer:
       " min-w-0 bg-[#f5f9f6] pt-2 pr-3 pb-6 pl-4 text-[14px] text-[#162f37] max-[740px]:max-h-[40%] max-[740px]:pr-4",
     banner:
@@ -215,16 +220,13 @@ export function SplitPane({
   explorer: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { root, resizer, content } = explorerStyles();
-  const [width, setWidth] = useState(294);
+  const { resizer, content } = explorerStyles();
+  const [width, setWidth] = useState(initialExplorerWidth);
   function resize(value: number) {
     setWidth(Math.min(520, Math.max(240, Math.round(value))));
   }
   return (
-    <div
-      className={root()}
-      style={{ gridTemplateColumns: "min(" + width + "px, 52%) 8px minmax(0,1fr)" }}
-    >
+    <div className={productSplit()} style={paneColumns(width)}>
       {explorer}
       <input
         type="range"

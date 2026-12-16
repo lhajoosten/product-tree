@@ -3,6 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { LoadingPanel } from "./LoadingPage";
 import { createAppRouter } from "@/core/router";
 
 vi.mock("../../api/identity", () => ({ getSession: async () => null }));
@@ -32,6 +33,25 @@ function renderAt(pathname: string) {
   render(<RouterProvider router={router} />);
   return history;
 }
+
+test("announces panel loading immediately without flashing a skeleton for quick reads", () => {
+  vi.stubGlobal("matchMedia", () => new EventTarget());
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<LoadingPanel name="draft" message="Loading draft…" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading draft…");
+    act(() => {
+      vi.advanceTimersByTime(149);
+    });
+    expect(container.querySelector("[data-boneyard]")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(container.querySelector('[data-boneyard="draft"]')).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test("renders Home with product branding and current navigation", async () => {
   renderAt("/");

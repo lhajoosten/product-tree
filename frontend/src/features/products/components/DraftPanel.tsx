@@ -1,5 +1,5 @@
 import { actionButton } from "@/core/ui/controls";
-import { LoadingLayout } from "@/core/components/LoadingPage";
+import { LoadingPanel } from "@/core/components/LoadingPage";
 import { useState } from "react";
 import { skipped } from "@/core/query/query";
 import { useSpecification } from "@/features/products/hooks/use-specification";
@@ -201,7 +201,7 @@ export function DraftPanel(props: Props) {
   if (result.isPending)
     return (
       <div className="mt-6">
-        <LoadingLayout name="draft" message="Loading draft…" />
+        <LoadingPanel name="draft" message="Loading draft…" />
       </div>
     );
   if (result.isError)
