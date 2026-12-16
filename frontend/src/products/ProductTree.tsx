@@ -1,6 +1,6 @@
 import { Button } from "../components/Button";
-import { useRouteQuery } from "../api/query";
-import { treeQuery } from "./treeQuery";
+import { skipped, useRouteQuery } from "../api/query";
+import { useChangeTree, treeQuery } from "./treeQuery";
 import { BackgroundPicker } from "./CardBackground";
 import { Estimate } from "./Estimate";
 import { PolicyPanel } from "./PolicyPanel";
@@ -8,7 +8,7 @@ import { Link, useNavigate, useRouter, useRouterState, useSearch } from "@tansta
 import { useEffect, useMemo, useState } from "react";
 import { Select } from "../components/Select";
 import { PageHeading } from "../PageHeading";
-import { changeTree, type TreeChange } from "../api/tree";
+import type { TreeChange } from "../api/tree";
 import type { Item, TreeSnapshot, WorkspaceSummary } from "../api/generated/types.gen";
 import { useIdentityAction } from "../identity/action";
 import { AccessFeedback, ActionFeedback, buttonClass, inputClass } from "../identity/controls";
@@ -122,16 +122,23 @@ function AddItem({
   );
 }
 
-type DetailProps = { current: Branch; select: (key: string) => void } & Props;
+type DetailProps = { accountId: string; current: Branch; select: (key: string) => void } & Props;
 
-function BranchEditor({ workspace, product, tree, current, select }: DetailProps) {
+function BranchEditor({ accountId, workspace, product, tree, current, select }: DetailProps) {
   const router = useRouter();
+  const mutation = useChangeTree(accountId, workspace.id, product.id);
   const action = useIdentityAction();
   function save(change: TreeChange) {
     void action.run(
       async () => {
-        const item = await changeTree(workspace.id, product.id, change);
-        await router.invalidate({ sync: true });
+        const location = router.state.location.href;
+        const item = await mutation.run(change);
+        if (
+          item === skipped ||
+          location !== router.state.location.href ||
+          router.state.matches.some((match) => match.status === "error")
+        )
+          return;
         if (change.kind === "icon" || change.kind === "background") return;
         if (change.kind === "release") {
           select(item.id);
@@ -148,12 +155,11 @@ function BranchEditor({ workspace, product, tree, current, select }: DetailProps
             : change.kind === "background"
               ? change.background
               : change.kind,
-        success: "Product tree updated.",
       },
     );
   }
   return (
-    <fieldset disabled={action.busy} className="mt-7 min-w-0 space-y-5">
+    <fieldset disabled={action.busy || mutation.busy} className="mt-7 min-w-0 space-y-5">
       <AddItem pending={action.pending} parent={current} save={save} tree={tree} />
       {current.kind === "product" && (
         <fieldset aria-label="Product icon">
@@ -423,6 +429,7 @@ export function ProductTree({
         />
       ) : (
         <Details
+          accountId={accountId}
           workspace={workspace}
           product={product}
           tree={tree}

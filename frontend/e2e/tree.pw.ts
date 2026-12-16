@@ -188,6 +188,7 @@ test("changes and clears the shared card without changing its icon", async ({ pa
   });
   await page.getByText("Coast", { exact: true }).click();
   await expect(page.locator(".banner .coast")).toBeVisible();
+  await expect(page.getByText("Product tree updated.")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("radio", { name: /coast/i })).toBeChecked();
   await page.getByText("Blank", { exact: true }).click();
@@ -798,4 +799,57 @@ test("a confirmed move with a failed reload retries only the read", async ({ pag
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(titles(page)).toHaveText(["Invoice", "Card"]);
   expect(writes).toBe(1);
+});
+
+for (const appearance of ["icon", "background"]) {
+  test("previews and rolls back a rejected " + appearance, async ({ page }) => {
+    await open(page, plan().tree);
+    const icon = page.getByRole("button", { name: "star", exact: true });
+    const background = page.getByRole("radio", { name: /dunes/i });
+    await expect(icon).toBeVisible();
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let reads = 0;
+    await page.route("**/api" + url + "/tree", async (route) => {
+      if (route.request().method() === "GET") {
+        reads++;
+        return route.fallback();
+      }
+      await pending;
+      return route.abort();
+    });
+    if (appearance === "icon") {
+      await icon.click();
+      await expect(icon).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".banner button svg path").first()).toHaveAttribute(
+        "d",
+        (await icon.locator("svg path").last().getAttribute("d")) ?? "",
+      );
+    } else {
+      await page.getByText("Dunes", { exact: true }).click();
+      await expect(background).toBeChecked();
+      await expect(page.locator(".banner .dunes")).toBeVisible();
+    }
+    await expect(page.getByText("Product tree updated.")).toHaveCount(0);
+    finish();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(icon).toHaveAttribute("aria-pressed", "false");
+    await expect(background).not.toBeChecked();
+    await expect(page.locator(".banner .coast")).toBeVisible();
+    await expect.poll(() => reads).toBe(1);
+  });
+}
+
+test("a rejected release preserves the form and current selection", async ({ page }) => {
+  await open(page, plan().tree);
+  const name = page.getByLabel("New release name");
+  await name.fill("New work");
+  await page.route("**/api" + url + "/tree", (route) => route.abort(), { times: 1 });
+  await page.getByRole("button", { name: "Create release" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(name).toHaveValue("New work");
+  await expect(name).toBeEnabled();
+  await expect(page.getByRole("heading", { name: product.name })).toBeVisible();
 });
