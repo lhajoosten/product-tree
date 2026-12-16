@@ -14,10 +14,10 @@ from app.modules.identity.public import (
 )
 from app.modules.workspaces import repositories
 from app.modules.workspaces.access import (
-    WorkspacePermission,
     permission_can_be_denied,
     workspace_operation,
 )
+from app.modules.workspaces.contracts import WorkspacePermission
 from app.modules.workspaces.events import record_workspace
 from app.modules.workspaces.public import WorkspaceOperation
 from app.modules.workspaces.services import JoinOperation
@@ -45,7 +45,7 @@ def _authorized(
     ]
     if permission_can_be_denied(permission):
         failures.append(PermissionDenied)
-    if permission == WorkspacePermission.MANAGE_MEMBERS:
+    if permission == "manage_members":
         failures.append(FreshAuthenticationRequired)
 
     @raises(*failures)
@@ -60,16 +60,16 @@ def _authorized(
 
 type Joining = Annotated[JoinOperation, Depends(_joining, scope="function")]
 type ReadContent = Annotated[
-    WorkspaceOperation, Depends(_authorized(WorkspacePermission.READ_CONTENT), scope="function")
+    WorkspaceOperation, Depends(_authorized("read_content"), scope="function")
 ]
 type EditContent = Annotated[
-    WorkspaceOperation, Depends(_authorized(WorkspacePermission.EDIT_CONTENT), scope="function")
+    WorkspaceOperation, Depends(_authorized("edit_content"), scope="function")
 ]
 type ListMembers = Annotated[
-    WorkspaceOperation, Depends(_authorized(WorkspacePermission.LIST_MEMBERS), scope="function")
+    WorkspaceOperation, Depends(_authorized("list_members"), scope="function")
 ]
 type ManageMembers = Annotated[
-    WorkspaceOperation, Depends(_authorized(WorkspacePermission.MANAGE_MEMBERS), scope="function")
+    WorkspaceOperation, Depends(_authorized("manage_members"), scope="function")
 ]
 
 

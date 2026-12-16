@@ -436,12 +436,15 @@ test("inspect the latest selection across a delayed save and clear it on scope c
   await open(page, tree, "?view=backlog" + epicLink);
   await page.getByRole("button", { name: "Move Card down" }).click();
   const list = titles(page);
+  await expect(list).toHaveText(["Invoice", "Card"]);
+  await expect(page.getByRole("button", { name: "Move Card up" })).toBeDisabled();
   await list.getByRole("button", { name: "Card" }).click();
   await expect(page.getByRole("dialog", { name: "Card" })).toBeVisible();
   await list.getByRole("button", { name: "Invoice" }).click();
   const panel = page.getByRole("dialog", { name: "Invoice" });
-  await expect(panel).toContainText("2 of 2");
+  await expect(panel).toContainText("1 of 2");
   finish();
+  await expect(page.getByRole("button", { name: "Move Card up" })).toBeEnabled();
   await expect(panel).toContainText("1 of 2");
   await page
     .getByRole("navigation", { name: "Breadcrumb" })

@@ -42,15 +42,15 @@ def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: obje
 async def bootstrap(db: AsyncSession) -> str:
     """Replace any pending first-owner grant for an empty installation."""
     await require_empty_installation(db)
-    await db.execute(delete(Grant).where(Grant.kind == GrantKind.BOOTSTRAP))
-    return _grant(db, GrantKind.BOOTSTRAP, BOOTSTRAP_LIMIT)
+    await db.execute(delete(Grant).where(Grant.kind == "bootstrap"))
+    return _grant(db, "bootstrap", BOOTSTRAP_LIMIT)
 
 
 def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) -> str:
     """Issue a workspace-scoped invitation under the owner's grant."""
     return _grant(
         db,
-        GrantKind.INVITE,
+        "invite",
         INVITE_LIMIT,
         workspace_id=workspace_id,
         issuer_id=issuer_id,
@@ -61,12 +61,10 @@ def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) ->
 async def issue_recovery(db: AsyncSession, account_id: UUID, notification_address: str) -> str:
     """Issue a replacement grant after the operator has verified the account owner."""
     await active_account(db, account_id)
-    await db.execute(
-        delete(Grant).where(Grant.account_id == account_id, Grant.kind == GrantKind.RECOVERY)
-    )
+    await db.execute(delete(Grant).where(Grant.account_id == account_id, Grant.kind == "recovery"))
     return _grant(
         db,
-        GrantKind.RECOVERY,
+        "recovery",
         RECOVERY_LIMIT,
         account_id=account_id,
         notification_address=notification_address,
@@ -87,11 +85,11 @@ async def current_grant(
     grant = await writer.grant(key)
     if grant is None:
         raise AuthenticationFailed()
-    if grant.kind == GrantKind.BOOTSTRAP:
+    if grant.kind == "bootstrap":
         await require_empty_installation(db)
-    elif grant.kind == GrantKind.RECOVERY and grant.account_id is not None:
+    elif grant.kind == "recovery" and grant.account_id is not None:
         await active_account(db, grant.account_id)
-    elif grant.kind == GrantKind.INVITE:
+    elif grant.kind == "invite":
         if grant.issuer_id is None or grant.workspace_id is None:
             raise AuthenticationFailed()
         await workspaces.check_inviter(db, grant.workspace_id, grant.issuer_id)
@@ -111,7 +109,7 @@ async def consume_invitation(
 ) -> Invitation:
     """Reserve and consume a valid invitation in the caller's membership transaction."""
     grant = await current_grant(db, digest(token), workspaces)
-    if grant.kind != GrantKind.INVITE or grant.workspace_id is None or grant.role is None:
+    if grant.kind != "invite" or grant.workspace_id is None or grant.role is None:
         raise AuthenticationFailed()
     await IdentityWriter(db).discard(grant)
     return Invitation(grant.workspace_id, grant.role)

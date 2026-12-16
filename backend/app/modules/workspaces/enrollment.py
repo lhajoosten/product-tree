@@ -5,12 +5,11 @@ from uuid import UUID
 from app.modules.identity.public import (
     AuthenticationFailed,
     Invitation,
-    Role,
     WorkspaceView,
     check_issuer,
 )
 from app.modules.workspaces import repositories
-from app.modules.workspaces.access import WorkspacePermission, require_permission
+from app.modules.workspaces.access import require_permission
 from app.modules.workspaces.entities import Membership, Workspace
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,14 +33,14 @@ async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -
     membership = await repositories.MembershipReader(db).membership(workspace_id, issuer_id)
     if membership is None:
         raise AuthenticationFailed()
-    require_permission(membership.role, WorkspacePermission.MANAGE_MEMBERS)
+    require_permission(membership.role, "manage_members")
 
 
 async def enroll(db: AsyncSession, account_id: UUID, invitation: Invitation | None) -> None:
     """Bootstrap a personal workspace or join the one selected by the locked grant."""
     if invitation is None:
         workspace_id = await repositories.create(db, "Personal workspace")
-        role = Role.OWNER
+        role = "owner"
     else:
         workspace_id, role = invitation.workspace_id, invitation.role
     repositories.add_member(db, workspace_id, account_id, role)

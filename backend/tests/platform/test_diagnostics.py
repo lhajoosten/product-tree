@@ -9,7 +9,6 @@ from uuid import uuid4
 import httpx
 import pytest
 from app.main import create_app
-from app.modules.identity.public import Role
 from app.modules.workspaces.events import record_workspace
 from app.platform.observability.diagnostics import diagnostics
 from app.platform.observability.recorder import current_recorder, record_authenticated_user
@@ -55,7 +54,7 @@ def test_correlated_failure(
         assert recorder
         recorder.set_operation("test.failure")
         record_authenticated_user(actor, "session")
-        record_workspace(workspace, Role.OWNER)
+        record_workspace(workspace, "owner")
         try:
             raise IntegrityError("secret-sql", {"value": "secret-parameter"}, ValueError("secret"))
         except IntegrityError as cause:

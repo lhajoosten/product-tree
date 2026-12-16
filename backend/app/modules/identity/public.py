@@ -1,5 +1,6 @@
 """Account and grant operations available to workspace callers."""
 
+from app.modules.identity.contracts import ROLES as ROLES
 from app.modules.identity.contracts import Invitation as Invitation
 from app.modules.identity.contracts import Role as Role
 from app.modules.identity.contracts import WorkspaceView as WorkspaceView

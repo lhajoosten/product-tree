@@ -22,11 +22,18 @@ The root route renders the shared application shell. Use `PageHeading` for the
 main heading of each page so the shell can focus it after client-side navigation.
 `PageState` provides headings and feedback for loading, empty, and failed pages.
 
-Slow routes show a skeleton after 200 ms. The top progress bar tracks navigation
-and requests started by `useIdentityAction`. Return a short confirmation message
-from a successful change to show a toast across navigation. Return nothing for
-reads and unconfirmed writes. Keep errors and recovery steps beside the action.
-Notifications disappear after five seconds and pause on hover or keyboard focus.
+## Product tree data
+
+Each router owns a TanStack Query client. The blocking loader checks the session,
+workspace and product before loading a fresh tree keyed by account, workspace
+and product. `routeQuery` pairs a key with a validated API read that accepts an
+abort signal. Call its `load` method in the loader and subscribe with
+`useRouteQuery` in the component. The typed key is available as `options.queryKey`.
+
+Use `useRouteMutation` for one write at a time per query key. Supply a write
+and a refresh function, plus an optional immutable optimistic update. The
+backlog refreshes the route on settlement so membership and server order are
+checked together. See `src/products/treeQuery.ts` for the complete example.
 
 ## Sign-in and workspace access
 
@@ -161,7 +168,9 @@ PBI** switches to the item in Structure.
 
 Owners and Editors can move an item up or down by one visible row. Hidden
 items keep their positions in the product order. A move never assigns a
-release. If a save fails, review the refreshed list before retrying.
+release. The list and inspector show the new order immediately. Further moves
+are disabled while saving. If a save fails, review the refreshed list before
+retrying.
 
 ## Sprint planning
 

@@ -5,7 +5,6 @@ from uuid import UUID
 from app.modules.identity.public import (
     IdentityConflict,
     PermissionDenied,
-    Role,
     WorkspaceResourceNotFound,
 )
 from app.modules.products.contracts import (
@@ -123,15 +122,15 @@ class GrantReader(Reader):
 
     async def assignments(self) -> list[ProductGrant]:
         """Only Owners may inspect other members' grants."""
-        if self.access.role != Role.OWNER:
+        if self.access.role != "owner":
             raise PermissionDenied()
         return await self._list(self._grants.order_by(ProductGrant.member_id, ProductGrant.role))
 
     async def effective(self) -> list[ProductRole]:
         """Resolve the current actor's responsibilities in definition order."""
-        if self.access.role == Role.OWNER:
+        if self.access.role == "owner":
             return list(PRODUCT_ROLES)
-        if self.access.role != Role.EDITOR:
+        if self.access.role != "editor":
             return []
         rows = await self._list(
             self._grants.where(ProductGrant.member_id == self.access.account_id)
@@ -150,12 +149,12 @@ class GrantWriter(GrantReader, Writer):
 
     async def change(self, member_id: UUID, role: ProductRole, *, grant: bool) -> None:
         """Audit actual transitions atomically, leaving retries idempotent."""
-        if self.access.role != Role.OWNER:
+        if self.access.role != "owner":
             raise PermissionDenied()
         target = await member_role(self._operation, member_id)
         if target is None:
             raise WorkspaceResourceNotFound()
-        if grant and target != Role.EDITOR:
+        if grant and target != "editor":
             raise IdentityConflict()
         current = await self._optional(
             self._grants.where(ProductGrant.member_id == member_id, ProductGrant.role == role)

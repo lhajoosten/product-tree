@@ -7,7 +7,6 @@ from uuid import UUID, uuid4
 from app.modules.identity.config import BrowserIdentity
 from app.modules.identity.contracts import (
     CeremonyKind,
-    GrantKind,
     Invitation,
     RegistrationPurpose,
     WorkspaceOperations,
@@ -79,14 +78,10 @@ async def registration_options(
     key = digest(token)
     grant = await current_grant(db, key, workspaces, start_ceremony=True)
     # Older clients omit purpose. An explicit choice must match the grant before any prompt.
-    expected = (
-        RegistrationPurpose.RECOVERY
-        if grant.kind == GrantKind.RECOVERY
-        else RegistrationPurpose.ENROLLMENT
-    )
+    expected: RegistrationPurpose = "recovery" if grant.kind == "recovery" else "enrollment"
     if purpose is not None and purpose != expected:
         raise AuthenticationFailed()
-    if grant.kind == GrantKind.RECOVERY and grant.account_id is not None:
+    if grant.kind == "recovery" and grant.account_id is not None:
         account = await active_account(db, grant.account_id)
         account_id, name = account.id, account.name
     else:
@@ -110,7 +105,7 @@ async def registration_options(
     IdentityWriter(db).stage(
         Ceremony(
             id=ceremony_id,
-            kind=CeremonyKind.REGISTER,
+            kind="register",
             account_id=account_id,
             account_name=name,
             challenge=options.challenge,
@@ -139,7 +134,7 @@ async def assertion_options(
     IdentityWriter(db).stage(
         Ceremony(
             id=ceremony_id,
-            kind=CeremonyKind.SIGN_IN if session is None else CeremonyKind.REAUTHENTICATE,
+            kind="sign_in" if session is None else "reauthenticate",
             challenge=options.challenge,
             expires_at=now() + CEREMONY_LIMIT,
             account_id=session.account_id if session else None,
@@ -194,7 +189,7 @@ async def finish_registration(
     if await IdentityReader(db).credential(verified.credential_id) is not None:
         raise IdentityConflict()
 
-    if grant.kind == GrantKind.RECOVERY:
+    if grant.kind == "recovery":
         await _replace_credentials(db, grant, ceremony.account_id)
     else:
         await _enroll_account(db, grant, ceremony.account_id, ceremony.account_name, workspaces)
@@ -214,11 +209,9 @@ async def _enroll_account(
     db: AsyncSession, grant: Grant, account_id: UUID, name: str, workspaces: WorkspaceOperations
 ) -> None:
     await IdentityWriter(db).enroll_account(account_id, name)
-    if grant.kind == GrantKind.BOOTSTRAP:
+    if grant.kind == "bootstrap":
         invitation = None
-    elif (
-        grant.kind == GrantKind.INVITE and grant.workspace_id is not None and grant.role is not None
-    ):
+    elif grant.kind == "invite" and grant.workspace_id is not None and grant.role is not None:
         invitation = Invitation(grant.workspace_id, grant.role)
     else:
         raise AuthenticationFailed()

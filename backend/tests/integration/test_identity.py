@@ -15,7 +15,6 @@ from app.modules.identity.contracts import Invitation
 from app.modules.identity.entities import Grant, RecoveryNotice, Session
 from app.modules.identity.exceptions import IdentityConflict
 from app.modules.identity.grants import deactivate, issue_recovery, restore
-from app.modules.identity.public import Role
 from app.modules.identity.secrets import (
     FRESH_LIMIT,
     IDLE_LIMIT,
@@ -25,13 +24,14 @@ from app.modules.identity.secrets import (
     now,
 )
 from app.modules.workspaces import enrollment
-from app.modules.workspaces.access import WorkspacePermission, workspace_operation
+from app.modules.workspaces.access import workspace_operation
 from app.modules.workspaces.entities import Membership, Workspace
 from app.platform.config import settings
 from app.platform.database import transaction
 from fastapi.testclient import TestClient
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .browser import (
@@ -153,6 +153,40 @@ async def _different_roles(owner: httpx.AsyncClient, collaborator: httpx.AsyncCl
     assert (await collaborator.get(readable)).json()["role"] == "viewer"
 
 
+async def _canonical_values(owner: httpx.AsyncClient) -> None:
+    """Verify wire validation and raw database values independently of ORM conversion."""
+    _, _, workspace, _ = await _bootstrap(owner)
+    path = f"/api/workspaces/{workspace}/invitations"
+    assert (await owner.post(path, json={"role": "OWNER"})).status_code == 422
+    invite = await owner.post(path, json={"role": "editor"})
+    assert invite.status_code == 201
+    invalid = await owner.post(
+        "/api/auth/registration/options",
+        json={**invite.json(), "purpose": "invite", "name": "Editor"},
+    )
+    assert invalid.status_code == 422
+    await _start(owner, "sign-in")
+    async with engine.connect() as db:
+        assert await db.scalar(text("SELECT role FROM workspace_memberships")) == "owner"
+        assert await db.scalar(text("SELECT kind FROM identity_grants")) == "invite"
+        assert await db.scalar(text("SELECT role FROM identity_grants")) == "editor"
+        assert (
+            await db.scalar(text("SELECT kind FROM webauthn_ceremonies WHERE kind = 'sign_in'"))
+            == "sign_in"
+        )
+    for statement in (
+        "UPDATE workspace_memberships SET role = 'OWNER'",
+        "UPDATE identity_grants SET role = 'admin'",
+        "UPDATE identity_grants SET kind = 'unknown'",
+        "UPDATE identity_grants SET kind = 'recovery'",
+        "UPDATE webauthn_ceremonies SET kind = 'SIGN_IN'",
+    ):
+        with pytest.raises(IntegrityError) as rejected:
+            async with engine.begin() as db:
+                await db.execute(text(statement))
+        assert getattr(rejected.value.orig, "sqlstate", None) == "23514"
+
+
 async def _workspace_transaction(client: httpx.AsyncClient) -> None:
     """A second database connection can lock a workspace only outside a protected write."""
     _, account_id, workspace, token = await _bootstrap(client)
@@ -161,16 +195,16 @@ async def _workspace_transaction(client: httpx.AsyncClient) -> None:
         select(Workspace.id).where(Workspace.id == workspace_id).with_for_update(skip_locked=True)
     )
     async with AsyncSession(engine) as db, AsyncSession(engine) as observer:
-        for permission in (WorkspacePermission.EDIT_CONTENT, WorkspacePermission.MANAGE_MEMBERS):
+        for permission in ("edit_content", "manage_members"):
             async with workspace_operation(db, token, workspace_id, permission) as access:
                 assert access.account_id == account_id
                 assert access.workspace_id == workspace_id
-                assert access.role is Role.OWNER
+                assert access.role == "owner"
                 async with transaction(observer):
                     assert await observer.scalar(probe) is None
             assert not db.in_transaction()
         async with (
-            workspace_operation(db, token, workspace_id, WorkspacePermission.READ_CONTENT),
+            workspace_operation(db, token, workspace_id, "read_content"),
             transaction(observer),
         ):
             assert await observer.scalar(probe) == workspace_id
@@ -217,7 +251,7 @@ async def _downgrade_during_write(owner: httpx.AsyncClient, editor: httpx.AsyncC
         await db.get(Workspace, UUID(workspace), with_for_update=True)
         member = await db.get(Membership, (UUID(workspace), editor_id))
         assert member is not None
-        assert member.role == Role.EDITOR
+        assert member.role == "editor"
         pending = tasks.create_task(editor.patch(path, json={"name": "Stale"}))
         blocked = text(
             "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
@@ -226,7 +260,7 @@ async def _downgrade_during_write(owner: httpx.AsyncClient, editor: httpx.AsyncC
             while not await db.scalar(blocked):
                 assert not pending.done()
                 await asyncio.sleep(0.01)
-        member.role = Role.VIEWER
+        member.role = "viewer"
     assert pending.result().status_code == 403
     assert pending.result().json()["code"] == "permission_denied"
     assert (await owner.get(path)).json()["name"] == "Personal workspace"
@@ -434,6 +468,7 @@ def test_operator_enrollment_rollback() -> None:
     [
         "workspace",
         "roles",
+        "canonical_values",
         "transaction",
         "assertion",
         "recovery",
@@ -451,6 +486,8 @@ def test_identity_boundary(flow: str) -> None:
                         await _workspace_flow(first, second)
                     case "roles":
                         await _different_roles(first, second)
+                    case "canonical_values":
+                        await _canonical_values(first)
                     case "transaction":
                         await _workspace_transaction(first)
                     case "assertion":
@@ -517,13 +554,14 @@ async def _check_identity_events(
         viewer.patch(path, json={"name": "private-marker"}),
         anonymous.get(path, headers={"X-User-ID": viewer_id}),
     )
+    directory = await owner.get(f"{path}/members")
     removed = await owner.delete(f"{path}/members/{viewer_id}")
     hidden = await viewer.get(path)
     output = capsys.readouterr().out
     assert cookie not in output
     assert "private-marker" not in output
     lines = output.splitlines()
-    assert len(lines) == 5
+    assert len(lines) == 6
     events = {e["correlation"]["request_id"]: e for e in map(json.loads, lines)}
     for response, account, operation in (
         (allowed, str(owner_id), "workspace.read"),
@@ -535,6 +573,10 @@ async def _check_identity_events(
         assert event["operation"]["name"] == operation
         for field_name in ("initiator", "actor", "user"):
             assert event[field_name]["id"] == account
+    assert events[directory.headers["X-Request-ID"]]["domain"]["authorization"] == {
+        "permission": "list_members",
+        "outcome": "granted",
+    }
     authorized = events[allowed.headers["X-Request-ID"]]["domain"]
     assert authorized["workspace"] == {"id": workspace, "role": "owner"}
     assert authorized["authorization"] == {

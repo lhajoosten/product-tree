@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -14,10 +15,15 @@ import { MemberManagement, WorkspaceSettings } from "../identity/Workspace";
 import { RequestReference } from "../identity/controls";
 import { IdentityRecovery, useIdentityRecovery } from "../identity/recovery";
 import { ProductTree } from "./ProductTree";
-import { readTree } from "../api/tree";
+import { treeQuery } from "./treeQuery";
 import { ProductHome } from "./ProductHome";
 
-type View = "products" | "members" | "settings" | "admin" | { productId: string };
+type View =
+  | "products"
+  | "members"
+  | "settings"
+  | "admin"
+  | { productId: string; client: QueryClient };
 
 async function loadMembers(workspace: WorkspaceSummary, signal: AbortSignal) {
   try {
@@ -35,15 +41,13 @@ async function loadMembers(workspace: WorkspaceSummary, signal: AbortSignal) {
   }
 }
 
-async function loadContent(id: string, view: View, signal: AbortSignal) {
+async function loadContent(id: string, view: View, signal: AbortSignal, accountId: string) {
   let workspace = await readWorkspace(id, signal);
-  if (typeof view === "object")
-    return {
-      kind: "tree",
-      workspace,
-      product: await readProduct(id, view.productId, signal),
-      tree: await readTree(id, view.productId, signal),
-    } as const;
+  if (typeof view === "object") {
+    const product = await readProduct(id, view.productId, signal);
+    await treeQuery(accountId, id, view.productId).load(view.client, signal);
+    return { kind: "tree", workspace, product } as const;
+  }
 
   if ((view === "members" || view === "admin") && workspace.role === "owner") {
     const result = await loadMembers(workspace, signal);
@@ -59,7 +63,7 @@ export async function loadWorkspacePage(id: string, view: View, signal: AbortSig
   try {
     const session = await getSession(signal);
     if (session === null) return { kind: "signed-out" } as const;
-    const data = await loadContent(id, view, signal);
+    const data = await loadContent(id, view, signal, session.account.id);
     return { kind: "ready", session, data } as const;
   } catch (error) {
     if (!(error instanceof ApiRequestError)) throw error;
@@ -98,7 +102,7 @@ function Content({
     case "products":
       return <ProductHome {...data} invitationDenied={inviting} />;
     case "tree":
-      return <ProductTree {...data} />;
+      return <ProductTree accountId={accountId} {...data} />;
   }
 }
 
