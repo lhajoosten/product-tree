@@ -1049,3 +1049,128 @@ test("renders every stored product icon and background on reload", async ({ page
     }
   }
 });
+
+test("the sprint board shares confirmed progress with details and groups tasks under the PBI", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const [direct, split] = tree.pbis;
+  const task = { id: crypto.randomUUID(), pbi_id: split.id, name: "Check address" };
+  tree.tasks = [task];
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [direct.id, split.id] }];
+  let writes = 0;
+  await page.route("**/tree/pbis/" + direct.id + "/execution", async (route) => {
+    if (route.request().method() === "POST") {
+      writes++;
+      if (writes === 1) return problem(route, 409, "execution_changed");
+      expect(route.request().postDataJSON()).toMatchObject({
+        version: 0,
+        spec_revision: 0,
+        task_id: null,
+        action: "ready",
+      });
+      direct.stage = "ready";
+    }
+    return route.fulfill({
+      json: {
+        version: direct.stage ? 1 : 0,
+        spec_revision: 0,
+        parent: {
+          stage: direct.stage ?? "draft",
+          task_id: null,
+          actions: direct.stage ? ["start"] : ["ready"],
+        },
+        tasks: [],
+        history: [],
+      },
+    });
+  });
+  await open(page, tree);
+  await page.getByRole("button", { name: "Sprint", exact: true }).click();
+  await page.getByRole("button", { name: "Work board" }).click();
+  const board = page.getByRole("region", { name: "Sprint work" });
+  await expect(board.getByText("2 work items")).toBeVisible();
+  await expect(board.getByText(task.name)).toBeVisible();
+  await expect(board.getByRole("heading", { name: split.name, exact: true })).toBeVisible();
+  await board.getByRole("button", { name: "Actions and history" }).first().press("Enter");
+  await board.getByRole("button", { name: "Mark ready" }).press("Enter");
+  const confirm = board.getByRole("button", { name: "Confirm · Mark ready" });
+  await confirm.click();
+  await expect(board.getByText(/Could not update work/)).toBeVisible();
+  expect(writes).toBe(1);
+  await confirm.click();
+  await expect(board.getByRole("button", { name: "Start work" })).toBeVisible();
+  await page.goto(url + "#" + first.id + "/pbi/" + direct.id);
+  await expect(page.getByText("Ready PBI", { exact: true })).toBeVisible();
+  expect(writes).toBe(2);
+});
+
+test("reopening a required task updates the parent and removing it from the sprint preserves the task", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const item = tree.pbis[0];
+  item.stage = "implemented";
+  const task = {
+    id: crypto.randomUUID(),
+    name: "Check payment",
+    pbi_id: item.id,
+    stage: "completed",
+  } satisfies NonNullable<TreeSnapshot["tasks"]>[number];
+  tree.tasks = [task];
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] };
+  tree.sprints = [sprint];
+  await page.route("**/tree/pbis/" + item.id + "/execution", async (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({
+        version: 4,
+        spec_revision: 1,
+        task_id: task.id,
+        action: "reopen",
+        reason: "Missing example",
+      });
+      item.stage = "in_progress";
+      tree.tasks = [{ ...task, stage: "in_progress" }];
+    }
+    const reopened = item.stage === "in_progress";
+    return route.fulfill({
+      json: {
+        version: reopened ? 5 : 4,
+        spec_revision: 1,
+        parent: { stage: item.stage, task_id: null, actions: [] },
+        tasks: [
+          {
+            task_id: task.id,
+            stage: reopened ? "in_progress" : "completed",
+            actions: reopened ? ["submit"] : ["reopen"],
+          },
+        ],
+        history: [],
+      },
+    });
+  });
+  await page.route("**/tree/pbis/" + item.id + "/sprint", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ sprint_id: sprint.id, included: false });
+    sprint.pbi_ids = [];
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, tree);
+  const click = async (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await click("Sprint");
+  await click("Work board");
+  await click("Actions and history");
+  await click("Reopen");
+  await page.getByLabel("Reason").fill("Missing example");
+  await click("Confirm · Reopen");
+  const board = page.getByRole("region", { name: "Sprint work" });
+  await expect(board.getByText("Implemented", { exact: true })).toHaveCount(0);
+  await expect(board.getByRole("button", { name: "Submit for review" })).toBeVisible();
+  await click("Plan from backlog");
+  await click("Remove Card from Delivery");
+  await click("View sprint");
+  await expect(board.getByText("0 work items")).toBeVisible();
+  await expect(board.getByText(task.name)).toHaveCount(0);
+  await page.goto(url + "#" + first.id + "/pbi/" + item.id);
+  await expect(page.getByText("In progress PBI", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Check payment/ }).first()).toBeVisible();
+});

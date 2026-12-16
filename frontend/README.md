@@ -495,3 +495,16 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 Generate the API client, then run `pnpm build`, `pnpm exec playwright install --only-shell chromium`,
 and `pnpm test:browser`. The tests use Chromium virtual passkeys and controlled responses to exercise
 sign-in, session expiry, account changes, and workspace permissions through the generated client.
+
+### Sprint execution
+
+Select **Sprint → Work board** to see work under the current branch. A PBI
+without tasks counts once. When it has tasks, only those tasks count. Mark
+the parent ready before starting its tasks. **Actions and history** reads the
+same current decisions in the board and full item details. Submit code for
+review or provide versioned evidence for an eligible non-code deliverable.
+Reviewing work never accepts the PBI or publishes a release.
+
+The tree carries stage summaries. Fetch the full timeline on demand. Send
+both reviewed versions with each action and wait for confirmation. After a
+conflict, review the refreshed work before choosing an action again.

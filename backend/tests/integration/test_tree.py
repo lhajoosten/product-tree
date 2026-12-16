@@ -57,6 +57,7 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
         "name": "Pay",
         "estimate_minutes": None,
         "estimate_rule": "optional",
+        "stage": "draft",
         "id": draft,
         "priority": 1,
         "feature_id": feature,

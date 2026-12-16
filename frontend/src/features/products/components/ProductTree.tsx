@@ -1,3 +1,5 @@
+import { ExecutionPanel } from "./ExecutionPanel";
+import { stages } from "../lib/execution";
 import { productQuery } from "../lib/product-query";
 import { Button } from "../../../core/ui/Button";
 import { skipped, useRouteQuery } from "../../../core/query/query";
@@ -233,6 +235,13 @@ function WorkDetails({ accountId, current, tree, workspace, product }: DetailPro
           item={item}
         />
       )}
+      <ExecutionPanel
+        key={current.key}
+        accountId={accountId}
+        path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
+        tree={tree}
+        taskId={current.kind === "task" ? current.id : undefined}
+      />
       <DraftPanel
         accountId={accountId}
         key={pbi}
@@ -246,8 +255,16 @@ function WorkDetails({ accountId, current, tree, workspace, product }: DetailPro
 
 function childrenLabel(item: Branch) {
   if (item.kind === "task") return "Task";
-  if (item.kind === "pbi") return "Draft";
+  if (item.kind === "pbi") return "PBI";
   return item.count + (item.count === 1 ? " PBI" : " PBIs");
+}
+
+function workLabel(current: Branch, tree: TreeSnapshot) {
+  if (current.kind === "task")
+    return stages[tree.tasks?.find((task) => task.id === current.id)?.stage ?? "todo"] + " task";
+  if (current.kind === "pbi")
+    return stages[tree.pbis.find((p) => p.id === current.id)?.stage ?? "draft"] + " PBI";
+  return current.kind;
 }
 
 function Details(props: DetailProps) {
@@ -256,7 +273,7 @@ function Details(props: DetailProps) {
   return (
     <div className="max-w-3xl">
       <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-teal-800 uppercase">
-        {current.kind === "pbi" ? "Draft PBI" : current.kind}
+        {workLabel(current, tree)}
       </p>
       <PageHeading focus>{current.name}</PageHeading>
       {!work && (
