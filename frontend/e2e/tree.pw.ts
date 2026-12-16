@@ -92,6 +92,7 @@ test("creates a planned path and reopens its feature for an unscheduled draft", 
     pbis: [],
   };
   await open(page, tree);
+  await page.getByText("Product settings", { exact: true }).click();
   await page.getByRole("button", { name: "chef" }).click();
   await expect(page.getByRole("button", { name: "chef" })).toHaveAttribute("aria-pressed", "true");
   for (const [label, name] of [
@@ -189,10 +190,12 @@ test("changes and clears the shared card without changing its icon", async ({ pa
     features: [],
     pbis: [],
   });
+  await page.getByText("Product settings", { exact: true }).click();
   await page.getByText("Coast", { exact: true }).click();
   await expect(page.locator("[data-slot=product-banner] [data-artwork=coast]")).toBeVisible();
   await expect(page.getByText("Product tree updated.")).toBeVisible();
   await page.reload();
+  await page.getByText("Product settings", { exact: true }).click();
   await expect(page.getByRole("radio", { name: /coast/i })).toBeChecked();
   await page.getByText("Blank", { exact: true }).click();
   await expect(page.getByRole("radio", { name: /blank/i })).toBeChecked();
@@ -843,6 +846,7 @@ test("previews changes, discards stale previews and shows saved rules to Editors
   });
   const state = await open(page, tree);
   const panel = page.getByRole("button", { name: "Product policy" });
+  await page.getByText("Product settings", { exact: true }).click();
   await panel.click();
   await expect(page.getByLabel("Apply changes to")).toHaveValue("new");
   await page.getByLabel("Separation of duties").selectOption("independent");
@@ -858,6 +862,7 @@ test("previews changes, discards stale previews and shows saved rules to Editors
   await expect(page.getByText("Policy saved.")).toBeVisible();
   state.role = "editor";
   await page.reload();
+  await page.getByText("Product settings", { exact: true }).click();
   await panel.click();
   await expect(page.getByLabel("Technical review")).toHaveValue("optional");
   await expect(page.getByLabel("Separation of duties")).toBeDisabled();
@@ -915,6 +920,7 @@ test("a confirmed move with a failed reload retries only the read", async ({ pag
 for (const appearance of ["icon", "background"]) {
   test("previews and rolls back a rejected " + appearance, async ({ page }) => {
     await open(page, plan().tree);
+    await page.getByText("Product settings", { exact: true }).click();
     const icon = page.getByRole("button", { name: "star", exact: true });
     const background = page.getByRole("radio", { name: /dunes/i });
     await expect(icon).toBeVisible();
@@ -1030,6 +1036,7 @@ test("a reopened editor keeps the reviewed revision when a prior save finishes",
 
 test("an expired tree write runs a single access check without replay", async ({ page }) => {
   await open(page, plan().tree);
+  await page.getByText("Product settings", { exact: true }).click();
   const star = page.getByRole("button", { name: "star", exact: true });
   await expect(star).toBeVisible();
   let checks = 0;
@@ -1420,4 +1427,50 @@ test("full item leads with the reviewed goal, followed by task links and mobile 
   await taskLink.click();
   await expect(page.getByRole("heading", { level: 1, name: task.name })).toBeFocused();
   await expect(page.getByText(task.change)).toBeVisible();
+});
+
+test("Structure starts with an epic without a release and keeps settings separate", async ({
+  page,
+}) => {
+  const tree: TreeSnapshot = {
+    icon: "box",
+    background: "blank",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  };
+  const state = await open(page, tree, "#product");
+  await expect(page.getByText("0 epics · 0 features · 0 PBIs")).toBeVisible();
+  await expect(page.getByRole("button", { name: "chef" })).toHaveCount(0);
+  await page.getByLabel("New epic name").fill("Ordering");
+  await page.getByRole("button", { name: "Create epic" }).click();
+  await expect(page.getByLabel("New feature name")).toBeVisible();
+  expect(tree.epics[0].release_ids).toEqual([]);
+  expect(tree.releases).toHaveLength(0);
+  state.role = "viewer";
+  await page.goto(url + "#product");
+  await page.reload();
+  await expect(page.getByText("1 epic · 0 features · 0 PBIs")).toBeVisible();
+  await page.getByText("Product settings", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Product policy" })).toBeVisible();
+  await expect(page.getByLabel("New epic name")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "chef" })).toHaveCount(0);
+});
+
+test("Structure counts shared features once and scopes missing estimates", async ({ page }) => {
+  const { tree, item } = plan();
+  item.release_id = null;
+  tree.pbis[1].release_id = second.id;
+  tree.pbis[0].estimate_minutes = 30;
+  await open(page, tree, "#releases");
+  await expect(page.getByText("1 epic · 1 feature · 3 PBIs")).toBeVisible();
+  await page.getByRole("button", { name: "Estimated effort" }).click();
+  await expect(page.getByText(/1 of 3 PBIs estimated · 2 missing/)).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Product hierarchy" })
+    .getByRole("button", { name: "Unscheduled", exact: true })
+    .click();
+  await expect(page.getByText(/0 of 1 PBIs estimated · 1 missing/)).toBeVisible();
+  await expect(page.getByText("No estimated effort available.")).toBeVisible();
 });
