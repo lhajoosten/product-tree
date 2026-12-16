@@ -69,6 +69,8 @@ test.each([
     view,
     'const labels={hidden:"Keep this hidden",active:"In progress"}; <div className={root({active:state==="open"})}/>',
   ],
+  [view, 'function Panel({className=""}) {return <div className={className}/>}'],
+  [view, 'const {panelClassName: panel="p-2"}=props; <Panel panelClassName={panel}/>'],
   [view, '<div className="flex items-center"/>'],
   [
     view,

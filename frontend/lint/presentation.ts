@@ -52,8 +52,7 @@ function classProp(name: string) {
   return name === "className" || name.endsWith("ClassName");
 }
 
-type PropertyValue = Parameters<NonNullable<VisitorObject["Property"]>>[0]["value"];
-function assembled(exp: Init | PropertyValue): boolean {
+function assembled(exp: Init): boolean {
   switch (exp.type) {
     case "Literal":
     case "Identifier":
@@ -119,8 +118,12 @@ export function presentation(path: string, program: ReturnType<typeof parseSync>
     VariableDeclarator({ init }) {
       if (init && styleValue(init)) problem = styles;
     },
-    Property({ key, value }) {
-      if (key.type === "Identifier" && classProp(key.name) && assembled(value)) problem = styles;
+    ObjectExpression({ properties }) {
+      for (const prop of properties) {
+        if (prop.type !== "Property") continue;
+        const { key, value } = prop;
+        if (key.type === "Identifier" && classProp(key.name) && assembled(value)) problem = styles;
+      }
     },
     JSXAttribute({ name, value }) {
       if (

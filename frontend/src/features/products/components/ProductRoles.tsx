@@ -1,3 +1,5 @@
+import { DataTable } from "@/core/table/DataTable";
+import { columnsFor, useAppTable } from "@/core/table/use-app-table";
 import { Button, Spinner } from "@/core/ui/Button";
 import { LoadingLayout } from "@/core/components/LoadingPage";
 import { useState } from "react";
@@ -90,19 +92,14 @@ export function ProductRoles({
       {data && (
         <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-[#f0f5f0] p-4">
           {data.kind === "personal" && <Summary roles={data.roles} />}
-          {data.kind === "directory" &&
-            data.members.map((member) => (
-              <MemberRoles
-                key={member.id}
-                member={member}
-                pending={action.pending}
-                change={change}
-                disabled={roles.mutation.busy || action.busy || action.feedback?.kind === "verify"}
-                duplicate={data.members.some(
-                  (other) => other.name === member.name && other.id !== member.id,
-                )}
-              />
-            ))}
+          {data.kind === "directory" && (
+            <RoleDirectory
+              members={data.members}
+              pending={action.pending}
+              change={change}
+              disabled={roles.mutation.busy || action.busy || action.feedback?.kind === "verify"}
+            />
+          )}
         </div>
       )}
     </div>
@@ -111,22 +108,56 @@ export function ProductRoles({
 
 type Directory = Extract<ReturnType<typeof useProductRoles>["data"], { kind: "directory" }>;
 
-function MemberRoles({
-  member,
-  disabled,
-  pending,
-  duplicate,
-  change,
-}: {
+type RoleRow = {
   member: Directory["members"][number];
   disabled: boolean;
   pending?: string;
   duplicate: boolean;
   change: (member: string, role: ProductRole, grant: boolean) => void;
-}) {
+};
+const column = columnsFor<RoleRow>();
+const columns = column.columns([
+  column.accessor((row) => row.member.name, {
+    id: "name",
+    header: "Member",
+    cell: ({ row }) => {
+      const { member, duplicate } = row.original;
+      return (
+        <div className="pr-2 font-semibold">
+          {member.name} · {member.role} {duplicate && <small>{member.id}</small>}
+        </div>
+      );
+    },
+  }),
+  column.display({
+    id: "responsibilities",
+    header: "Product roles",
+    cell: ({ row }) => <MemberRoles {...row.original} />,
+  }),
+]);
+function RoleDirectory({
+  members,
+  ...actions
+}: Pick<RoleRow, "disabled" | "pending" | "change"> & { members: Directory["members"] }) {
+  const counts = new Map<string, number>();
+  for (const { name } of members) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const table = useAppTable({
+    data: members.map((member) => ({
+      ...actions,
+      member,
+      duplicate: (counts.get(member.name) ?? 0) > 1,
+    })),
+    columns,
+    getRowId: (row) => row.member.id,
+    sorting: true,
+  });
+  return <DataTable label="Product role assignments" table={table} />;
+}
+
+function MemberRoles({ member, disabled, pending, duplicate, change }: RoleRow) {
   return (
-    <fieldset disabled={disabled} className="space-y-2">
-      <legend className="font-semibold">
+    <fieldset disabled={disabled} className="min-w-0 space-y-2">
+      <legend className="sr-only">
         {member.name} · {member.role} {duplicate && <small>{member.id}</small>}
       </legend>
       {member.role === "owner" ? (
