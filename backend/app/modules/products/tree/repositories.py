@@ -31,6 +31,7 @@ from app.modules.products.tree.entities import (
     TaskCriterion,
 )
 from app.modules.products.tree.exceptions import SprintNameTaken
+from app.modules.products.tree.lifecycle import Stage
 from app.modules.workspaces.public import WorkspaceOperation
 from app.platform.persistence import Reader, Writer, translate_unique
 from sqlalchemy import delete, func, select
@@ -58,6 +59,7 @@ class TreeRows:
     pinned_estimates: dict[UUID, EstimateRule]
     epic_scope: dict[UUID, list[UUID]]
     feature_scope: dict[UUID, list[UUID]]
+    stages: dict[tuple[UUID, UUID | None], Stage]
     tasks: list[TaskRow]
     sprints: list[Sprint]
     sprint_members: dict[UUID, list[UUID]]
@@ -106,6 +108,17 @@ class TreeReader(Reader):
             or 0
         )
 
+    async def latest_stages(self) -> dict[tuple[UUID, UUID | None], Stage]:
+        """Only the latest decision for each target belongs in the board snapshot."""
+        event = ExecutionEvent
+        rows = await self._session.execute(
+            select(event.pbi_id, event.task_id, event.result)
+            .where(event.product_id == self.product.id)
+            .distinct(event.pbi_id, event.task_id)
+            .order_by(event.pbi_id, event.task_id, event.version.desc())
+        )
+        return {(pbi, task): stage for pbi, task, stage in rows}
+
     async def snapshot(self) -> TreeRows:
         """Fetch each collection once, including empty planned branches."""
 
@@ -143,6 +156,7 @@ class TreeReader(Reader):
         default, pinned = await estimate_rules(self.operation, self.product.id)
         return TreeRows(
             default_estimate=default,
+            stages=await self.latest_stages(),
             pinned_estimates=pinned,
             sprints=await items(Sprint),
             sprint_members=members,

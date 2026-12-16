@@ -1,0 +1,174 @@
+import { Button } from "../../../core/ui/Button";
+import { TextField } from "../../../core/ui/TextField";
+import { useState } from "react";
+import type { Action, Execution, TreeSnapshot, WorkStatus } from "../../../api/generated/types.gen";
+import type { DraftPath } from "../../../api/specification";
+import { ActionFeedback } from "../../identity/components/controls";
+import { useIdentityAction } from "../../identity/hooks/use-identity-action";
+import { buttonClass, secondaryClass } from "../../identity/lib/forms";
+import { useExecution } from "../hooks/use-execution";
+import { labels, stages } from "../lib/execution";
+
+type Props = { accountId: string; path: DraftPath; tree: TreeSnapshot; taskId?: string };
+
+function Decision({
+  work,
+  busy,
+  save,
+}: {
+  work: WorkStatus;
+  busy: boolean;
+  save: (action: Action, reason: string) => void;
+}) {
+  const [note, setNote] = useState("");
+  const [choice, choose] = useState<Action>();
+  if (!work.actions.length)
+    return (
+      <p className="text-sm text-slate-600">
+        No action available. Check your role, task status and start requirements.
+      </p>
+    );
+  if (!choice || !work.actions.includes(choice))
+    return (
+      <div className="flex flex-wrap gap-2">
+        {work.actions.map((action) => (
+          <Button
+            type="button"
+            className={secondaryClass}
+            key={action}
+            onClick={() => choose(action)}
+          >
+            {labels[action]}
+          </Button>
+        ))}
+      </div>
+    );
+  const evidence = choice === "submit_non_code";
+  const required = evidence || ["cancel", "request_changes", "restore", "reopen"].includes(choice);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const reason = note.trim();
+        if (!required || reason) save(choice, reason);
+      }}
+    >
+      <fieldset disabled={busy} className="grid gap-3">
+        <TextField
+          label={
+            evidence
+              ? "Non-code deliverable, revision and evidence"
+              : required
+                ? "Reason"
+                : "Note (optional)"
+          }
+          value={note}
+          onChange={setNote}
+          required={required}
+          maxLength={1000}
+          disabled={busy}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button className={buttonClass} loading={busy} disabled={required && !note.trim()}>
+            {"Confirm · " + labels[choice]}
+          </Button>
+          <Button
+            type="button"
+            className={secondaryClass}
+            onClick={() => {
+              setNote("");
+              choose(undefined);
+            }}
+          >
+            Back
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+function Timeline({ view, tree }: { view: Execution; tree: TreeSnapshot }) {
+  const names = new Map(tree.tasks?.map((t) => [t.id, t.name]));
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer font-medium">History ({view.history.length})</summary>
+      <ol className="mt-2 grid gap-2">
+        {view.history.map((event) => (
+          <li key={event.version} className="border-l-2 border-teal-700 pl-3 wrap-anywhere">
+            <strong>{event.task_id ? (names.get(event.task_id) ?? "Task") : "PBI"}</strong> ·{" "}
+            {labels[event.action]} · {stages[event.previous]} → {stages[event.result]}
+            {event.reason && <p>{event.reason}</p>}
+            <p className="text-xs text-slate-600">
+              {new Date(event.occurred_at).toLocaleString()} · {event.actor_id}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function CheckStatus({ work, view }: { work: WorkStatus; view: Execution }) {
+  if (work.stage !== "in_review") return null;
+  const latest = view.history.findLast((e) => e.task_id === work.task_id);
+  if (latest?.action === "submit") return <p>Waiting for verified implementation checks.</p>;
+  return latest?.action === "submit_non_code" ? (
+    <p className="wrap-anywhere">Evidence · {latest.reason}</p>
+  ) : null;
+}
+
+function Actions({ accountId, path, tree, taskId }: Props) {
+  const { query, mutation } = useExecution(accountId, path);
+  const action = useIdentityAction();
+  if (query.isError)
+    return (
+      <Button className={secondaryClass} onClick={() => void query.refetch()}>
+        Could not load work. Retry
+      </Button>
+    );
+  const view = query.data;
+  if (!view) return <output>Loading work…</output>;
+  const work = taskId ? view.tasks.find((t) => t.task_id === taskId) : view.parent;
+  if (!work) return <p>Task changed. Reload the product.</p>;
+  return (
+    <div className="mt-3 grid gap-2">
+      <p className="font-semibold">{stages[work.stage]}</p>
+      <CheckStatus work={work} view={view} />
+      {!taskId && view.tasks.length && !work.actions.length ? (
+        <p>Progress follows the required tasks.</p>
+      ) : (
+        <Decision
+          key={view.version + "/" + view.spec_revision}
+          work={work}
+          busy={action.busy || mutation.busy || query.isFetching}
+          save={(choice, reason) =>
+            void action.run(async () => {
+              await mutation.run({
+                version: view.version,
+                spec_revision: view.spec_revision,
+                task_id: work.task_id,
+                action: choice,
+                reason: reason || null,
+              });
+            }, "Could not update work. Review the current status before retrying.")
+          }
+        />
+      )}
+      {action.feedback && <ActionFeedback feedback={action.feedback} />}
+      <Timeline view={view} tree={tree} />
+    </div>
+  );
+}
+
+export function ExecutionPanel(props: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <Button className={secondaryClass} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Hide actions" : "Actions and history"}
+      </Button>
+      {open && <Actions {...props} />}
+    </div>
+  );
+}

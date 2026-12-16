@@ -112,6 +112,7 @@ class Draft(Item):
     """The release is optional, the feature is required."""
 
     estimate_minutes: Minutes | None = None
+    stage: Stage = "draft"
     estimate_rule: EstimateRule = "optional"
     priority: int
     feature_id: UUID
@@ -119,7 +120,9 @@ class Draft(Item):
 
 
 class TaskSummary(Item):
-    """Only the structural reference and title travel with the explorer."""
+    """Task identity, execution stage and structural reference."""
+
+    stage: Stage = "todo"
 
     pbi_id: UUID
 

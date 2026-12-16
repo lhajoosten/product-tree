@@ -369,6 +369,9 @@ async def _execution(r: Roles) -> None:
             view = response.json()
     assert view["parent"]["stage"] == "implemented"
     assert view["version"] == 8
+    board = (await r.editor.get(f"{r.root}/products/{r.first}/tree")).json()
+    assert board["pbis"][0]["stage"] == "implemented"
+    assert [t["stage"] for t in board["tasks"]] == ["completed", "completed"]
     assert (
         await r.owner.post(url, json={**command, "action": "reopen", "version": 8})
     ).status_code == 200
@@ -377,6 +380,9 @@ async def _execution(r: Roles) -> None:
     assert reloaded["history"][:-1] == view["history"]
     assert reloaded["history"][-1]["parent_before"] == "implemented"
     assert reloaded["history"][-1]["previous"] == "completed"
+    board = (await r.editor.get(f"{r.root}/products/{r.first}/tree")).json()
+    assert board["pbis"][0]["stage"] == "in_progress"
+    assert [t["stage"] for t in board["tasks"]] == ["completed", "in_progress"]
 
 
 async def _policy_requests(r: Roles) -> None:

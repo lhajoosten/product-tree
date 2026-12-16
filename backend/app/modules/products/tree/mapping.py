@@ -1,7 +1,10 @@
 """Map explorer read results and reviewed edits at the HTTP boundary."""
 
+from uuid import UUID
+
 from app.modules.products.public import CardBackground, ProductIcon, ProductView
-from app.modules.products.tree.execution import Progress
+from app.modules.products.tree.execution import Progress, parent_stage
+from app.modules.products.tree.lifecycle import Stage
 from app.modules.products.tree.repositories import SpecificationRows, TreeRows
 from app.modules.products.tree.schemas import (
     BacklogPosition,
@@ -46,6 +49,12 @@ def specification_change(body: SpecificationEdit | TaskEdit) -> DraftChange | Ta
 
 def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
     """Expose each structural identity once, including empty scope lists."""
+    children: dict[UUID, list[Stage]] = {}
+    tasks = []
+    for task in rows.tasks:
+        stage = rows.stages.get((task.pbi_id, task.id), "todo")
+        children.setdefault(task.pbi_id, []).append(stage)
+        tasks.append(TaskSummary(id=task.id, name=task.name, pbi_id=task.pbi_id, stage=stage))
     return TreeSnapshot(
         icon=TypeAdapter(ProductIcon).validate_python(product.icon),
         background=TypeAdapter(CardBackground).validate_python(product.background),
@@ -65,7 +74,12 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
         ],
         pbis=[
             Draft.model_validate(p).model_copy(
-                update={"estimate_rule": rows.pinned_estimates.get(p.id, rows.default_estimate)}
+                update={
+                    "stage": parent_stage(
+                        rows.stages.get((p.id, None), "draft"), children.get(p.id, [])
+                    ),
+                    "estimate_rule": rows.pinned_estimates.get(p.id, rows.default_estimate),
+                }
             )
             for p in rows.pbis
         ],
@@ -73,7 +87,7 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
             SprintPlan(id=s.id, name=s.name, pbi_ids=rows.sprint_members.get(s.id, []))
             for s in rows.sprints
         ],
-        tasks=[TaskSummary.model_validate(task) for task in rows.tasks],
+        tasks=tasks,
     )
 
 
