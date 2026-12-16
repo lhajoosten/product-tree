@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-surface: var(--color-white);
+  --color-foreground: #112d36;
+  --color-divider: #d7e4dc;
+  --color-action: var(--color-teal-800);
+  --color-action-hover: var(--color-teal-900);
+  --color-focus: var(--color-teal-700);
+}
+
 @keyframes progress {
   from {
     transform: translateX(-100%);
@@ -11,7 +20,7 @@
 
 @layer base {
   :focus-visible {
-    @apply outline-2 outline-offset-4 outline-teal-700;
+    @apply outline-2 outline-offset-4 outline-focus;
   }
 }
 
@@ -118,16 +127,6 @@
     font-size: clamp(24px, 6.6vw, 28px);
     letter-spacing: -0.04em;
     overflow-wrap: anywhere;
-  }
-}
-
-@layer base {
-  .loading-button {
-    position: relative;
-  }
-
-  .loading-button[aria-busy="true"] > :first-child {
-    opacity: 0;
   }
 }
 

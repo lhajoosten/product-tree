@@ -133,6 +133,8 @@ for (const width of [320, 1000]) {
     );
     await page.getByRole("link", { name: "Use an invitation or setup code" }).click();
     await expect(page).toHaveURL("/enroll");
+    // The URL changes before the lazy route mounts. Exercise a complete round trip.
+    await expect(page.getByRole("heading", { name: "Set up your account" })).toBeVisible();
     await page.goBack();
     await expect(heading).toBeFocused();
     await page.keyboard.press("Tab");

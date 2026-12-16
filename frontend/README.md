@@ -129,6 +129,32 @@ and generated clients in `src/api/`.
 Both `pnpm lint` and `pnpm lint:fix` check this structure. The checker reports
 misplaced files and mismatched hook names without moving files automatically.
 
+## Component styling
+
+Keep static utilities inline. Use native Tailwind modifiers such as
+`hover:`, `focus-visible:` and `disabled:` for browser states. Use
+`tv()` from `tailwind-variants` when props or application state select classes.
+Define the shared styling in `base` for one element, or in a `root` slot with
+named parts for a composite control. Keep the recipe with the component.
+Avoid standalone style strings, conditional class expressions and concatenation.
+
+```tsx
+const badge = tv({
+  base: "rounded border border-divider bg-surface text-foreground",
+  variants: { selected: { true: "bg-action text-white" } },
+});
+
+const action = tv({
+  slots: { root: "relative focus-visible:outline-focus", label: "inline-flex" },
+  variants: { loading: { true: { label: "opacity-0" } } },
+});
+```
+
+Derive props with `VariantProps<typeof action>` and call the slots returned by
+`action({ loading })`. See Button for the full example. Add shared semantic
+tokens for recurring design roles in the Tailwind theme in `src/index.css`.
+Keep one-off layout measurements local.
+
 ## Server data
 
 ### Reads and private cache lifetime

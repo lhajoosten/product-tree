@@ -1,6 +1,16 @@
 import type { ComponentProps } from "react";
+import { tv, type VariantProps } from "tailwind-variants";
 
-type Props = ComponentProps<"button"> & { loading?: boolean };
+const button = tv({
+  slots: {
+    root: "relative",
+    label: "inline-flex items-center justify-center gap-[inherit] align-middle",
+    indicator: "absolute inset-0 grid place-items-center",
+  },
+  variants: { loading: { true: { label: "opacity-0" } } },
+});
+
+type Props = ComponentProps<"button"> & VariantProps<typeof button>;
 
 export function Spinner() {
   return (
@@ -11,23 +21,22 @@ export function Spinner() {
   );
 }
 
-export function Button({ loading = false, disabled, children, className = "", ...props }: Props) {
+export function Button({ loading = false, disabled, children, className, ...props }: Props) {
+  const { root, label, indicator } = button({ loading });
   // A focusable aria-disabled control (e.g. moving a backlog row) must keep its focus.
   const focusable = props["aria-disabled"] !== undefined;
   return (
     <button
       {...props}
-      className={"loading-button " + className}
+      className={root({ className })}
       disabled={disabled || (loading && !focusable)}
       aria-disabled={loading && focusable ? true : props["aria-disabled"]}
       aria-busy={loading || undefined}
       onClick={loading ? (event) => event.preventDefault() : props.onClick}
     >
-      <span className="inline-flex items-center justify-center gap-[inherit] align-middle">
-        {children}
-      </span>
+      <span className={label()}>{children}</span>
       {loading && (
-        <span className="absolute inset-0 grid place-items-center">
+        <span className={indicator()}>
           <Spinner />
         </span>
       )}
