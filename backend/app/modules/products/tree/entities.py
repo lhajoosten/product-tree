@@ -3,6 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from app.modules.products.tree.lifecycle import Action, Stage
 from app.platform.database import Base
 from sqlalchemy import (
     BigInteger,
@@ -196,3 +197,26 @@ class SprintMembership(Base):
         ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
         ForeignKeyConstraint(["product_id", "sprint_id"], [Sprint.product_id, Sprint.id]),
     )
+
+
+class ExecutionEvent(Base):
+    """The product lock serializes actions across one PBI and all its tasks."""
+
+    __tablename__ = "execution_events"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    pbi_id: Mapped[UUID] = mapped_column(primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    task_id: Mapped[UUID | None]
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    spec_revision: Mapped[int]
+    policy_revision: Mapped[int | None]
+    action: Mapped[Action] = mapped_column(String)
+    previous: Mapped[Stage] = mapped_column(String)
+    result: Mapped[Stage] = mapped_column(String)
+    parent_before: Mapped[Stage] = mapped_column(String)
+    parent_after: Mapped[Stage] = mapped_column(String)
+    reason: Mapped[str | None] = mapped_column(String)
+    __table_args__ = (ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),)

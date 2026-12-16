@@ -20,8 +20,30 @@ Lifecycle callers use `products.tree.services.pin_for_start` inside the authoriz
 write transaction and record its returned revision on first start. Tasks use the
 parent PBI ID for assessments. Keep the pin across pauses and reopening. The
 lifecycle owns the finished flag. Supply only currently eligible human decisions
-and trusted, revision-specific evidence to the policy checks. These internal
-operations do not expose lifecycle or delivery endpoints.
+and trusted, revision-specific evidence to the policy checks. Delivery remains separate.
+
+## Execution
+
+Apply migration `0011_execution`. Existing PBIs start in Draft. GET
+`/tree/pbis/{pbi_id}/execution` under the product URL returns the current
+parent, tasks, allowed actions and ordered history. POST one listed action
+with the reviewed `version`, `spec_revision` and `task_id` (null for the PBI).
+Refresh after a 409 and review the decision again. A repeated request cannot
+append another event. Each event records the actor, server time and resulting
+parent progress. Starts record the original policy revision.
+
+Mark the PBI ready before starting direct work or its tasks. A split keeps
+the direct history and makes all tasks required. Reopen reviewed work before
+changing its scope. Provide a reason when requesting changes, cancelling,
+restoring or reopening. Restoration returns work to Ready or To do and keeps
+the policy pin. Cancellation never satisfies a required task.
+
+Use `submit_non_code` only for a non-code deliverable with its versioned
+evidence in `reason` when policy permits. Completion records the explicit
+technical decision. Code submissions stay In review until provider evidence
+is integrated (#91). Implementation never grants acceptance. Dependency
+restrictions and paused effort are separate from lifecycle stages. The
+event history supplies tracking signals, with no timers or external calls.
 
 ## Backend commands
 

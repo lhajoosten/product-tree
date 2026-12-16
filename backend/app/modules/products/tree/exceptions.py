@@ -59,3 +59,11 @@ class EstimateRequired(ConflictException):
 
     code = "estimate_required"
     message = "Estimate this PBI before adding it to a sprint."
+
+
+@final
+class ExecutionChanged(ConflictException):
+    """The reviewed execution action is no longer available."""
+
+    code = "execution_changed"
+    message = "Review the latest work, requirements and available actions before trying again."

@@ -311,6 +311,74 @@ async def _policy_draft(r: Roles, product: UUID) -> UUID:
     return UUID(await create("pbi", feature_id=feature))
 
 
+async def _execution(r: Roles) -> None:
+    pbi = await _policy_draft(r, r.first)
+    path = f"{r.root}/products/{r.first}/tree/pbis/{pbi}"
+    url = path + "/execution"
+    assert (await r.owner.get(url.replace(str(r.first), str(r.second)))).status_code == 404
+    ready = {"task_id": None, "version": 0, "spec_revision": 0, "action": "ready"}
+    assert (await r.editor.post(url, json=ready)).status_code == 409
+    assert (await r.owner.put(r.grant(r.first, "developer"))).status_code == 204
+    results = await asyncio.gather(r.owner.post(url, json=ready), r.editor.post(url, json=ready))
+    assert sorted(result.status_code for result in results) == [200, 409]
+    assert (await r.owner.post(url, json=ready)).status_code == 409
+    start = {**ready, "action": "start", "version": 1}
+    assert (await r.owner.post(url, json=start)).status_code == 409
+    spec = path + "/specification"
+    draft = {
+        "kind": "specification",
+        "revision": 0,
+        "goal": "Review",
+        "scope": "",
+        "rules": "",
+        "examples": "",
+        "questions": "",
+        "criteria": [{"id": None, "text": "Evidence"}],
+    }
+    saved = (await r.owner.put(spec, json=draft)).json()
+    assert (await r.owner.post(url, json=start)).status_code == 409
+    started = (await r.owner.post(url, json={**start, "spec_revision": 1})).json()
+    assert started["history"][1]["policy_revision"] == 0
+    for revision in (1, 2):
+        edit = {
+            "kind": "task",
+            "revision": revision,
+            "id": None,
+            "name": str(revision),
+            "change": "Research",
+            "limits": "",
+            "criterion_ids": [saved["criteria"][0]["id"]],
+        }
+        tasks = (await r.owner.put(spec, json=edit)).json()["tasks"]
+    view = (await r.owner.get(url)).json()
+    assert view["parent"] == {"task_id": None, "stage": "in_progress", "actions": []}
+    assert view["version"] == 2
+    for task in tasks:
+        for action in ("start", "submit_non_code", "complete"):
+            command = {
+                "version": view["version"],
+                "spec_revision": 3,
+                "task_id": task["id"],
+                "action": action,
+                "reason": "Report v2",
+            }
+            if action == "complete":
+                assert (await r.editor.post(url, json=command)).status_code == 409
+            response = await r.owner.post(url, json=command)
+            assert response.status_code == 200, response.text
+            view = response.json()
+    assert view["parent"]["stage"] == "implemented"
+    assert view["version"] == 8
+    assert (
+        await r.owner.post(url, json={**command, "action": "reopen", "version": 8})
+    ).status_code == 200
+    reloaded = (await r.editor.get(url)).json()
+    assert reloaded["parent"]["stage"] == "in_progress"
+    assert reloaded["history"][:-1] == view["history"]
+    assert reloaded["history"][-1]["parent_before"] == "implemented"
+    assert reloaded["history"][-1]["previous"] == "completed"
+
+
 async def _policy_requests(r: Roles) -> None:
     url = f"{r.root}/products/{r.first}/policy"
     original = (await r.editor.get(url)).json()
@@ -446,6 +514,7 @@ async def _rollout(r: Roles) -> None:
 @pytest.mark.parametrize(
     "scenario",
     [
+        _execution,
         _policy_requests,
         _planning_policy,
         _rollout,
