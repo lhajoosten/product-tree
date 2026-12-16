@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor, fireEvent } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 
@@ -197,4 +197,64 @@ test("error formatting receives the rejection and variables and can suppress fee
   });
   expect(errorToast).toHaveBeenCalledExactlyOnceWith("Cannot subtract 2.");
   expect(success).not.toHaveBeenCalled();
+});
+
+test("a refreshed entry under the same key survives an old session rollback", async () => {
+  const client = new QueryClient();
+  const query = routeQuery(["count"], async () => 1);
+  const key = query.options.queryKey;
+  client.setQueryData(key, 1);
+  const rollback = await optimisticUpdate(client, query, () => 2);
+  client.clear();
+  client.setQueryData(key, 3);
+  client.setQueryData(key, 4);
+  rollback?.();
+  expect(client.getQueryData(key)).toBe(4);
+});
+
+test("a refresh failure preserves the save and offers a read-only retry", async () => {
+  const client = new QueryClient();
+  const query = routeQuery(["count"], async () => 1);
+  const key = query.options.queryKey;
+  client.setQueryData(key, 1);
+  const write = vi.fn<(delta: number) => Promise<number>>(async (delta) => delta + 1);
+  const refresh = vi
+    .fn<() => Promise<void>>(async () => {
+      client.setQueryData(key, 4);
+    })
+    .mockRejectedValueOnce(new Error("offline"));
+  const warning = vi.spyOn(toast, "warning").mockReturnValue("notice");
+  const success = vi.spyOn(toast, "success").mockReturnValue("notice");
+  const failure = vi.spyOn(toast, "error").mockReturnValue("notice");
+  const { result } = renderHook(
+    () =>
+      useRouteMutation(query, {
+        write,
+        optimistic: (value, delta) => value + delta,
+        refresh,
+        meta: { toast: { success: "Saved", error: "Rejected" } },
+      }),
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  await act(async () => {
+    await expect(result.current.run(2)).resolves.toBe(3);
+  });
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(client.getQueryData(key)).toBe(3);
+  expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  expect(warning).toHaveBeenCalledTimes(1);
+  expect(success).not.toHaveBeenCalled();
+  expect(failure).not.toHaveBeenCalled();
+  const action = warning.mock.calls[0][1]?.action;
+  if (!action || typeof action !== "object" || !("onClick" in action))
+    throw new Error("Missing retry");
+  const retry = render(<button onClick={action.onClick}>Retry</button>);
+  fireEvent.click(retry.getByRole("button"));
+  expect(client.getQueryData(key)).toBe(4);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(refresh).toHaveBeenCalledTimes(2);
 });

@@ -1,10 +1,10 @@
 import { useRouter } from "@tanstack/react-router";
 import type { Draft } from "../api/generated/types.gen";
-import { routeQuery, useRouteMutation } from "../api/query";
+import { productKey, routeQuery, useRouteMutation } from "../api/query";
 import { readTree, swapPriority } from "../api/tree";
 
 export function treeQuery(accountId: string, workspaceId: string, productId: string) {
-  return routeQuery(["tree", accountId, workspaceId, productId], (signal) =>
+  return routeQuery([...productKey(accountId, workspaceId, productId), "tree"], (signal) =>
     readTree(workspaceId, productId, signal),
   );
 }
@@ -24,6 +24,11 @@ export function useMovePriority(accountId: string, workspaceId: string, productI
         return pbi;
       }),
     }),
-    refresh: () => router.invalidate({ sync: true }),
+    refresh: async () => {
+      await router.invalidate({ sync: true });
+      // Router can render its error boundary while invalidate resolves.
+      const failed = router.state.matches.find((match) => match.status === "error");
+      if (failed) throw failed.error;
+    },
   });
 }
