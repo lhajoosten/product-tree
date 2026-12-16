@@ -3,7 +3,17 @@
 from typing import Literal
 
 type Stage = Literal[
-    "draft", "ready", "todo", "in_progress", "in_review", "completed", "implemented", "cancelled"
+    "draft",
+    "ready",
+    "todo",
+    "in_progress",
+    "in_review",
+    "completed",
+    "implemented",
+    "ready_for_test",
+    "approved_for_release",
+    "done",
+    "cancelled",
 ]
 type Action = Literal[
     "ready",

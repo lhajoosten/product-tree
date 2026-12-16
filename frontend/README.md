@@ -556,3 +556,12 @@ Reviewing work never accepts the PBI or publishes a release.
 The tree carries stage summaries. Fetch the full timeline on demand. Send
 both reviewed versions with each action and wait for confirmation. After a
 conflict, review the refreshed work before choosing an action again.
+
+### Lifecycle distribution
+
+Open **Backlog** and select a product branch, release or unscheduled scope.
+Switch between item counts and current PBI estimates in minutes. Each PBI
+contributes once, regardless of its task count. Missing estimates contribute
+only to counts. Check the coverage below the chart before comparing estimates.
+A stage describes the outcome of that PBI. Implementation, acceptance and
+delivery are separate decisions. The chart never marks a branch complete.

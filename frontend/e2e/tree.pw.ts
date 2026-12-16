@@ -1174,3 +1174,32 @@ test("reopening a required task updates the parent and removing it from the spri
   await expect(page.getByText("In progress PBI", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Check payment/ }).first()).toBeVisible();
 });
+
+test("selected branch progress counts PBIs once and discloses missing estimates", async ({
+  page,
+}) => {
+  const tree = backlog();
+  tree.pbis[0].stage = "implemented";
+  tree.pbis[0].estimate_minutes = 60;
+  tree.pbis[1].stage = "done";
+  tree.pbis[1].estimate_minutes = 30;
+  tree.tasks = ["First", "Second"].map((name) => ({
+    id: crypto.randomUUID(),
+    name,
+    pbi_id: tree.pbis[0].id,
+    stage: "completed",
+  }));
+  await open(page, tree);
+  await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Lifecycle distribution" });
+  await expect(panel.getByText("Done · 1 / 4 PBIs")).toBeVisible();
+  await panel.getByRole("button", { name: "Estimated effort" }).press("Enter");
+  await expect(panel.getByText("Implemented · 60 / 90 min")).toBeVisible();
+  await expect(panel.getByText(/2 of 4 PBIs estimated/)).toBeVisible();
+  await page.getByRole("button", { name: "Expand " + first.name }).click();
+  await page.getByRole("button", { name: "Expand Ordering" }).click();
+  await page.getByRole("button", { name: "Checkout", exact: true }).click();
+  await expect(panel.getByText("Implemented · 60 / 60 min")).toBeVisible();
+  await expect(panel.getByText(/1 of 2 PBIs estimated/)).toBeVisible();
+  await expect(panel.getByText(/Done ·/)).toHaveCount(0);
+});
