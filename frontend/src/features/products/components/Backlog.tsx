@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from "../../../core/icons";
 import { skipped } from "../../../core/query/query";
 import { Button } from "../../../core/components/Button";
 import { useMemo } from "react";
@@ -30,6 +31,7 @@ function Move({
   loading: boolean;
   move: () => void;
 }) {
+  const Arrow = direction === "up" ? ArrowUp : ArrowDown;
   return (
     <Button
       loading={loading}
@@ -40,20 +42,7 @@ function Move({
         if (!disabled) move();
       }}
     >
-      <svg
-        aria-hidden="true"
-        width="17"
-        height="17"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={direction === "up" ? "" : "rotate-180"}
-      >
-        <path d="M10 16V4M4 10l6-6 6 6" />
-      </svg>
+      <Arrow aria-hidden="true" size="17" strokeWidth="1.7" />
     </Button>
   );
 }

@@ -1,3 +1,4 @@
+import { VisibilityIcon } from "../../../core/icons";
 import { useId, useState } from "react";
 import { RequestReference } from "./controls";
 import { useGrantCode } from "../hooks/use-grant-code";
@@ -66,22 +67,5 @@ export function GrantCode({
         </>
       )}
     </div>
-  );
-}
-
-export function VisibilityIcon({ visible }: { visible: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      className="size-5"
-    >
-      <path d="M2 12Q12 -4 22 12Q12 28 2 12Z" />
-      <circle cx="12" cy="12" r="3" />
-      {visible && <path d="M3 3l18 18" />}
-    </svg>
   );
 }

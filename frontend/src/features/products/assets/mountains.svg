@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1=".47" x2=".53" y2="1">
+      <stop offset=".01" stop-color="#13483e"/>
+      <stop offset=".32" stop-color="#409886"/>
+      <stop offset=".63" stop-color="#8fe2b5"/>
+      <stop offset="1" stop-color="#b8f2d6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".7" cy=".58" r=".43">
+      <stop stop-color="#e8fff1"/>
+      <stop offset="1" stop-color="#e8fff1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shore" x2="0" y2="1">
+      <stop offset=".48" stop-color="#124e46"/>
+      <stop offset="1" stop-color="#082e2a"/>
+    </linearGradient>
+    <linearGradient id="forest" x1=".35" y1="1" x2=".65" y2="0">
+      <stop stop-color="#082e2a"/>
+      <stop offset=".8" stop-color="#082e2a" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#sky)"/>
+  <rect width="100%" height="100%" fill="url(#glow)"/>
+  <svg x="66%" y="24%" width="34%" height="19.5%" viewBox="0 0 24 24" preserveAspectRatio="xMinYMid meet">
+    <circle cx="12" cy="12" r="12" fill="#fffbd9"/>
+  </svg>
+  <svg viewBox="0 0 300 120" preserveAspectRatio="none">
+    <polygon fill="#489d8a" points="0,31.2 18,40.8 36,34.8 57,40.8 81,21.6 96,31.2 108,27.6 138,49.2 150,44.4 180,57.6 201,55.2 219,62.4 243,40.8 252,45.6 273,30 300,38.4 300,120 0,120"/>
+    <polygon fill="#206859" points="0,14.4 30,32.4 45,27.6 93,60 117,46.8 129,50.4 165,73.2 198,66 213,68.4 231,56.4 243,57.6 279,39.6 300,34.8 300,120 0,120"/>
+    <polygon fill="url(#shore)" points="0,39.6 33,50.4 63,44.4 102,60 126,62.4 159,74.4 201,84 222,79.2 240,72 267,66 300,49.2 300,120 0,120"/>
+    <polygon fill="url(#forest)" points="0,43.2 60,64.8 96,68.4 129,80.4 180,86.4 216,99.6 273,74.4 300,60 300,120 0,120"/>
+  </svg>
+</svg>

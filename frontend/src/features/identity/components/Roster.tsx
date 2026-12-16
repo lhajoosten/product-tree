@@ -1,3 +1,4 @@
+import { Lock } from "../../../core/icons";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { MemberSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
@@ -17,17 +18,7 @@ type Props = {
 function OnlyOwner() {
   return (
     <span className="flex items-center gap-1 text-[13px] text-slate-600">
-      <svg
-        aria-hidden="true"
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      >
-        <path d="M5 10h14v12H5zM8 10V6a4 4 0 0 1 8 0v4M12 15v3" />
-      </svg>
+      <Lock aria-hidden="true" size="14" strokeWidth="1.7" />
       Only Owner
     </span>
   );

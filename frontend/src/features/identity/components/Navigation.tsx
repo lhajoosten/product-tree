@@ -1,6 +1,7 @@
+import { Box, ChevronDown, ChevronRight, SlidersHorizontal, Users } from "../../../core/icons";
 import { Button } from "../../../core/components/Button";
 import { Link, useLinkProps } from "@tanstack/react-router";
-import { Chevron, Dropdown } from "../../../core/components/Dropdown";
+import { Dropdown } from "../../../core/components/Dropdown";
 import { Brand } from "../../../core/components/App";
 import type { SessionSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
 import { logout } from "../../../api/identity";
@@ -27,7 +28,7 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
             <span className="ml-auto text-sm font-normal capitalize text-slate-600">
               {workspace.role}
             </span>
-            <Chevron direction="right" />
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
           </Link>
         </li>
       ))}
@@ -102,13 +103,9 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
 type Destination = "products" | "members" | "settings";
 type Selection = { workspace: WorkspaceSummary; active: Destination };
 const labels = { products: "Products", members: "Members", settings: "Settings" };
-const icons = {
-  products: "M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
-  members:
-    "M3 21v-2a6 6 0 0 1 12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3a4 4 0 0 1 0 8m1 2q5 1 5 8",
-  settings: "M2 6h4m4 0h12M6 3h4v6H6zM2 18h12m4 0h4m-8-3h4v6h-4z",
-};
+const icons = { products: Box, members: Users, settings: SlidersHorizontal };
 function DestinationLink({ workspace, active, tab }: Selection & { tab: Destination }) {
+  const TabIcon = icons[tab];
   const props = useLinkProps({
     to: "/workspaces/$workspaceId",
     params: { workspaceId: workspace.id },
@@ -121,17 +118,7 @@ function DestinationLink({ workspace, active, tab }: Selection & { tab: Destinat
       aria-current={active === tab ? "page" : undefined}
       className="flex min-h-[46px] items-center gap-1 border-b-2 border-transparent hover:text-teal-800 aria-[current=page]:border-[#075e48] aria-[current=page]:font-semibold aria-[current=page]:text-[#075e48] sm:gap-2"
     >
-      <svg
-        className="hidden size-4 min-[360px]:block"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d={icons[tab]} />
-      </svg>
+      <TabIcon aria-hidden="true" className="hidden size-4 min-[360px]:block" strokeWidth="1.6" />
       {labels[tab]}
     </a>
   );
@@ -178,7 +165,7 @@ export function Navigation({
                 trigger={
                   <>
                     <span className="truncate font-semibold">{workspace.name}</span>
-                    <Chevron />
+                    <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
                   </>
                 }
               >

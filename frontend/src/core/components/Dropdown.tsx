@@ -1,22 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
 
-export function Chevron({ direction = "down" }: { direction?: "down" | "right" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className={"size-4 shrink-0 text-[#517761] " + (direction === "right" ? "-rotate-90" : "")}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m4 6 4 4 4-4" />
-    </svg>
-  );
-}
-
 type DropdownProps = {
   label: string;
   trigger: ReactNode;

@@ -23,10 +23,13 @@ test.each([
   ["routes/index.tsx", ""],
   ["api/generated/types.gen.ts", ""],
   ["index.css", ""],
+  ["features/orders/assets/card.svg", ""],
 ])("accepts %s", (path, source) => expect(violation(path, () => source)).toBeUndefined());
 
 test.each([
   ["orders/components/Order.tsx", ""],
+  ["features/orders/assets/card.tsx", ""],
+  ["features/orders/assets/card.css", ""],
   ["features/orders/hooks/use-cart.ts", "export const useCart = 123"],
   ["features/orders/hooks/use-cart.ts", "const useCart=()=>1; export type {useCart}"],
   ["features/orders/hooks/use-cart_items.ts", "export function useCart_items(){}"],

@@ -1,3 +1,4 @@
+import { Lock, PasskeyIcon } from "../../../core/icons";
 import { Button } from "../../../core/components/Button";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
@@ -7,7 +8,7 @@ import { AccountLayout } from "./AccountLayout";
 import { GrantCode } from "./GrantCode";
 import { useGrantCode } from "../hooks/use-grant-code";
 import { PasskeySaved } from "./PasskeySaved";
-import { PasskeyIcon, passkeyButtonClass } from "./SignIn";
+import { passkeyButtonClass } from "./SignIn";
 import { useIdentityAction } from "../hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
 
@@ -57,17 +58,7 @@ export function PasskeyRecovery() {
           id={warning}
           className="flex items-start gap-2 rounded-lg bg-[#f2f6f1] p-4 text-sm leading-5 text-slate-700"
         >
-          <svg
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            viewBox="0 0 24 24"
-          >
-            <rect x="5" y="10" width="14" height="12" rx="1" />
-            <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v3" />
-          </svg>
+          <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth="1.7" />
           Replacing your passkey disables all previous passkeys and signs you out on all devices.
         </p>
         {feedback && <ActionFeedback feedback={feedback} />}

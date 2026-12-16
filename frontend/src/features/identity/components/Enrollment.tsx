@@ -1,3 +1,4 @@
+import { PasskeyIcon } from "../../../core/icons";
 import { Button } from "../../../core/components/Button";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
@@ -7,7 +8,7 @@ import { AccountLayout } from "./AccountLayout";
 import { accountInput, GrantCode } from "./GrantCode";
 import { useGrantCode } from "../hooks/use-grant-code";
 import { PasskeySaved } from "./PasskeySaved";
-import { PasskeyIcon, passkeyButtonClass } from "./SignIn";
+import { passkeyButtonClass } from "./SignIn";
 import { useIdentityAction } from "../hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
 import { field } from "../lib/forms";

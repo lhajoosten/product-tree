@@ -1,7 +1,8 @@
+import { Copy, VisibilityIcon } from "../../../core/icons";
 import { Button } from "../../../core/components/Button";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { VisibilityIcon, accountInput } from "./GrantCode";
+import { accountInput } from "./GrantCode";
 import { useIdentityAction } from "../hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
 import { buttonClass, secondaryClass } from "../lib/forms";
@@ -121,17 +122,7 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
             access("copy", write);
           }}
         >
-          <svg
-            aria-hidden="true"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          >
-            <path d="M8 8h13v13H8zM5 16H3V3h13v2" />
-          </svg>
+          <Copy aria-hidden="true" size="17" strokeWidth="1.7" />
           Copy code
         </Button>
       </div>
