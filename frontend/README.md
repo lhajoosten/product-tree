@@ -181,6 +181,47 @@ Derive props with `VariantProps<typeof action>` and call the slots returned by
 tokens for recurring design roles in the Tailwind theme in `src/index.css`.
 Keep one-off layout measurements local.
 
+## Typed forms
+
+Import `useAppForm` from `core/form/use-app-form` and `FormTextField` or
+`FormCheckbox` from `core/form/fields`. Pass the inferred field directly to
+check its value type. Use a matching Zod contract and parse explicitly when
+the payload requires transformations.
+
+```tsx
+const schema = z.object({ name: z.string().trim().min(1, "Enter a name") });
+
+function NameForm({ save }: { save: (input: z.output<typeof schema>) => Promise<void> }) {
+  const form = useAppForm({
+    defaultValues: { name: "" },
+    validators: { onSubmit: schema },
+    onSubmit: ({ value }) => save(schema.parse(value)),
+  });
+
+  return (
+    <form.AppForm>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <form.Field name="name">
+          {(field) => <FormTextField field={field} label="Name" />}
+        </form.Field>
+        <form.SubmitButton>Save</form.SubmitButton>
+      </form>
+    </form.AppForm>
+  );
+}
+```
+
+Await the feature action in `onSubmit`. Handle rejected writes in the action,
+preserve edits and pass server field errors to the field's `error` prop.
+Reset only after confirmed success or explicit cancellation. Query mutations
+own cache updates and toast metadata. Offer a read retry if refresh fails
+after a successful save. Keep recovery drafts scoped to the current account.
+
 ## Server data
 
 ### Reads and private cache lifetime
