@@ -4,88 +4,166 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "e1296811e03557901ff1b5d713965d000707ee3e",
-  "source": "cd2f20fec1785f3df6baf6343a029049750450f5",
-  "previousVersion": "0.4.0",
+  "baseline": "dbd8e8b2fc67ac18c5b53a74c12c97ed126d861c",
+  "source": "09fd5efe852ec2517ab36fa39f41358b12c1014d",
+  "previousVersion": "0.5.0",
   "changes": [
     {
-      "number": 141,
-      "title": "refactor(backend): centralize Alembic entity registration",
+      "number": 154,
+      "title": "feat(products): manage per-product roles and enforce decision rules",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 142,
-      "title": "refactor(backend): isolate command database lifetimes",
+      "number": 157,
+      "title": "refactor(identity): use literal types for identity and workspace values",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 143,
-      "title": "refactor(backend): own database resources in the web lifespan",
+      "number": 158,
+      "title": "fix(frontend): use the tree logo and page titles in browser tabs",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 144,
-      "title": "refactor(backend): compose a reusable HTTP application",
+      "number": 161,
+      "title": "feat(frontend): show loading states and save confirmations",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 145,
-      "title": "refactor(backend): stabilize failure schemas and response metadata",
+      "number": 162,
+      "title": "feat(frontend): add typed tree queries and optimistic backlog moves",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 146,
-      "title": "refactor(products): inject authorized readers and writers",
+      "number": 163,
+      "title": "feat(products): configure and enforce versioned product policies",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 147,
-      "title": "refactor(workspaces): scope persistence to authorized operations",
+      "number": 172,
+      "title": "feat(frontend): configure success and error toasts per mutation",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 148,
-      "title": "fix(backend): map the sprint name index to a domain conflict",
+      "number": 173,
+      "title": "feat(frontend): add typed cache writes and read-only refresh recovery",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 150,
-      "title": "refactor(products): bind explorer persistence to the locked product",
+      "number": 174,
+      "title": "chore(git): updated ignore file for untracking dev-ops documentation",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 151,
-      "title": "refactor(identity): use typed session and credential persistence",
+      "number": 175,
+      "title": "feat(frontend): preview tree appearance and serialize tree edits",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 152,
-      "title": "feat(backend): unify operational commands under python -m app",
+      "number": 176,
+      "title": "feat(frontend): preview sprint membership and confirm planning saves",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 153,
-      "title": "feat(backend): correlate bounded diagnostics with request events",
+      "number": 177,
+      "title": "refactor(frontend): cache draft revisions and reconcile task summaries",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 178,
+      "title": "refactor(frontend): scope product queries and role mutations",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 179,
+      "title": "refactor(frontend): reconcile workspace and membership changes",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 180,
+      "title": "refactor(frontend): isolate fresh session and invitation checks",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 181,
+      "title": "refactor(frontend): group components and hooks by feature",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 184,
+      "title": "refactor(frontend): enforce feature layout and hook naming",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 185,
+      "title": "refactor(frontend): style the product explorer with Tailwind",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 197,
+      "title": "refactor(frontend): implement lazy loading for workspace and product routes",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 198,
+      "title": "chore(frontend): update pre-commit hooks and README for frontend checks",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 199,
+      "title": "refactor(frontend): adopt Tailwind Variants and shared theme tokens",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 200,
+      "title": "refactor(frontend): centralize icons and extract card artwork",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 201,
+      "title": "feat(frontend): add accessible controls under core UI",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 202,
+      "title": "feat(products): record PBI and task execution transitions",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 203,
+      "title": "refactor(frontend): use typed slots for Explorer controls",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.5.0",
+  "version": "0.6.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "12ff16532a7a7b00fb2f5fea8beb9b30ea62375de3762353d83f6fa9f1d5fd35"
+      "sha256": "9ff76bcda2be2af679c22ec8cf17be3463f14d0456600d4fd2b772c299c4e023"
     }
   ]
 }
