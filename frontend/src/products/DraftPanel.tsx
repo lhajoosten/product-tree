@@ -1,24 +1,16 @@
 import { LoadingLayout } from "../LoadingPage";
-import { useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { skipped } from "../api/query";
+import { useSpecification, useSaveDraft } from "./draftQuery";
 import type { Specification, TaskDetail } from "../api/generated/types.gen";
-import {
-  readSpecification,
-  saveSpecification,
-  type DraftEdit,
-  type DraftPath,
-} from "../api/specification";
-import {
-  describeIdentityFailure,
-  useIdentityAction,
-  type IdentityFeedback,
-} from "../identity/action";
+import type { DraftEdit, DraftPath } from "../api/specification";
+import { describeIdentityFailure, useIdentityAction } from "../identity/action";
 import { ActionFeedback, secondaryClass } from "../identity/controls";
 import { sections, SpecificationForm, TaskForm } from "./DraftForms";
 
-type Props = { path: DraftPath; taskId?: string; editable: boolean };
-type Result = { draft: Specification } | { error: IdentityFeedback };
-type Mode = "read" | "specification" | "task";
+type Props = { accountId: string; path: DraftPath; taskId?: string; editable: boolean };
+
+type Mode = "specification" | "task";
 
 function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) {
   const links = new Set(task?.criterion_ids);
@@ -116,35 +108,31 @@ function Overview({
 }
 
 function Editor({
+  accountId,
   path,
   draft,
   mode,
   task,
   finish,
 }: {
+  accountId: string;
   path: DraftPath;
   draft: Specification;
-  mode: Exclude<Mode, "read">;
+  mode: Mode;
   task?: TaskDetail;
-  finish: (saved: Specification) => void;
+  finish: () => void;
 }) {
   const action = useIdentityAction();
-  const router = useRouter();
+  const mutation = useSaveDraft(accountId, path, mode === "task");
   function save(edit: DraftEdit) {
-    void action.run(
-      async () => {
-        const updated = await saveSpecification(path, edit);
-        finish(updated);
-        if (edit.kind === "task") await router.invalidate({ sync: true });
-      },
-      "Could not save this draft. Review the current PBI before retrying.",
-      { success: edit.kind === "task" ? "Task saved." : "Specification saved." },
-    );
+    void action.run(async () => {
+      if ((await mutation.run(edit)) !== skipped) finish();
+    }, "Could not save this draft. Review the current PBI before retrying.");
   }
-  const form = { busy: action.busy, draft, save, cancel: () => finish(draft) };
+  const form = { busy: action.busy || mutation.busy, draft, save, cancel: finish };
   return (
     <>
-      <fieldset className="min-w-0" disabled={action.busy}>
+      <fieldset className="min-w-0" disabled={form.busy}>
         {mode === "specification" ? (
           <SpecificationForm {...form} />
         ) : (
@@ -156,63 +144,68 @@ function Editor({
   );
 }
 
-function DraftBody({ draft, taskId, path, editable }: { draft: Specification } & Props) {
-  const [mode, setMode] = useState<Mode>("read");
-  const [saved, setSaved] = useState(draft);
-  const selected = saved.tasks.find((t) => t.id === taskId);
+function DraftBody({
+  accountId,
+  draft: latest,
+  taskId,
+  path,
+  editable,
+}: { draft: Specification } & Props) {
+  // An earlier save can settle after this editor opens. Keep field values and
+  // their concurrency precondition bound to the same reviewed snapshot.
+  const [editing, setEditing] = useState<{ mode: Mode; draft: Specification }>();
+  const draft = editing?.draft ?? latest;
+
+  const selected = draft.tasks.find((t) => t.id === taskId);
   if (taskId && !selected) return <p role="alert">This task is unavailable. Reload the tree.</p>;
-  function finish(updated: Specification) {
-    setSaved(updated);
-    setMode("read");
+  function finish() {
+    setEditing(undefined);
   }
-  const heading = selected ? "Task details" : mode === "task" ? "New task" : "Specification";
+  const heading = selected
+    ? "Task details"
+    : editing?.mode === "task"
+      ? "New task"
+      : "Specification";
   return (
     <section data-layout="draft" className="mt-6 border-t border-[#d7e4dc] pt-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{heading}</h2>
-        <span className="text-xs text-slate-600">Draft · Revision {saved.revision}</span>
+        <span className="text-xs text-slate-600">Draft · Revision {draft.revision}</span>
       </div>
-      {editable && mode !== "read" ? (
-        <Editor path={path} draft={saved} task={selected} mode={mode} finish={finish} />
+      {editable && editing ? (
+        <Editor
+          accountId={accountId}
+          path={path}
+          draft={draft}
+          task={selected}
+          mode={editing.mode}
+          finish={finish}
+        />
       ) : (
-        <Overview draft={saved} task={selected} editable={editable} edit={setMode} />
+        <Overview
+          draft={draft}
+          task={selected}
+          editable={editable}
+          edit={(mode) => setEditing({ mode, draft: latest })}
+        />
       )}
     </section>
   );
 }
 
-export function DraftPanel({ path, taskId, editable }: Props) {
-  const { workspace_id, product_id, pbi_id } = path;
-  const [result, setResult] = useState<Result>();
-  useEffect(() => {
-    if (result) return undefined;
-    const controller = new AbortController();
-    const { signal } = controller;
-    void readSpecification({ workspace_id, product_id, pbi_id }, signal).then(
-      (draft) => {
-        if (!signal.aborted) setResult({ draft });
-      },
-      (error) => {
-        if (!signal.aborted)
-          setResult({ error: describeIdentityFailure(error, "Could not load the draft.") });
-      },
-    );
-    return () => controller.abort();
-  }, [workspace_id, product_id, pbi_id, result]);
-  if (!result) return <LoadingLayout name="draft" message="Loading draft…" />;
-  if ("error" in result)
+export function DraftPanel(props: Props) {
+  const result = useSpecification(props.accountId, props.path);
+  if (result.isPending) return <LoadingLayout name="draft" message="Loading draft…" />;
+  if (result.isError)
     return (
       <div className="mt-4">
-        <ActionFeedback feedback={result.error} />
-        <button
-          className={secondaryClass}
-          onClick={() => {
-            setResult(undefined);
-          }}
-        >
+        <ActionFeedback
+          feedback={describeIdentityFailure(result.error, "Could not load the draft.")}
+        />
+        <button className={secondaryClass} onClick={() => void result.refetch()}>
           Retry draft
         </button>
       </div>
     );
-  return <DraftBody draft={result.draft} taskId={taskId} path={path} editable={editable} />;
+  return <DraftBody key={props.taskId} draft={result.data} {...props} />;
 }

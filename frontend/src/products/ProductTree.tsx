@@ -223,6 +223,7 @@ function WorkDetails({ accountId, current, tree, workspace, product }: DetailPro
         />
       )}
       <DraftPanel
+        accountId={accountId}
         key={pbi}
         path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
         taskId={current.kind === "task" ? current.id : undefined}
