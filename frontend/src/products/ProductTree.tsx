@@ -1,3 +1,5 @@
+import { useRouteQuery } from "../api/query";
+import { treeQuery } from "./treeQuery";
 import { BackgroundPicker } from "./CardBackground";
 import { Link, useNavigate, useRouter, useRouterState, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -315,8 +317,12 @@ function useTreeSelection(product: Item, tree: TreeSnapshot) {
   };
 }
 
-export function ProductTree(props: Props) {
-  const { tree, workspace, product } = props;
+export function ProductTree({
+  accountId,
+  workspace,
+  product,
+}: Omit<Props, "tree"> & { accountId: string }) {
+  const tree = useRouteQuery(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
   const { root, path, current, opened, toggle, select, collapse } = useTreeSelection(product, tree);
   const release = tree.releases.find((item) => item.id === current.release);
@@ -364,9 +370,21 @@ export function ProductTree(props: Props) {
       {view === "sprint" ? (
         <Sprint workspace={workspace} productId={product.id} tree={tree} scope={path.at(-1)} />
       ) : view === "backlog" ? (
-        <Backlog workspace={workspace} productId={product.id} tree={tree} scope={path.at(-1)} />
+        <Backlog
+          accountId={accountId}
+          workspace={workspace}
+          productId={product.id}
+          tree={tree}
+          scope={path.at(-1)}
+        />
       ) : (
-        <Details {...props} current={current} select={select} />
+        <Details
+          workspace={workspace}
+          product={product}
+          tree={tree}
+          current={current}
+          select={select}
+        />
       )}
     </SplitPane>
   );

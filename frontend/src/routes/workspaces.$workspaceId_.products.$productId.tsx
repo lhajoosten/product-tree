@@ -13,10 +13,10 @@ export const Route = createFileRoute("/workspaces/$workspaceId_/products/$produc
     sprint: typeof search.sprint === "string" ? search.sprint : undefined,
   }),
   loader: {
-    handler: ({ params, abortController }) =>
+    handler: ({ params, context, abortController }) =>
       loadWorkspacePage(
         params.workspaceId,
-        { productId: params.productId },
+        { productId: params.productId, client: context.queryClient },
         abortController.signal,
       ),
     // Never paint a cached workspace or tree while membership is being rechecked.

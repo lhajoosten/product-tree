@@ -1,4 +1,5 @@
-import { Link, createRootRoute } from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
+import { Link, createRootRouteWithContext } from "@tanstack/react-router";
 
 import App, { Page } from "../App";
 import { PageHeading } from "../PageHeading";
@@ -17,4 +18,7 @@ function NotFound() {
   );
 }
 
-export const Route = createRootRoute({ component: App, notFoundComponent: NotFound });
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  component: App,
+  notFoundComponent: NotFound,
+});
