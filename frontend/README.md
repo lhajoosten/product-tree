@@ -23,6 +23,18 @@ plugin maintains it during development, and `pnpm typecheck` and `pnpm build`
 generate it before checking types. Run `pnpm generate:routes` to regenerate it
 on its own. The generated tree is ignored by Git.
 
+Automatic code splitting is enabled in the Vite router plugin. Keep route options
+and components together in each route file: the plugin lazy-loads route components
+and error boundaries while keeping search validation and loaders eager, so data
+and UI can load in parallel. Do not add manual `.lazy.tsx` companions or
+`React.lazy` wrappers for route components. Shared UI may be emitted into shared
+chunks; the root application shell stays eager.
+
+Use folders for multi-segment routes and `route.tsx` for their route definitions,
+for example `routes/workspaces/$workspaceId/route.tsx`. The product route lives at
+`routes/workspaces/$workspaceId_/products/$productId/route.tsx`: the trailing `_`
+keeps it outside the workspace route's loader and layout without changing its URL.
+
 The root route renders the shared application shell. Use `PageHeading` for the
 main heading of each page so the shell can focus it after client-side navigation.
 `PageState` provides headings and feedback for loading, empty, and failed pages.

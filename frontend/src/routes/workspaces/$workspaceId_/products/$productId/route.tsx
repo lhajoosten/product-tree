@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { IdentityLoadError } from "../features/identity/components/controls";
-import { loadWorkspacePage } from "../features/products/lib/workspace-page";
-import { WorkspacePage } from "../features/products/components/WorkspacePage";
+import { IdentityLoadError } from "../../../../../features/identity/components/controls";
+import { loadWorkspacePage } from "../../../../../features/products/lib/workspace-page";
+import { WorkspacePage } from "../../../../../features/products/components/WorkspacePage";
 
 function TreeRoute() {
   const { productId } = Route.useParams();
