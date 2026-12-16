@@ -5,9 +5,17 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+    init: true
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/e2e:/app/e2e:ro
+      - ./frontend/public:/app/public:ro
+      - ./frontend/index.html:/app/index.html:ro
     ports:
       - "127.0.0.1:5173:5173"
     environment:
+      # TanStack atomically renames its temporary file onto the source mount.
+      TSR_TMP_DIR: /app/src/.tanstack/tmp
       API_PROXY_TARGET: http://backend:8000
       OPENAPI_SCHEMA_URL: http://backend:8000/openapi.json
     depends_on:

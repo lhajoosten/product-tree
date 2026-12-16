@@ -7,9 +7,14 @@ backend in the background. The frontend generates the SDK after the backend
 starts serving its OpenAPI contract. Open http://localhost:5173 for the app.
 Request http://localhost:5173/api/ready to check readiness through the `/api` proxy.
 
+The image includes Playwright Chromium. Vite watches the mounted source files
+and regenerates skeletons automatically. The SDK, route tree and skeleton JSON
+are written into the checkout as the owner of `frontend/src`. Dependencies and
+browser binaries stay in the image. Use one dev server per checkout.
+
 Use `task app-logs` to follow logs and `task app-stop` to stop the frontend and
-backend containers. Re-run `task app-up` after changing frontend source files
-or dependencies so the image is rebuilt.
+backend containers. Re-run `task app-up` after dependency, Vite configuration
+or image changes. Component and stylesheet edits take effect on save.
 
 ## Routes
 
@@ -30,8 +35,9 @@ and recovery, render immediately. Navigation and actions share a progress bar.
 
 ### Automatic skeleton capture
 
-Run `pnpm dev` from `frontend` with Node 26 and the generated API client.
-Install the Playwright browser once with `pnpm exec playwright install --only-shell chromium`.
+Start Compose with `task app-up` or run `pnpm dev` from `frontend` with Node 26
+and the generated API client. For local development outside Docker, install
+the browser once with `pnpm exec playwright install --only-shell chromium`.
 Vite captures the registered views on startup and after a 500 ms pause in edits.
 Shared and unfamiliar files trigger a full capture. Changes to known view-specific
 modules only recapture those views. Each capture covers five responsive widths.
@@ -42,8 +48,12 @@ Review and commit changes to `src/layouts.bones.json` alongside the component.
 `pnpm generate:bones` forces a full refresh. `pnpm check:bones` performs the
 same capture without writing and fails on drift. Both commands start their own
 Vite server on 127.0.0.1:4181. CI runs the read-only check after installing
-Chromium. The Docker preview skips capture because it runs a copy of the source. Run generation
-in the checkout to persist changes when using the Docker preview.
+Chromium.
+
+To verify live capture in Compose, wait for the first `[boneyard] Capturing`
+log entry. Temporarily lengthen the heading in `src/identity/WorkspaceList.tsx`
+until it wraps. Look for `Capturing account, join` and check the JSON diff
+on the host. Restore the heading and verify the original JSON returns.
 
 ### Adding a page or panel
 
