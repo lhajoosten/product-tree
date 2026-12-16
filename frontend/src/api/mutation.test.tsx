@@ -278,3 +278,28 @@ test("clearing private data leaves the current account and public data alone", (
   expect(client.getQueryData(second)).toBeUndefined();
   expect(client.getQueryData(["public"])).toBe(3);
 });
+
+test("rechecks conflicts and leaves authentication failures to recovery", async () => {
+  const { wrapper } = setup();
+  const refresh = vi.fn<() => Promise<void>>(async () => {});
+  const { result } = renderHook(
+    () =>
+      useAppMutation({
+        mutationKey: ["workspace", "membership"],
+        mutationFn: async (error: Error) => {
+          throw error;
+        },
+        refresh,
+        refreshOnError: (error) => error instanceof RangeError,
+      }),
+    { wrapper },
+  );
+  const denied = new Error("access");
+  const conflict = new RangeError("conflict");
+  await act(async () => {
+    await expect(result.current.run(denied)).rejects.toBe(denied);
+    expect(refresh).not.toHaveBeenCalled();
+    await expect(result.current.run(conflict)).rejects.toBe(conflict);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});

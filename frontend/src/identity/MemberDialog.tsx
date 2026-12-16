@@ -1,18 +1,19 @@
 import { Button } from "../components/Button";
-import { useRouter } from "@tanstack/react-router";
+import { skipped } from "../api/query";
 import { useEffect, useRef, useState } from "react";
 import type { MemberSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { Select } from "../components/Select";
 import { roles, roleOptions } from "./roles";
 import { zRole } from "../api/generated/zod.gen";
 import { ApiRequestError } from "../api/failure";
-import { changeMember, removeMember } from "../api/identity";
+import { useChangeMembership } from "./workspaceQuery";
 import { useIdentityAction } from "./action";
 import type { IdentityFeedback } from "./action";
 import { ActionFeedback, buttonClass, secondaryClass } from "./controls";
 import { useIdentityDraft } from "./recovery";
 
 type Props = {
+  accountId: string;
   workspace: WorkspaceSummary;
   member: MemberSummary;
   duplicate: boolean;
@@ -43,8 +44,8 @@ function conflict(error: unknown): IdentityFeedback {
   }
 }
 
-function useMemberChange({ workspace, member, draftKey, onClose }: Props) {
-  const router = useRouter();
+function useMemberChange({ accountId, workspace, member, draftKey, onClose }: Props) {
+  const mutation = useChangeMembership(accountId, workspace.id);
   const action = useIdentityAction();
   const draft = useIdentityDraft(draftKey, member.role);
   const [removing, setRemoving] = useState(false);
@@ -58,24 +59,21 @@ function useMemberChange({ workspace, member, draftKey, onClose }: Props) {
   async function submit() {
     let feedback: IdentityFeedback | undefined;
     try {
-      if (removing) await removeMember(workspace.id, member);
-      else await changeMember(workspace.id, member, role);
+      if ((await mutation.run({ member, role: removing ? null : role })) === skipped) return false;
     } catch (error) {
       feedback = conflict(error);
     }
     draft.clear();
-    await router.invalidate({ sync: true });
     onClose(feedback);
     return !feedback;
   }
-  const blocked = action.busy || verify;
+  const blocked = mutation.busy || action.busy || verify;
   const canSave = !blocked && (removing || role !== member.role);
   function save() {
     if (!canSave) return;
     void action.run(
       submit,
       "Could not update this membership. Review the current access and try again.",
-      { success: removing ? "Member removed." : "Role saved." },
     );
   }
   return {

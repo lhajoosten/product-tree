@@ -40,6 +40,7 @@ export function useProductRoles(
       },
     },
     refreshKey: key,
+    refreshOnError: () => false,
     refresh: async () => {
       // A grant can affect the signed-in member's personal responsibilities too.
       await client.invalidateQueries({
@@ -52,9 +53,9 @@ export function useProductRoles(
   });
   const result = roles.data;
   function directory() {
-    if (roles.isError || !result) return;
+    if (roles.isError || !result) return undefined;
     if (result.kind === "personal") return result;
-    if (roster.isError || !roster.data) return;
+    if (roster.isError || !roster.data) return undefined;
     return {
       kind: "directory" as const,
       members: roster.data.map((member) => ({

@@ -156,6 +156,7 @@ export function Roster({ workspace, members, accountId, fallback }: Props) {
       )}
       {selected && (
         <MemberDialog
+          accountId={accountId}
           workspace={workspace}
           member={selected}
           draftKey={roleKey(selected)}

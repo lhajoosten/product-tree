@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Page } from "../App";
 import { PageHeading } from "../PageHeading";
 import { ApiRequestError } from "../api/failure";
-import { getSession, listMembers, readWorkspace } from "../api/identity";
+import { membersQuery, workspaceQuery } from "../identity/workspaceQuery";
+import { getSession } from "../api/identity";
 import { productsQuery, productQuery } from "./productQuery";
 import type { WorkspaceSummary } from "../api/generated/types.gen";
 import { AccountLayout } from "../identity/AccountLayout";
@@ -20,17 +21,19 @@ import { ProductHome } from "./ProductHome";
 
 type View = "products" | "members" | "settings" | "admin" | { productId: string };
 
-async function loadMembers(workspace: WorkspaceSummary, signal: AbortSignal) {
+async function loadMembers(
+  workspace: WorkspaceSummary,
+  signal: AbortSignal,
+  account: string,
+  client: QueryClient,
+) {
   try {
-    return {
-      kind: "members",
-      workspace,
-      members: await listMembers(workspace.id, signal),
-    } as const;
+    await membersQuery(account, workspace.id).load(client, signal);
+    return { kind: "members", workspace } as const;
   } catch (error) {
     if (!(error instanceof ApiRequestError) || error.code !== "permission_denied") throw error;
     // The Owner may have been downgraded after the workspace read.
-    const current = await readWorkspace(workspace.id, signal);
+    const current = await workspaceQuery(account, workspace.id).load(client, signal);
     if (current.role === "owner") throw error;
     return { kind: "downgraded", workspace: current } as const;
   }
@@ -43,7 +46,7 @@ async function loadContent(
   accountId: string,
   client: QueryClient,
 ) {
-  let workspace = await readWorkspace(id, signal);
+  let workspace = await workspaceQuery(accountId, id).load(client, signal);
   if (typeof view === "object") {
     await productQuery(accountId, id, view.productId).load(client, signal);
     await treeQuery(accountId, id, view.productId).load(client, signal);
@@ -51,7 +54,7 @@ async function loadContent(
   }
 
   if ((view === "members" || view === "admin") && workspace.role === "owner") {
-    const result = await loadMembers(workspace, signal);
+    const result = await loadMembers(workspace, signal, accountId, client);
     if (result.kind === "members") return result;
     workspace = result.workspace;
   }
@@ -101,11 +104,10 @@ function Content({
           setInviting={setInviting}
           accountId={accountId}
           workspace={data.workspace}
-          members={data.members}
         />
       );
     case "settings":
-      return <WorkspaceSettings workspace={data.workspace} />;
+      return <WorkspaceSettings accountId={accountId} workspace={data.workspace} />;
     case "products":
       return <ProductHome accountId={accountId} {...data} invitationDenied={inviting} />;
     case "tree":

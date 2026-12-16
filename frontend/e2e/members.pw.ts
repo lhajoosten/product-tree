@@ -69,6 +69,16 @@ test("locks the sole Owner and promotes the right account despite duplicate name
   await manage.click();
   await expect(dialog.getByLabel("Proposed role")).toHaveValue("editor");
   await dialog.getByLabel("Proposed role").selectOption("owner");
+  await page.route(
+    "**/members/" + other.id,
+    async (route) => {
+      await expect(save).toBeDisabled();
+      await expect(page.getByText("Only Owner")).toBeVisible();
+      await expect(page.getByText("Role saved.")).toHaveCount(0);
+      await route.fallback();
+    },
+    { times: 1 },
+  );
   await save.click();
   await expect(manage).toHaveCount(2);
   await expect(page.getByText("Only Owner")).toHaveCount(0);
