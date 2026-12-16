@@ -107,8 +107,7 @@ in `src/core/query/`. Keep file-based routes in `src/routes/` and API transport
 and generated clients in `src/api/`.
 
 - Put React views in `components/` as `.tsx` files. Style them with Tailwind
-  utilities, variants and slots. Only the global `src/index.css` entry and
-  the existing Explorer stylesheet pending #182 are allowed.
+  utilities, variants and slots. Only the global `src/index.css` stylesheet is allowed.
 - Put each custom hook in `hooks/use-<feature>-<optional-scope>.ts`, using
   kebab case for the filename and camel case for the export. For example,
   `use-product-roles.ts` exports `useProductRoles`.

@@ -33,6 +33,7 @@ test.each([
   ["features/orders/Order.tsx", ""],
   ["features/orders/utils/order.ts", ""],
   ["features/orders/components/Order.css", ""],
+  ["features/products/components/explorer.css", ""],
   ["features/orders/lib/Order.tsx", ""],
   ["features/orders/hooks/useOrderItems.ts", hook],
   ["features/orders/hooks/use-items.ts", hook],

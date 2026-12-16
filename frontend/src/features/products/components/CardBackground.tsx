@@ -3,16 +3,31 @@ import { useId } from "react";
 import type { CardBackground } from "../../../api/generated/types.gen";
 import { zCardBackground } from "../../../api/generated/zod.gen";
 
+const artwork = "absolute inset-0 -z-10 size-full";
+const mountains = {
+  sky:
+    artwork +
+    " bg-[radial-gradient(ellipse_at_70%_58%,#e8fff1_4%,transparent_43%),linear-gradient(173deg,#13483e_1%,#409886_32%,#8fe2b5_63%,#b8f2d6)]",
+  sun: "absolute left-[66%] top-[24%] h-[19.5%] aspect-square rounded-[100%] bg-[#fffbd9] shadow-[0_0_17px_#e8fff1]",
+  peak: "absolute inset-0 bg-[#489d8a] [clip-path:polygon(0_26%,6%_34%,12%_29%,19%_34%,27%_18%,32%_26%,36%_23%,46%_41%,50%_37%,60%_48%,67%_46%,73%_52%,81%_34%,84%_38%,91%_25%,100%_32%,100%_100%,0_100%)]",
+  ridge:
+    "absolute inset-0 bg-[#206859] [clip-path:polygon(0_12%,10%_27%,15%_23%,31%_50%,39%_39%,43%_42%,55%_61%,66%_55%,71%_57%,77%_47%,81%_48%,93%_33%,100%_29%,100%_100%,0_100%)]",
+  shore:
+    "absolute inset-0 bg-[linear-gradient(175deg,#124e46_65%,#082e2a)] [clip-path:polygon(0_33%,11%_42%,21%_37%,34%_50%,42%_52%,53%_62%,67%_70%,74%_66%,80%_60%,89%_55%,100%_41%,100%_100%,0_100%)]",
+  forest:
+    "absolute inset-0 bg-[linear-gradient(25deg,#082e2a_31%,transparent_75%),linear-gradient(0deg,#03081780,transparent_58%)] [clip-path:polygon(0_36%,20%_54%,32%_57%,43%_67%,60%_72%,72%_83%,91%_62%,100%_50%,100%_100%,0_100%)]",
+};
+
 export function Artwork({ background }: { background: CardBackground }) {
   if (background === "blank") return null;
   if (background === "mountains")
     return (
-      <span aria-hidden="true" className="vista">
-        <span className="sun" />
-        <span className="peak" />
-        <span className="ridge" />
-        <span className="shore" />
-        <span className="forest" />
+      <span aria-hidden="true" data-artwork={background} className={mountains.sky}>
+        <span className={mountains.sun} />
+        <span className={mountains.peak} />
+        <span className={mountains.ridge} />
+        <span className={mountains.shore} />
+        <span className={mountains.forest} />
       </span>
     );
   return (
@@ -20,7 +35,13 @@ export function Artwork({ background }: { background: CardBackground }) {
       aria-hidden="true"
       viewBox="0 0 300 120"
       preserveAspectRatio="none"
-      className={"landscape " + background}
+      data-artwork={background}
+      className={
+        artwork +
+        (background === "coast"
+          ? " bg-[linear-gradient(#287395,#b2eddf_42%)]"
+          : " bg-[linear-gradient(#b46660,#ffda9d_42%)]")
+      }
     >
       {background === "coast" ? (
         <>
@@ -83,7 +104,7 @@ export function BackgroundPicker({
               checked={value === option}
               onChange={() => choose(option)}
             />
-            <span className="card-sample relative isolate mb-1.5 block aspect-[2/1] overflow-hidden rounded-md bg-[#164d43] ring-offset-2 peer-checked:ring-2 peer-checked:ring-teal-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-teal-900">
+            <span className="relative isolate mb-1.5 block aspect-[2/1] overflow-hidden rounded-md bg-[#164d43] ring-offset-2 peer-checked:ring-2 peer-checked:ring-teal-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-teal-900">
               <Artwork background={option} />
               {pending === option && (
                 <span className="absolute inset-0 grid place-items-center bg-black/40 text-white">

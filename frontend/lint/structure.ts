@@ -57,10 +57,9 @@ function hooks(path: string, source: string) {
   return { names, exported };
 }
 
-// Paths are relative to src. Only the existing Explorer stylesheet is pending migration (#182).
+// Paths are relative to src.
 export function violation(path: string, read: () => string): string | undefined {
-  if (entrypoints.has(path) || path === "features/products/components/explorer.css")
-    return undefined;
+  if (entrypoints.has(path)) return undefined;
   if (/\.(css|scss|sass|less)$/i.test(path))
     return "Use Tailwind utilities, variants and slots instead of a component stylesheet.";
   const [root, feature, group, file, ...rest] = path.split("/");
