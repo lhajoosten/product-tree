@@ -209,7 +209,8 @@ test("viewers see read-only states and can open long names at 320px", async ({ p
   await expect(page.getByText(/Members|administration/i)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await link.click();
-  await expect(page.getByRole("heading", { name: "P".repeat(120) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("P".repeat(120));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   state.member = false;
   await page.reload();
@@ -318,7 +319,8 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
     if (url.pathname.startsWith("/api/")) reads.push(url.pathname.slice(4));
   });
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
   reads.length = 0;
   await page.getByRole("button", { name: /Switch workspace/ }).click();
@@ -327,7 +329,8 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail]);
   state.account = secondAccount;
   reads.length = 0;
@@ -336,7 +339,8 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home, path]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
 });
 
@@ -347,7 +351,8 @@ for (const outcome of ["success", "offline", "denied", "expired session"] as con
     await products(page, [{ id: requestId, name }]);
     await open(page);
     await page.getByRole("link", { name }).click();
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
     await page.clock.setFixedTime(now + 16_000);
     const cached = page.getByRole("link", { name });
     const reads: string[] = [];
@@ -396,7 +401,8 @@ test("active product views and workspace tabs do not start a new load", async ({
   });
   await page.getByRole("link", { name: "Products", exact: true }).click();
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(calls).toHaveLength(4);
   calls.length = 0;
   const tabs = page.getByRole("navigation", { name: "Product views" });
@@ -471,6 +477,7 @@ test("rechecks the product before reusing a tree when product access is lost", a
   items.length = 0;
   await page.route("**/api" + detail, async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
     await route.fallback();
   });
   await page.goBack();
@@ -484,7 +491,8 @@ test("waits for current authorization before showing a previously opened tree", 
   const { state } = await products(page, [{ id: requestId, name }]);
   await open(page);
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   const loaded = page.waitForResponse((response) => response.url().endsWith(home));
   await page.getByRole("link", { name: "All products" }).click();
   await loaded;
@@ -492,6 +500,7 @@ test("waits for current authorization before showing a previously opened tree", 
   state.member = false;
   await page.route(`**/api/workspaces/${workspaceId}`, async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
     await route.fallback();
   });
   await page.getByRole("link", { name }).click();
@@ -747,6 +756,7 @@ test("back navigation checks the session before restoring private data", async (
   await page.context().clearCookies();
   await page.route("**/api/auth/session", async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
     await route.fallback();
   });
   await page.goBack();
@@ -832,7 +842,8 @@ test("keeps product navigation in the header and switches products with the keyb
   const picker = header.getByRole("button", { name: /Switch product,/ });
   await picker.press("Enter");
   await header.getByRole("link", { name: "Field notes" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Field notes", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Field notes");
+  await expect(backlog).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
   await expect(backlog).toHaveAttribute("aria-pressed", "true");
   await expect(picker).toContainText(name);
@@ -842,4 +853,125 @@ test("keeps product navigation in the header and switches products with the keyb
   await expect(header.getByRole("link", { name: "Products", exact: true })).toBeVisible();
   await expect(header.getByRole("link", { name: "Members" })).toHaveCount(0);
   await expect(header.getByRole("link", { name: "Settings" })).toHaveCount(0);
+});
+
+test("directory remembers sprint mode separately per account and product and honors history", async ({
+  page,
+}) => {
+  const { state } = await products(page, [
+    { id: requestId, name },
+    { id: secondAccount, name: "Field notes" },
+  ]);
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [] };
+  const sprints = [{ ...sprint, id: crypto.randomUUID(), name: "Alpha" }, sprint];
+  await page.route("**/api" + detail + "/tree", (route) =>
+    route.fulfill({
+      json: {
+        background: "mountains",
+        icon: "box",
+        releases: [],
+        epics: [],
+        features: [],
+        pbis: [],
+        sprints,
+      },
+    }),
+  );
+  await open(page);
+  const enter = () => page.getByRole("link", { name, exact: true }).click();
+  const directory = () => page.getByRole("link", { name: "All products" }).click();
+  const button = (label: string) => page.getByRole("button", { name: label, exact: true });
+  await enter();
+  await expect(page).toHaveURL(detail + "?view=backlog");
+  await button("Sprint").click();
+  const picker = page.getByLabel("Selected sprint");
+  await picker.selectOption(sprint.id);
+  await button("Work board").click();
+  await button("Plan from backlog").click();
+  await directory();
+  await page.getByRole("link", { name: "Field notes" }).click();
+  await expect(page).toHaveURL(path + "/" + secondAccount + "?view=backlog");
+  await directory();
+  await enter();
+  await expect(picker).toHaveValue(sprint.id);
+  await button("View sprint").click();
+  await expect(page.getByRole("region", { name: "Sprint work" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Sprint work" })).toBeVisible();
+  await page.goto(detail);
+  await expect(button("Structure")).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "Sprint work" })).toBeVisible();
+  await page.goForward();
+  await expect(button("Structure")).toHaveAttribute("aria-pressed", "true");
+  await directory();
+  await enter();
+  await expect(page).toHaveURL(detail);
+  state.account = secondAccount;
+  await directory();
+  await enter();
+  await expect(page).toHaveURL(detail + "?view=backlog");
+  await button("Sprint").click();
+  await picker.selectOption(sprint.id);
+  await directory();
+  sprints.pop();
+  await page.reload();
+  await enter();
+  await expect(picker).toHaveValue("");
+  await expect(page.getByText(/sprint is unavailable/)).toBeVisible();
+});
+
+test("blocked storage still allows first entry and explicit structure links", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Blocked", "SecurityError");
+      },
+    }),
+  );
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  await page.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(detail + "?view=backlog");
+  await page.goto(detail + "#product");
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+});
+
+test("restores a bookmarked branch, identifies removed scope and recovers from malformed storage", async ({
+  page,
+}) => {
+  await products(page, [{ id: requestId, name }]);
+  const epics = [{ id: crypto.randomUUID(), name: "Ordering", release_ids: [] }];
+  const hash = "#product/epic/" + epics[0].id;
+  await page.route("**/api" + detail + "/tree", (route) =>
+    route.fulfill({
+      json: { background: "mountains", icon: "box", releases: [], epics, features: [], pbis: [] },
+    }),
+  );
+  await open(page);
+  await page.goto(detail + "?view=backlog" + hash);
+  await expect(page.getByRole("button", { name: "Clear branch Ordering" })).toBeVisible();
+  const directory = () => page.getByRole("link", { name: "All products" }).click();
+  const enter = () => page.getByRole("link", { name, exact: true }).click();
+  await directory();
+  await enter();
+  await expect(page).toHaveURL(detail + "?view=backlog" + hash);
+  await directory();
+  epics.pop();
+  await page.reload();
+  await enter();
+  await expect(page.getByText(/That path is unavailable/)).toBeVisible();
+  await page.getByRole("button", { name: "Show whole product" }).click();
+  await expect(page.getByRole("heading", { name: "Backlog" })).toBeVisible();
+  await directory();
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((candidate) =>
+      candidate.startsWith("product-tree.entry."),
+    );
+    if (!key) throw new Error("Missing stored entry");
+    localStorage.setItem(key, "{");
+  });
+  await page.reload();
+  await enter();
+  await expect(page).toHaveURL(detail + "?view=backlog");
 });

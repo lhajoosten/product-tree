@@ -1,3 +1,4 @@
+import { useProductEntry } from "@/features/products/hooks/use-product-entry";
 import { productBody } from "@/core/ui/product-layout";
 import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
@@ -385,6 +386,7 @@ export function ProductTree({
   const { view } = useSearch({ from: productRoute });
   const { root, path, current, opened, grouping, group, toggle, select, collapse } =
     useTreeSelection(product, tree);
+  useProductEntry(accountId, product.id, tree, path.length > 0, workspace.role !== "viewer");
   const release = tree.releases.find((item) => item.id === current.release);
   // A new content pane starts at the top. Keep the same PBI mounted across release changes.
   const detailKey = current.kind === "pbi" ? current.id : current.key;
