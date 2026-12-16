@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -59,9 +60,9 @@ export function JoinWorkspace({
         <AccessFeedback />
         {feedback && <ActionFeedback feedback={feedback} />}
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={busy} className={buttonClass}>
-            {busy ? "Joining…" : "Accept invitation"}
-          </button>
+          <Button loading={busy} type="submit" className={buttonClass}>
+            Accept invitation
+          </Button>
           <button
             type="button"
             disabled={busy}

@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { MemberSummary, WorkspaceSummary } from "../api/generated/types.gen";
@@ -55,22 +56,17 @@ function useMemberChange({ workspace, member, draftKey, onClose }: Props) {
     onClose();
   }
   async function submit() {
-    let feedback: IdentityFeedback;
+    let feedback: IdentityFeedback | undefined;
     try {
       if (removing) await removeMember(workspace.id, member);
       else await changeMember(workspace.id, member, role);
-      feedback = { kind: "notice", message: removing ? "Member removed." : "Role saved." };
     } catch (error) {
       feedback = conflict(error);
     }
     draft.clear();
     await router.invalidate({ sync: true });
-    if (feedback.kind === "notice") {
-      onClose();
-      return feedback.message;
-    }
     onClose(feedback);
-    return undefined;
+    return !feedback;
   }
   const blocked = action.busy || verify;
   const canSave = !blocked && (removing || role !== member.role);
@@ -79,6 +75,7 @@ function useMemberChange({ workspace, member, draftKey, onClose }: Props) {
     void action.run(
       submit,
       "Could not update this membership. Review the current access and try again.",
+      { success: removing ? "Member removed." : "Role saved." },
     );
   }
   return {
@@ -202,7 +199,8 @@ export function MemberDialog(props: Props) {
         >
           Cancel
         </button>
-        <button
+        <Button
+          loading={action.pending === "submit"}
           type="button"
           disabled={!canSave}
           onClick={save}
@@ -212,8 +210,8 @@ export function MemberDialog(props: Props) {
               : buttonClass
           }
         >
-          {action.busy ? "Working…" : removing ? "Confirm removal" : "Save role"}
-        </button>
+          {removing ? "Confirm removal" : "Save role"}
+        </Button>
       </div>
     </dialog>
   );

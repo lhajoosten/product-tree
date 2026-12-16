@@ -1,9 +1,11 @@
 import { useRouterState } from "@tanstack/react-router";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { Toaster, toast } from "sonner";
 
-// Only a confirmed change returns a message. Reads and recovery paths return nothing.
-export type Action = () => Promise<string | void>;
-const ActionContext = createContext<((action: Action) => Promise<void>) | null>(null);
+// A handled conflict or uncertain write can resolve without confirming the change.
+export type Action = () => Promise<boolean | void>;
+type Track = (action: Action, success?: string) => Promise<void>;
+const ActionContext = createContext<Track | null>(null);
 
 export function useActionFeedback() {
   const track = useContext(ActionContext);
@@ -14,17 +16,11 @@ export function useActionFeedback() {
 export function Feedback({ children }: { children: ReactNode }) {
   const loading = useRouterState({ select: (state) => state.isLoading });
   const [pending, setPending] = useState(0);
-  const [notice, setNotice] = useState<{ message: string }>();
-  const dismiss = useCallback(
-    () => setNotice((current) => (current === notice ? undefined : current)),
-    [notice],
-  );
-  const track = useCallback(async (action: Action) => {
+  const track = useCallback(async (action: Action, success?: string) => {
     setPending((count) => count + 1);
-    setNotice(undefined);
     try {
-      const message = await action();
-      if (message) setNotice({ message });
+      const confirmed = await action();
+      if (success && confirmed !== false) toast.success(success);
     } finally {
       setPending((count) => count - 1);
     }
@@ -39,45 +35,13 @@ export function Feedback({ children }: { children: ReactNode }) {
           <div className="h-full bg-teal-700 motion-safe:w-1/3 motion-safe:animate-[progress_1.2s_ease-in-out_infinite]" />
         </div>
       )}
-      <div aria-live="polite" aria-atomic="true">
-        {notice && <Toast message={notice.message} dismiss={dismiss} />}
-      </div>
+      <Toaster
+        position="bottom-center"
+        duration={5000}
+        richColors
+        closeButton
+        toastOptions={{ closeButtonAriaLabel: "Dismiss notification" }}
+      />
     </ActionContext>
-  );
-}
-
-function Toast({ message, dismiss }: { message: string; dismiss: () => void }) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (hovered || focused) return undefined;
-    const timer = window.setTimeout(dismiss, 5000);
-    return () => window.clearTimeout(timer);
-  }, [dismiss, hovered, focused]);
-
-  return (
-    <div
-      className="fixed inset-x-4 bottom-5 z-50 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-3 rounded-xl bg-teal-950 py-2 pr-2 pl-4 text-sm font-medium text-white shadow-lg"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      <span
-        aria-hidden="true"
-        className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-200 text-teal-950"
-      >
-        ✓
-      </span>
-      {message}
-      <button
-        type="button"
-        aria-label="Dismiss notification"
-        onClick={dismiss}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        className="size-9 shrink-0 rounded-lg text-xl hover:bg-white/15 focus-visible:outline-white"
-      >
-        ×
-      </button>
-    </div>
   );
 }

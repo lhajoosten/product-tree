@@ -21,13 +21,18 @@ test("shows progress during a rename and expires the confirmation", async ({ pag
     `**/api/workspaces/${workspaceId}`,
     async (route) => {
       await expect(progress).toBeVisible();
+      await expect(rename).toHaveAttribute("aria-busy", "true");
+      await expect(rename).toBeDisabled();
+      expect(await rename.boundingBox()).toEqual(bounds);
       await expect(confirmation).toHaveCount(0);
       await route.fallback();
     },
     { times: 1 },
   );
   await page.getByLabel("Workspace name").fill("Updated workspace");
-  await page.getByRole("button", { name: "Rename workspace" }).click();
+  const rename = page.getByRole("button", { name: "Rename workspace" });
+  const bounds = await rename.boundingBox();
+  await rename.click();
   await expect(confirmation).toBeVisible();
   await expect(progress).toHaveCount(0);
   await expect(confirmation).toHaveCount(0, { timeout: 7500 });
@@ -135,7 +140,8 @@ test("waits for user action, blocks duplicate prompts and allows retry after can
   let prompts = 0;
   await page.route("**/api/auth/sign-in/options", async (route) => {
     prompts++;
-    await expect(page.getByRole("button", { name: "Signing in…" })).toBeDisabled();
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-busy", "true");
     await route.fallback();
   });
   await page.addInitScript(() => {

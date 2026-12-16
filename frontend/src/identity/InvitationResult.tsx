@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { VisibilityIcon, accountInput } from "./GrantCode";
@@ -16,7 +17,7 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
   const input = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
   const [copy, setCopy] = useState<"idle" | "success" | "manual">("idle");
-  const { busy, feedback, run } = useIdentityAction();
+  const { busy, pending, feedback, run } = useIdentityAction();
 
   useEffect(() => {
     function mask() {
@@ -26,11 +27,15 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
     return () => window.removeEventListener("blur", mask);
   }, []);
 
-  function access(action: () => Promise<void> | void) {
+  function access(target: string, action: () => Promise<void> | void) {
     if (busy) return;
-    void run(async () => {
-      if ((await check()) && input.current) await action();
-    }, "Could not confirm your access. Try again.");
+    void run(
+      async () => {
+        if ((await check()) && input.current) await action();
+      },
+      "Could not confirm your access. Try again.",
+      { target },
+    );
   }
   async function write() {
     // Clipboard availability and permission failures both require a manual alternative.
@@ -70,15 +75,16 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
             type={visible ? "text" : "password"}
             value={visible ? token : "•".repeat(24)}
           />
-          <button
+          <Button
+            loading={pending === "show"}
             type="button"
             className="absolute inset-y-0 right-0 grid w-11 place-items-center"
             disabled={busy}
             aria-label={visible ? "Hide code" : "Show code"}
-            onClick={() => (visible ? setVisible(false) : access(() => setVisible(true)))}
+            onClick={() => (visible ? setVisible(false) : access("show", () => setVisible(true)))}
           >
             <VisibilityIcon visible={visible} />
-          </button>
+          </Button>
         </div>
         <p className="mt-2 text-[13px] text-slate-600">
           Share privately. Single-use. Expires in 24 hours.
@@ -89,27 +95,29 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
       {copy === "manual" && (
         <div className="space-y-2">
           <p role="alert">Clipboard unavailable. Select the code and copy it manually.</p>
-          <button
+          <Button
+            loading={pending === "select"}
             type="button"
             disabled={busy}
             className={secondaryClass}
-            onClick={() => access(select)}
+            onClick={() => access("select", select)}
           >
             Select code
-          </button>
+          </Button>
         </div>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" className={secondaryClass} onClick={close}>
+        <button type="button" className={secondaryClass} disabled={busy} onClick={close}>
           Done
         </button>
-        <button
+        <Button
+          loading={pending === "copy"}
           type="button"
           className={buttonClass + " inline-flex items-center gap-2"}
           disabled={busy}
           onClick={() => {
             setCopy("idle");
-            access(write);
+            access("copy", write);
           }}
         >
           <svg
@@ -124,7 +132,7 @@ export function InvitationResult({ workspace, role, token, check, close }: Props
             <path d="M8 8h13v13H8zM5 16H3V3h13v2" />
           </svg>
           Copy code
-        </button>
+        </Button>
       </div>
     </>
   );

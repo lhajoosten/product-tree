@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useMemo } from "react";
 import { PbiList } from "./PbiList";
 import { PageHeading } from "../PageHeading";
@@ -19,15 +20,18 @@ function Move({
   direction,
   name,
   disabled,
+  loading,
   move,
 }: {
   direction: "up" | "down";
   name: string;
   disabled: boolean;
+  loading: boolean;
   move: () => void;
 }) {
   return (
-    <button
+    <Button
+      loading={loading}
       aria-label={"Move " + name + " " + direction}
       aria-disabled={disabled}
       className="grid size-9 place-items-center rounded-lg border border-[#d7e4dc] text-teal-900 hover:bg-emerald-50 aria-disabled:cursor-default aria-disabled:border-transparent aria-disabled:text-slate-400 aria-disabled:hover:bg-transparent"
@@ -49,7 +53,7 @@ function Move({
       >
         <path d="M10 16V4M4 10l6-6 6 6" />
       </svg>
-    </button>
+    </Button>
   );
 }
 
@@ -58,10 +62,11 @@ export function Backlog({ accountId, workspace, productId, tree, scope }: Props)
   const action = useIdentityAction();
   const busy = action.busy || priority.busy;
   const items = useMemo(() => backlogItems(tree, scope), [tree, scope]);
-  function move(item: Draft, neighbor: Draft) {
+  function move(item: Draft, neighbor: Draft, direction: "up" | "down") {
     void action.run(
       () => priority.run({ item, neighbor }),
       "Could not save this priority change. Review the backlog and try again.",
+      { target: item.id + direction, success: "Backlog priority updated." },
     );
   }
   return (
@@ -96,13 +101,15 @@ export function Backlog({ accountId, workspace, productId, tree, scope }: Props)
                     direction="up"
                     name={item.name}
                     disabled={busy || index === 0}
-                    move={() => move(item, items[index - 1])}
+                    loading={action.pending === item.id + "up"}
+                    move={() => move(item, items[index - 1], "up")}
                   />
                   <Move
                     direction="down"
                     name={item.name}
                     disabled={busy || index === items.length - 1}
-                    move={() => move(item, items[index + 1])}
+                    loading={action.pending === item.id + "down"}
+                    move={() => move(item, items[index + 1], "down")}
                   />
                 </div>
               )

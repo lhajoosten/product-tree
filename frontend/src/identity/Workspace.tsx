@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useRef } from "react";
 
@@ -73,12 +74,15 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           const name = field(event, "name");
-          void run(async () => {
-            await renameWorkspace(workspace.id, name);
-            await router.invalidate({ sync: true });
-            nameDraft.clear();
-            return "Workspace renamed.";
-          }, "Could not rename the workspace. Check the name and try again.");
+          void run(
+            async () => {
+              await renameWorkspace(workspace.id, name);
+              await router.invalidate({ sync: true });
+              nameDraft.clear();
+            },
+            "Could not rename the workspace. Check the name and try again.",
+            { success: "Workspace renamed." },
+          );
         }}
       >
         <label className="block min-w-48 text-sm">
@@ -92,9 +96,9 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }
             maxLength={120}
           />
         </label>
-        <button type="submit" className={secondaryClass} disabled={busy}>
-          {busy ? "Renaming…" : "Rename workspace"}
-        </button>
+        <Button loading={busy} type="submit" className={secondaryClass}>
+          Rename workspace
+        </Button>
       </form>
       <AccessFeedback />
       {feedback && <ActionFeedback feedback={feedback} />}

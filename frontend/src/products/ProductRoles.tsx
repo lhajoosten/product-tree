@@ -1,3 +1,5 @@
+import { Button, Spinner } from "../components/Button";
+import { LoadingLayout } from "../LoadingPage";
 import { useState } from "react";
 import type { ProductRole, ProductSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { zProductRole } from "../api/generated/zod.gen";
@@ -46,18 +48,22 @@ export function ProductRoles({
   }
   function toggle() {
     if (data) setData(undefined);
-    else void action.run(load, "Could not load product roles.");
+    else void action.run(load, "Could not load product roles.", { target: "load" });
   }
   function change(member: string, role: ProductRole, grant: boolean) {
-    void action.run(async () => {
-      await changeGrant(path, member, role, grant);
-      await load();
-      return grant ? "Product role granted." : "Product role revoked.";
-    }, "Could not refresh product roles. Check the current assignments before retrying.");
+    void action.run(
+      async () => {
+        await changeGrant(path, member, role, grant);
+        await load();
+      },
+      "Could not refresh product roles. Check the current assignments before retrying.",
+      { target: member + role, success: grant ? "Product role granted." : "Product role revoked." },
+    );
   }
   return (
     <div className="pb-3 text-sm text-slate-700">
-      <button
+      <Button
+        loading={action.pending === "load"}
         type="button"
         className="font-medium text-emerald-800 hover:underline"
         disabled={action.busy}
@@ -65,8 +71,9 @@ export function ProductRoles({
         aria-label={`Product roles for ${product.name}`}
         onClick={toggle}
       >
-        {action.busy && !data ? "Loading roles…" : data ? "Product roles −" : "Product roles +"}
-      </button>
+        Product roles {data ? "−" : "+"}
+      </Button>
+      {action.pending === "load" && <LoadingLayout name="roles" message="Loading product roles…" />}
       {action.feedback && (
         <ActionFeedback
           feedback={action.feedback}
@@ -75,13 +82,14 @@ export function ProductRoles({
         />
       )}
       {data && (
-        <div className="mt-2 space-y-3 rounded-lg bg-[#f0f5f0] p-4">
+        <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-[#f0f5f0] p-4">
           {data.kind === "personal" && <Summary roles={data.roles} />}
           {data.kind === "directory" &&
             data.members.map((member) => (
               <MemberRoles
                 key={member.id}
                 member={member}
+                pending={action.pending}
                 change={change}
                 disabled={action.busy || action.feedback?.kind === "verify"}
                 duplicate={data.members.some(
@@ -100,11 +108,13 @@ type Directory = Extract<Awaited<ReturnType<typeof responsibilities>>, { kind: "
 function MemberRoles({
   member,
   disabled,
+  pending,
   duplicate,
   change,
 }: {
   member: Directory["members"][number];
   disabled: boolean;
+  pending?: string;
   duplicate: boolean;
   change: (member: string, role: ProductRole, grant: boolean) => void;
 }) {
@@ -132,7 +142,7 @@ function MemberRoles({
                 onChange={() => change(member.id, role, !assigned)}
               />
               {member.role !== "editor" && "Saved "}
-              {labels[role][0]}
+              {labels[role][0]} {pending === member.id + role && <Spinner />}
             </label>
           );
         })}

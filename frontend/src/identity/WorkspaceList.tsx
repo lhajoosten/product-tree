@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -64,15 +65,18 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
             className="mt-3 flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               const name = field(event, "name");
-              void run(async () => {
-                const workspace = await createWorkspace(name);
-                workspaceName.clear();
-                await router.navigate({
-                  to: "/workspaces/$workspaceId",
-                  params: { workspaceId: workspace.id },
-                });
-                return "Workspace created.";
-              }, "Could not create the workspace. Check the name and try again.");
+              void run(
+                async () => {
+                  const workspace = await createWorkspace(name);
+                  workspaceName.clear();
+                  await router.navigate({
+                    to: "/workspaces/$workspaceId",
+                    params: { workspaceId: workspace.id },
+                  });
+                },
+                "Could not create the workspace. Check the name and try again.",
+                { success: "Workspace created." },
+              );
             }}
           >
             <label className="block min-w-48 text-sm">
@@ -86,9 +90,9 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
                 onChange={(event) => workspaceName.set(event.currentTarget.value)}
               />
             </label>
-            <button type="submit" className={buttonClass} disabled={busy}>
-              {busy ? "Creating…" : "Create workspace"}
-            </button>
+            <Button loading={busy} type="submit" className={buttonClass}>
+              Create workspace
+            </Button>
           </form>
         </details>
       </div>

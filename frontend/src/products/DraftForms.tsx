@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useState, useRef, useEffect } from "react";
 import type { Specification, TaskDetail, CriterionEdit } from "../api/generated/types.gen";
 import type { DraftEdit } from "../api/specification";
@@ -11,7 +12,12 @@ export const sections = [
   ["questions", "Unresolved questions"],
 ] as const;
 
-type Props = { draft: Specification; save: (edit: DraftEdit) => void; cancel: () => void };
+type Props = {
+  busy: boolean;
+  draft: Specification;
+  save: (edit: DraftEdit) => void;
+  cancel: () => void;
+};
 
 // Opening a form can replace a long summary below the fold.
 function useEditorFocus() {
@@ -47,10 +53,12 @@ function Notes({
   );
 }
 
-function Actions({ title, cancel }: { title: string; cancel: () => void }) {
+function Actions({ busy, title, cancel }: { busy: boolean; title: string; cancel: () => void }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <button className={buttonClass}>{title}</button>
+      <Button loading={busy} className={buttonClass}>
+        {title}
+      </Button>
       <button type="button" className={secondaryClass} onClick={cancel}>
         Cancel
       </button>
@@ -58,7 +66,7 @@ function Actions({ title, cancel }: { title: string; cancel: () => void }) {
   );
 }
 
-export function SpecificationForm({ draft, save, cancel }: Props) {
+export function SpecificationForm({ busy, draft, save, cancel }: Props) {
   const { goal, scope, rules, examples, questions } = draft;
   const [notes, setNotes] = useState({ goal, scope, rules, examples, questions });
   const [criteria, setCriteria] = useState<CriterionEdit[]>(draft.criteria);
@@ -116,12 +124,12 @@ export function SpecificationForm({ draft, save, cancel }: Props) {
           Add criterion
         </button>
       </fieldset>
-      <Actions title="Save specification" cancel={cancel} />
+      <Actions busy={busy} title="Save specification" cancel={cancel} />
     </form>
   );
 }
 
-export function TaskForm({ draft, task, save, cancel }: Props & { task?: TaskDetail }) {
+export function TaskForm({ busy, draft, task, save, cancel }: Props & { task?: TaskDetail }) {
   const [name, setName] = useState(task?.name ?? "");
   const [change, setChange] = useState(task?.change ?? "");
   const [limits, setLimits] = useState(task?.limits ?? "");
@@ -179,7 +187,7 @@ export function TaskForm({ draft, task, save, cancel }: Props & { task?: TaskDet
           </label>
         ))}
       </fieldset>
-      <Actions title="Save task" cancel={cancel} />
+      <Actions busy={busy} title="Save task" cancel={cancel} />
     </form>
   );
 }

@@ -123,3 +123,19 @@
     overflow-wrap: anywhere;
   }
 }
+
+@layer base {
+  .loading-button {
+    position: relative;
+  }
+
+  .loading-button[aria-busy="true"] > :first-child {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-boneyard-bone] {
+    animation: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeading } from "../PageHeading";
@@ -44,12 +45,15 @@ function NewSprint({
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void action.run(async () => {
-            const plan = await createSprint(workspace.id, productId, name);
-            await router.invalidate({ sync: true });
-            await choose(plan.id);
-            return "Sprint created.";
-          }, "Could not create the sprint. Review the saved plans before retrying.");
+          void action.run(
+            async () => {
+              const plan = await createSprint(workspace.id, productId, name);
+              await router.invalidate({ sync: true });
+              await choose(plan.id);
+            },
+            "Could not create the sprint. Review the saved plans before retrying.",
+            { success: "Sprint created." },
+          );
         }}
       >
         <label className="min-w-0 flex-auto text-sm font-medium">
@@ -63,9 +67,9 @@ function NewSprint({
             disabled={action.busy}
           />
         </label>
-        <button className={buttonClass} disabled={action.busy || !name.trim()}>
+        <Button loading={action.busy} className={buttonClass} disabled={!name.trim()}>
           Create sprint
-        </button>
+        </Button>
         {cancel && (
           <button type="button" className={secondaryClass} disabled={action.busy} onClick={cancel}>
             Cancel
@@ -103,12 +107,14 @@ function Membership({
   plan,
   current,
   busy,
+  loading,
   change,
 }: {
   item: Draft;
   plan: SprintPlan;
   current?: SprintPlan;
   busy: boolean;
+  loading: boolean;
   change: (id: string, included: boolean) => void;
 }) {
   if (current && current.id !== plan.id)
@@ -118,7 +124,8 @@ function Membership({
       </span>
     );
   return (
-    <button
+    <Button
+      loading={loading}
       className={secondaryClass + " col-start-3 row-start-1 row-span-2"}
       aria-label={
         (current ? "Remove " : "Add ") + item.name + (current ? " from " : " to ") + plan.name
@@ -127,7 +134,7 @@ function Membership({
       onClick={() => change(item.id, !current)}
     >
       {current ? "Remove" : "Add"}
-    </button>
+    </Button>
   );
 }
 
@@ -151,14 +158,17 @@ function SprintItems({
   const backlog = useMemo(() => backlogItems(tree, scope), [scope, tree]);
   const planned = backlog.filter((item) => members.get(item.id)?.id === plan.id);
   function change(id: string, included: boolean) {
-    void action.run(async () => {
-      try {
-        await assignSprint(workspace.id, productId, id, { sprint_id: plan.id, included });
-      } finally {
-        await router.invalidate({ sync: true });
-      }
-      return included ? "PBI added to sprint." : "PBI removed from sprint.";
-    }, "Could not update this sprint. Review the saved plan before retrying.");
+    void action.run(
+      async () => {
+        try {
+          await assignSprint(workspace.id, productId, id, { sprint_id: plan.id, included });
+        } finally {
+          await router.invalidate({ sync: true });
+        }
+      },
+      "Could not update this sprint. Review the saved plan before retrying.",
+      { target: id, success: included ? "PBI added to sprint." : "PBI removed from sprint." },
+    );
   }
   return (
     <div className="mt-6">
@@ -196,6 +206,7 @@ function SprintItems({
               plan={plan}
               current={members.get(item.id)}
               busy={action.busy}
+              loading={action.pending === item.id}
               change={change}
             />
           )

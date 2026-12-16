@@ -218,6 +218,20 @@ function plan() {
   return { tree, item, link, api };
 }
 
+test("keeps the selected PBI visible while its draft loads", async ({ page }) => {
+  const { tree, item, link } = plan();
+  await open(page, tree);
+  const skeleton = page.locator('[data-boneyard="draft"] [data-boneyard-bone]').first();
+  await page.route("**/api" + url + "/tree/pbis/*/specification", async (route) => {
+    await expect(page.getByRole("heading", { level: 1, name: item.name })).toBeVisible();
+    await expect(skeleton).toBeVisible();
+    await route.fallback();
+  });
+  await page.goto(url + link(first.id));
+  await expect(page.getByRole("heading", { name: "Specification", exact: true })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+});
+
 test("moves one PBI, preserves old bookmarks and keeps both release counts accurate", async ({
   page,
 }) => {
@@ -438,6 +452,11 @@ test("inspect the latest selection across a delayed save and clear it on scope c
   const list = titles(page);
   await expect(list).toHaveText(["Invoice", "Card"]);
   await expect(page.getByRole("button", { name: "Move Card up" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Move Card down" })).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(page.locator('button[aria-busy="true"]')).toHaveCount(1);
   await list.getByRole("button", { name: "Card" }).click();
   await expect(page.getByRole("dialog", { name: "Card" })).toBeVisible();
   await list.getByRole("button", { name: "Invoice" }).click();

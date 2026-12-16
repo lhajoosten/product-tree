@@ -22,6 +22,31 @@ The root route renders the shared application shell. Use `PageHeading` for the
 main heading of each page so the shell can focus it after client-side navigation.
 `PageState` provides headings and feedback for loading, empty, and failed pages.
 
+## Loading states and notifications
+
+The router shows a Boneyard skeleton after 200 ms on slow loads. Drafts and
+product roles load in place. Pages without a loader, such as passkey enrollment
+and recovery, render immediately. Navigation and actions share a progress bar.
+
+After changing a layout, run `pnpm generate:bones` from `frontend` with Node 26,
+the generated API client and Playwright Chromium installed. Use
+`pnpm exec playwright install --only-shell chromium` if needed. The command starts
+Vite on 127.0.0.1:4181 and uses Playwright fixtures in a fresh browser context.
+It blocks unmatched API calls. Boneyard snapshots rendered pages and panels at
+five widths. Review and commit the generated geometry in `src/layouts.bones.json`.
+No running backend, real account or saved browser session is required.
+
+For a new async view, add a representative fixture and capture to
+`e2e/capture.ts`, regenerate, and select its layout in `LoadingPage` or use
+`LoadingLayout` in the panel. Keep existing content mounted during local saves.
+Use `Button` with `loading` for the initiating control. When controls share an
+action, give each request a `target` and compare it with `action.pending`.
+
+Pass a `success` message to `useIdentityAction().run` for confirmed changes.
+The shared Sonner host survives navigation. Reads omit the message. Return
+`false` for handled conflicts or unconfirmed writes. Keep actionable errors,
+verification prompts and sensitive invitation results inline.
+
 ## Product tree data
 
 Each router owns a TanStack Query client. The blocking loader checks the session,

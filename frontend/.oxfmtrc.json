@@ -1,5 +1,5 @@
 {
-  "ignorePatterns": ["src/routeTree.gen.ts"],
+  "ignorePatterns": ["src/routeTree.gen.ts", "src/layouts.bones.json"],
   "printWidth": 100,
   "tabWidth": 2,
   "useTabs": false,

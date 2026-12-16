@@ -11,6 +11,7 @@
     "dev": "vite",
     "generate:api": "openapi-ts",
     "generate:routes": "tsr generate",
+    "generate:bones": "node e2e/capture.ts",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "pnpm generate:routes && tsc -b",
@@ -27,8 +28,10 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
+    "boneyard-js": "1.10.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sonner": "2.0.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {

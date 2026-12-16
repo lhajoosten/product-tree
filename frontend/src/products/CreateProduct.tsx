@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { BackgroundPicker } from "./CardBackground";
 import { zCardBackground } from "../api/generated/zod.gen";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -54,7 +55,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
       )
         throw error;
       await refresh();
-      return undefined;
+      return false;
     }
     draft.clear();
     preset.clear();
@@ -62,7 +63,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
       to: "/workspaces/$workspaceId/products/$productId",
       params: { workspaceId: workspace.id, productId: product.id },
     });
-    return "Product created.";
+    return true;
   }
 
   const canSubmit = !busy && !(check?.kind === "checked" && check.match);
@@ -74,7 +75,9 @@ function useProductSave({ workspace, onRefresh }: Props) {
     } else if (!name) {
       setInvalid(true);
     } else {
-      void run(save, "Could not create the product. Review the name and try again.");
+      void run(save, "Could not create the product. Review the name and try again.", {
+        success: "Product created.",
+      });
     }
   }
 
@@ -213,15 +216,9 @@ export function CreateProduct(props: Props) {
           <button type="button" disabled={busy} className={secondaryClass} onClick={dismiss}>
             Cancel
           </button>
-          <button type="submit" className={productButtonClass} disabled={!canSubmit}>
-            {retryRead
-              ? busy
-                ? "Refreshing…"
-                : "Refresh list"
-              : busy
-                ? "Creating…"
-                : "Create product"}
-          </button>
+          <Button loading={busy} type="submit" className={productButtonClass} disabled={!canSubmit}>
+            {retryRead ? "Refresh list" : "Create product"}
+          </Button>
         </div>
       </form>
     </dialog>
