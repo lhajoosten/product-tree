@@ -1,14 +1,14 @@
-import { useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { PbiList } from "./PbiList";
 import { PageHeading } from "../PageHeading";
 import type { Draft, TreeSnapshot, WorkspaceSummary } from "../api/generated/types.gen";
-import { swapPriority } from "../api/tree";
+import { useMovePriority } from "./treeQuery";
 import { useIdentityAction } from "../identity/action";
 import { AccessFeedback, ActionFeedback } from "../identity/controls";
 import { backlogItems, type Branch } from "./hierarchy";
 
 type Props = {
+  accountId: string;
   workspace: WorkspaceSummary;
   productId: string;
   tree: TreeSnapshot;
@@ -53,19 +53,16 @@ function Move({
   );
 }
 
-export function Backlog({ workspace, productId, tree, scope }: Props) {
-  const router = useRouter();
+export function Backlog({ accountId, workspace, productId, tree, scope }: Props) {
+  const priority = useMovePriority(accountId, workspace.id, productId);
   const action = useIdentityAction();
+  const busy = action.busy || priority.busy;
   const items = useMemo(() => backlogItems(tree, scope), [tree, scope]);
   function move(item: Draft, neighbor: Draft) {
-    void action.run(async () => {
-      // Keep displaying the last confirmed order until we can read the committed snapshot.
-      try {
-        await swapPriority(workspace.id, productId, item, neighbor);
-      } finally {
-        await router.invalidate({ sync: true });
-      }
-    }, "Could not save this priority change. Review the backlog and try again.");
+    void action.run(
+      () => priority.run({ item, neighbor }),
+      "Could not save this priority change. Review the backlog and try again.",
+    );
   }
   return (
     <div className="mt-6 max-w-4xl">
@@ -89,7 +86,7 @@ export function Backlog({ workspace, productId, tree, scope }: Props) {
             tree={tree}
             scope={scope}
             items={items}
-            busy={action.busy}
+            busy={busy}
             label="Prioritized PBIs"
             empty="No PBIs in this selection."
             renderActions={(item, index) =>
@@ -98,13 +95,13 @@ export function Backlog({ workspace, productId, tree, scope }: Props) {
                   <Move
                     direction="up"
                     name={item.name}
-                    disabled={action.busy || index === 0}
+                    disabled={busy || index === 0}
                     move={() => move(item, items[index - 1])}
                   />
                   <Move
                     direction="down"
                     name={item.name}
-                    disabled={action.busy || index === items.length - 1}
+                    disabled={busy || index === items.length - 1}
                     move={() => move(item, items[index + 1])}
                   />
                 </div>
