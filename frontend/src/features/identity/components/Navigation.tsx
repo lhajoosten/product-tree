@@ -10,7 +10,7 @@ import { ActionFeedback } from "./controls";
 
 export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] }) {
   return (
-    <ul className="divide-y divide-[#d7e4dc] border-y border-[#d7e4dc]">
+    <ul className="divide-y divide-divider border-y border-divider">
       {workspaces.map((workspace) => (
         <li key={workspace.id}>
           <Link
@@ -25,7 +25,7 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
               {Array.from(workspace.name)[0]}
             </span>
             <span className="wrap-anywhere">{workspace.name}</span>
-            <span className="ml-auto text-sm font-normal capitalize text-slate-600">
+            <span className="ml-auto text-sm font-normal capitalize text-muted">
               {workspace.role}
             </span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
@@ -71,7 +71,7 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
             {workspace && (
               <span
                 title={`Role in ${workspace.name}`}
-                className="shrink-0 rounded-full bg-[#def1e7] px-2.5 py-1 text-xs font-medium text-[#075e48] capitalize"
+                className="shrink-0 rounded-full bg-selection px-2.5 py-1 text-xs font-medium text-selection-ink capitalize"
               >
                 {workspace.role}
               </span>
@@ -116,7 +116,7 @@ function DestinationLink({ workspace, active, tab }: Selection & { tab: Destinat
     <a
       {...props}
       aria-current={active === tab ? "page" : undefined}
-      className="flex min-h-[46px] items-center gap-1 border-b-2 border-transparent hover:text-teal-800 aria-[current=page]:border-[#075e48] aria-[current=page]:font-semibold aria-[current=page]:text-[#075e48] sm:gap-2"
+      className="flex min-h-[46px] items-center gap-1 border-b-2 border-transparent hover:text-teal-800 aria-[current=page]:border-[#075e48] aria-[current=page]:font-semibold aria-[current=page]:text-selection-ink sm:gap-2"
     >
       <TabIcon aria-hidden="true" className="hidden size-4 min-[360px]:block" strokeWidth="1.6" />
       {labels[tab]}
@@ -129,7 +129,7 @@ function Destinations({ workspace, active }: Selection) {
   if (workspace.role === "owner") tabs.push("members");
   if (workspace.role !== "viewer") tabs.push("settings");
   return (
-    <nav aria-label="Workspace" className="border-t border-[#d7e4dc]">
+    <nav aria-label="Workspace" className="border-t border-divider">
       <div className="mx-auto flex max-w-6xl gap-4 px-4 sm:gap-6 sm:px-8">
         {tabs.map((tab) => (
           <DestinationLink key={tab} tab={tab} active={active} workspace={workspace} />
@@ -148,7 +148,7 @@ export function Navigation({
 }) {
   const workspace = selection?.workspace;
   return (
-    <header className="border-b border-[#d7e4dc] bg-white text-sm font-medium">
+    <header className="border-b border-divider bg-header text-sm font-medium">
       <div className="relative mx-auto flex min-h-15 max-w-6xl items-center gap-1 px-4 sm:min-h-16 sm:gap-2 sm:px-8">
         <Link to="/" aria-label="Home" className="shrink-0" activeOptions={{ exact: true }}>
           <Brand compact={!!workspace} />

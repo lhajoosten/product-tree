@@ -20,16 +20,16 @@ const explorerStyles = tv({
   slots: {
     root: "flex h-full flex-col min-[740px]:grid min-[740px]:grid-rows-[minmax(0,1fr)]",
     resizer:
-      "hidden min-[740px]:block w-2 h-auto min-w-0 appearance-none self-stretch border-0 cursor-col-resize touch-none bg-[linear-gradient(to_right,#f5f9f6_3px,#d2e0d9_3px_4px,transparent_4px)] [&:is(:hover,:focus-visible,:active)]:[background:#b4dbcd] [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:opacity-0",
+      "hidden min-[740px]:block w-2 h-auto min-w-0 appearance-none self-stretch border-0 cursor-col-resize touch-none bg-[linear-gradient(to_right,var(--color-explorer)_3px,#d2e0d9_3px_4px,transparent_4px)] [&:is(:hover,:focus-visible,:active)]:[background:#b4dbcd] [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:opacity-0",
     content: " min-w-0 flex-1 wrap-anywhere px-5 py-5 lg:px-10",
     explorer:
-      " min-w-0 bg-[#f5f9f6] pt-2 pr-3 pb-6 pl-4 text-[14px] text-[#162f37] max-[740px]:max-h-[40%] max-[740px]:pr-4",
+      " min-w-0 bg-explorer pt-2 pr-3 pb-6 pl-4 text-[14px] text-explorer-ink max-[740px]:max-h-[40%] max-[740px]:pr-4",
     banner:
       "relative isolate mx-0.5 mt-0.5 mb-[13px] flex h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] has-[[aria-current]]:outline-2 has-[[aria-current]]:outline-offset-1 has-[[aria-current]]:outline-[#148269]",
 
     title: "flex-1 pb-2.5 text-[16px] tracking-[-0.015em] [&>svg]:mb-[19px]",
     toggle: "w-6 flex-none justify-center [&[aria-expanded=true]>svg]:rotate-90 pb-[22px]",
-    collapse: "p-1 items-center hover:bg-[#e2eee8]",
+    collapse: "p-1 items-center hover:bg-explorer-hover",
   },
   compoundSlots: [
     {
@@ -55,14 +55,14 @@ const branch = tv({
     root: "relative before:absolute before:left-0 before:top-0 before:h-[18px] before:border-l before:border-b before:border-[#bfcec8] after:absolute after:left-0 after:top-[18px] after:bottom-0 after:border-l after:border-[#bfcec8] last:after:hidden",
     row: "ml-2.5 flex h-9 items-center",
     label:
-      "flex-1 p-1 aria-[current=true]:bg-[#d6eee3] aria-[current=true]:text-[#075e48] aria-[current=true]:font-semibold",
+      "flex-1 p-1 aria-[current=true]:bg-explorer-selection aria-[current=true]:text-selection-ink aria-[current=true]:font-semibold",
     toggle: "w-6 flex-none justify-center text-[#536963] [&[aria-expanded=true]>svg]:rotate-90",
   },
   compoundSlots: [
     {
       slots: ["label", "toggle"],
       class:
-        "flex min-h-[30px] min-w-0 cursor-pointer gap-2 rounded-md text-left [&>svg]:flex-none items-center hover:bg-[#e2eee8]",
+        "flex min-h-[30px] min-w-0 cursor-pointer gap-2 rounded-md text-left [&>svg]:flex-none items-center hover:bg-explorer-hover",
     },
   ],
   variants: {

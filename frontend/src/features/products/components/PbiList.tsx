@@ -58,7 +58,7 @@ export function PbiList({ tree, scope, items, busy, label, empty, renderActions 
                   {item.name}
                 </button>
               </h2>
-              <p className="mt-1 text-xs text-slate-600">{features.get(item.feature_id)}</p>
+              <p className="mt-1 metadata">{features.get(item.feature_id)}</p>
             </div>
             <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-[#e8f3ec] px-2 py-1 text-xs font-medium text-teal-900">
               {item.release_id ? releases.get(item.release_id) : "Unscheduled"}

@@ -224,6 +224,18 @@ Derive props with `VariantProps<typeof action>` and call the slots returned by
 tokens for recurring design roles in the Tailwind theme in `src/index.css`.
 Keep one-off layout measurements local.
 
+### Surface and typography roles
+
+Use the theme roles in `src/index.css` for repeated surfaces. The page uses
+`bg-surface text-foreground`, the header uses `bg-header` and floating panels
+use `bg-raised`. Use `border-divider`, `outline-focus` and the selection roles
+for structure and interaction. Keep stage markers paired with a visible label.
+The explorer has its own background, text, hover and selection roles.
+
+Use `page-title` for responsive page headings, `section-title` for sections,
+`metadata` for supporting text and `identifier` for compact codes. Shared form
+controls use `px-control-x py-control-y`. Keep layout-specific sizing local.
+
 ## Typed forms
 
 Import `useAppForm` from `core/form/use-app-form` and `FormTextField` or
