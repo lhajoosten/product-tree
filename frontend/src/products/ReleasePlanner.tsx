@@ -1,10 +1,8 @@
 import { Button } from "../components/Button";
-import { useRouter } from "@tanstack/react-router";
+import { useReleaseAssignment } from "./planningQuery";
 import { Select } from "../components/Select";
 import { useState } from "react";
-import { ApiRequestError } from "../api/failure";
 import type { Item } from "../api/generated/types.gen";
-import { reschedulePbi } from "../api/tree";
 import { useIdentityAction } from "../identity/action";
 import { ActionFeedback, buttonClass } from "../identity/controls";
 import type { Branch } from "./hierarchy";
@@ -14,11 +12,13 @@ function AssignmentForm({
   releases,
   save,
   busy,
+  loading,
 }: {
   current: string | null;
   releases: Item[];
   save: (destination: string | null) => void;
   busy: boolean;
+  loading: boolean;
 }) {
   const [destination, setDestination] = useState(current);
   return (
@@ -39,7 +39,7 @@ function AssignmentForm({
           ...releases.map((item) => ({ value: item.id, label: item.name })),
         ]}
       />
-      <Button loading={busy} className={buttonClass} disabled={destination === current}>
+      <Button loading={loading} className={buttonClass} disabled={busy || destination === current}>
         Save assignment
       </Button>
     </form>
@@ -47,39 +47,27 @@ function AssignmentForm({
 }
 
 export function ReleasePlanner({
+  accountId,
   workspaceId,
   productId,
   current,
   releases,
   editable,
 }: {
+  accountId: string;
   workspaceId: string;
   productId: string;
   current: Branch;
   releases: Item[];
   editable: boolean;
 }) {
-  const router = useRouter();
+  const mutation = useReleaseAssignment(accountId, workspaceId, productId, current.id);
   const action = useIdentityAction();
   const release = releases.find((r) => r.id === current.release);
   function save(destination: string | null) {
-    void action.run(
-      async () => {
-        try {
-          await reschedulePbi(workspaceId, productId, current.id, {
-            expected_release_id: current.release,
-            release_id: destination,
-          });
-        } catch (error) {
-          if (error instanceof ApiRequestError && error.code === "assignment_changed")
-            await router.invalidate({ sync: true });
-          throw error;
-        }
-        await router.invalidate({ sync: true });
-      },
-      "Could not save this assignment. Review the current release before retrying.",
-      { success: "Release assignment saved." },
-    );
+    void action.run(async () => {
+      await mutation.run({ expected_release_id: current.release, release_id: destination });
+    }, "Could not save this assignment. Review the current release before retrying.");
   }
   return (
     <section className="mt-6 max-w-lg space-y-3 rounded-xl border border-[#d7e4dc] p-5">
@@ -92,7 +80,8 @@ export function ReleasePlanner({
           key={current.release ?? "unscheduled"}
           current={current.release}
           releases={releases}
-          busy={action.busy}
+          busy={action.busy || mutation.busy}
+          loading={action.busy}
           save={save}
         />
       )}

@@ -1,8 +1,7 @@
 import { Button } from "../components/Button";
-import { useRouter } from "@tanstack/react-router";
+import { useEstimate } from "./planningQuery";
 import { useState } from "react";
 import type { Draft, WorkspaceSummary } from "../api/generated/types.gen";
-import { estimatePbi } from "../api/tree";
 import { useIdentityAction } from "../identity/action";
 import { ActionFeedback, inputClass, secondaryClass } from "../identity/controls";
 
@@ -18,16 +17,18 @@ export function estimateLabel(item: Draft) {
 }
 
 export function Estimate({
+  accountId,
   workspace,
   productId,
   item,
 }: {
+  accountId: string;
   workspace: WorkspaceSummary;
   productId: string;
   item: Draft;
 }) {
   const action = useIdentityAction();
-  const router = useRouter();
+  const mutation = useEstimate(accountId, workspace.id, productId, item);
   const current = String(item.estimate_minutes ?? "");
   const [minutes, setMinutes] = useState(current);
   return (
@@ -40,21 +41,16 @@ export function Estimate({
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            void action.run(
-              async () => {
-                await estimatePbi(workspace.id, productId, item, minutes ? Number(minutes) : null);
-                await router.invalidate({ sync: true });
-              },
-              "Could not save this estimate.",
-              { success: "Estimate saved." },
-            );
+            void action.run(async () => {
+              await mutation.run(minutes ? Number(minutes) : null);
+            }, "Could not save this estimate.");
           }}
         >
           <label className="font-medium">
             Estimate (minutes)
             <input
               className={inputClass}
-              disabled={action.busy}
+              disabled={action.busy || mutation.busy}
               type="number"
               placeholder="Unestimated"
               min={1}
@@ -63,7 +59,11 @@ export function Estimate({
               onChange={(event) => setMinutes(event.target.value)}
             />
           </label>
-          <Button loading={action.busy} className={secondaryClass} disabled={minutes === current}>
+          <Button
+            loading={action.busy}
+            className={secondaryClass}
+            disabled={mutation.busy || minutes === current}
+          >
             Save estimate
           </Button>
         </form>
