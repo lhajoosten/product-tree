@@ -119,6 +119,13 @@ export function describeIdentityFailure(error: unknown, fallback: string): Ident
   return { ...(problem ?? { kind: "error", message: fallback }), requestId };
 }
 
+// Recovery owns the next access check. Other failures can include a lost
+// response after a commit, so reconcile the visible data before resubmission.
+export function shouldRefreshAfterFailure(error: unknown) {
+  const { kind } = describeIdentityFailure(error, "");
+  return kind !== "sign-in" && kind !== "access" && kind !== "verify";
+}
+
 export function useIdentityAction() {
   const router = useRouter();
   const track = useActionFeedback();

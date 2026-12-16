@@ -34,6 +34,8 @@ test("shows progress during a rename and expires the confirmation", async ({ pag
   const bounds = await rename.boundingBox();
   await rename.click();
   await expect(confirmation).toBeVisible();
+  await expect(page.getByText("Updated workspace", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Workspace name")).toHaveValue("Updated workspace");
   await expect(progress).toHaveCount(0);
   await expect(confirmation).toHaveCount(0, { timeout: 7500 });
 });

@@ -58,8 +58,9 @@ export function routeQuery<T>(queryKey: QueryKey, read: (signal: AbortSignal) =>
     const cancel = () => void client.cancelQueries({ queryKey, exact: true });
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      await client.fetchQuery({ ...options, staleTime: 0 });
+      const data = await client.fetchQuery({ ...options, staleTime: 0 });
       signal.throwIfAborted();
+      return data;
     } finally {
       signal.removeEventListener("abort", cancel);
     }

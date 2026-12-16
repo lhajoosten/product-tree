@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { useRouteRefresh } from "../api/routeRefresh";
 import type { Draft } from "../api/generated/types.gen";
 import { productKey, routeQuery, useAppMutation, writeQuery } from "../api/query";
 import { changeTree, readTree, swapPriority, type TreeChange } from "../api/tree";
@@ -10,17 +10,11 @@ export function treeQuery(accountId: string, workspaceId: string, productId: str
 }
 
 export function useTreeWrite(accountId: string, workspaceId: string, productId: string) {
-  const router = useRouter();
   const key = treeQuery(accountId, workspaceId, productId).options.queryKey;
   return {
     mutationKey: key,
     refreshKey: key,
-    refresh: async () => {
-      await router.invalidate({ sync: true });
-      // Router can render its error boundary while invalidate resolves.
-      const failed = router.state.matches.find((match) => match.status === "error");
-      if (failed) throw failed.error;
-    },
+    refresh: useRouteRefresh(),
   };
 }
 

@@ -1,10 +1,10 @@
 import { Button } from "../components/Button";
-import { useRouter } from "@tanstack/react-router";
+import { skipped, useRouteQuery } from "../api/query";
 import { useRef } from "react";
 
 import { PageHeading } from "../PageHeading";
-import { renameWorkspace } from "../api/identity";
-import type { MemberSummary, WorkspaceSummary } from "../api/generated/types.gen";
+import { membersQuery, useRenameWorkspace } from "./workspaceQuery";
+import type { WorkspaceSummary } from "../api/generated/types.gen";
 import { InvitationDialog } from "./InvitationDialog";
 import { Roster } from "./Roster";
 import { useIdentityAction } from "./action";
@@ -20,17 +20,16 @@ import { useIdentityDraft } from "./recovery";
 
 export function MemberManagement({
   workspace,
-  members,
   accountId,
   inviting,
   setInviting,
 }: {
   workspace: WorkspaceSummary;
-  members: MemberSummary[];
   accountId: string;
   inviting: boolean;
   setInviting: (open: boolean) => void;
 }) {
+  const members = useRouteQuery(membersQuery(accountId, workspace.id));
   const invite = useRef<HTMLButtonElement>(null);
   return (
     <section aria-label="Workspace membership" className="space-y-6">
@@ -62,8 +61,14 @@ export function MemberManagement({
   );
 }
 
-export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }) {
-  const router = useRouter();
+export function WorkspaceSettings({
+  accountId,
+  workspace,
+}: {
+  accountId: string;
+  workspace: WorkspaceSummary;
+}) {
+  const mutation = useRenameWorkspace(accountId, workspace.id);
   const { busy, feedback, run } = useIdentityAction();
   const nameDraft = useIdentityDraft("workspace-name", workspace.name);
 
@@ -74,15 +79,9 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           const name = field(event, "name");
-          void run(
-            async () => {
-              await renameWorkspace(workspace.id, name);
-              await router.invalidate({ sync: true });
-              nameDraft.clear();
-            },
-            "Could not rename the workspace. Check the name and try again.",
-            { success: "Workspace renamed." },
-          );
+          void run(async () => {
+            if ((await mutation.run(name)) !== skipped) nameDraft.clear();
+          }, "Could not rename the workspace. Check the name and try again.");
         }}
       >
         <label className="block min-w-48 text-sm">
@@ -96,7 +95,7 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }
             maxLength={120}
           />
         </label>
-        <Button loading={busy} type="submit" className={secondaryClass}>
+        <Button loading={busy} disabled={mutation.busy} type="submit" className={secondaryClass}>
           Rename workspace
         </Button>
       </form>

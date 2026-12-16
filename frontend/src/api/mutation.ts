@@ -43,6 +43,8 @@ type Options<Result, Variables, Context> = Pick<
   invalidate?: QueryFilters[];
   refresh?: () => Promise<void>;
   refreshKey?: QueryKey;
+  // Access failures may need recovery before another protected read.
+  refreshOnError?: (error: unknown) => boolean;
 };
 
 type Batch = NonNullable<ReturnType<typeof reserveWrites>>;
@@ -108,7 +110,7 @@ async function execute<R, V, C>(
       batch.rollback();
       if (!prepared) await batch.recover();
       await afterFailure(options, variables, ctx, context, error);
-      if (prepared) await reconcile(false);
+      if (prepared && (options.refreshOnError?.(error) ?? true)) await reconcile(false);
       throw error;
     }
 

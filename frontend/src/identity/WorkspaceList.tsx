@@ -3,7 +3,8 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { PageHeading } from "../PageHeading";
-import { createWorkspace } from "../api/identity";
+import { skipped } from "../api/query";
+import { useCreateWorkspace } from "./workspaceQuery";
 import type { SessionSummary } from "../api/generated/types.gen";
 import { WorkspaceLinks } from "./Navigation";
 import { JoinWorkspace } from "./JoinWorkspace";
@@ -13,6 +14,7 @@ import { useIdentityDraft } from "./recovery";
 
 export function WorkspaceList({ session, joining }: { session: SessionSummary; joining: boolean }) {
   const router = useRouter();
+  const mutation = useCreateWorkspace(session.account.id);
   const { busy, feedback, run } = useIdentityAction();
   const workspaceName = useIdentityDraft("new-workspace");
   const [accepted, setAccepted] = useState(false);
@@ -65,18 +67,16 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
             className="mt-3 flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               const name = field(event, "name");
-              void run(
-                async () => {
-                  const workspace = await createWorkspace(name);
-                  workspaceName.clear();
-                  await router.navigate({
-                    to: "/workspaces/$workspaceId",
-                    params: { workspaceId: workspace.id },
-                  });
-                },
-                "Could not create the workspace. Check the name and try again.",
-                { success: "Workspace created." },
-              );
+              void run(async () => {
+                const href = router.state.location.href;
+                const workspace = await mutation.run(name);
+                if (workspace === skipped || router.state.location.href !== href) return;
+                workspaceName.clear();
+                await router.navigate({
+                  to: "/workspaces/$workspaceId",
+                  params: { workspaceId: workspace.id },
+                });
+              }, "Could not create the workspace. Check the name and try again.");
             }}
           >
             <label className="block min-w-48 text-sm">
@@ -90,7 +90,7 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
                 onChange={(event) => workspaceName.set(event.currentTarget.value)}
               />
             </label>
-            <Button loading={busy} type="submit" className={buttonClass}>
+            <Button loading={busy} disabled={mutation.busy} type="submit" className={buttonClass}>
               Create workspace
             </Button>
           </form>
