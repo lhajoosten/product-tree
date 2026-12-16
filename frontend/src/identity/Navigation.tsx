@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { Link, useLinkProps } from "@tanstack/react-router";
 import { Chevron, Dropdown } from "../components/Dropdown";
 import { Brand } from "../App";
@@ -78,9 +79,9 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
         }
       >
         <p className="mb-2 wrap-anywhere sm:hidden">{name}</p>
-        <button
+        <Button
+          loading={busy}
           type="button"
-          disabled={busy}
           className="w-full rounded-md p-2 text-left hover:bg-emerald-50"
           onClick={() =>
             void run(async () => {
@@ -91,7 +92,7 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
           }
         >
           Sign out
-        </button>
+        </Button>
         {feedback && <ActionFeedback feedback={feedback} />}
       </Dropdown>
     </div>

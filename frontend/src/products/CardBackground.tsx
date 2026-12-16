@@ -1,3 +1,4 @@
+import { Spinner } from "../components/Button";
 import { useId } from "react";
 import type { CardBackground } from "../api/generated/types.gen";
 import { zCardBackground } from "../api/generated/zod.gen";
@@ -57,10 +58,12 @@ export function BackgroundPicker({
   value,
   choose,
   disabled = false,
+  pending,
 }: {
   value: CardBackground;
   choose: (value: CardBackground) => void;
   disabled?: boolean;
+  pending?: string;
 }) {
   const group = useId();
   return (
@@ -82,6 +85,11 @@ export function BackgroundPicker({
             />
             <span className="card-sample relative isolate mb-1.5 block aspect-[2/1] overflow-hidden rounded-md bg-[#164d43] ring-offset-2 peer-checked:ring-2 peer-checked:ring-teal-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-teal-900">
               <Artwork background={option} />
+              {pending === option && (
+                <span className="absolute inset-0 grid place-items-center bg-black/40 text-white">
+                  <Spinner />
+                </span>
+              )}
             </span>
             <span className="peer-checked:font-semibold peer-checked:text-teal-800">
               {option[0].toUpperCase() + option.slice(1)}

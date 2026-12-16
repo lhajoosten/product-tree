@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useRouteQuery } from "../api/query";
 import { treeQuery } from "./treeQuery";
 import { BackgroundPicker } from "./CardBackground";
@@ -47,7 +48,17 @@ function options(parent: Branch, tree: TreeSnapshot) {
   return [];
 }
 
-function AddItem({ parent, save, tree }: { parent: Branch; save: Save; tree: TreeSnapshot }) {
+function AddItem({
+  pending,
+  parent,
+  save,
+  tree,
+}: {
+  pending?: string;
+  parent: Branch;
+  save: Save;
+  tree: TreeSnapshot;
+}) {
   const [name, setName] = useState("");
   const [existing, setExisting] = useState("");
   if (parent.kind === "pbi") return null;
@@ -75,9 +86,9 @@ function AddItem({ parent, save, tree }: { parent: Branch; save: Save; tree: Tre
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button disabled={!name.trim()} className={buttonClass}>
+        <Button loading={pending === kind} disabled={!name.trim()} className={buttonClass}>
           Create {label}
-        </button>
+        </Button>
       </form>
       {choices.length > 0 && (
         <form
@@ -102,9 +113,9 @@ function AddItem({ parent, save, tree }: { parent: Branch; save: Save; tree: Tre
               ...choices.map((item) => ({ value: item.id, label: item.name })),
             ]}
           />
-          <button className={buttonClass} disabled={!existing}>
+          <Button loading={pending === "plan_" + kind} className={buttonClass} disabled={!existing}>
             Include {kind}
-          </button>
+          </Button>
         </form>
       )}
     </div>
@@ -117,27 +128,40 @@ function BranchEditor({ workspace, product, tree, current, select }: DetailProps
   const router = useRouter();
   const action = useIdentityAction();
   function save(change: TreeChange) {
-    void action.run(async () => {
-      const item = await changeTree(workspace.id, product.id, change);
-      await router.invalidate({ sync: true });
-      if (change.kind === "icon" || change.kind === "background") return;
-      if (change.kind === "release") {
-        select(item.id);
-        return;
-      }
-      const scope = current.key.split("/")[0];
-      select(scope + "/" + change.kind.replace("plan_", "") + "/" + item.id);
-    }, "Could not save this change. Check the tree before retrying.");
+    void action.run(
+      async () => {
+        const item = await changeTree(workspace.id, product.id, change);
+        await router.invalidate({ sync: true });
+        if (change.kind === "icon" || change.kind === "background") return;
+        if (change.kind === "release") {
+          select(item.id);
+          return;
+        }
+        const scope = current.key.split("/")[0];
+        select(scope + "/" + change.kind.replace("plan_", "") + "/" + item.id);
+      },
+      "Could not save this change. Check the tree before retrying.",
+      {
+        target:
+          change.kind === "icon"
+            ? change.icon
+            : change.kind === "background"
+              ? change.background
+              : change.kind,
+        success: "Product tree updated.",
+      },
+    );
   }
   return (
     <fieldset disabled={action.busy} className="mt-7 min-w-0 space-y-5">
-      <AddItem parent={current} save={save} tree={tree} />
+      <AddItem pending={action.pending} parent={current} save={save} tree={tree} />
       {current.kind === "product" && (
         <fieldset aria-label="Product icon">
           <p className="mb-2 text-sm font-medium">Product icon</p>
           <div className="flex flex-wrap gap-2">
             {icons.map((icon) => (
-              <button
+              <Button
+                loading={action.pending === icon}
                 key={icon}
                 type="button"
                 className="rounded-lg border border-[#d1ded7] p-2.5 hover:bg-emerald-50 aria-pressed:border-teal-700 aria-pressed:bg-[#dcf3e8] aria-pressed:text-teal-900"
@@ -147,13 +171,14 @@ function BranchEditor({ workspace, product, tree, current, select }: DetailProps
                 onClick={() => save({ kind: "icon", icon })}
               >
                 <Glyph icon={icon} />
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
       )}
       {current.kind === "product" && (
         <BackgroundPicker
+          pending={action.pending}
           value={tree.background}
           choose={(background) => save({ kind: "background", background })}
         />

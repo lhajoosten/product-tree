@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { Select } from "../components/Select";
 import { useState } from "react";
@@ -38,9 +39,9 @@ function AssignmentForm({
           ...releases.map((item) => ({ value: item.id, label: item.name })),
         ]}
       />
-      <button className={buttonClass} disabled={busy || destination === current}>
-        {busy ? "Saving…" : "Save assignment"}
-      </button>
+      <Button loading={busy} className={buttonClass} disabled={destination === current}>
+        Save assignment
+      </Button>
     </form>
   );
 }
@@ -62,19 +63,23 @@ export function ReleasePlanner({
   const action = useIdentityAction();
   const release = releases.find((r) => r.id === current.release);
   function save(destination: string | null) {
-    void action.run(async () => {
-      try {
-        await reschedulePbi(workspaceId, productId, current.id, {
-          expected_release_id: current.release,
-          release_id: destination,
-        });
-      } catch (error) {
-        if (error instanceof ApiRequestError && error.code === "assignment_changed")
-          await router.invalidate({ sync: true });
-        throw error;
-      }
-      await router.invalidate({ sync: true });
-    }, "Could not save this assignment. Review the current release before retrying.");
+    void action.run(
+      async () => {
+        try {
+          await reschedulePbi(workspaceId, productId, current.id, {
+            expected_release_id: current.release,
+            release_id: destination,
+          });
+        } catch (error) {
+          if (error instanceof ApiRequestError && error.code === "assignment_changed")
+            await router.invalidate({ sync: true });
+          throw error;
+        }
+        await router.invalidate({ sync: true });
+      },
+      "Could not save this assignment. Review the current release before retrying.",
+      { success: "Release assignment saved." },
+    );
   }
   return (
     <section className="mt-6 max-w-lg space-y-3 rounded-xl border border-[#d7e4dc] p-5">

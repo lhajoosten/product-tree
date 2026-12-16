@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { PageHeading } from "../PageHeading";
@@ -68,10 +69,10 @@ export function Enrollment() {
           </p>
         </div>
         {feedback && <ActionFeedback feedback={feedback} />}
-        <button type="submit" className={passkeyButtonClass + " mt-7"} disabled={busy}>
+        <Button loading={busy} type="submit" className={passkeyButtonClass + " mt-7"}>
           <PasskeyIcon />
-          {busy ? "Waiting for passkey…" : "Create passkey"}
-        </button>
+          Create passkey
+        </Button>
         <p className="-mt-2 text-center text-[13px] text-slate-600">
           Your device will ask you to save a passkey.
         </p>

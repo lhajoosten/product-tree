@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "./products/explorer.css";
 
+@keyframes progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
 @layer base {
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-teal-700;
@@ -112,5 +121,21 @@
     font-size: clamp(24px, 6.6vw, 28px);
     letter-spacing: -0.04em;
     overflow-wrap: anywhere;
+  }
+}
+
+@layer base {
+  .loading-button {
+    position: relative;
+  }
+
+  .loading-button[aria-busy="true"] > :first-child {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-boneyard-bone] {
+    animation: none !important;
   }
 }

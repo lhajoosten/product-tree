@@ -1,4 +1,5 @@
-import { useRouter } from "@tanstack/react-router";
+import { Button } from "../components/Button";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 
 import { Page } from "../App";
@@ -44,9 +45,9 @@ export function ActionFeedback({
       )}
       <RequestReference requestId={feedback.requestId} />
       {feedback.kind === "verify" && verify && (
-        <button type="button" className={secondaryClass} disabled={busy} onClick={verify}>
+        <Button loading={busy} type="button" className={secondaryClass} onClick={verify}>
           Verify with a passkey
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -59,6 +60,7 @@ export function AccessFeedback() {
 
 export function IdentityLoadError({ error }: { error: unknown }) {
   const router = useRouter();
+  const retrying = useRouterState({ select: (state) => state.isLoading });
   const feedback = describeIdentityFailure(
     error,
     "Your session or workspace could not be checked.",
@@ -69,6 +71,7 @@ export function IdentityLoadError({ error }: { error: unknown }) {
         heading="Unable to load your workspace"
         kind="error"
         message={feedback.message}
+        retrying={retrying}
         onRetry={() => void router.invalidate()}
       />
       <RequestReference requestId={feedback.requestId} />

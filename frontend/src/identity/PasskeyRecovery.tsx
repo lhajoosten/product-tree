@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
@@ -70,15 +71,15 @@ export function PasskeyRecovery() {
           Replacing your passkey disables all previous passkeys and signs you out on all devices.
         </p>
         {feedback && <ActionFeedback feedback={feedback} />}
-        <button
+        <Button
+          loading={busy}
           type="submit"
           className={passkeyButtonClass + " mt-7"}
           aria-describedby={warning}
-          disabled={busy}
         >
           <PasskeyIcon />
-          {busy ? "Waiting for passkey…" : "Create replacement passkey"}
-        </button>
+          Create replacement passkey
+        </Button>
       </form>
     </AccountLayout>
   );

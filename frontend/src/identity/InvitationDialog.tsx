@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Role, WorkspaceSummary } from "../api/generated/types.gen";
@@ -87,18 +88,18 @@ function InvitationReview({
         </p>
         <RequestReference requestId={feedback.requestId} />
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={secondaryClass} onClick={close}>
+          <button type="button" className={secondaryClass} disabled={busy} onClick={close}>
             Cancel
           </button>
-          <button
+          <Button
+            loading={busy}
             type="button"
             className={buttonClass + " flex items-center gap-2"}
-            disabled={busy}
             onClick={() => void verify()}
           >
             <PasskeyIcon />
             Verify with a passkey
-          </button>
+          </Button>
         </div>
       </>
     );
@@ -123,9 +124,9 @@ function InvitationReview({
         <button type="button" className={secondaryClass} disabled={busy} onClick={close}>
           Cancel
         </button>
-        <button type="button" className={buttonClass} disabled={busy} onClick={submit}>
+        <Button loading={busy} type="button" className={buttonClass} onClick={submit}>
           Issue invitation
-        </button>
+        </Button>
       </div>
     </>
   );

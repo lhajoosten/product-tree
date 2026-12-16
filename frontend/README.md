@@ -7,9 +7,14 @@ backend in the background. The frontend generates the SDK after the backend
 starts serving its OpenAPI contract. Open http://localhost:5173 for the app.
 Request http://localhost:5173/api/ready to check readiness through the `/api` proxy.
 
+The image includes Playwright Chromium. Vite watches the mounted source files
+and regenerates skeletons automatically. The SDK, route tree and skeleton JSON
+are written into the checkout as the owner of `frontend/src`. Dependencies and
+browser binaries stay in the image. Use one dev server per checkout.
+
 Use `task app-logs` to follow logs and `task app-stop` to stop the frontend and
-backend containers. Re-run `task app-up` after changing frontend source files
-or dependencies so the image is rebuilt.
+backend containers. Re-run `task app-up` after dependency, Vite configuration
+or image changes. Component and stylesheet edits take effect on save.
 
 ## Routes
 
@@ -21,6 +26,58 @@ on its own. The generated tree is ignored by Git.
 The root route renders the shared application shell. Use `PageHeading` for the
 main heading of each page so the shell can focus it after client-side navigation.
 `PageState` provides headings and feedback for loading, empty, and failed pages.
+
+## Loading states and notifications
+
+The router shows a Boneyard skeleton after 200 ms on slow loads. Drafts, product policies and
+product roles load in place. Pages without a loader, such as passkey enrollment
+and recovery, render immediately. Navigation and actions share a progress bar.
+
+### Automatic skeleton capture
+
+Start Compose with `task app-up` or run `pnpm dev` from `frontend` with Node 26
+and the generated API client. For local development outside Docker, install
+the browser once with `pnpm exec playwright install --only-shell chromium`.
+Vite captures the registered views on startup and after a 500 ms pause in edits.
+Shared and unfamiliar files trigger a full capture. Changes to known view-specific
+modules only recapture those views. Each capture covers five responsive widths.
+The browser uses local fixtures and blocks unmatched API calls. It needs no
+backend or signed-in session. Check the Vite log for capture errors.
+
+Review and commit changes to `src/layouts.bones.json` alongside the component.
+`pnpm generate:bones` forces a full refresh. `pnpm check:bones` performs the
+same capture without writing and fails on drift. Both commands start their own
+Vite server on 127.0.0.1:4181. CI runs the read-only check after installing
+Chromium.
+
+To verify live capture in Compose, wait for the first `[boneyard] Capturing`
+log entry. Temporarily lengthen the heading in `src/identity/WorkspaceList.tsx`
+until it wraps. Look for `Capturing account, join` and check the JSON diff
+on the host. Restore the heading and verify the original JSON returns.
+
+### Adding a page or panel
+
+1. Register the generated route's full path in `src/skeletons.ts`. Use `null`
+   only for synchronous pages. `pnpm check` compares the registry with the
+   generated routes and rejects exemptions for loaders and before-load hooks.
+2. Provide a default view with a unique name and a selector that becomes visible
+   once the data has loaded. Add variants with a matching rule and an example
+   URL suffix. A nested panel can supply its own name and optional opener.
+   Only list `sources` for files whose effects are confined to the specified views.
+3. Extend the fixtures in `e2e/capture.ts` and parameter substitutions in
+   `e2e/layouts.ts` as needed. The capture script and delayed-load browser tests
+   use the same examples. Verify the generated output and run `pnpm check`.
+
+### Action feedback
+
+Keep existing content mounted during local saves.
+Use `Button` with `loading` for the initiating control. When controls share an
+action, give each request a `target` and compare it with `action.pending`.
+
+Pass a `success` message to `useIdentityAction().run` for confirmed changes.
+The shared Sonner host survives navigation. Reads omit the message. Return
+`false` for handled conflicts or unconfirmed writes. Keep actionable errors,
+verification prompts and sensitive invitation results inline.
 
 ## Product tree data
 

@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { Link, useRouter } from "@tanstack/react-router";
 
 import { PageHeading } from "../PageHeading";
@@ -98,10 +99,10 @@ export function SignInAction({
   const { busy, feedback, run } = useIdentityAction();
   return (
     <>
-      <button
+      <Button
+        loading={busy}
         type="button"
         className={passkeyButtonClass}
-        disabled={busy}
         onClick={() =>
           void run(async () => {
             await signInWithPasskey();
@@ -112,8 +113,8 @@ export function SignInAction({
         }
       >
         <PasskeyIcon />
-        {busy ? "Signing in…" : "Sign in with a passkey"}
-      </button>
+        Sign in with a passkey
+      </Button>
       <output className="block mt-3 text-sm text-slate-600">
         {busy && "Follow the prompt on your device to confirm your passkey."}
       </output>

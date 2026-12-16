@@ -1,10 +1,14 @@
+import { watchBones } from "./e2e/watchBones.ts";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  plugins: [tanstackRouter(), react(), tailwindcss()],
+  plugins: [tanstackRouter(), react(), tailwindcss(), watchBones()],
+
+  // The capture-only entry is loaded dynamically. Discover it before the first navigation.
+  optimizeDeps: { include: ["boneyard-js"] },
 
   server: {
     port: 5173,

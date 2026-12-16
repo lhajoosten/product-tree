@@ -1,3 +1,4 @@
+import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
@@ -221,6 +222,20 @@ function plan() {
   return { tree, item, link, api };
 }
 
+test("keeps the selected PBI visible while its draft loads", async ({ page }) => {
+  const { tree, item, link } = plan();
+  await open(page, tree);
+  const skeleton = page.locator('[data-boneyard="draft"] [data-boneyard-bone]').first();
+  await page.route("**/api" + url + "/tree/pbis/*/specification", async (route) => {
+    await expect(page.getByRole("heading", { level: 1, name: item.name })).toBeVisible();
+    await expect(skeleton).toBeVisible();
+    await route.fallback();
+  });
+  await page.goto(url + link(first.id));
+  await expect(page.getByRole("heading", { name: "Specification", exact: true })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+});
+
 test("moves one PBI, preserves old bookmarks and keeps both release counts accurate", async ({
   page,
 }) => {
@@ -441,6 +456,11 @@ test("inspect the latest selection across a delayed save and clear it on scope c
   const list = titles(page);
   await expect(list).toHaveText(["Invoice", "Card"]);
   await expect(page.getByRole("button", { name: "Move Card up" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Move Card down" })).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(page.locator('button[aria-busy="true"]')).toHaveCount(1);
   await list.getByRole("button", { name: "Card" }).click();
   await expect(page.getByRole("dialog", { name: "Card" })).toBeVisible();
   await list.getByRole("button", { name: "Invoice" }).click();
@@ -686,25 +706,17 @@ test("previews changes, discards stale previews and shows saved rules to Editors
   page,
 }) => {
   const { tree, item } = plan();
-  let current = zPolicyVersion.parse({
-    revision: 0,
-    rules: {
-      estimate: "optional",
-      review: "required",
-      criteria: "before_execution",
-      verification: "manual_or_automated",
-      separation: "solo",
-      pull_requests: "code_changes",
-      approvals: 1,
-      release_authorizations: 1,
-    },
-  });
-  await page.route("**/api" + url + "/policy", (route) => {
+  let current = zPolicyVersion.parse(initialPolicy);
+  await page.route("**/api" + url + "/policy", async (route) => {
     if (route.request().method() === "PUT") {
       const body = zPolicyUpdate.parse(route.request().postDataJSON());
       expect(body.affected).toEqual([item.id]);
       expect(body.reason).toBe("Require a second person");
       current = { revision: body.revision + 1, rules: body.rules };
+    } else {
+      await expect(
+        page.locator('[data-boneyard="policy"] [data-boneyard-bone]').first(),
+      ).toBeVisible();
     }
     return route.fulfill({ json: current });
   });
@@ -723,6 +735,7 @@ test("previews changes, discards stale previews and shows saved rules to Editors
   const preview = page.getByRole("button", { name: "Preview affected work" });
   await preview.click();
   await expect(page.getByRole("status").filter({ hasText: item.name })).toBeVisible();
+  await expect(page.getByText("Policy saved.")).toHaveCount(0);
   await page.getByLabel("Technical review").selectOption("optional");
   await preview.click();
   await page.getByRole("button", { name: "Confirm policy change" }).click();
@@ -756,6 +769,7 @@ test("requires a planning estimate only for an unestimated addition", async ({ p
   await page.goto(url + link(first.id));
   await page.getByLabel("Estimate (minutes)").fill("35");
   await click("Save estimate");
+  await expect(page.getByText("Estimate saved.")).toBeVisible();
   await expect(page.getByText(/planning · 35 min/)).toBeVisible();
   await click("Sprint");
   await click("Plan from backlog");

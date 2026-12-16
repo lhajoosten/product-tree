@@ -1,3 +1,4 @@
+import { captureViews } from "./layouts";
 import { zProductCreate } from "../src/api/generated/zod.gen";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -73,6 +74,24 @@ function submit(page: Page) {
   return page.getByRole("dialog").getByRole("button", { name: "Create product" }).click();
 }
 
+for (const { name: layout, destination, message } of captureViews(requestId)) {
+  test("shows the " + layout + " skeleton until the session resolves", async ({ page }) => {
+    await products(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const bone = page.locator(`[data-boneyard="${layout}"] [data-boneyard-bone]`).first();
+    await page.route("**/api/auth/session", async (route) => {
+      await expect(page.getByText(message)).toBeVisible();
+      await expect(bone).toBeVisible();
+      await expect(bone).toHaveCSS("animation-name", "none");
+      await route.fallback();
+    });
+    await page.goto(destination);
+    await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+    await expect(page.getByText(message)).toHaveCount(0);
+    await expect(bone).toHaveCount(0);
+  });
+}
+
 test("creates, reloads and reopens a product with keyboard focus", async ({ page }) => {
   const { writes } = await products(page);
   await open(page);
@@ -93,9 +112,21 @@ test("creates, reloads and reopens a product with keyboard focus", async ({ page
   await page.route(
     `**/api${path}`,
     async (route) => {
+      const button = page.getByRole("dialog").getByRole("button", { name: "Create product" });
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute("aria-busy", "true");
+      await expect(button.locator('[aria-hidden="true"]')).toBeVisible();
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  await page.route(
+    `**/api${detail}/tree`,
+    async (route) => {
+      await expect(page.getByText("Loading product…")).toBeVisible();
       await expect(
-        page.getByRole("dialog").getByRole("button", { name: /Creating/ }),
-      ).toBeDisabled();
+        page.locator('[data-boneyard="tree"] [data-boneyard-bone]').first(),
+      ).toBeVisible();
       await route.fallback();
     },
     { times: 1 },
@@ -103,6 +134,9 @@ test("creates, reloads and reopens a product with keyboard focus", async ({ page
   await submit(page);
   await expect(page).toHaveURL(detail);
   await expect(page.getByRole("heading", { name })).toBeFocused();
+  await expect(page.getByText("Product created.")).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(page.getByText("Product created.")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("This product has no releases yet")).toBeVisible();
   await page.getByRole("link", { name: "All products" }).click();
@@ -147,6 +181,7 @@ test("keeps a failed save editable and rejects duplicate names", async ({ page }
   await page.route(`**/api${path}`, (r) => problem(r, 500, "database_error"), { times: 1 });
   await submit(page);
   await expect(page.getByRole("alert")).toContainText(/could not/i);
+  await expect(page.getByText("Product created.")).toHaveCount(0);
   await expect(input).toHaveValue(name);
   await expect(page.getByRole("link", { name, includeHidden: true })).toHaveCount(0);
   await submit(page);
@@ -331,6 +366,22 @@ async function roleDirectory(page: Page) {
   await page.getByRole("button", { name: "Product roles for " + name }).click();
   return { state, attempts };
 }
+
+test("loads roles inside the selected product without replacing the page", async ({ page }) => {
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  const toggle = page.getByRole("button", { name: "Product roles for " + name });
+  const skeleton = page.locator('[data-boneyard="roles"] [data-boneyard-bone]').first();
+  await page.route(`**/api${detail}/roles`, async (route) => {
+    await expect(toggle).toHaveAttribute("aria-busy", "true");
+    await expect(skeleton).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+    await route.fulfill({ json: [] });
+  });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(skeleton).toHaveCount(0);
+});
 
 test("role changes require explicit resubmission after passkey verification", async ({ page }) => {
   const { state, attempts } = await roleDirectory(page);

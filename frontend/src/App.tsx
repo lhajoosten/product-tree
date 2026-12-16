@@ -1,3 +1,4 @@
+import { Feedback } from "./Feedback";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import brand from "./assets/brand.svg";
@@ -18,7 +19,9 @@ export default function App() {
 
   return (
     <div ref={app} className="app min-h-dvh bg-stone-50 text-stone-950">
-      <Outlet />
+      <Feedback>
+        <Outlet />
+      </Feedback>
     </div>
   );
 }

@@ -1,13 +1,18 @@
-FROM node:26-alpine
+FROM node:26-bookworm-slim
 
 WORKDIR /app
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 RUN npm install -g pnpm@12.29.0
 
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+# Playwright installs Debian's older Liberation fonts. Match Ubuntu CI metrics.
+RUN pnpm install --frozen-lockfile \
+    && pnpm exec playwright install --with-deps --only-shell chromium \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-liberation2 \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY frontend/ ./
+COPY --chown=node:node frontend/ ./
 
 EXPOSE 5173
-CMD ["sh", "-c", "pnpm generate:api && exec pnpm dev --host 0.0.0.0 --strictPort"]
+CMD ["sh", "docker-dev.sh"]

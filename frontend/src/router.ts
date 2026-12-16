@@ -1,3 +1,4 @@
+import { LoadingPage } from "./LoadingPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type PropsWithChildren } from "react";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
@@ -9,6 +10,9 @@ export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
     history,
+    defaultPendingComponent: LoadingPage,
+    defaultPendingMs: 200,
+    defaultPendingMinMs: 0,
     context: { queryClient },
     Wrap: ({ children }: PropsWithChildren) =>
       createElement(QueryClientProvider, { client: queryClient }, children),

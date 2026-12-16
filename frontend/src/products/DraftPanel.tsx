@@ -1,3 +1,4 @@
+import { LoadingLayout } from "../LoadingPage";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { Specification, TaskDetail } from "../api/generated/types.gen";
@@ -130,13 +131,17 @@ function Editor({
   const action = useIdentityAction();
   const router = useRouter();
   function save(edit: DraftEdit) {
-    void action.run(async () => {
-      const updated = await saveSpecification(path, edit);
-      finish(updated);
-      if (edit.kind === "task") await router.invalidate({ sync: true });
-    }, "Could not save this draft. Review the current PBI before retrying.");
+    void action.run(
+      async () => {
+        const updated = await saveSpecification(path, edit);
+        finish(updated);
+        if (edit.kind === "task") await router.invalidate({ sync: true });
+      },
+      "Could not save this draft. Review the current PBI before retrying.",
+      { success: edit.kind === "task" ? "Task saved." : "Specification saved." },
+    );
   }
-  const form = { draft, save, cancel: () => finish(draft) };
+  const form = { busy: action.busy, draft, save, cancel: () => finish(draft) };
   return (
     <>
       <fieldset className="min-w-0" disabled={action.busy}>
@@ -162,7 +167,7 @@ function DraftBody({ draft, taskId, path, editable }: { draft: Specification } &
   }
   const heading = selected ? "Task details" : mode === "task" ? "New task" : "Specification";
   return (
-    <section className="mt-6 border-t border-[#d7e4dc] pt-5">
+    <section data-layout="draft" className="mt-6 border-t border-[#d7e4dc] pt-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{heading}</h2>
         <span className="text-xs text-slate-600">Draft · Revision {saved.revision}</span>
@@ -194,7 +199,7 @@ export function DraftPanel({ path, taskId, editable }: Props) {
     );
     return () => controller.abort();
   }, [workspace_id, product_id, pbi_id, result]);
-  if (!result) return <output>Loading draft…</output>;
+  if (!result) return <LoadingLayout name="draft" message="Loading draft…" />;
   if ("error" in result)
     return (
       <div className="mt-4">

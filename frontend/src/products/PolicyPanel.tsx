@@ -1,3 +1,5 @@
+import { Button } from "../components/Button";
+import { LoadingLayout } from "../LoadingPage";
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import type { Draft, PolicyVersion } from "../api/generated/types.gen";
@@ -12,9 +14,7 @@ type Props = { path: PolicyPath; owner: boolean; pbis: Draft[] };
 export function PolicyPanel(props: Props) {
   const action = useIdentityAction();
   const [policy, setPolicy] = useState<PolicyVersion>();
-  const [saved, setSaved] = useState(false);
   function open() {
-    setSaved(false);
     void action.run(
       async () => setPolicy(await readPolicy(props.path)),
       "Could not load product policy.",
@@ -22,26 +22,18 @@ export function PolicyPanel(props: Props) {
   }
   return (
     <section className="mt-6 space-y-4 rounded-xl border border-[#d7e4dc] p-4">
-      <button
+      <Button
+        data-policy-trigger
+        loading={action.busy}
         className={secondaryClass}
         aria-expanded={!!policy}
-        disabled={action.busy}
         onClick={() => (policy ? setPolicy(undefined) : open())}
       >
         Product policy
-      </button>
-      {saved && <output className="ml-3 text-sm">Policy saved.</output>}
+      </Button>
+      {action.busy && <LoadingLayout name="policy" message="Loading product policy…" />}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      {policy && (
-        <PolicyForm
-          {...props}
-          policy={policy}
-          saved={() => {
-            setSaved(true);
-            setPolicy(undefined);
-          }}
-        />
-      )}
+      {policy && <PolicyForm {...props} policy={policy} saved={() => setPolicy(undefined)} />}
     </section>
   );
 }
@@ -63,19 +55,24 @@ function PolicyForm({
   const canSave =
     (scope === "new" || !!reason.trim()) && JSON.stringify(rules) !== JSON.stringify(policy.rules);
   function submit() {
-    void action.run(async () => {
-      const proposal = { revision: policy.revision, rules };
-      if (preview) {
-        setAffected(await previewPolicy(path, proposal));
-        return;
-      }
-      await savePolicy(path, { ...proposal, reason: reason.trim() || null, affected });
-      saved();
-      await router.invalidate({ sync: true });
-    }, "Could not update the policy. Check the current rules before retrying.");
+    void action.run(
+      async () => {
+        const proposal = { revision: policy.revision, rules };
+        if (preview) {
+          setAffected(await previewPolicy(path, proposal));
+          return;
+        }
+        await savePolicy(path, { ...proposal, reason: reason.trim() || null, affected });
+        saved();
+        await router.invalidate({ sync: true });
+      },
+      "Could not update the policy. Check the current rules before retrying.",
+      preview ? {} : { success: "Policy saved." },
+    );
   }
   return (
     <form
+      data-layout="policy"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -122,13 +119,17 @@ function PolicyForm({
               />
             </label>
             {affected && <Impact ids={affected} pbis={pbis} />}
-            <button className={buttonClass} disabled={!canSave}>
+            <Button
+              loading={action.pending === "submit"}
+              className={buttonClass}
+              disabled={!canSave}
+            >
               {preview
                 ? "Preview affected work"
                 : affected
                   ? "Confirm policy change"
                   : "Save policy"}
-            </button>
+            </Button>
           </>
         )}
       </fieldset>

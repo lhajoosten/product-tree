@@ -1,5 +1,6 @@
+import { useActionFeedback, type Action } from "../Feedback";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useRef } from "react";
 
 import { ApiRequestError } from "../api/failure";
 import type { ApiFailure } from "../api/generated/types.gen";
@@ -120,37 +121,53 @@ export function describeIdentityFailure(error: unknown, fallback: string): Ident
 
 export function useIdentityAction() {
   const router = useRouter();
+  const track = useActionFeedback();
   const recovery = useIdentityRecovery();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string>();
+  const running = useRef(false);
   const [feedback, setFeedback] = useState<IdentityFeedback | null>(null);
 
-  async function run(action: () => Promise<void>, fallback: string) {
-    setBusy(true);
-    setFeedback(null);
+  async function handleFailure(result: IdentityFeedback) {
+    if (result.kind === "access" && recovery) recovery.showAccessFeedback(result);
+    else setFeedback(result);
+
+    if (result.kind === "sign-in") recovery?.expire(result.requestId);
+    if (result.kind === "sign-in" || result.kind === "access") {
+      await router.invalidate({ sync: true });
+    }
+  }
+
+  async function run(
+    action: Action,
+    fallback: string,
+    { success, target = "submit" }: { success?: string; target?: string } = {},
+  ) {
+    if (running.current) return;
+    running.current = true;
+    setPending(target);
+    if (target !== "verify") setFeedback(null);
     if (recovery?.state.accessFeedback) recovery.showAccessFeedback();
     try {
-      await action();
+      await track(action, success);
     } catch (failure) {
-      const result = describeIdentityFailure(failure, fallback);
-      if (result.kind === "access" && recovery) recovery.showAccessFeedback(result);
-      else setFeedback(result);
-
-      if (result.kind === "sign-in") recovery?.expire(result.requestId);
-      if (result.kind === "sign-in" || result.kind === "access") {
-        await router.invalidate({ sync: true });
-      }
+      await handleFailure(describeIdentityFailure(failure, fallback));
     } finally {
-      setBusy(false);
+      running.current = false;
+      setPending(undefined);
     }
   }
 
   function verify() {
-    return run(async () => {
-      await signInWithPasskey(true);
-      await router.invalidate({ sync: true });
-      setFeedback({ kind: "notice", message: "Passkey verified. Submit your change again." });
-    }, "Could not verify your passkey. Try again.");
+    return run(
+      async () => {
+        await signInWithPasskey(true);
+        await router.invalidate({ sync: true });
+        setFeedback({ kind: "notice", message: "Passkey verified. Submit your change again." });
+      },
+      "Could not verify your passkey. Try again.",
+      { target: "verify" },
+    );
   }
 
-  return { busy, feedback, run, verify };
+  return { busy: pending !== undefined, pending, feedback, run, verify };
 }
