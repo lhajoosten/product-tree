@@ -1,5 +1,48 @@
 # Changelog
 
+## v0.6.0
+
+### ✨ Features
+
+- manage per-product roles and enforce decision rules ([#154](https://github.com/lhajoosten/product-tree/pull/154)) by [@lhajoosten](https://github.com/lhajoosten)
+- show loading states and save confirmations ([#161](https://github.com/lhajoosten/product-tree/pull/161)) by [@lhajoosten](https://github.com/lhajoosten)
+- add typed tree queries and optimistic backlog moves ([#162](https://github.com/lhajoosten/product-tree/pull/162)) by [@lhajoosten](https://github.com/lhajoosten)
+- configure and enforce versioned product policies ([#163](https://github.com/lhajoosten/product-tree/pull/163)) by [@lhajoosten](https://github.com/lhajoosten)
+- configure success and error toasts per mutation ([#172](https://github.com/lhajoosten/product-tree/pull/172)) by [@lhajoosten](https://github.com/lhajoosten)
+- add typed cache writes and read-only refresh recovery ([#173](https://github.com/lhajoosten/product-tree/pull/173)) by [@lhajoosten](https://github.com/lhajoosten)
+- preview tree appearance and serialize tree edits ([#175](https://github.com/lhajoosten/product-tree/pull/175)) by [@lhajoosten](https://github.com/lhajoosten)
+- preview sprint membership and confirm planning saves ([#176](https://github.com/lhajoosten/product-tree/pull/176)) by [@lhajoosten](https://github.com/lhajoosten)
+- add accessible controls under core UI ([#201](https://github.com/lhajoosten/product-tree/pull/201)) by [@lhajoosten](https://github.com/lhajoosten)
+- record PBI and task execution transitions ([#202](https://github.com/lhajoosten/product-tree/pull/202)) by [@lhajoosten](https://github.com/lhajoosten)
+- share sprint execution and PBI progress ([#204](https://github.com/lhajoosten/product-tree/pull/204)) by [@lhajoosten](https://github.com/lhajoosten)
+- bind TanStack Form to typed UI fields ([#205](https://github.com/lhajoosten/product-tree/pull/205)) by [@lhajoosten](https://github.com/lhajoosten)
+- show lifecycle distribution by count and effort ([#206](https://github.com/lhajoosten/product-tree/pull/206)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- use the tree logo and page titles in browser tabs ([#158](https://github.com/lhajoosten/product-tree/pull/158)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- use literal types for identity and workspace values ([#157](https://github.com/lhajoosten/product-tree/pull/157)) by [@lhajoosten](https://github.com/lhajoosten)
+- updated ignore file for untracking dev-ops documentation ([#174](https://github.com/lhajoosten/product-tree/pull/174)) by [@lhajoosten](https://github.com/lhajoosten)
+- cache draft revisions and reconcile task summaries ([#177](https://github.com/lhajoosten/product-tree/pull/177)) by [@lhajoosten](https://github.com/lhajoosten)
+- scope product queries and role mutations ([#178](https://github.com/lhajoosten/product-tree/pull/178)) by [@lhajoosten](https://github.com/lhajoosten)
+- reconcile workspace and membership changes ([#179](https://github.com/lhajoosten/product-tree/pull/179)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate fresh session and invitation checks ([#180](https://github.com/lhajoosten/product-tree/pull/180)) by [@lhajoosten](https://github.com/lhajoosten)
+- group components and hooks by feature ([#181](https://github.com/lhajoosten/product-tree/pull/181)) by [@lhajoosten](https://github.com/lhajoosten)
+- enforce feature layout and hook naming ([#184](https://github.com/lhajoosten/product-tree/pull/184)) by [@lhajoosten](https://github.com/lhajoosten)
+- style the product explorer with Tailwind ([#185](https://github.com/lhajoosten/product-tree/pull/185)) by [@lhajoosten](https://github.com/lhajoosten)
+- implement lazy loading for workspace and product routes ([#197](https://github.com/lhajoosten/product-tree/pull/197)) by [@lhajoosten](https://github.com/lhajoosten)
+- update pre-commit hooks and README for frontend checks ([#198](https://github.com/lhajoosten/product-tree/pull/198)) by [@lhajoosten](https://github.com/lhajoosten)
+- adopt Tailwind Variants and shared theme tokens ([#199](https://github.com/lhajoosten/product-tree/pull/199)) by [@lhajoosten](https://github.com/lhajoosten)
+- centralize icons and extract card artwork ([#200](https://github.com/lhajoosten/product-tree/pull/200)) by [@lhajoosten](https://github.com/lhajoosten)
+- use typed slots for Explorer controls ([#203](https://github.com/lhajoosten/product-tree/pull/203)) by [@lhajoosten](https://github.com/lhajoosten)
+- simplify to use absolute paths for better readability and maintainability ([#207](https://github.com/lhajoosten/product-tree/pull/207)) by [@lhajoosten](https://github.com/lhajoosten)
+- migrate product and identity forms to TanStack Form ([#208](https://github.com/lhajoosten/product-tree/pull/208)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.5.0...v0.6.0](https://github.com/lhajoosten/product-tree/compare/v0.5.0...v0.6.0)
+
 ## v0.5.0
 
 ### ✨ Features
