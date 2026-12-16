@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.0
+
+### ✨ Features
+
+- manage per-product roles and enforce decision rules ([#154](https://github.com/lhajoosten/product-tree/pull/154)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- use the tree logo and page titles in browser tabs ([#158](https://github.com/lhajoosten/product-tree/pull/158)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.5.0...v0.6.0](https://github.com/lhajoosten/product-tree/compare/v0.5.0...v0.6.0)
+
 ## v0.5.0
 
 ### ✨ Features
