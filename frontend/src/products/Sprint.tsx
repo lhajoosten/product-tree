@@ -4,7 +4,8 @@ import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeading } from "../PageHeading";
 import type { Draft, SprintPlan, TreeSnapshot, WorkspaceSummary } from "../api/generated/types.gen";
-import { assignSprint, createSprint } from "../api/tree";
+import { skipped } from "../api/query";
+import { useNewSprint, useSprintMembership } from "./planningQuery";
 import { Select } from "../components/Select";
 import { useIdentityAction } from "../identity/action";
 import {
@@ -18,6 +19,7 @@ import { backlogItems, type Branch } from "./hierarchy";
 import { PbiList } from "./PbiList";
 
 type Props = {
+  accountId: string;
   workspace: WorkspaceSummary;
   productId: string;
   tree: TreeSnapshot;
@@ -32,13 +34,16 @@ type PickerProps = {
 };
 
 function NewSprint({
+  accountId,
   workspace,
   productId,
   choose,
   cancel,
-}: Pick<Props, "workspace" | "productId"> & Pick<PickerProps, "choose"> & { cancel?: () => void }) {
+}: Pick<Props, "accountId" | "workspace" | "productId"> &
+  Pick<PickerProps, "choose"> & { cancel?: () => void }) {
   const action = useIdentityAction();
   const router = useRouter();
+  const mutation = useNewSprint(accountId, workspace.id, productId);
   const [name, setName] = useState("");
   return (
     <>
@@ -46,15 +51,17 @@ function NewSprint({
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void action.run(
-            async () => {
-              const plan = await createSprint(workspace.id, productId, name);
-              await router.invalidate({ sync: true });
-              await choose(plan.id);
-            },
-            "Could not create the sprint. Review the saved plans before retrying.",
-            { success: "Sprint created." },
-          );
+          void action.run(async () => {
+            const href = router.state.location.href;
+            const plan = await mutation.run(name);
+            if (
+              plan === skipped ||
+              href !== router.state.location.href ||
+              router.state.matches.some((match) => match.status === "error")
+            )
+              return;
+            await choose(plan.id);
+          }, "Could not create the sprint. Review the saved plans before retrying.");
         }}
       >
         <label className="min-w-0 flex-auto text-sm font-medium">
@@ -65,14 +72,23 @@ function NewSprint({
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
-            disabled={action.busy}
+            disabled={action.busy || mutation.busy}
           />
         </label>
-        <Button loading={action.busy} className={buttonClass} disabled={!name.trim()}>
+        <Button
+          loading={action.busy}
+          className={buttonClass}
+          disabled={mutation.busy || !name.trim()}
+        >
           Create sprint
         </Button>
         {cancel && (
-          <button type="button" className={secondaryClass} disabled={action.busy} onClick={cancel}>
+          <button
+            type="button"
+            className={secondaryClass}
+            disabled={action.busy || mutation.busy}
+            onClick={cancel}
+          >
             Cancel
           </button>
         )}
@@ -146,13 +162,14 @@ function Membership({
 }
 
 function SprintItems({
+  accountId,
   tree,
   scope,
   workspace,
   productId,
   plan,
 }: Props & { scope: Branch; plan: SprintPlan }) {
-  const router = useRouter();
+  const mutation = useSprintMembership(accountId, workspace.id, productId);
   const action = useIdentityAction();
   const [planning, setPlanning] = useState(false);
   const editable = workspace.role !== "viewer";
@@ -167,14 +184,10 @@ function SprintItems({
   function change(id: string, included: boolean) {
     void action.run(
       async () => {
-        try {
-          await assignSprint(workspace.id, productId, id, { sprint_id: plan.id, included });
-        } finally {
-          await router.invalidate({ sync: true });
-        }
+        await mutation.run({ id, sprint: plan.id, included });
       },
       "Could not update this sprint. Review the saved plan before retrying.",
-      { target: id, success: included ? "PBI added to sprint." : "PBI removed from sprint." },
+      { target: id },
     );
   }
   return (
@@ -190,7 +203,7 @@ function SprintItems({
         {editable && (
           <button
             className={buttonClass}
-            disabled={action.busy}
+            disabled={action.busy || mutation.busy}
             onClick={() => setPlanning(!planning)}
           >
             {showBacklog ? "View sprint" : "Plan from backlog"}
@@ -202,7 +215,7 @@ function SprintItems({
         key={showBacklog ? "planning" : "planned"}
         tree={tree}
         scope={scope}
-        busy={action.busy}
+        busy={action.busy || mutation.busy}
         items={showBacklog ? backlog : planned}
         label={showBacklog ? "Sprint backlog candidates" : "Sprint PBIs"}
         empty={showBacklog ? "No PBIs in this selection." : "No sprint PBIs in this selection."}
@@ -212,7 +225,7 @@ function SprintItems({
               item={item}
               plan={plan}
               current={members.get(item.id)}
-              busy={action.busy}
+              busy={action.busy || mutation.busy}
               loading={action.pending === item.id}
               change={change}
             />
@@ -254,6 +267,7 @@ export function Sprint(props: Props) {
       <div className="mt-5 max-w-lg">
         {creating ? (
           <NewSprint
+            accountId={props.accountId}
             workspace={workspace}
             productId={productId}
             choose={choose}

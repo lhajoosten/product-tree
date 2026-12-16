@@ -201,6 +201,14 @@ test("changes and clears the shared card without changing its icon", async ({ pa
   await expect(page.locator(".banner .vista, .banner .landscape")).toHaveCount(0);
 });
 
+function delaySave() {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 function plan() {
   const pbis = ["Card", "Cash", "Invoice"].map((name, index) => ({
     priority: 3 - index,
@@ -241,7 +249,9 @@ test("moves one PBI, preserves old bookmarks and keeps both release counts accur
   page,
 }) => {
   const { tree, item, link, api } = plan();
-  await page.route(api, (route) => {
+  const gate = delaySave();
+  await page.route(api, async (route) => {
+    await gate.promise;
     expect(route.request().method()).toBe("PUT");
     const body = zReleaseAssignment.parse(route.request().postDataJSON());
     expect(body.expected_release_id).toBe(item.release_id);
@@ -255,6 +265,10 @@ test("moves one PBI, preserves old bookmarks and keeps both release counts accur
   await expect(save).toBeDisabled();
   await picker.selectOption(second.id);
   await save.click();
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  await expect(page).toHaveURL(url + link(first.id));
+  await expect(page.getByRole("heading", { name: item.name })).toBeVisible();
+  gate.resolve();
   await expect(page).toHaveURL(url + link(second.id));
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
   await expect(crumbs).toContainText("v1.1.0OrderingCheckoutInvoice");
@@ -622,6 +636,7 @@ test("plan a sprint across releases and keep the selected feature across views",
   page,
 }) => {
   const tree = sprintTree();
+  const removal = delaySave();
   const original = structuredClone(tree.pbis);
   const sprint = { id: crypto.randomUUID(), name: "Delivery week", pbi_ids: new Array<string>() };
   await page.route("**/api" + url + "/tree/sprints", (route) => {
@@ -629,13 +644,16 @@ test("plan a sprint across releases and keep the selected feature across views",
     tree.sprints = [sprint];
     return route.fulfill({ json: { id: sprint.id, name: sprint.name } });
   });
-  await page.route("**/api" + url + "/tree/pbis/*/sprint", (route) => {
+  await page.route("**/api" + url + "/tree/pbis/*/sprint", async (route) => {
     const assignment = zSprintAssignment.parse(route.request().postDataJSON());
     expect(assignment.sprint_id).toBe(sprint.id);
     const id = route.request().url().split("/").at(-2);
     if (!id) throw new Error("Missing PBI");
     if (assignment.included) sprint.pbi_ids.push(id);
-    else sprint.pbi_ids = sprint.pbi_ids.filter((value) => value !== id);
+    else {
+      await removal.promise;
+      sprint.pbi_ids = sprint.pbi_ids.filter((value) => value !== id);
+    }
     return route.fulfill({ status: 204 });
   });
   const state = await open(page, tree);
@@ -667,6 +685,10 @@ test("plan a sprint across releases and keep the selected feature across views",
   await expect(planned).toHaveText(["Card"]);
   await click("Remove Card from " + sprint.name);
   await expect(page.getByText("No sprint PBIs in this selection.")).toBeVisible();
+  await expect(page.getByText("0 of 2 PBIs in this sprint")).toBeVisible();
+  expect(sprint.pbi_ids).toHaveLength(2);
+  removal.resolve();
+  await expect(page.getByText("PBI removed from sprint.")).toBeVisible();
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
     .getByRole("button", { name: product.name })
@@ -689,8 +711,10 @@ test("refresh sprint conflicts without moving a PBI out of another plan", async 
   const one = { id: crypto.randomUUID(), name: "First", pbi_ids: new Array<string>() };
   const two = { id: crypto.randomUUID(), name: "Second", pbi_ids: new Array<string>() };
   tree.sprints = [one, two];
+  const gate = delaySave();
   let writes = 0;
-  await page.route("**/api" + url + "/tree/pbis/" + tree.pbis[0].id + "/sprint", (route) => {
+  await page.route("**/api" + url + "/tree/pbis/" + tree.pbis[0].id + "/sprint", async (route) => {
+    await gate.promise;
     writes++;
     two.pbi_ids.push(tree.pbis[0].id);
     return problem(route, 409, "sprint_conflict");
@@ -698,7 +722,11 @@ test("refresh sprint conflicts without moving a PBI out of another plan", async 
   await open(page, tree, "?view=sprint&sprint=" + one.id);
   await page.getByRole("button", { name: "Plan from backlog" }).click();
   await page.getByRole("button", { name: "Add Card to First" }).click();
+  await expect(page.getByText("1 of 4 PBIs in this sprint")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Card from First" })).toBeDisabled();
+  gate.resolve();
   await expect(page.getByRole("alert")).toContainText("another sprint");
+  await expect(page.getByText("0 of 4 PBIs in this sprint")).toBeVisible();
   await expect(page.getByText("In Second")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Card to First" })).toHaveCount(0);
   await page.getByRole("combobox", { name: "Selected sprint" }).selectOption(two.id);

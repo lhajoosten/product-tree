@@ -194,7 +194,7 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
   );
 }
 
-function WorkDetails({ current, tree, workspace, product }: DetailProps) {
+function WorkDetails({ accountId, current, tree, workspace, product }: DetailProps) {
   const editable = workspace.role !== "viewer";
   const pbi =
     current.kind === "pbi" ? current.id : tree.tasks?.find((t) => t.id === current.id)?.pbi_id;
@@ -204,6 +204,7 @@ function WorkDetails({ current, tree, workspace, product }: DetailProps) {
     <>
       {current.kind === "pbi" && (
         <ReleasePlanner
+          accountId={accountId}
           workspaceId={workspace.id}
           productId={product.id}
           current={current}
@@ -213,6 +214,7 @@ function WorkDetails({ current, tree, workspace, product }: DetailProps) {
       )}
       {item && current.kind === "pbi" && (
         <Estimate
+          accountId={accountId}
           key={item.id + "/" + item.estimate_minutes}
           workspace={workspace}
           productId={product.id}
@@ -418,7 +420,13 @@ export function ProductTree({
       <ProductViews />
       {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
       {view === "sprint" ? (
-        <Sprint workspace={workspace} productId={product.id} tree={tree} scope={path.at(-1)} />
+        <Sprint
+          accountId={accountId}
+          workspace={workspace}
+          productId={product.id}
+          tree={tree}
+          scope={path.at(-1)}
+        />
       ) : view === "backlog" ? (
         <Backlog
           accountId={accountId}
