@@ -1,4 +1,4 @@
-import { defineConfig } from "oxlint";
+import { defineConfig, type OxlintOverride } from "oxlint";
 
 const boundaries = {
   icons: ["lucide-react"],
@@ -48,11 +48,17 @@ export default defineConfig({
     "design/variants": "error",
   },
   jsPlugins: ["./lint/design.ts"],
-  overrides: Object.keys(boundaries).map((folder) => ({
-    files: [`src/core/${folder}/**/*`],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: restrictions(folder) }],
-      "design/icons": folder === "icons" ? "off" : "error",
+  overrides: [
+    {
+      files: ["src/**/*"],
+      rules: { "design/feature-paths": "error", "design/feature-hooks": "error" },
     },
-  })),
+    ...Object.keys(boundaries).map<OxlintOverride>((folder) => ({
+      files: [`src/core/${folder}/**/*`],
+      rules: {
+        "no-restricted-imports": ["error", { patterns: restrictions(folder) }],
+        "design/icons": folder === "icons" ? "off" : "error",
+      },
+    })),
+  ],
 });

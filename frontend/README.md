@@ -126,8 +126,13 @@ and generated clients in `src/api/`.
 - Keep query definitions, pure helpers, shared feature types and their tests
   in `lib/` as `.ts` files. Co-locate tests with the modules they cover.
 
-Both `pnpm lint` and `pnpm lint:fix` check this structure. The checker reports
-misplaced files and mismatched hook names without moving files automatically.
+Both `pnpm lint` and `pnpm lint:fix` run Oxlint. The `design/feature-paths`
+rule checks source paths. Since Oxlint skips non-script files, the rule also
+checks their paths once while linting `src/main.tsx`. Diagnostics there name
+the offending asset or stylesheet. Run full lint after adding these files.
+The `design/feature-hooks` rule checks hook declarations and named exports
+and reports the expected filename. Neither rule moves or renames files.
+
 Keep app compositions such as routed pages and feedback in `core/components`.
 Features own domain decisions, server actions and screen layouts.
 
@@ -596,9 +601,9 @@ The React Compiler is not enabled on this template because of its impact on dev 
 
 `pnpm lint` and `pnpm lint:fix` use the project version of Oxlint with
 type-aware checks. Configure built-in rules and module overrides in
-`oxlint.config.ts`. Keep JSX selectors in `lint/design.ts` and exercise
-them through the CLI in `lint/design.test.ts`. The separate
-`lint/structure.ts` check covers paths, assets, stylesheets and hook exports.
+`oxlint.config.ts`. Keep JSX selectors in `lint/design.ts` and
+the feature rules in `lint/features.ts`. Both sets of rules are tested
+through the Oxlint CLI with the project configuration.
 
 ## Browser authentication regression
 

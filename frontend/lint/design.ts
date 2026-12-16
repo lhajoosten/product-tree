@@ -1,4 +1,5 @@
 import { definePlugin, type Node } from "@oxlint/plugins";
+import { featureHooks, featurePaths } from "./features.ts";
 
 // Match only the class value. Variant arguments may themselves depend on state.
 const prop = "/^(className|.*ClassName)$/";
@@ -18,6 +19,8 @@ const value = `:matches(${invalid})`;
 export default definePlugin({
   meta: { name: "design" },
   rules: {
+    "feature-paths": featurePaths,
+    "feature-hooks": featureHooks,
     variants: {
       create(context) {
         const report = (node: Node) =>
