@@ -46,12 +46,15 @@ test("returns home by keyboard and restores the route and heading focus through 
 
   expect(await screen.findByRole("heading", { name: "Sign in to Product Tree" })).toHaveFocus();
   expect(history.location.pathname).toBe("/");
+  expect(document.title).toBe("Sign in to Product Tree");
 
   act(() => history.back());
   expect(await screen.findByRole("heading", { name: "Page not found" })).toHaveFocus();
   expect(history.location.pathname).toBe("/missing");
+  expect(document.title).toBe("Page not found · Product Tree");
 
   act(() => history.forward());
   expect(await screen.findByRole("heading", { name: "Sign in to Product Tree" })).toHaveFocus();
   expect(history.location.pathname).toBe("/");
+  expect(document.title).toBe("Sign in to Product Tree");
 });
