@@ -63,6 +63,7 @@ export function violation(path: string, read: () => string): string | undefined 
   if (/\.(css|scss|sass|less)$/i.test(path))
     return "Use Tailwind utilities, variants and slots instead of a component stylesheet.";
   const [root, feature, group, file, ...rest] = path.split("/");
+  if (/^features\/[^/]+\/assets\/[^/]+\.svg$/.test(path)) return undefined;
   if (shared.has(root) && feature) return undefined;
   if (
     root !== "features" ||
@@ -71,7 +72,7 @@ export function violation(path: string, read: () => string): string | undefined 
     rest.length ||
     !["components", "hooks", "lib"].includes(group)
   )
-    return "Use features/<feature>/{components,hooks,lib}/<file> or place shared code in core/.";
+    return "Use features/<feature>/{components,hooks,lib,assets}/<file> or place shared code in core/.";
   if (/\.test\.tsx?$/.test(file)) return undefined;
   const extension = group === "components" ? ".tsx" : ".ts";
   if (!file.endsWith(extension)) return "Expected a " + extension + " file in " + group + "/.";

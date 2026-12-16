@@ -11,17 +11,25 @@ import { useState } from "react";
 import { Select } from "../../../core/components/Select";
 import { PageHeading } from "../../../core/components/PageHeading";
 import type { TreeChange } from "../../../api/tree";
-import type { Item, TreeSnapshot, WorkspaceSummary } from "../../../api/generated/types.gen";
+import type {
+  Item,
+  ProductIcon,
+  TreeSnapshot,
+  WorkspaceSummary,
+} from "../../../api/generated/types.gen";
 import { useIdentityAction } from "../../identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "../../identity/components/controls";
 import { buttonClass, inputClass } from "../../identity/lib/forms";
-import { Explorer, Glyph, icons, SplitPane } from "./Explorer";
+import { Explorer, SplitPane } from "./Explorer";
+import { Glyph } from "../../../core/icons";
 import { DraftPanel } from "./DraftPanel";
 import { Sprint } from "./Sprint";
 import { Backlog } from "./Backlog";
 import { ReleasePlanner } from "./ReleasePlanner";
 import { type Branch } from "../lib/hierarchy";
 import { useTreeSelection } from "../hooks/use-tree-selection";
+
+const icons: ProductIcon[] = ["box", "chef", "book", "leaf", "code", "star"];
 
 type Save = (change: TreeChange) => void;
 type Props = { workspace: WorkspaceSummary; product: Item; tree: TreeSnapshot };

@@ -1,5 +1,5 @@
+import { ChevronDown } from "../icons";
 import { useId, type ComponentPropsWithoutRef } from "react";
-import { Chevron } from "./Dropdown";
 
 export type SelectOption<T extends string> = {
   value: T;
@@ -57,7 +57,7 @@ export function Select<const T extends string>({
           ))}
         </select>
         <span className={"pointer-events-none absolute " + (compact ? "right-0" : "right-3")}>
-          <Chevron />
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
         </span>
       </span>
     </label>

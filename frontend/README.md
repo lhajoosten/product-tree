@@ -129,6 +129,10 @@ and generated clients in `src/api/`.
 Both `pnpm lint` and `pnpm lint:fix` check this structure. The checker reports
 misplaced files and mismatched hook names without moving files automatically.
 
+Use `core/icons` for Lucide and custom interface icons. Keep mappings from stored
+identifiers in their feature. Put decorative SVG illustrations in the feature's
+`assets/` directory and use empty alternative text.
+
 ## Component styling
 
 Keep static utilities inline. Use native Tailwind modifiers such as

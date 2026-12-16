@@ -1,3 +1,4 @@
+import { Ticket } from "../../../core/icons";
 import { Button } from "../../../core/components/Button";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -48,17 +49,7 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
           onClick={() => setAccepted(false)}
           className="inline-flex items-center gap-2 hover:underline"
         >
-          <svg
-            width="16"
-            height="16"
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-          >
-            <path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM14 5v3m0 3v2m0 3v3" />
-          </svg>
+          <Ticket aria-hidden="true" size="16" strokeWidth="1.6" />
           Join with a code
         </Link>
         <details open={creating} onToggle={(event) => setCreating(event.currentTarget.open)}>

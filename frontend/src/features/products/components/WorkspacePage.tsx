@@ -1,3 +1,4 @@
+import { Lock } from "../../../core/icons";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Page } from "../../../core/components/App";
@@ -57,16 +58,7 @@ export function WorkspacePage({
               aria-hidden="true"
               className="grid size-11 place-items-center rounded-full bg-[#e2f3eb] text-[#075e48]"
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              >
-                <path d="M5 10h14v12H5zM8 10V6a4 4 0 0 1 8 0v4M12 15v3" />
-              </svg>
+              <Lock aria-hidden="true" size="20" strokeWidth="1.7" />
             </span>
             <PageHeading focus>Workspace unavailable</PageHeading>
             <p className="text-[15px] text-slate-600">

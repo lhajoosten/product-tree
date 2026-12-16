@@ -1,3 +1,4 @@
+import { X } from "../../../core/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { Draft, TreeSnapshot } from "../../../api/generated/types.gen";
@@ -59,18 +60,7 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
           className="grid size-9 place-items-center rounded-lg hover:bg-emerald-100"
           onClick={onDismiss}
         >
-          <svg
-            aria-hidden="true"
-            width="18"
-            height="18"
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          >
-            <path d="M4 4l12 12M16 4 4 16" />
-          </svg>
+          <X aria-hidden="true" size="18" strokeWidth="1.7" />
         </button>
       </div>
       <div className="p-6 wrap-anywhere">

@@ -1,8 +1,8 @@
+import { Box, ChevronRight, Eye, Lock } from "../../../core/icons";
 import { useRouteQuery } from "../../../core/query/query";
 import { productsQuery } from "../lib/product-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Chevron } from "../../../core/components/Dropdown";
 import { PageHeading } from "../../../core/components/PageHeading";
 import type { ProductSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
 import { AccessFeedback, RequestReference } from "../../identity/components/controls";
@@ -12,19 +12,7 @@ import { ProductRoles } from "./ProductRoles";
 import { CreateProduct, productButtonClass } from "./CreateProduct";
 
 function ProductIcon() {
-  return (
-    <svg
-      className="size-5 shrink-0 text-[#18654e]"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeLinejoin="round"
-      strokeWidth="1.6"
-      aria-hidden="true"
-    >
-      <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5" />
-    </svg>
-  );
+  return <Box aria-hidden="true" className="size-5 shrink-0 text-[#18654e]" strokeWidth="1.6" />;
 }
 
 function EmptyState({
@@ -71,7 +59,7 @@ function ProductList({
             <ProductIcon />
             <span className="wrap-anywhere">{product.name}</span>
             <span aria-hidden="true" className="ml-auto">
-              <Chevron direction="right" />
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
             </span>
           </Link>
           {workspace.role !== "viewer" && (
@@ -103,17 +91,7 @@ function ProductAccess({
       <>
         {viewer && !empty && (
           <p className="-mt-2 mb-6 flex items-start gap-2 text-sm text-slate-600">
-            <svg
-              className="mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            >
-              <path d="M1 12Q12 -5 23 12Q12 29 1 12Z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
+            <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth="1.6" />
             You can open products and read their trees.
           </p>
         )}
@@ -123,16 +101,7 @@ function ProductAccess({
   return (
     <div className="mb-6 space-y-2 rounded-lg bg-[#f0f5f0] p-4 text-sm">
       <p role="alert" className="flex items-start gap-2">
-        <svg
-          aria-hidden="true"
-          className="mt-0.5 size-4 shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-        >
-          <path d="M5 10h14v12H5zM8 10V6a4 4 0 0 1 8 0v4M12 15v3" />
-        </svg>
+        <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth="1.7" />
         <span>
           Your access changed. You can still {viewer ? "read products" : "create and edit products"}
           , but only Owners can invite people.

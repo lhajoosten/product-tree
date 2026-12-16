@@ -2,6 +2,8 @@ import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
+  zProductIcon,
+  zCardBackground,
   zPolicyUpdate,
   zEstimateEdit,
   zPolicyVersion,
@@ -1026,4 +1028,24 @@ test("explorer shows the active path and scrolls independently at the split brea
   expect(await content.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
     bottom,
   );
+});
+
+test("renders every stored product icon and background on reload", async ({ page }) => {
+  const { tree } = plan();
+  await open(page, tree);
+  const banner = page.locator("[data-slot=product-banner]");
+  await expect(banner).toBeVisible();
+  for (const [index, icon] of zProductIcon.options.entries()) {
+    tree.icon = icon;
+    tree.background = zCardBackground.options[index % zCardBackground.options.length];
+    await page.reload();
+    await expect(banner.locator("[data-icon]").first()).toHaveAttribute("data-icon", icon);
+    const art = banner.locator("[data-artwork]");
+    if (tree.background === "blank") await expect(art).toHaveCount(0);
+    else {
+      await expect(art).toHaveAttribute("data-artwork", tree.background);
+      await expect(art).toHaveAttribute("alt", "");
+      await art.evaluate((image: HTMLImageElement) => image.decode());
+    }
+  }
 });

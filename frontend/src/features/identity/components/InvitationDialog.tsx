@@ -1,3 +1,4 @@
+import { PasskeyIcon } from "../../../core/icons";
 import { Button } from "../../../core/components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -6,7 +7,6 @@ import { Select } from "../../../core/components/Select";
 import { roles, roleOptions } from "../lib/roles";
 import { zRole } from "../../../api/generated/zod.gen";
 import { issueInvitation } from "../../../api/identity";
-import { PasskeyIcon } from "./SignIn";
 import { InvitationResult } from "./InvitationResult";
 import { useIdentityAction } from "../hooks/use-identity-action";
 import { ActionFeedback, RequestReference } from "./controls";
