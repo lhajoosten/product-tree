@@ -32,6 +32,24 @@ test("a route rechecks fresh data, shares the result with subscribers and forwar
   expect(client.getQueryData(query.options.queryKey)).toBe(1);
 });
 
+test("snapshot reuse respects expiry, explicit invalidation and forced reads", async () => {
+  const client = new QueryClient();
+  const read = vi.fn<() => Promise<number>>(async () => 1);
+  const query = routeQuery(["snapshot"], read);
+  const signal = new AbortController().signal;
+  await query.load(client, signal, 15000);
+  await query.load(client, signal, 15000);
+  expect(read).toHaveBeenCalledTimes(1);
+  await client.invalidateQueries({ queryKey: query.options.queryKey });
+  await query.load(client, signal, 15000);
+  expect(read).toHaveBeenCalledTimes(2);
+  client.setQueryData(query.options.queryKey, 1, { updatedAt: Date.now() - 16000 });
+  await query.load(client, signal, 15000);
+  expect(read).toHaveBeenCalledTimes(3);
+  await query.load(client, signal);
+  expect(read).toHaveBeenCalledTimes(4);
+});
+
 test("tree entries are isolated by account, workspace and product", () => {
   const client = new QueryClient();
   const key = treeQuery("a", "w", "p").options.queryKey;

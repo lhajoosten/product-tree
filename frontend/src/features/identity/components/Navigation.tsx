@@ -110,6 +110,17 @@ function DestinationLink({ workspace, active, tab }: Selection & { tab: Destinat
     to: "/workspaces/$workspaceId",
     params: { workspaceId: workspace.id },
     search: tab === "products" ? {} : { tab },
+    onClick: (event) => {
+      // Products is also highlighted inside a product, where the link must still navigate.
+      if (
+        event.currentTarget.href === window.location.href &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.shiftKey &&
+        !event.altKey
+      )
+        event.preventDefault();
+    },
   });
   // Mark only the authorized view on screen, even during pending navigation or a role change.
   return (

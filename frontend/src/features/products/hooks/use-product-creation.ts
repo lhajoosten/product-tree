@@ -11,6 +11,8 @@ export function useProductCreation(account: string, workspace: string) {
     mutationKey: options.queryKey,
     mutationFn: ({ name, background }: { name: string; background: CardBackground }) =>
       createProduct(workspace, name, background),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: options.queryKey, exact: true, refetchType: "none" }),
     meta: { toast: { success: "Product created." } },
   });
   return {

@@ -6,6 +6,9 @@ import { productsQuery, productQuery } from "./product-query";
 import type { WorkspaceSummary } from "@/api/generated/types.gen";
 import { treeQuery } from "./tree-query";
 
+// Only account-scoped snapshots can be reused, after the current access checks.
+const snapshotFreshness = 15_000;
+
 type View = "products" | "members" | "settings" | "admin" | { productId: string };
 
 async function loadMembers(
@@ -36,7 +39,7 @@ export async function loadContent(
   let workspace = await workspaceQuery(accountId, id).load(client, signal);
   if (typeof view === "object") {
     await productQuery(accountId, id, view.productId).load(client, signal);
-    await treeQuery(accountId, id, view.productId).load(client, signal);
+    await treeQuery(accountId, id, view.productId).load(client, signal, snapshotFreshness);
     return { kind: "tree", workspace, productId: view.productId } as const;
   }
 
@@ -47,7 +50,7 @@ export async function loadContent(
   }
   if ((view === "settings" || view === "admin") && workspace.role !== "viewer")
     return { kind: "settings", workspace } as const;
-  await productsQuery(accountId, id).load(client, signal);
+  await productsQuery(accountId, id).load(client, signal, snapshotFreshness);
   return { kind: "products", workspace } as const;
 }
 

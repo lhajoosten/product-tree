@@ -356,13 +356,14 @@ function ProductViews() {
           key={name}
           className="px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-emerald-50 aria-pressed:bg-[#def1e7] aria-pressed:text-teal-900"
           aria-pressed={view === value}
-          onClick={() =>
+          onClick={() => {
+            if (view === value) return;
             void navigate({
               search: ({ sprint }) => ({ view: value, sprint }),
               hash: true,
               resetScroll: false,
-            })
-          }
+            });
+          }}
         >
           {name}
         </button>

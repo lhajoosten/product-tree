@@ -41,7 +41,8 @@ main heading of each page so the shell can focus it after client-side navigation
 
 ## Loading states and notifications
 
-The router shows a Boneyard skeleton after 200 ms on slow loads and keeps it
+The router shows a Boneyard skeleton after 200 ms (350 ms for product views
+with three sequential access checks) and keeps it
 visible for at least 180 ms. Content fades in over 120 ms unless reduced motion
 is enabled. Drafts, product policies and
 product roles load in place. Pages without a loader, such as passkey enrollment
@@ -328,7 +329,10 @@ panels. The default freshness interval is zero milliseconds. A disabled observer
 can still see cached data, so verify access before mounting private views.
 
 For protected routes use `routeQuery`. The loader checks session, workspace
-and product before calling `load(client, signal)` for a fresh snapshot.
+and product on every entry before reusing a product list or tree for up to
+15 seconds. Expired and invalidated snapshots block until a fresh read succeeds.
+Product creation and tree writes invalidate their snapshots. Selecting the
+current destination again does not navigate.
 `useRouteQuery` subscribes without refetching on mount, focus or reconnect.
 The typed key is available as `options.queryKey`. Workspace detail and roster
 reads always recheck access on navigation. Open product role panels reuse a
