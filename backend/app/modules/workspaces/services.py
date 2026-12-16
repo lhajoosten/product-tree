@@ -28,8 +28,8 @@ class JoinOperation:
 async def create_workspace(op: JoinOperation, name: str) -> UUID:
     """Create the workspace and its first owner together."""
     workspace_id = await repositories.create(op.db, name)
-    repositories.add_member(op.db, workspace_id, op.account_id, Role.OWNER)
-    op.joined = (workspace_id, Role.OWNER)
+    repositories.add_member(op.db, workspace_id, op.account_id, "owner")
+    op.joined = (workspace_id, "owner")
     return workspace_id
 
 
@@ -63,7 +63,7 @@ async def change_membership(
     if expected_role is not None and membership.role != expected_role:
         raise IdentityConflict()
 
-    if membership.role == Role.OWNER and role != Role.OWNER:
+    if membership.role == "owner" and role != "owner":
         if not await writer.has_other_owner(member_id):
             raise LastOwnerRequired()
         await writer.revoke(member_id)

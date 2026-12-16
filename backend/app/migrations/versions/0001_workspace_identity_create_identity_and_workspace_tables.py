@@ -43,17 +43,9 @@ def upgrade() -> None:
     op.create_table(
         "webauthn_ceremonies",
         sa.Column("id", sa.Uuid(), nullable=False),
-        sa.Column(
-            "kind",
-            sa.Enum(
-                "REGISTER",
-                "SIGN_IN",
-                "REAUTHENTICATE",
-                name="ceremonykind",
-                native_enum=False,
-                create_constraint=True,
-            ),
-            nullable=False,
+        sa.Column("kind", sa.String(24), nullable=False),
+        sa.CheckConstraint(
+            "kind IN ('register', 'sign_in', 'reauthenticate')", name="ck_webauthn_ceremonies_kind"
         ),
         sa.Column("challenge", sa.LargeBinary(), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
@@ -97,33 +89,20 @@ def upgrade() -> None:
     op.create_table(
         "identity_grants",
         sa.Column("digest", sa.LargeBinary(), nullable=False),
-        sa.Column(
-            "kind",
-            sa.Enum(
-                "BOOTSTRAP",
-                "INVITE",
-                "RECOVERY",
-                name="grantkind",
-                native_enum=False,
-                create_constraint=True,
-            ),
-            nullable=False,
+        sa.Column("kind", sa.String(24), nullable=False),
+        sa.CheckConstraint(
+            "kind IN ('bootstrap', 'invite', 'recovery')", name="ck_identity_grants_kind"
         ),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("account_id", sa.Uuid(), nullable=True),
         sa.Column("issuer_id", sa.Uuid(), nullable=True),
         sa.Column("workspace_id", sa.Uuid(), nullable=True),
-        sa.Column(
-            "role",
-            sa.Enum(
-                "OWNER", "EDITOR", "VIEWER", name="role", native_enum=False, create_constraint=True
-            ),
-            nullable=True,
-        ),
+        sa.Column("role", sa.String(24), nullable=True),
+        sa.CheckConstraint("role IN ('owner', 'editor', 'viewer')", name="ck_identity_grants_role"),
         sa.Column("notification_address", sa.String(length=254), nullable=True),
         sa.Column("attempts", sa.Integer(), nullable=False),
         sa.CheckConstraint(
-            "(kind = 'BOOTSTRAP' AND account_id IS NULL AND workspace_id IS NULL AND issuer_id IS NULL AND role IS NULL AND notification_address IS NULL) OR (kind = 'INVITE' AND account_id IS NULL AND workspace_id IS NOT NULL AND issuer_id IS NOT NULL AND role IS NOT NULL AND notification_address IS NULL) OR (kind = 'RECOVERY' AND account_id IS NOT NULL AND workspace_id IS NULL AND issuer_id IS NULL AND role IS NULL AND notification_address IS NOT NULL)",
+            "(kind = 'bootstrap' AND account_id IS NULL AND workspace_id IS NULL AND issuer_id IS NULL AND role IS NULL AND notification_address IS NULL) OR (kind = 'invite' AND account_id IS NULL AND workspace_id IS NOT NULL AND issuer_id IS NOT NULL AND role IS NOT NULL AND notification_address IS NULL) OR (kind = 'recovery' AND account_id IS NOT NULL AND workspace_id IS NULL AND issuer_id IS NULL AND role IS NULL AND notification_address IS NOT NULL)",
             name="identity_grant_scope",
         ),
         sa.ForeignKeyConstraint(
@@ -166,12 +145,9 @@ def upgrade() -> None:
         "workspace_memberships",
         sa.Column("workspace_id", sa.Uuid(), nullable=False),
         sa.Column("account_id", sa.Uuid(), nullable=False),
-        sa.Column(
-            "role",
-            sa.Enum(
-                "OWNER", "EDITOR", "VIEWER", name="role", native_enum=False, create_constraint=True
-            ),
-            nullable=False,
+        sa.Column("role", sa.String(24), nullable=False),
+        sa.CheckConstraint(
+            "role IN ('owner', 'editor', 'viewer')", name="ck_workspace_memberships_role"
         ),
         sa.ForeignKeyConstraint(
             ["account_id"],

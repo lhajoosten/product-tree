@@ -3,7 +3,6 @@
 import asyncio
 from uuid import uuid4
 
-from app.modules.identity.public import Role
 from app.modules.products.dependencies import _reader, _writer
 from app.modules.workspaces.public import WorkspaceAccess, WorkspaceOperation
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +14,7 @@ def test_product_providers() -> None:
     async def run() -> None:
         async with AsyncSession() as session:
             access = WorkspaceAccess(
-                workspace_id=uuid4(), account_id=uuid4(), workspace_name="Example", role=Role.OWNER
+                workspace_id=uuid4(), account_id=uuid4(), workspace_name="Example", role="owner"
             )
             op = WorkspaceOperation(session, access)
             reader, writer = await _reader(op), await _writer(op)

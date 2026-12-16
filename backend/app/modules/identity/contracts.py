@@ -2,42 +2,17 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
-from typing import Protocol
+from typing import Literal, Protocol, get_args
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+type Role = Literal["owner", "editor", "viewer"]
+type GrantKind = Literal["bootstrap", "invite", "recovery"]
+type RegistrationPurpose = Literal["enrollment", "recovery"]
+type CeremonyKind = Literal["register", "sign_in", "reauthenticate"]
 
-class Role(StrEnum):
-    """Permissions attached to a workspace membership."""
-
-    OWNER = "owner"
-    EDITOR = "editor"
-    VIEWER = "viewer"
-
-
-class GrantKind(StrEnum):
-    """The operation authorized by a one-time grant."""
-
-    BOOTSTRAP = "bootstrap"
-    INVITE = "invite"
-    RECOVERY = "recovery"
-
-
-class RegistrationPurpose(StrEnum):
-    """The operation the user selected before presenting a grant."""
-
-    ENROLLMENT = "enrollment"
-    RECOVERY = "recovery"
-
-
-class CeremonyKind(StrEnum):
-    """Mutually exclusive uses of a WebAuthn challenge."""
-
-    REGISTER = "register"
-    SIGN_IN = "sign_in"
-    REAUTHENTICATE = "reauthenticate"
+ROLES: tuple[Role, ...] = get_args(Role.__value__)
 
 
 @dataclass(frozen=True)

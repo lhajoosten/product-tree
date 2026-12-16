@@ -2,15 +2,13 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 from uuid import UUID
 
 from app.modules.identity.public import AccessRejected, Role
+from app.modules.workspaces.contracts import WorkspacePermission
 from app.platform.observability.recorder import current_recorder
 from app.platform.observability.schema import EventContext
-
-if TYPE_CHECKING:
-    from app.modules.workspaces.access import WorkspacePermission
 
 
 class WorkspaceContext(EventContext):
@@ -23,7 +21,7 @@ class WorkspaceContext(EventContext):
 class AuthorizationContext(EventContext):
     """Access decision independent of the final business outcome."""
 
-    permission: str
+    permission: WorkspacePermission
     outcome: Literal["granted", "denied"]
 
 
@@ -49,11 +47,7 @@ def observe_authorization(permission: WorkspacePermission) -> Generator[None]:
     try:
         yield
     except AccessRejected:
-        recorder.add_context(
-            AuthorizationContext(permission=permission.name.lower(), outcome="denied")
-        )
+        recorder.add_context(AuthorizationContext(permission=permission, outcome="denied"))
         raise
     else:
-        recorder.add_context(
-            AuthorizationContext(permission=permission.name.lower(), outcome="granted")
-        )
+        recorder.add_context(AuthorizationContext(permission=permission, outcome="granted"))

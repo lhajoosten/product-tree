@@ -88,7 +88,7 @@ class MemberWriter(Writer):
         return await self._exists(
             select(Membership.account_id).where(
                 Membership.workspace_id == self._access.workspace_id,
-                Membership.role == Role.OWNER,
+                Membership.role == "owner",
                 Membership.account_id != member_id,
             )
         )

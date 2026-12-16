@@ -162,6 +162,11 @@ Starting the API applies pending Alembic revisions to the configured
 exist and the configured role needs permissions for the pending DDL. Importing
 the app or exporting OpenAPI does not open a database connection.
 
+The initial identity schema stores lowercase role, grant and ceremony values.
+Use a fresh development database if yours applied the earlier uppercase
+version of `0001_workspace_identity`. Alembic skips revisions already recorded
+as applied, even when the database contains no account data.
+
 Each standalone online Alembic invocation and Identity operator command opens
 and disposes its own engine. Offline SQL needs no engine. During startup the
 web application lends its engine to the runner, which supplies the locked

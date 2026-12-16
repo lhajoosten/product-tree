@@ -1,11 +1,12 @@
 """Durable account and credential records."""
 
 from datetime import datetime
+from typing import get_args
 from uuid import UUID, uuid4
 
-from app.modules.identity.contracts import CeremonyKind, GrantKind, Role
+from app.modules.identity.contracts import ROLES, CeremonyKind, GrantKind, Role
 from app.platform.database import Base
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Enum, ForeignKey, String
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -46,29 +47,29 @@ class Grant(Base):
     """An expiring, single-use enrollment, invitation, or recovery token."""
 
     __tablename__ = "identity_grants"
-    __table_args__ = (
-        CheckConstraint(
-            "(kind = 'BOOTSTRAP' AND account_id IS NULL AND workspace_id IS NULL"
-            " AND issuer_id IS NULL AND role IS NULL AND notification_address IS NULL)"
-            " OR (kind = 'INVITE' AND account_id IS NULL AND workspace_id IS NOT NULL"
-            " AND issuer_id IS NOT NULL AND role IS NOT NULL AND notification_address IS NULL)"
-            " OR (kind = 'RECOVERY' AND account_id IS NOT NULL AND workspace_id IS NULL"
-            " AND issuer_id IS NULL AND role IS NULL AND notification_address IS NOT NULL)",
-            name="identity_grant_scope",
-        ),
-    )
-
     digest: Mapped[bytes] = mapped_column(primary_key=True)
-    kind: Mapped[GrantKind] = mapped_column(
-        Enum(GrantKind, native_enum=False, create_constraint=True)
-    )
+    kind: Mapped[GrantKind] = mapped_column(String(24))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     account_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"), index=True)
     issuer_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"), index=True)
     workspace_id: Mapped[UUID | None] = mapped_column(ForeignKey("workspaces.id"))
-    role: Mapped[Role | None] = mapped_column(Enum(Role, native_enum=False, create_constraint=True))
+    role: Mapped[Role | None] = mapped_column(String(24))
     notification_address: Mapped[str | None] = mapped_column(String(254))
     attempts: Mapped[int] = mapped_column(default=0)
+
+    __table_args__ = (
+        CheckConstraint(role.in_(ROLES), name="ck_identity_grants_role"),
+        CheckConstraint(kind.in_(get_args(GrantKind.__value__)), name="ck_identity_grants_kind"),
+        CheckConstraint(
+            "(kind = 'bootstrap' AND account_id IS NULL AND workspace_id IS NULL"
+            " AND issuer_id IS NULL AND role IS NULL AND notification_address IS NULL)"
+            " OR (kind = 'invite' AND account_id IS NULL AND workspace_id IS NOT NULL"
+            " AND issuer_id IS NOT NULL AND role IS NOT NULL AND notification_address IS NULL)"
+            " OR (kind = 'recovery' AND account_id IS NOT NULL AND workspace_id IS NULL"
+            " AND issuer_id IS NULL AND role IS NULL AND notification_address IS NOT NULL)",
+            name="identity_grant_scope",
+        ),
+    )
 
 
 class Ceremony(Base):
@@ -77,15 +78,19 @@ class Ceremony(Base):
     __tablename__ = "webauthn_ceremonies"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    kind: Mapped[CeremonyKind] = mapped_column(
-        Enum(CeremonyKind, native_enum=False, create_constraint=True)
-    )
+    kind: Mapped[CeremonyKind] = mapped_column(String(24))
     challenge: Mapped[bytes]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     account_id: Mapped[UUID | None]
     account_name: Mapped[str | None] = mapped_column(String(120))
     grant_digest: Mapped[bytes | None]
     session_digest: Mapped[bytes | None]
+
+    __table_args__ = (
+        CheckConstraint(
+            kind.in_(get_args(CeremonyKind.__value__)), name="ck_webauthn_ceremonies_kind"
+        ),
+    )
 
 
 class RecoveryNotice(Base):
