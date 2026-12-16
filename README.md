@@ -126,9 +126,13 @@ the local Compose database. Never reuse the application password.
 ## Local quality tools
 
 Run `task install-quality-tools` to install the backend and frontend
-development dependencies before running checks. Run
+development dependencies before running checks. Generate the frontend API
+client with `task frontend:check` before running frontend hooks. Install the
+Git hook once with `uv run --project backend --no-sync pre-commit install`.
+It runs frontend lint, formatting and type checks when existing frontend files
+are staged, alongside the configured backend checks. Run
 `uv run --project backend pre-commit run --all-files` to execute the configured
-Python and frontend lint/format checks.
+Python and frontend checks manually.
 `task check` runs both module checks. `task frontend:check` generates the
 frontend client from a locally exported backend schema and requires backend
 dependencies, but not a running backend server. Production builds remain in CI.

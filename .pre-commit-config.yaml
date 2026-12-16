@@ -25,10 +25,16 @@ repos:
         entry: pnpm --dir frontend lint
         language: system
         pass_filenames: false
-        files: ^frontend/.*\.(css|html|js|jsx|json|ts|tsx)$
+        files: ^frontend/
       - id: frontend-oxfmt
         name: Oxfmt
         entry: pnpm --dir frontend format:check
         language: system
         pass_filenames: false
-        files: ^frontend/.*\.(css|html|js|jsx|json|ts|tsx)$
+        files: ^frontend/
+      - id: frontend-typecheck
+        name: Frontend type check
+        entry: pnpm --dir frontend typecheck
+        language: system
+        pass_filenames: false
+        files: ^frontend/
