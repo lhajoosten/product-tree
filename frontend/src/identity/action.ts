@@ -33,6 +33,16 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     kind: "error",
     message: "The draft changed. Copy your edits, then reload to review the latest revision.",
   },
+  estimate_required: { kind: "error", message: "Estimate this PBI before adding it to a sprint." },
+  estimate_changed: {
+    kind: "error",
+    message: "The estimate changed. Reload the PBI before editing.",
+  },
+  policy_changed: {
+    kind: "error",
+    message:
+      "The policy or affected work changed. Reopen product policy to review the latest rules.",
+  },
   sprint_name_taken: {
     kind: "error",
     message: "This product already has a sprint with that name.",

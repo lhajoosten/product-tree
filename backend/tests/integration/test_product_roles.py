@@ -18,7 +18,9 @@ from app.modules.products.access import (
     require_decision,
 )
 from app.modules.products.contracts import ProductRole
-from app.modules.products.entities import ProductGrantChange
+from app.modules.products.entities import PinnedPolicy, PolicyChange, ProductGrantChange
+from app.modules.products.exceptions import StartRequirementsMissing
+from app.modules.products.tree.services import pin_for_start
 from app.modules.workspaces.access import workspace_operation
 from app.modules.workspaces.entities import Workspace
 from app.modules.workspaces.public import WorkspaceOperation
@@ -294,10 +296,159 @@ async def _failed_commit(r: Roles) -> None:
             )
 
 
+async def _policy_draft(r: Roles, product: UUID) -> UUID:
+    tree = f"{r.root}/products/{product}/tree"
+
+    async def create(kind: str, **parents: str) -> str:
+        response = await r.editor.post(
+            tree, json={"kind": kind, "name": kind, "release_id": None, **parents}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    epic = await create("epic")
+    feature = await create("feature", epic_id=epic)
+    return UUID(await create("pbi", feature_id=feature))
+
+
+async def _policy_requests(r: Roles) -> None:
+    url = f"{r.root}/products/{r.first}/policy"
+    original = (await r.editor.get(url)).json()
+    assert original["revision"] == 0
+    proposal = {
+        "revision": 0,
+        "rules": {**original["rules"], "review": "optional", "estimate": "before_planning"},
+    }
+    body = {**proposal, "reason": "Plan only estimated work"}
+    assert (await r.editor.put(url, json=body)).status_code == 403
+    assert (await r.editor.post(url + "/preview", json=proposal)).status_code == 403
+    assert (await r.owner.put(url, json={**body, "reason": " "})).status_code == 422
+    assert (await r.owner.put(url, json={**proposal, "affected": []})).status_code == 422
+    assert (await r.owner.put(url, json=proposal)).status_code == 200
+    assert (await r.owner.put(url, json=body)).status_code == 409
+    assert (await r.editor.get(url)).json() == {**proposal, "revision": 1}
+    other = f"{r.root}/products/{r.second}/policy"
+    assert (await r.editor.get(other)).json() == original
+    assert (await r.owner.get(url.replace(str(r.first), str(UUID(int=0))))).status_code == 404
+    assert (await r.owner.patch(r.member, json={"role": "viewer"})).status_code == 204
+    assert (await r.editor.get(url)).status_code == 200
+    assert (await r.editor.put(url, json=body)).status_code == 403
+
+
+async def _planning_policy(r: Roles) -> None:
+    for product in (r.first, r.second):
+        pbi = await _policy_draft(r, product)
+        root = f"{r.root}/products/{product}"
+        policy = (await r.owner.get(root + "/policy")).json()
+        policy["rules"]["estimate"] = (
+            "before_planning" if product == r.first else "before_execution"
+        )
+        assert (
+            await r.owner.put(root + "/policy", json={**policy, "reason": "Estimate effort"})
+        ).status_code == 200
+        plan = (await r.editor.post(root + "/tree/sprints", json={"name": "Test"})).json()
+        target = f"{root}/tree/pbis/{pbi}"
+        add = {"sprint_id": plan["id"], "included": True}
+        response = await r.editor.put(target + "/sprint", json=add)
+        if product == r.second:
+            assert response.status_code == 204
+            continue
+        assert response.status_code == 409
+        assert response.json()["code"] == "estimate_required"
+        snapshot = (await r.editor.get(root + "/tree")).json()
+        assert snapshot["sprints"][0]["pbi_ids"] == []
+        assert snapshot["pbis"][0]["estimate_rule"] == "before_planning"
+        edit = {"expected_minutes": None, "estimate_minutes": 30}
+        assert (await r.editor.put(target + "/estimate", json=edit)).status_code == 204
+        assert (await r.editor.put(target + "/estimate", json=edit)).status_code == 409
+        assert (await r.editor.put(target + "/sprint", json=add)).status_code == 204
+        clear = {"expected_minutes": 30, "estimate_minutes": None}
+        assert (await r.editor.put(target + "/estimate", json=clear)).status_code == 204
+        assert (await r.editor.put(target + "/sprint", json=add)).status_code == 204
+        assert (
+            await r.editor.put(target + "/sprint", json={**add, "included": False})
+        ).status_code == 204
+
+
+async def _pin(r: Roles, pbi: UUID) -> int:
+    async with (
+        database.sessions() as db,
+        workspace_operation(
+            db, r.editor.cookies.get(COOKIE), r.workspace, "edit_content"
+        ) as access,
+    ):
+        return await pin_for_start(WorkspaceOperation(db, access), r.first, pbi, human=True)
+
+
+async def _rollout(r: Roles) -> None:
+    pbi = await _policy_draft(r, r.first)
+    url = f"{r.root}/products/{r.first}/policy"
+    with pytest.raises(PermissionDenied):
+        await _pin(r, pbi)
+    assert (await r.owner.put(r.grant(r.first, "developer"))).status_code == 204
+    with pytest.raises(StartRequirementsMissing):
+        await _pin(r, pbi)
+    original = (await r.owner.get(url)).json()
+    initial = {**original["rules"], "criteria": "optional", "estimate": "before_execution"}
+    body = {"revision": 0, "rules": initial, "reason": "Require estimates"}
+    assert (await r.owner.put(url, json=body)).status_code == 200
+    with pytest.raises(StartRequirementsMissing):
+        await _pin(r, pbi)
+    target = f"{r.root}/products/{r.first}/tree/pbis/{pbi}"
+    assert (
+        await r.editor.put(
+            target + "/estimate", json={"expected_minutes": None, "estimate_minutes": 45}
+        )
+    ).status_code == 204
+    assert await _pin(r, pbi) == 1
+    reviewer = r.grant(r.first, "technical_reviewer")
+    assert (await r.owner.put(reviewer)).status_code == 204
+    review = AssessWork("review", frozenset({r.account}), pbi_id=pbi)
+    await r.submit(r.first, review)
+    new_rules = {**initial, "review": "optional", "estimate": "optional"}
+    assert (
+        await r.owner.put(url, json={**body, "revision": 1, "rules": new_rules})
+    ).status_code == 200
+    assert await _pin(r, pbi) == 1
+    snapshot = (await r.editor.get(f"{r.root}/products/{r.first}/tree")).json()
+    assert snapshot["pbis"][0]["estimate_rule"] == "before_execution"
+    await r.submit(r.first, review)
+    proposal = {"revision": 2, "rules": {**new_rules, "separation": "independent"}}
+    assert (await r.owner.post(url + "/preview", json=proposal)).json() == [str(pbi)]
+    change = {**proposal, "reason": "Second person needed", "affected": [str(pbi)]}
+    assert (await r.owner.put(url, json={**change, "affected": []})).status_code == 409
+    await r.submit(r.first, review)
+    assert (await r.owner.put(url, json=change)).status_code == 200
+    with pytest.raises(PermissionDenied):
+        await r.submit(r.first, review)
+    other = AssessWork("review", frozenset({r.owner_id}), pbi_id=pbi)
+    await r.submit(r.first, other)
+    assert (await r.owner.delete(reviewer)).status_code == 204
+    with pytest.raises(PermissionDenied):
+        await r.submit(r.first, other)
+    async with database.sessions.begin() as db:
+        pin = await db.get(PinnedPolicy, (r.first, pbi))
+        assert pin is not None
+        assert pin.rules == {**initial, "separation": "independent"}
+        pin.finished = True
+        row = await db.get(PolicyChange, (r.first, 3))
+        assert row is not None
+        assert row.actor_id == r.owner_id
+        assert row.changed_at
+        assert row.reason == change["reason"]
+        assert row.affected == [pbi]
+    assert (
+        await r.owner.post(url + "/preview", json={"revision": 3, "rules": new_rules})
+    ).json() == []
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "scenario",
     [
+        _policy_requests,
+        _planning_policy,
+        _rollout,
         _direct_requests,
         _decisions,
         _ownership,

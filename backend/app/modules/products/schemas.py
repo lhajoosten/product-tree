@@ -4,7 +4,8 @@ from typing import Annotated
 from uuid import UUID
 
 from app.modules.products.contracts import CardBackground, ProductRole
-from pydantic import BaseModel, StringConstraints
+from app.modules.products.policy import PolicyVersion
+from pydantic import BaseModel, StringConstraints, model_validator
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
@@ -32,3 +33,20 @@ class Assignment(BaseModel):
 
     member_id: UUID
     role: ProductRole
+
+
+class PolicyUpdate(PolicyVersion):
+    """Replace the reviewed revision. An explicit list confirms an immediate rollout."""
+
+    reason: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+        | None
+    ) = None
+    affected: list[UUID] | None = None
+
+    @model_validator(mode="after")
+    def reason_for_rollout(self) -> PolicyUpdate:
+        """Require an explanation when changing rules on started work."""
+        if self.affected is not None and self.reason is None:
+            raise ValueError("Provide a reason for changing unfinished work.")
+        return self

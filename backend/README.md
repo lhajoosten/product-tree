@@ -7,6 +7,22 @@ The explorer lives under `products/tree`. Health routes and shared HTTP plumbing
 live in `app/platform/http`. Run `task backend:architecture` from the repository
 root to check imports and `task backend:check` to include the boundary fixtures.
 
+## Product policy
+
+Migration `0010_product_policies` adds PBI estimates, immutable product revisions
+and effective PBI snapshots. Revision zero uses the defaults in `products/policy.py`.
+Read `/policy` under the product URL. PUT the reviewed revision and complete rules
+for new work. For immediate application, POST the proposal to `/policy/preview`,
+then include its full `affected` list and a reason in the PUT. A stale revision
+or changed set returns 409. An empty list confirms that no work is affected.
+
+Lifecycle callers use `products.tree.services.pin_for_start` inside the authorized
+write transaction and record its returned revision on first start. Tasks use the
+parent PBI ID for assessments. Keep the pin across pauses and reopening. The
+lifecycle owns the finished flag. Supply only currently eligible human decisions
+and trusted, revision-specific evidence to the policy checks. These internal
+operations do not expose lifecycle or delivery endpoints.
+
 ## Backend commands
 
 Run `uv run python -m app --help` from `backend/` or `python -m app --help`

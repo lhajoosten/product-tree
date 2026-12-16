@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.modules.products.public import Develop, pin_policy, require_decision
 from app.modules.products.tree import repositories as repo
 from app.modules.products.tree.entities import (
     Criterion,
@@ -16,10 +17,13 @@ from app.modules.products.tree.entities import (
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
+    EstimateChanged,
+    EstimateRequired,
     SpecificationChanged,
     SprintConflict,
     SprintNameTaken,
 )
+from app.modules.workspaces.public import WorkspaceOperation
 
 
 async def create_release(tree: repo.TreeWriter, name: str) -> Release:
@@ -213,13 +217,37 @@ async def assign_sprint(
 ) -> None:
     """Repeat requests safely and never overwrite another plan under the product lock."""
     await tree.require_item(Sprint, sprint_id)
-    await tree.require_item(Pbi, pbi_id)
+    pbi = await tree.require_item(Pbi, pbi_id)
     current = await tree.sprint_membership(pbi_id)
     if current is None:
         if included:
+            if (
+                pbi.estimate_minutes is None
+                and await tree.estimate_rule(pbi_id) == "before_planning"
+            ):
+                raise EstimateRequired()
             tree.add_to_sprint(pbi_id, sprint_id)
         return
     if current.sprint_id != sprint_id:
         raise SprintConflict()
     if not included:
         await tree.remove_sprint_membership(current)
+
+
+async def estimate_pbi(
+    tree: repo.TreeWriter, pbi_id: UUID, expected: int | None, minutes: int | None
+) -> None:
+    """Estimates belong to the PBI, independent of draft specification edits."""
+    pbi = await tree.require_item(Pbi, pbi_id)
+    if pbi.estimate_minutes != expected:
+        raise EstimateChanged()
+    pbi.estimate_minutes = minutes
+
+
+async def pin_for_start(
+    op: WorkspaceOperation, product_id: UUID, pbi_id: UUID, *, human: bool
+) -> int:
+    """Return the revision for the start event in the caller's lifecycle transaction."""
+    await require_decision(op, product_id, Develop(), human=human)
+    estimated, criteria = await repo.start_facts(op, product_id, pbi_id)
+    return await pin_policy(op, product_id, pbi_id, estimated=estimated, criteria=criteria)

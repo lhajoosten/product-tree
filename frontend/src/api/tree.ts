@@ -1,6 +1,7 @@
 import { requireSuccess } from "./failure";
 import {
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
+  estimatePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdEstimatePut,
   planSprintApiWorkspacesWorkspaceIdProductsProductIdTreeSprintsPost,
   planPbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSprintPut,
   readTreeApiWorkspacesWorkspaceIdProductsProductIdTreeGet,
@@ -85,5 +86,20 @@ export async function assignSprint(
     path: { workspace_id, product_id, pbi_id },
     body,
   });
+  requireSuccess(result);
+}
+
+export async function estimatePbi(
+  workspace_id: string,
+  product_id: string,
+  item: Draft,
+  estimate_minutes: number | null,
+) {
+  const result = await estimatePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdEstimatePut(
+    {
+      path: { workspace_id, product_id, pbi_id: item.id },
+      body: { expected_minutes: item.estimate_minutes ?? null, estimate_minutes },
+    },
+  );
   requireSuccess(result);
 }

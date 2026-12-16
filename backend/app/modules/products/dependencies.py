@@ -3,12 +3,15 @@
 from typing import Annotated
 from uuid import UUID
 
-from app.modules.identity.public import WorkspaceResourceNotFound
+from app.modules.identity.public import PermissionDenied, WorkspaceResourceNotFound
+from app.modules.products.policy import PolicyVersion
 from app.modules.products.repositories import (
     GrantReader,
     GrantWriter,
+    PolicyWriter,
     ProductReader,
     ProductWriter,
+    current_policy,
     lock_product,
 )
 from app.modules.workspaces.dependencies import EditContent, ListMembers, ManageMembers, ReadContent
@@ -46,3 +49,20 @@ async def _admin(product_id: UUID, op: ManageMembers) -> GrantWriter:
 type OwnRoles = Annotated[GrantReader, Depends(_own, scope="function")]
 type ReadGrants = Annotated[GrantReader, Depends(_directory, scope="function")]
 type ManageGrants = Annotated[GrantWriter, Depends(_admin, scope="function")]
+
+
+@raises(WorkspaceResourceNotFound, PermissionDenied)
+async def _policy(product_id: UUID, op: ManageMembers) -> PolicyWriter:
+    return PolicyWriter(op, await lock_product(op, product_id, read=False))
+
+
+type ManagePolicy = Annotated[PolicyWriter, Depends(_policy, scope="function")]
+
+
+@raises(WorkspaceResourceNotFound)
+async def _current_policy(product_id: UUID, op: ReadContent) -> PolicyVersion:
+    await lock_product(op, product_id, read=True)
+    return await current_policy(op, product_id)
+
+
+type ReadPolicy = Annotated[PolicyVersion, Depends(_current_policy, scope="function")]

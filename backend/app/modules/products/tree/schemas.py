@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from app.modules.products.public import CardBackground, ProductIcon
+from app.modules.products.public import CardBackground, EstimateRule, ProductIcon
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -96,9 +96,21 @@ class ScopedFeature(ScopedEpic):
     epic_id: UUID
 
 
+type Minutes = Annotated[int, Field(strict=True, gt=0, le=2147483647)]
+
+
+class EstimateEdit(BaseModel, extra="forbid"):
+    """Detect an intervening change before replacing or clearing an estimate."""
+
+    expected_minutes: Minutes | None
+    estimate_minutes: Minutes | None
+
+
 class Draft(Item):
     """The release is optional, the feature is required."""
 
+    estimate_minutes: Minutes | None = None
+    estimate_rule: EstimateRule = "optional"
     priority: int
     feature_id: UUID
     release_id: UUID | None
