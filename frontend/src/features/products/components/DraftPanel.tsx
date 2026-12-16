@@ -1,3 +1,4 @@
+import { SavedVersion } from "./SavedVersion";
 import { SpecificationSummary } from "./SpecificationSummary";
 import { actionButton } from "@/core/ui/controls";
 import { LoadingPanel } from "@/core/components/LoadingPage";
@@ -90,6 +91,9 @@ function Editor({
         )}
       </fieldset>
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
+      {action.feedback && !form.busy && (
+        <SavedVersion accountId={accountId} path={path} taskId={task?.id} finish={finish} />
+      )}
     </>
   );
 }

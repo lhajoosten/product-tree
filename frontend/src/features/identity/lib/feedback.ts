@@ -26,7 +26,7 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
   },
   specification_changed: {
     kind: "error",
-    message: "The draft changed. Copy your edits, then reload to review the latest revision.",
+    message: "The draft changed. Review the saved version before discarding your edits.",
   },
   estimate_required: { kind: "error", message: "Estimate this PBI before adding it to a sprint." },
   estimate_changed: {

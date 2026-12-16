@@ -621,8 +621,11 @@ its PBI's release and has a bookmark that follows release changes. Selecting
 a task in Backlog shows its parent PBI once.
 
 Each save checks the revision of the entire draft, including tasks. If another
-person saved first, copy your edits before reloading and compare the latest
-draft. A draft save grants no execution authority.
+person saved first, use **Review saved version** to compare without losing
+your edits. Copy anything you want to keep before choosing **Discard edits
+and use saved version**. Cancel abandons the current edit. Leaving with
+unsaved changes asks for confirmation. A draft save grants no execution
+authority.
 
 ## Backlog
 

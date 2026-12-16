@@ -43,7 +43,8 @@ export function SpecificationForm({ busy, draft, save, cancel }: Props) {
     onSubmit: ({ value }) => save({ kind: "specification", revision: draft.revision, ...value }),
   });
   const criteria = useStore(form.store, (state) => state.values.criteria);
-  const editor = useEditorFocus();
+  const dirty = useStore(form.store, (state) => !state.isDefaultValue && !state.isSubmitting);
+  const editor = useEditorFocus(dirty);
   return (
     <form
       ref={editor}
@@ -111,7 +112,8 @@ export function TaskForm({ busy, draft, task, save, cancel }: Props & { task?: T
       save({ kind: "task", revision: draft.revision, id: task?.id ?? null, ...value }),
   });
   const { name, criterion_ids: links } = useStore(form.store, (state) => state.values);
-  const editor = useEditorFocus();
+  const dirty = useStore(form.store, (state) => !state.isDefaultValue && !state.isSubmitting);
+  const editor = useEditorFocus(dirty);
   return (
     <form
       ref={editor}
