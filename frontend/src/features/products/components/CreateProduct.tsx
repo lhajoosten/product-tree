@@ -1,11 +1,11 @@
-import { Button } from "../../../core/ui/Button";
+import { Button } from "@/core/ui/Button";
 import { BackgroundPicker } from "./CardBackground";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef } from "react";
-import { ActionFeedback } from "../../identity/components/controls";
-import { secondaryClass } from "../../identity/lib/forms";
-import type { ProductFormOptions, ProductCheck } from "../hooks/use-product-form";
-import { useProductForm } from "../hooks/use-product-form";
+import { ActionFeedback } from "@/features/identity/components/controls";
+import { secondaryClass } from "@/features/identity/lib/forms";
+import type { ProductFormOptions, ProductCheck } from "@/features/products/hooks/use-product-form";
+import { useProductForm } from "@/features/products/hooks/use-product-form";
 
 export const productButtonClass =
   "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#075e48] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#064c3b] disabled:opacity-60";

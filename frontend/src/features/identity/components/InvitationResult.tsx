@@ -1,11 +1,11 @@
-import { Copy, VisibilityIcon } from "../../../core/icons";
-import { Button } from "../../../core/ui/Button";
+import { Copy, VisibilityIcon } from "@/core/icons";
+import { Button } from "@/core/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { accountInput } from "./GrantCode";
-import { useIdentityAction } from "../hooks/use-identity-action";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
-import { buttonClass, secondaryClass } from "../lib/forms";
+import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
 
 type Props = {
   workspace: string;

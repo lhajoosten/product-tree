@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { TreeSnapshot } from "../../../api/generated/types.gen";
+import type { TreeSnapshot } from "@/api/generated/types.gen";
 import { backlogItems, hierarchy, trail, selectionKey } from "./hierarchy";
 
 const product = { id: "p", name: "Kitchen" };

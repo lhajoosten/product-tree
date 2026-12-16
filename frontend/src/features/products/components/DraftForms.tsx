@@ -1,11 +1,11 @@
-import { TextField } from "../../../core/ui/TextField";
-import { Checkbox } from "../../../core/ui/Checkbox";
-import { Button } from "../../../core/ui/Button";
+import { TextField } from "@/core/ui/TextField";
+import { Checkbox } from "@/core/ui/Checkbox";
+import { Button } from "@/core/ui/Button";
 import { useState } from "react";
-import type { Specification, TaskDetail, CriterionEdit } from "../../../api/generated/types.gen";
-import type { DraftEdit } from "../../../api/specification";
-import { buttonClass, secondaryClass, inputClass } from "../../identity/lib/forms";
-import { useEditorFocus } from "../hooks/use-editor-focus";
+import type { Specification, TaskDetail, CriterionEdit } from "@/api/generated/types.gen";
+import type { DraftEdit } from "@/api/specification";
+import { buttonClass, secondaryClass, inputClass } from "@/features/identity/lib/forms";
+import { useEditorFocus } from "@/features/products/hooks/use-editor-focus";
 
 export const sections = [
   ["goal", "Goal"],

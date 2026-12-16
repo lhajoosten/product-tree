@@ -1,5 +1,5 @@
-import { accountKey, useAppMutation } from "../../../core/query/query";
-import { createWorkspace } from "../../../api/identity";
+import { accountKey, useAppMutation } from "@/core/query/query";
+import { createWorkspace } from "@/api/identity";
 
 export function useWorkspaceCreation(account: string) {
   return useAppMutation({

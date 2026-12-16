@@ -1,12 +1,12 @@
-import { Button } from "../../../core/ui/Button";
-import { useReleaseAssignment } from "../hooks/use-release-assignment";
-import { Select } from "../../../core/ui/Select";
+import { Button } from "@/core/ui/Button";
+import { useReleaseAssignment } from "@/features/products/hooks/use-release-assignment";
+import { Select } from "@/core/ui/Select";
 import { useState } from "react";
-import type { Item } from "../../../api/generated/types.gen";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { ActionFeedback } from "../../identity/components/controls";
-import { buttonClass } from "../../identity/lib/forms";
-import type { Branch } from "../lib/hierarchy";
+import type { Item } from "@/api/generated/types.gen";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { ActionFeedback } from "@/features/identity/components/controls";
+import { buttonClass } from "@/features/identity/lib/forms";
+import type { Branch } from "@/features/products/lib/hierarchy";
 
 function AssignmentForm({
   current,

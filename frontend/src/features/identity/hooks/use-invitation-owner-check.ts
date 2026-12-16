@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { freshSession } from "../lib/session-query";
+import { freshSession } from "@/features/identity/lib/session-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
-import { ApiRequestError } from "../../../api/failure";
+import { ApiRequestError } from "@/api/failure";
 import { useIdentityRecovery } from "./use-identity-recovery";
 
 export function useInvitationOwnerCheck(workspaceId: string, accountId: string, busy: boolean) {

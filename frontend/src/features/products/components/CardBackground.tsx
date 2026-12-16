@@ -1,12 +1,12 @@
 import { tv } from "tailwind-variants";
-import { Spinner } from "../../../core/ui/Button";
+import { Spinner } from "@/core/ui/Button";
 import { useId } from "react";
-import type { CardBackground } from "../../../api/generated/types.gen";
-import { zCardBackground } from "../../../api/generated/zod.gen";
+import type { CardBackground } from "@/api/generated/types.gen";
+import { zCardBackground } from "@/api/generated/zod.gen";
 
-import mountains from "../assets/mountains.svg";
-import dunes from "../assets/dunes.svg";
-import coast from "../assets/coast.svg";
+import mountains from "@/features/products/assets/mountains.svg";
+import dunes from "@/features/products/assets/dunes.svg";
+import coast from "@/features/products/assets/coast.svg";
 
 const card = tv({
   slots: {

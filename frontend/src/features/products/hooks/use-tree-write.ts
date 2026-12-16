@@ -1,6 +1,6 @@
-import { shouldRefreshAfterFailure } from "../../identity/lib/feedback";
-import { useRouteRefresh } from "../../../core/query/routeRefresh";
-import { treeQuery } from "../lib/tree-query";
+import { shouldRefreshAfterFailure } from "@/features/identity/lib/feedback";
+import { useRouteRefresh } from "@/core/query/routeRefresh";
+import { treeQuery } from "@/features/products/lib/tree-query";
 
 export function useTreeWrite(accountId: string, workspaceId: string, productId: string) {
   const key = treeQuery(accountId, workspaceId, productId).options.queryKey;

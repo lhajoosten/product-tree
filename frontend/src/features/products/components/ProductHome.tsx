@@ -1,13 +1,13 @@
-import { Box, ChevronRight, Eye, Lock } from "../../../core/icons";
-import { useRouteQuery } from "../../../core/query/query";
-import { productsQuery } from "../lib/product-query";
+import { Box, ChevronRight, Eye, Lock } from "@/core/icons";
+import { useRouteQuery } from "@/core/query/query";
+import { productsQuery } from "@/features/products/lib/product-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { PageHeading } from "../../../core/components/PageHeading";
-import type { ProductSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { AccessFeedback, RequestReference } from "../../identity/components/controls";
-import { useIdentityDraft } from "../../identity/hooks/use-identity-draft";
-import { useIdentityRecovery } from "../../identity/hooks/use-identity-recovery";
+import { PageHeading } from "@/core/components/PageHeading";
+import type { ProductSummary, WorkspaceSummary } from "@/api/generated/types.gen";
+import { AccessFeedback, RequestReference } from "@/features/identity/components/controls";
+import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
+import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 import { ProductRoles } from "./ProductRoles";
 import { CreateProduct, productButtonClass } from "./CreateProduct";
 

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { PageHeading } from "../../../core/components/PageHeading";
+import { PageHeading } from "@/core/components/PageHeading";
 import { AccountLayout } from "./AccountLayout";
 import { SignInAction } from "./SignIn";
 

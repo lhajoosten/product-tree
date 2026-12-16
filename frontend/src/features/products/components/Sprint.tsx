@@ -1,24 +1,19 @@
-import { TextField } from "../../../core/ui/TextField";
-import { Button } from "../../../core/ui/Button";
+import { TextField } from "@/core/ui/TextField";
+import { Button } from "@/core/ui/Button";
 import { SprintBoard } from "./SprintBoard";
 import { estimateLabel } from "./Estimate";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { PageHeading } from "../../../core/components/PageHeading";
-import type {
-  Draft,
-  SprintPlan,
-  TreeSnapshot,
-  WorkspaceSummary,
-} from "../../../api/generated/types.gen";
-import { skipped } from "../../../core/query/query";
-import { useSprintCreation } from "../hooks/use-sprint-creation";
-import { useSprintMembership } from "../hooks/use-sprint-membership";
-import { Select } from "../../../core/ui/Select";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { AccessFeedback, ActionFeedback } from "../../identity/components/controls";
-import { buttonClass, secondaryClass } from "../../identity/lib/forms";
-import { backlogItems, type Branch } from "../lib/hierarchy";
+import { PageHeading } from "@/core/components/PageHeading";
+import type { Draft, SprintPlan, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
+import { skipped } from "@/core/query/query";
+import { useSprintCreation } from "@/features/products/hooks/use-sprint-creation";
+import { useSprintMembership } from "@/features/products/hooks/use-sprint-membership";
+import { Select } from "@/core/ui/Select";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
+import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
+import { backlogItems, type Branch } from "@/features/products/lib/hierarchy";
 import { PbiList } from "./PbiList";
 
 type Props = {

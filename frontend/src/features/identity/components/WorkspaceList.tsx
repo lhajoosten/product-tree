@@ -1,17 +1,17 @@
-import { Ticket } from "../../../core/icons";
-import { Button } from "../../../core/ui/Button";
+import { Ticket } from "@/core/icons";
+import { Button } from "@/core/ui/Button";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { PageHeading } from "../../../core/components/PageHeading";
-import { skipped } from "../../../core/query/query";
-import { useWorkspaceCreation } from "../hooks/use-workspace-creation";
-import type { SessionSummary } from "../../../api/generated/types.gen";
+import { PageHeading } from "@/core/components/PageHeading";
+import { skipped } from "@/core/query/query";
+import { useWorkspaceCreation } from "@/features/identity/hooks/use-workspace-creation";
+import type { SessionSummary } from "@/api/generated/types.gen";
 import { WorkspaceLinks } from "./Navigation";
 import { JoinWorkspace } from "./JoinWorkspace";
-import { useIdentityAction } from "../hooks/use-identity-action";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "./controls";
-import { buttonClass, field, inputClass } from "../lib/forms";
-import { useIdentityDraft } from "../hooks/use-identity-draft";
+import { buttonClass, field, inputClass } from "@/features/identity/lib/forms";
+import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 
 export function WorkspaceList({ session, joining }: { session: SessionSummary; joining: boolean }) {
   const router = useRouter();

@@ -1,7 +1,7 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import type { Item, TreeSnapshot } from "../../../api/generated/types.gen";
-import { hierarchy, trail, selectionKey } from "../lib/hierarchy";
+import type { Item, TreeSnapshot } from "@/api/generated/types.gen";
+import { hierarchy, trail, selectionKey } from "@/features/products/lib/hierarchy";
 
 export function useTreeSelection(product: Item, tree: TreeSnapshot) {
   const bookmark = useRouterState({ select: (state) => state.location.hash });

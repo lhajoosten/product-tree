@@ -1,12 +1,12 @@
-import { Lock } from "../../../core/icons";
+import { Lock } from "@/core/icons";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { MemberSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
+import type { MemberSummary, WorkspaceSummary } from "@/api/generated/types.gen";
 import { MemberDialog } from "./MemberDialog";
 import { Avatar } from "./Navigation";
 import { ActionFeedback } from "./controls";
-import type { IdentityFeedback } from "../lib/feedback";
-import { useIdentityRecovery } from "../hooks/use-identity-recovery";
+import type { IdentityFeedback } from "@/features/identity/lib/feedback";
+import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 
 type Props = {
   workspace: WorkspaceSummary;
