@@ -1,3 +1,4 @@
+import { SpecificationSummary } from "./SpecificationSummary";
 import { actionButton } from "@/core/ui/controls";
 import { LoadingPanel } from "@/core/components/LoadingPage";
 import { useState } from "react";
@@ -9,61 +10,11 @@ import type { DraftEdit, DraftPath } from "@/api/specification";
 import { describeIdentityFailure } from "@/features/identity/lib/feedback";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "@/features/identity/components/controls";
-import { sections, SpecificationForm, TaskForm } from "./DraftForms";
+import { SpecificationForm, TaskForm } from "./DraftForms";
 
 type Props = { accountId: string; path: DraftPath; taskId?: string; editable: boolean };
 
 type Mode = "specification" | "task";
-
-function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) {
-  const links = new Set(task?.criterion_ids);
-  const entries = draft.criteria
-    .map((criterion, index) => ({ ...criterion, number: index + 1 }))
-    .filter((c) => !task || links.has(c.id));
-  return (
-    <div className="mt-5">
-      <h3 className="text-sm font-semibold">
-        {task ? "Relevant criteria" : "Acceptance criteria"}
-      </h3>
-      {entries.length === 0 && (
-        <p className="mt-2 text-sm text-muted">
-          {task ? "No criteria linked." : "No criteria yet."}
-        </p>
-      )}
-      <ul className="mt-2 space-y-2">
-        {entries.map((c) => (
-          <li className="flex items-start gap-3 text-sm" key={c.id}>
-            <span className="rounded bg-badge px-2 py-0.5 font-medium text-link">AC{c.number}</span>
-            <span className="whitespace-pre-wrap">{c.text}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Summary({ draft, task }: { draft: Specification; task?: TaskDetail }) {
-  const fields = task
-    ? [
-        ["PBI goal", draft.goal],
-        ["Intended change", task.change],
-        ["Limits", task.limits],
-      ]
-    : sections.map(([key, label]) => [label, draft[key]]);
-  return (
-    <>
-      <dl className="grid gap-4 text-sm">
-        {fields.map(([label, value]) => (
-          <div key={label}>
-            <dt className="font-semibold">{label}</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-muted">{value || "—"}</dd>
-          </div>
-        ))}
-      </dl>
-      <Criteria draft={draft} task={task} />
-    </>
-  );
-}
 
 function Overview({
   draft,
@@ -78,7 +29,7 @@ function Overview({
 }) {
   return (
     <>
-      <Summary draft={draft} task={task} />
+      <SpecificationSummary draft={draft} task={task} />
       {editable && (
         <button
           className={actionButton({ tone: "secondary", className: "mt-5" })}

@@ -191,6 +191,7 @@ function BoardToggle({
 }
 
 function SprintList({
+  context,
   tree,
   scope,
   busy,
@@ -204,6 +205,7 @@ function SprintList({
   change,
 }: {
   tree: TreeSnapshot;
+  context: { accountId: string; workspaceId: string; productId: string };
   scope: Branch;
   busy: boolean;
   backlog: Draft[];
@@ -217,6 +219,7 @@ function SprintList({
 }) {
   return (
     <PbiList
+      context={context}
       key={showBacklog ? "planning" : "planned"}
       tree={tree}
       scope={scope}
@@ -340,6 +343,7 @@ function SprintItems({
         />
       ) : (
         <SprintList
+          context={{ workspaceId: workspace.id, accountId, productId }}
           tree={tree}
           scope={scope}
           busy={busy}

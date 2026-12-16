@@ -1,3 +1,6 @@
+import { useSpecification } from "@/features/products/hooks/use-specification";
+import { SpecificationSummary, TaskSummary } from "./SpecificationSummary";
+import { estimateLabel } from "./Estimate";
 import { actionButton } from "@/core/ui/controls";
 import { IconButton } from "@/core/ui/IconButton";
 import { stages } from "@/features/products/lib/execution";
@@ -7,6 +10,9 @@ import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { Draft, TreeSnapshot } from "@/api/generated/types.gen";
 
 type Props = {
+  accountId: string;
+  workspaceId: string;
+  productId: string;
   item: Draft;
   tree: TreeSnapshot;
   byProduct: boolean;
@@ -15,7 +21,36 @@ type Props = {
   onDismiss: () => void;
 };
 
-export function PbiInspector({ item, tree, byProduct, position, count, onDismiss }: Props) {
+function Inspection({ accountId, workspaceId, productId, item, tree }: Props) {
+  const result = useSpecification(accountId, {
+    workspace_id: workspaceId,
+    product_id: productId,
+    pbi_id: item.id,
+  });
+  if (result.isPending) return <output>Loading specification…</output>;
+  if (result.isError)
+    return (
+      <div role="alert" className="text-sm">
+        <p>Could not load the specification.</p>
+        <button
+          className={actionButton({ tone: "secondary" })}
+          onClick={() => void result.refetch()}
+        >
+          Retry specification
+        </button>
+      </div>
+    );
+  return (
+    <>
+      <SpecificationSummary draft={result.data} compact />
+      <TaskSummary draft={result.data} tree={tree} />
+      <p className="mt-4 metadata">Revision {result.data.revision}</p>
+    </>
+  );
+}
+
+export function PbiInspector(props: Props) {
+  const { item, tree, byProduct, position, count, onDismiss } = props;
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const dialog = useRef<HTMLDialogElement>(null);
   const dismiss = useEffectEvent(onDismiss);
@@ -44,6 +79,7 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
   const feature = tree.features.find((f) => f.id === item.feature_id);
   const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const release = tree.releases.find((r) => r.id === item.release_id);
+  const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
   function openFull() {
     const prefix = byProduct ? "product" : (item.release_id ?? "unscheduled");
     void navigate({ search: ({ sprint }) => ({ sprint }), hash: prefix + "/pbi/" + item.id });
@@ -55,7 +91,7 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
       onCancel={onDismiss}
       className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(24rem,40vw)]"
     >
-      <div className="flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
         <span className="text-sm font-semibold text-link">PBI details</span>
         <IconButton label="Close details" onPress={onDismiss}>
           <X aria-hidden="true" size="18" strokeWidth="1.7" />
@@ -68,6 +104,9 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
         <h2 id="inspected-title" className="mt-3 text-2xl font-semibold tracking-tight">
           {item.name}
         </h2>
+        <div className="mt-5">
+          <Inspection {...props} />
+        </div>
         <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-4 border-y border-divider py-5 text-sm [&_dt]:text-muted [&_dd]:font-medium">
           <dt>Epic</dt>
           <dd>{epic?.name}</dd>
@@ -75,11 +114,17 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
           <dd>{feature?.name}</dd>
           <dt>Release</dt>
           <dd>{release?.name ?? "Unscheduled"}</dd>
+          <dt>Sprint</dt>
+          <dd>{assignedSprint?.name ?? "No sprint"}</dd>
+          <dt>Estimate</dt>
+          <dd>{item.estimate_minutes ? item.estimate_minutes + " min" : estimateLabel(item)}</dd>
           <dt>List position</dt>
           <dd>
             {position} of {count}
           </dd>
         </dl>
+      </div>
+      <div className="sticky bottom-0 border-t border-divider bg-raised px-6 py-3">
         <button className={actionButton()} onClick={openFull}>
           Open full PBI <span aria-hidden="true">→</span>
         </button>

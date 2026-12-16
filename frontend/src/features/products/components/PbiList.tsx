@@ -14,6 +14,7 @@ function locations(tree: TreeSnapshot) {
 }
 
 type Props = {
+  context: { accountId: string; workspaceId: string; productId: string };
   tree: TreeSnapshot;
   scope: Branch;
   items: Draft[];
@@ -23,7 +24,7 @@ type Props = {
   renderActions: (item: Draft, index: number) => ReactNode;
 };
 
-export function PbiList({ tree, scope, items, busy, label, empty, renderActions }: Props) {
+export function PbiList({ context, tree, scope, items, busy, label, empty, renderActions }: Props) {
   const { features, releases } = useMemo(() => locations(tree), [tree]);
   const { select, inspection } = usePbiInspection(items);
   if (!items.length)
@@ -71,6 +72,7 @@ export function PbiList({ tree, scope, items, busy, label, empty, renderActions 
         <PbiInspector
           key={inspection.item.id}
           {...inspection}
+          {...context}
           tree={tree}
           byProduct={scope.key.split("/")[0] === "product"}
           count={items.length}

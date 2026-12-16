@@ -601,6 +601,11 @@ review the refreshed plan before making a new choice.
 
 ## PBI specifications and tasks
 
+Select a title in the backlog or sprint list to inspect the goal, criteria,
+rules, tasks and planning details. A failed specification read can be retried
+inside the panel. Use **Open full PBI** for the complete specification.
+Escape returns focus to the selected row without moving the list.
+
 Select a PBI in Structure and choose **Edit specification**. Owners and Editors
 can save a partial draft with a goal, scope boundaries, domain rules, examples,
 acceptance criteria and unresolved questions. Viewers can read saved drafts.
