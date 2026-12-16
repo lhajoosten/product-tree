@@ -385,7 +385,15 @@ test("loads roles inside the selected product without replacing the page", async
 });
 
 test("role changes require explicit resubmission after passkey verification", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 764 });
   const { state, attempts } = await roleDirectory(page);
+  const table = page.getByRole("table", { name: "Product role assignments" });
+  await table.getByRole("button", { name: "Member" }).press("Enter");
+  await expect(table.getByRole("columnheader", { name: "Member" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   const developer = page.getByRole("checkbox", { name: "Developer" });
   state.freshlyVerified = false;
   await developer.click();

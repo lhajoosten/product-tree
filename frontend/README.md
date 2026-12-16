@@ -243,6 +243,13 @@ bound to the row selection API. Keep server sorting and pagination in the
 query key for remote collections. Never sort a manually ordered backlog
 before computing move targets.
 
+The workspace roster and product role directory compare members across
+columns and support sorting by name. Personal responsibilities stay a list.
+Backlog moves use adjacent IDs in canonical priority order, so the backlog
+remains an ordered list. Sprint membership uses that same order and the
+board groups tasks under each item. Keep both as lists with their existing
+keyboard and pointer actions, which also fit narrow screens.
+
 ## Server data
 
 ### Reads and private cache lifetime
