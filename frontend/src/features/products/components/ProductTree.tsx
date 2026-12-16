@@ -1,3 +1,6 @@
+import { ListContext } from "@/features/products/lib/list-origin";
+import { useListNavigation } from "@/features/products/hooks/use-list-navigation";
+import { useListOrigin } from "@/features/products/hooks/use-list-origin";
 import { useProductEntry } from "@/features/products/hooks/use-product-entry";
 import { productBody } from "@/core/ui/product-layout";
 import { actionButton, controlInput } from "@/core/ui/controls";
@@ -224,48 +227,96 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
   );
 }
 
-function WorkDetails({ accountId, current, tree, workspace, product }: DetailProps) {
+function LinkedTasks({ current, tree, select }: Pick<DetailProps, "current" | "tree" | "select">) {
+  if (!current.children.length) return null;
+  const status = new Map(tree.tasks?.map((task) => [task.id, task.stage]));
+  return (
+    <ul aria-label="Linked tasks" className="mt-3 divide-y divide-divider">
+      {current.children.map((node) => (
+        <li key={node.key}>
+          <button
+            className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm font-medium text-link hover:underline"
+            aria-label={node.name}
+            onClick={() => select(node.key)}
+          >
+            {node.name}
+            <span className="metadata">{stages[status.get(node.id) ?? "todo"]}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function WorkDetails({ accountId, current, tree, workspace, product, select }: DetailProps) {
   const editable = workspace.role !== "viewer";
   const pbi =
     current.kind === "pbi" ? current.id : tree.tasks?.find((t) => t.id === current.id)?.pbi_id;
   if (!pbi) return null;
   const item = tree.pbis.find((row) => row.id === pbi);
+  const taskId = current.kind === "task" ? current.id : undefined;
+  const plan = tree.sprints?.find((sprint) => sprint.pbi_ids.includes(pbi));
   return (
-    <>
-      {current.kind === "pbi" && (
-        <ReleasePlanner
-          accountId={accountId}
-          workspaceId={workspace.id}
-          productId={product.id}
-          current={current}
-          releases={tree.releases}
-          editable={editable}
-        />
-      )}
-      {item && current.kind === "pbi" && (
-        <Estimate
-          accountId={accountId}
-          key={item.id + "/" + item.estimate_minutes}
-          workspace={workspace}
-          productId={product.id}
-          item={item}
-        />
-      )}
-      <ExecutionPanel
-        key={current.key}
-        accountId={accountId}
-        path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
-        tree={tree}
-        taskId={current.kind === "task" ? current.id : undefined}
-      />
-      <DraftPanel
-        accountId={accountId}
-        key={pbi}
-        path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
-        taskId={current.kind === "task" ? current.id : undefined}
-        editable={editable}
-      />
-    </>
+    <div className="@container">
+      <div className="grid items-start gap-6 @min-[54rem]:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0">
+          <DraftPanel
+            accountId={accountId}
+            key={pbi}
+            path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
+            taskId={taskId}
+            editable={editable}
+          />
+
+          <LinkedTasks current={current} tree={tree} select={select} />
+        </div>
+        <section
+          aria-label="Planning and history"
+          className="min-w-0 rounded-xl border border-divider bg-raised p-4 text-sm @min-[54rem]:mt-6"
+        >
+          <h2 className="section-title">Planning and history</h2>
+          <p className="mt-4 font-semibold">Sprint</p>
+          <p className="mt-1 text-muted">{plan?.name ?? "No sprint"}</p>
+          {current.kind === "pbi" && (
+            <ReleasePlanner
+              accountId={accountId}
+              workspaceId={workspace.id}
+              productId={product.id}
+              current={current}
+              releases={tree.releases}
+              editable={editable}
+            />
+          )}
+          {item && current.kind === "pbi" && (
+            <Estimate
+              accountId={accountId}
+              key={item.id + "/" + item.estimate_minutes}
+              workspace={workspace}
+              productId={product.id}
+              item={item}
+            />
+          )}
+          <ExecutionPanel
+            key={current.key}
+            accountId={accountId}
+            path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
+            tree={tree}
+            taskId={taskId}
+          />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function ReturnToList() {
+  const { origin, back } = useListOrigin();
+  if (!origin) return null;
+  return (
+    <button className="mb-4 text-sm font-medium text-link hover:underline" onClick={back}>
+      <span aria-hidden="true">← </span>
+      {origin.search.view === "backlog" ? "Back to backlog" : "Back to sprint"}
+    </button>
   );
 }
 
@@ -283,20 +334,13 @@ function workLabel(current: Branch, tree: TreeSnapshot) {
   return current.kind;
 }
 
-function Details(props: DetailProps) {
+function BranchDetails(props: DetailProps) {
   const { workspace, tree, current, select } = props;
-  const work = current.kind === "pbi" || current.kind === "task";
   return (
-    <div data-product-body className={productBody({ list: false })}>
-      <p className="mb-2 text-xs font-semibold tracking-widest text-action uppercase">
-        {workLabel(current, tree)}
+    <>
+      <p className="mt-2 text-sm text-muted">
+        {current.count} {current.count === 1 ? "PBI" : "PBIs"}
       </p>
-      <PageHeading focus>{current.name}</PageHeading>
-      {!work && (
-        <p className="mt-2 text-sm text-muted">
-          {current.count} {current.count === 1 ? "PBI" : "PBIs"}
-        </p>
-      )}
       {current.kind === "product" && !tree.releases.length && (
         <p className="mt-5 text-muted">This product has no releases yet</p>
       )}
@@ -305,7 +349,7 @@ function Details(props: DetailProps) {
           All epics and features are available here. Only PBIs without a release are shown.
         </p>
       )}
-      <AccessFeedback />
+
       {current.kind === "product" && (
         <PolicyPanel
           accountId={props.accountId}
@@ -315,11 +359,7 @@ function Details(props: DetailProps) {
           pbis={tree.pbis}
         />
       )}
-      {work ? (
-        <WorkDetails {...props} />
-      ) : (
-        workspace.role !== "viewer" && <BranchEditor {...props} />
-      )}
+      {workspace.role !== "viewer" && <BranchEditor {...props} />}
       {current.children.length > 0 && (
         <ul className="mt-8 divide-y divide-divider border-y border-divider">
           {current.children.map((c) => (
@@ -337,6 +377,22 @@ function Details(props: DetailProps) {
           ))}
         </ul>
       )}
+    </>
+  );
+}
+
+function Details(props: DetailProps) {
+  const { tree, current } = props;
+  const work = current.kind === "pbi" || current.kind === "task";
+  return (
+    <div data-product-body className={productBody({ list: false, work })}>
+      {work && <ReturnToList />}
+      <p className="mb-2 text-xs font-semibold tracking-widest text-action uppercase">
+        {workLabel(current, tree)}
+      </p>
+      <PageHeading focus>{current.name}</PageHeading>
+      <AccessFeedback />
+      {work ? <WorkDetails {...props} /> : <BranchDetails {...props} />}
     </div>
   );
 }
@@ -380,6 +436,7 @@ export function ProductTree({
   workspace,
   productId,
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
+  const listOrigin = useListNavigation();
   const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
@@ -391,83 +448,85 @@ export function ProductTree({
   // A new content pane starts at the top. Keep the same PBI mounted across release changes.
   const detailKey = current.kind === "pbi" ? current.id : current.key;
   return (
-    <SplitPane
-      contentKey={view ? view + "/" + current.key : detailKey}
-      explorer={
-        <Explorer
-          root={root}
-          activeKey={path.at(-1)?.key ?? null}
-          expandedKeys={opened}
-          grouping={grouping}
-          onGroupChange={group}
-          onToggle={toggle}
-          onSelect={select}
-          background={tree.background}
-          icon={tree.icon}
-          subtitle={release ? "Draft " + release.name : "No releases published"}
-          onCollapse={collapse}
-        />
-      }
-    >
-      <div data-product-navigation>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-divider pb-4 text-sm">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere"
-          >
-            {path.map((item) => (
-              <span key={item.key} className="flex min-w-0 items-center gap-1">
-                <button
-                  className="min-w-0 text-left text-link hover:underline aria-current:font-semibold"
-                  aria-current={item === current || undefined}
-                  onClick={() => select(item.key)}
-                >
-                  {item.name}
-                </button>
-                {item !== current && <Glyph icon="right" />}
-              </span>
-            ))}
-          </nav>
-          <Link
-            to="/workspaces/$workspaceId"
-            params={{ workspaceId: workspace.id }}
-            className="text-link hover:underline"
-          >
-            ← All products
-          </Link>
+    <ListContext value={listOrigin}>
+      <SplitPane
+        contentKey={view ? view + "/" + current.key : detailKey}
+        explorer={
+          <Explorer
+            root={root}
+            activeKey={path.at(-1)?.key ?? null}
+            expandedKeys={opened}
+            grouping={grouping}
+            onGroupChange={group}
+            onToggle={toggle}
+            onSelect={select}
+            background={tree.background}
+            icon={tree.icon}
+            subtitle={release ? "Draft " + release.name : "No releases published"}
+            onCollapse={collapse}
+          />
+        }
+      >
+        <div data-product-navigation>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-divider pb-4 text-sm">
+            <nav
+              aria-label="Breadcrumb"
+              className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere"
+            >
+              {path.map((item) => (
+                <span key={item.key} className="flex min-w-0 items-center gap-1">
+                  <button
+                    className="min-w-0 text-left text-link hover:underline aria-current:font-semibold"
+                    aria-current={item === current || undefined}
+                    onClick={() => select(item.key)}
+                  >
+                    {item.name}
+                  </button>
+                  {item !== current && <Glyph icon="right" />}
+                </span>
+              ))}
+            </nav>
+            <Link
+              to="/workspaces/$workspaceId"
+              params={{ workspaceId: workspace.id }}
+              className="text-link hover:underline"
+            >
+              ← All products
+            </Link>
+          </div>
+          {(view || !path.length) && <Scope path={path} select={select} />}
         </div>
-        {(view || !path.length) && <Scope path={path} select={select} />}
-      </div>
-      {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
-      {view === "sprint" ? (
-        <Sprint
-          accountId={accountId}
-          workspace={workspace}
-          productId={product.id}
-          tree={tree}
-          scope={path.at(-1)}
-        />
-      ) : view === "backlog" ? (
-        <Backlog
-          choice={{ measure, setMeasure }}
-          accountId={accountId}
-          workspace={workspace}
-          productId={product.id}
-          tree={tree}
-          scope={path.at(-1)}
-        />
-      ) : (
-        path.length > 0 && (
-          <Details
+        {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
+        {view === "sprint" ? (
+          <Sprint
             accountId={accountId}
             workspace={workspace}
-            product={product}
+            productId={product.id}
             tree={tree}
-            current={current}
-            select={select}
+            scope={path.at(-1)}
           />
-        )
-      )}
-    </SplitPane>
+        ) : view === "backlog" ? (
+          <Backlog
+            choice={{ measure, setMeasure }}
+            accountId={accountId}
+            workspace={workspace}
+            productId={product.id}
+            tree={tree}
+            scope={path.at(-1)}
+          />
+        ) : (
+          path.length > 0 && (
+            <Details
+              accountId={accountId}
+              workspace={workspace}
+              product={product}
+              tree={tree}
+              current={current}
+              select={select}
+            />
+          )
+        )}
+      </SplitPane>
+    </ListContext>
   );
 }

@@ -66,7 +66,12 @@ function PageBones({ name }: { name: Layout }) {
         <div className="hidden min-[740px]:block" />
         <div className={productContent({ class: "overflow-hidden" })}>
           <Bones name={name + "-navigation"} bones={bones.navigation} />
-          <div className={productBody({ list: name === "backlog" || name === "sprint" })}>
+          <div
+            className={productBody({
+              work: name === "detail",
+              list: name === "backlog" || name === "sprint",
+            })}
+          >
             <Bones name={name} bones={bones.body} />
           </div>
         </div>

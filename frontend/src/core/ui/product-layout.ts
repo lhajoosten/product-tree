@@ -10,5 +10,8 @@ export function paneColumns(width = initialExplorerWidth) {
 }
 export const productContent = tv({ base: "min-w-0 flex-1 wrap-anywhere px-5 py-5 lg:px-10" });
 export const productBody = tv({
-  variants: { list: { true: "mt-6 max-w-4xl", false: "mt-8 max-w-3xl" } },
+  variants: {
+    list: { true: "mt-6 max-w-4xl", false: "mt-8 max-w-3xl" },
+    work: { true: "max-w-6xl" },
+  },
 });
