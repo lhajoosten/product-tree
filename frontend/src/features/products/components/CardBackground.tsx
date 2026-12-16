@@ -1,3 +1,4 @@
+import { tv } from "tailwind-variants";
 import { Spinner } from "../../../core/ui/Button";
 import { useId } from "react";
 import type { CardBackground } from "../../../api/generated/types.gen";
@@ -7,17 +8,20 @@ import mountains from "../assets/mountains.svg";
 import dunes from "../assets/dunes.svg";
 import coast from "../assets/coast.svg";
 
+const card = tv({
+  slots: {
+    root: "relative isolate mb-1.5 block aspect-[2/1] overflow-hidden rounded-md bg-[#164d43] ring-offset-2 peer-checked:ring-2 peer-checked:ring-teal-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-teal-900",
+    artwork: "absolute inset-0 -z-10 size-full",
+    overlay: "absolute inset-0 grid place-items-center bg-black/40 text-white",
+  },
+});
 const illustrations = { mountains, coast, dunes };
 
 export function Artwork({ background }: { background: CardBackground }) {
+  const { artwork } = card();
   if (background === "blank") return null;
   return (
-    <img
-      alt=""
-      data-artwork={background}
-      className="absolute inset-0 -z-10 size-full"
-      src={illustrations[background]}
-    />
+    <img alt="" data-artwork={background} className={artwork()} src={illustrations[background]} />
   );
 }
 
@@ -33,6 +37,7 @@ export function BackgroundPicker({
   pending?: string;
 }) {
   const group = useId();
+  const { root, overlay } = card();
   return (
     <fieldset disabled={disabled} className="min-w-0">
       <legend className="mb-2 text-sm font-medium">Card background</legend>
@@ -50,10 +55,10 @@ export function BackgroundPicker({
               checked={value === option}
               onChange={() => choose(option)}
             />
-            <span className="relative isolate mb-1.5 block aspect-[2/1] overflow-hidden rounded-md bg-[#164d43] ring-offset-2 peer-checked:ring-2 peer-checked:ring-teal-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-teal-900">
+            <span className={root()}>
               <Artwork background={option} />
               {pending === option && (
-                <span className="absolute inset-0 grid place-items-center bg-black/40 text-white">
+                <span className={overlay()}>
                   <Spinner />
                 </span>
               )}
