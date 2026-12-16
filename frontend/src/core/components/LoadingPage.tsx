@@ -1,3 +1,4 @@
+import { tv } from "tailwind-variants";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Skeleton } from "boneyard-js/react";
 import layouts from "@/layouts.bones.json";
@@ -17,6 +18,11 @@ export function LoadingLayout({ name, message }: { name: Layout; message: string
   );
 }
 
+const page = tv({
+  base: "h-dvh overflow-hidden",
+  variants: { full: { false: "mx-auto max-w-6xl" } },
+});
+
 export function LoadingPage() {
   const router = useRouter();
   const { pathname, searchStr, hash } = useRouterState({ select: (state) => state.location });
@@ -24,7 +30,7 @@ export function LoadingPage() {
   const layout = route && findSkeleton(route.fullPath, searchStr, hash);
   if (!layout) return <output>Loading…</output>;
   return (
-    <div className="h-dvh overflow-hidden">
+    <div data-loading-page className={page({ full: layout.fullWidth })}>
       <LoadingLayout {...layout} />
     </div>
   );

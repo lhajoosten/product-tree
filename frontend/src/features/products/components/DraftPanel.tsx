@@ -198,7 +198,12 @@ function DraftBody({
 
 export function DraftPanel(props: Props) {
   const result = useSpecification(props.accountId, props.path);
-  if (result.isPending) return <LoadingLayout name="draft" message="Loading draft…" />;
+  if (result.isPending)
+    return (
+      <div className="mt-6">
+        <LoadingLayout name="draft" message="Loading draft…" />
+      </div>
+    );
   if (result.isError)
     return (
       <div className="mt-4">

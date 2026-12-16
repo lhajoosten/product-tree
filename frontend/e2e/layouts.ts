@@ -7,9 +7,15 @@ export function captureViews(pbiId: string) {
     if (!route) return [];
     const base = path.replace("$workspaceId", workspaceId).replace("$productId", requestId);
     return [
-      { ...route.defaultView, destination: base, message: route.message },
+      {
+        ...route.defaultView,
+        fullWidth: route.fullWidth,
+        destination: base,
+        message: route.message,
+      },
       ...route.variants.map((view) => ({
         ...view,
+        fullWidth: route.fullWidth,
         destination: base + view.example.replace("$pbiId", pbiId),
         message: route.message,
       })),

@@ -19,7 +19,7 @@ export default function App() {
   }, [pathname]);
 
   return (
-    <div ref={app} className="min-h-dvh">
+    <div data-route-shell ref={app} className="min-h-dvh">
       <Feedback>
         <Outlet />
       </Feedback>

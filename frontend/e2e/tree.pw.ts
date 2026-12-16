@@ -233,18 +233,60 @@ function plan() {
   return { tree, item, link, api };
 }
 
+for (const width of [739, 740, 750, 768, 1440, 1920]) {
+  test("aligns the explorer banner at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, plan().tree);
+    const banner = page.locator('[data-slot="product-banner"]');
+    const loaded = await banner.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    });
+    let difference: number | undefined;
+    await page.route("**/api/auth/session", async (route) => {
+      const bones = page.locator('[data-boneyard="tree"] [data-boneyard-bone]');
+      await expect(bones.first()).toBeVisible();
+      difference = await bones.evaluateAll(
+        (elements, target) =>
+          Math.min(
+            ...elements.map((el) => {
+              const rect = el.getBoundingClientRect();
+              return Math.max(
+                Math.abs(rect.width - target.width),
+                Math.abs(rect.height - target.height),
+                Math.abs(rect.x - target.x),
+                Math.abs(rect.y - target.y),
+              );
+            }),
+          ),
+        loaded,
+      );
+      await route.fallback();
+    });
+    await page.reload();
+    await expect(banner).toBeVisible();
+    expect(difference).toBeLessThan(8);
+  });
+}
+
 test("keeps the selected PBI visible while its draft loads", async ({ page }) => {
   const { tree, item, link } = plan();
   await open(page, tree);
+  const placeholder = page.locator('[data-boneyard="draft"]');
+  let top = 0;
   const skeleton = page.locator('[data-boneyard="draft"] [data-boneyard-bone]').first();
   await page.route("**/api" + url + "/tree/pbis/*/specification", async (route) => {
     await expect(page.getByRole("heading", { level: 1, name: item.name })).toBeVisible();
     await expect(skeleton).toBeVisible();
+    top = await placeholder.evaluate((el) => el.getBoundingClientRect().top);
     await route.fallback();
   });
   await page.goto(url + link(first.id));
   await expect(page.getByRole("heading", { name: "Specification", exact: true })).toBeVisible();
   await expect(skeleton).toHaveCount(0);
+  expect(
+    await page.locator('[data-layout="draft"]').evaluate((el) => el.getBoundingClientRect().top),
+  ).toBe(top);
 });
 
 test("moves one PBI, preserves old bookmarks and keeps both release counts accurate", async ({
