@@ -1,6 +1,6 @@
+import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Button } from "@/core/ui/Button";
 import { useEstimate } from "@/features/products/hooks/use-estimate";
-import { useState } from "react";
 import type { Draft, WorkspaceSummary } from "@/api/generated/types.gen";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "@/features/identity/components/controls";
@@ -31,7 +31,15 @@ export function Estimate({
   const action = useIdentityAction();
   const mutation = useEstimate(accountId, workspace.id, productId, item);
   const current = String(item.estimate_minutes ?? "");
-  const [minutes, setMinutes] = useState(current);
+  const form = useAppForm({
+    defaultValues: { minutes: current },
+    onSubmit: ({ value: { minutes } }) => {
+      return action.run(async () => {
+        await mutation.run(minutes ? Number(minutes) : null);
+      }, "Could not save this estimate.");
+    },
+  });
+  const minutes = useStore(form.store, (state) => state.values.minutes);
   return (
     <section className="my-4 space-y-2 text-sm">
       <p>
@@ -42,9 +50,7 @@ export function Estimate({
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            void action.run(async () => {
-              await mutation.run(minutes ? Number(minutes) : null);
-            }, "Could not save this estimate.");
+            void form.handleSubmit();
           }}
         >
           <label className="font-medium">
@@ -57,7 +63,7 @@ export function Estimate({
               min={1}
               max={2147483647}
               value={minutes}
-              onChange={(event) => setMinutes(event.target.value)}
+              onChange={(event) => form.setFieldValue("minutes", event.target.value)}
             />
           </label>
           <Button

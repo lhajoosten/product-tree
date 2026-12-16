@@ -1,4 +1,5 @@
-import { TextField } from "@/core/ui/TextField";
+import { useAppForm, useStore } from "@/core/form/use-app-form";
+import { FormTextField } from "@/core/form/fields";
 import { Button } from "@/core/ui/Button";
 import { SprintBoard } from "./SprintBoard";
 import { estimateLabel } from "./Estimate";
@@ -42,34 +43,43 @@ function NewSprint({
   const action = useIdentityAction();
   const router = useRouter();
   const mutation = useSprintCreation(accountId, workspace.id, productId);
-  const [name, setName] = useState("");
+  const form = useAppForm({
+    defaultValues: { name: "" },
+    onSubmit: ({ value: { name } }) => {
+      return action.run(async () => {
+        const href = router.state.location.href;
+        const plan = await mutation.run(name);
+        if (
+          plan === skipped ||
+          href !== router.state.location.href ||
+          router.state.matches.some((match) => match.status === "error")
+        )
+          return;
+        await choose(plan.id);
+      }, "Could not create the sprint. Review the saved plans before retrying.");
+    },
+  });
+  const name = useStore(form.store, (state) => state.values.name);
   return (
     <>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void action.run(async () => {
-            const href = router.state.location.href;
-            const plan = await mutation.run(name);
-            if (
-              plan === skipped ||
-              href !== router.state.location.href ||
-              router.state.matches.some((match) => match.status === "error")
-            )
-              return;
-            await choose(plan.id);
-          }, "Could not create the sprint. Review the saved plans before retrying.");
+          void form.handleSubmit();
         }}
       >
-        <TextField
-          label="Sprint name"
-          maxLength={120}
-          required
-          value={name}
-          onChange={setName}
-          disabled={action.busy || mutation.busy}
-        />
+        <form.Field name="name">
+          {(field) => (
+            <FormTextField
+              field={field}
+              label="Sprint name"
+              maxLength={120}
+              required
+              disabled={action.busy || mutation.busy}
+            />
+          )}
+        </form.Field>
         <Button
           loading={action.busy}
           className={buttonClass}

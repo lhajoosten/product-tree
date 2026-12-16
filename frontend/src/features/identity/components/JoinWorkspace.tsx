@@ -1,3 +1,4 @@
+import { useAppForm } from "@/core/form/use-app-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { freshSession } from "@/features/identity/lib/session-query";
 import { Button } from "@/core/ui/Button";
@@ -27,6 +28,28 @@ export function JoinWorkspace({
   const recovery = useIdentityRecovery();
   const draft = useIdentityDraft("workspace-invitation");
   const code = useGrantCode(draft.value, draft.set);
+  const entry = useAppForm({ defaultValues: {}, onSubmit: submit });
+  function submit(): Promise<void> {
+    return run(
+      () =>
+        code.submit(async (grant) => {
+          // Another tab may have replaced the session since the account was displayed.
+          const current = await freshSession(client);
+          if (!form.current) return;
+          if (current?.account.id !== account.id) {
+            if (current === null) recovery?.expire();
+            await router.invalidate({ sync: true });
+            return;
+          }
+          await acceptInvitation(grant);
+          setRefreshing(true);
+          onAccepted();
+          await leave();
+        }),
+      "Could not accept the invitation. Try again.",
+    );
+  }
+
   const { busy, feedback, run } = useIdentityAction();
   const [refreshing, setRefreshing] = useState(false);
   function leave() {
@@ -44,24 +67,7 @@ export function JoinWorkspace({
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(
-            () =>
-              code.submit(async (token) => {
-                // Another tab may have replaced the session since the account was displayed.
-                const current = await freshSession(client);
-                if (!form.current) return;
-                if (current?.account.id !== account.id) {
-                  if (current === null) recovery?.expire();
-                  await router.invalidate({ sync: true });
-                  return;
-                }
-                await acceptInvitation(token);
-                setRefreshing(true);
-                onAccepted();
-                await leave();
-              }),
-            "Could not accept the invitation. Try again.",
-          );
+          void entry.handleSubmit();
         }}
       >
         <GrantCode label="Invitation code" code={code} disabled={busy} />

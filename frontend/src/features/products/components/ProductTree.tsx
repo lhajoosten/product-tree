@@ -1,4 +1,5 @@
-import type { Measure } from "../lib/progress";
+import { useAppForm, useStore } from "@/core/form/use-app-form";
+import type { Measure } from "@/features/products/lib/progress";
 import { ExecutionPanel } from "./ExecutionPanel";
 import { stages } from "@/features/products/lib/execution";
 import { productQuery } from "@/features/products/lib/product-query";
@@ -29,7 +30,7 @@ import { useTreeSelection } from "@/features/products/hooks/use-tree-selection";
 
 const icons: ProductIcon[] = ["box", "chef", "book", "leaf", "code", "star"];
 
-type Save = (change: TreeChange) => void;
+type Save = (change: TreeChange) => Promise<void>;
 type Props = { workspace: WorkspaceSummary; product: Item; tree: TreeSnapshot };
 
 function child(parent: Branch, name: string): TreeChange {
@@ -69,8 +70,25 @@ function AddItem({
   save: Save;
   tree: TreeSnapshot;
 }) {
-  const [name, setName] = useState("");
-  const [existing, setExisting] = useState("");
+  const create = useAppForm({
+    defaultValues: { name: "" },
+    onSubmit: async ({ value: { name } }) => {
+      if (name.trim()) await save(child(parent, name.trim()));
+    },
+  });
+  const name = useStore(create.store, (state) => state.values.name);
+  const plan = useAppForm({
+    defaultValues: { existing: "" },
+    onSubmit: async ({ value: { existing } }) => {
+      if (!parent.release || !existing) return;
+      await save(
+        parent.kind === "release"
+          ? { kind: "plan_epic", epic_id: existing, release_id: parent.release }
+          : { kind: "plan_feature", feature_id: existing, release_id: parent.release },
+      );
+    },
+  });
+  const existing = useStore(plan.store, (state) => state.values.existing);
   if (parent.kind === "pbi") return null;
   const choices = options(parent, tree);
   const kind = child(parent, "").kind;
@@ -81,7 +99,7 @@ function AddItem({
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (name.trim()) save(child(parent, name.trim()));
+          void create.handleSubmit();
         }}
       >
         <label className="min-w-0 flex-auto text-sm font-medium">
@@ -93,7 +111,7 @@ function AddItem({
             required
             maxLength={120}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => create.setFieldValue("name", event.target.value)}
           />
         </label>
         <Button loading={pending === kind} disabled={!name.trim()} className={buttonClass}>
@@ -105,19 +123,14 @@ function AddItem({
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!parent.release || !existing) return;
-            save(
-              parent.kind === "release"
-                ? { kind: "plan_epic", epic_id: existing, release_id: parent.release }
-                : { kind: "plan_feature", feature_id: existing, release_id: parent.release },
-            );
+            void plan.handleSubmit();
           }}
         >
           <Select
             label={`Existing ${kind}`}
             required
             value={existing}
-            onValueChange={setExisting}
+            onValueChange={(value) => plan.setFieldValue("existing", value)}
             options={[
               { value: "", label: kind === "epic" ? "Choose an epic" : "Choose a feature" },
               ...choices.map((item) => ({ value: item.id, label: item.name })),
@@ -139,7 +152,7 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
   const mutation = useTreeChange(accountId, workspace.id, product.id);
   const action = useIdentityAction();
   function save(change: TreeChange) {
-    void action.run(
+    return action.run(
       async () => {
         const location = router.state.location.href;
         const item = await mutation.run(change);
@@ -184,7 +197,7 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
                 aria-label={icon}
                 title={icon}
                 aria-pressed={icon === tree.icon}
-                onClick={() => save({ kind: "icon", icon })}
+                onClick={() => void save({ kind: "icon", icon })}
               >
                 <Glyph icon={icon} />
               </Button>
@@ -196,7 +209,7 @@ function BranchEditor({ accountId, workspace, product, tree, current, select }: 
         <BackgroundPicker
           pending={action.pending}
           value={tree.background}
-          choose={(background) => save({ kind: "background", background })}
+          choose={(background) => void save({ kind: "background", background })}
         />
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}

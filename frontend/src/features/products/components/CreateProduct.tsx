@@ -42,7 +42,7 @@ export function CreateProduct(
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const { workspace, onDismiss, restored } = props;
-  const { background, choose, value, edit, busy, feedback, check, invalid, canSubmit, submit } =
+  const { background, choose, value, edit, busy, feedback, check, invalid, canSubmit, form } =
     useProductForm(props);
   const retryRead = check?.kind === "required";
 
@@ -72,7 +72,7 @@ export function CreateProduct(
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          submit();
+          void form.handleSubmit();
         }}
         className="space-y-5 text-sm wrap-anywhere"
       >
@@ -103,17 +103,22 @@ export function CreateProduct(
         <div>
           <label className="block font-medium">
             Product name
-            <input
-              ref={input}
-              value={value}
-              onChange={(event) => edit(event.currentTarget.value)}
-              maxLength={120}
-              readOnly={busy || retryRead}
-              aria-required="true"
-              aria-invalid={invalid}
-              aria-describedby={invalid ? id + "-error" : undefined}
-              className="mt-2 block w-full rounded-md border border-[#c3d3ca] px-3 py-3 font-normal focus:border-teal-800 focus:ring-3 focus:ring-teal-100 focus:outline-hidden"
-            />
+            <form.Field name="name">
+              {(field) => (
+                <input
+                  onBlur={field.handleBlur}
+                  ref={input}
+                  value={value}
+                  onChange={(event) => edit(event.currentTarget.value)}
+                  maxLength={120}
+                  readOnly={busy || retryRead}
+                  aria-required="true"
+                  aria-invalid={invalid}
+                  aria-describedby={invalid ? id + "-error" : undefined}
+                  className="mt-2 block w-full rounded-md border border-[#c3d3ca] px-3 py-3 font-normal focus:border-teal-800 focus:ring-3 focus:ring-teal-100 focus:outline-hidden"
+                />
+              )}
+            </form.Field>
           </label>
           {invalid && (
             <p id={id + "-error"} role="alert" className="mt-2 text-red-800">

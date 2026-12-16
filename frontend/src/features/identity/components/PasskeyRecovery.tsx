@@ -1,3 +1,4 @@
+import { useAppForm } from "@/core/form/use-app-form";
 import { Lock, PasskeyIcon } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { Link } from "@tanstack/react-router";
@@ -17,6 +18,19 @@ export function PasskeyRecovery() {
   const [replaced, setReplaced] = useState(false);
   const [token, setToken] = useState("");
   const code = useGrantCode(token, setToken, "token");
+  const entry = useAppForm({ defaultValues: {}, onSubmit: submit });
+  function submit(): Promise<void> {
+    return run(
+      () =>
+        code.submit(async (grant) => {
+          await registerPasskey({ purpose: "recovery", token: grant });
+          setToken("");
+          setReplaced(true);
+        }),
+      "Could not replace your passkey. Try again with a supported browser.",
+    );
+  }
+
   const { busy, feedback, run } = useIdentityAction();
 
   if (replaced) return <PasskeySaved replacement />;
@@ -37,15 +51,7 @@ export function PasskeyRecovery() {
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(
-            () =>
-              code.submit(async (grant) => {
-                await registerPasskey({ purpose: "recovery", token: grant });
-                setToken("");
-                setReplaced(true);
-              }),
-            "Could not replace your passkey. Try again with a supported browser.",
-          );
+          void entry.handleSubmit();
         }}
       >
         <GrantCode
