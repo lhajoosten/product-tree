@@ -1,5 +1,6 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import brand from "./assets/brand.svg";
 
 export default function App() {
   const app = useRef<HTMLDivElement>(null);
@@ -25,10 +26,7 @@ export default function App() {
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2 text-lg font-semibold">
-      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" fill="#075e48">
-        <path d="M13.5 29v-7C6 18 2 12 2 3c8 2 12 8 12 15l3 2v9zM15 1l4 5-4 5-4-5z" />
-        <path fill="#209768" d="M16 19C16 10 21 5 28 3c0 8-5 15-12 18z" />
-      </svg>
+      <img src={brand} alt="" width="30" height="30" />
       <span className={compact ? "hidden sm:inline" : undefined}>Product Tree</span>
     </span>
   );

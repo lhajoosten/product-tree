@@ -52,7 +52,7 @@ function SignInIntro({
           <path d="M12 6v6l5 3" />
         </svg>
       )}
-      <PageHeading focus={expired}>
+      <PageHeading focus={expired} title={expired ? undefined : "Sign in to Product Tree"}>
         {expired ? "Sign in to continue" : "Sign in to Product Tree"}
       </PageHeading>
       <p className="mt-3 mb-7 text-[15px] leading-[1.55] text-slate-600">
