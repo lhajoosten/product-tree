@@ -1,5 +1,5 @@
 import { productQuery } from "../lib/product-query";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { skipped, useRouteQuery } from "../../../core/query/query";
 import { useTreeChange } from "../hooks/use-tree-change";
 import { treeQuery } from "../lib/tree-query";
@@ -8,7 +8,7 @@ import { Estimate } from "./Estimate";
 import { PolicyPanel } from "./PolicyPanel";
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { PageHeading } from "../../../core/components/PageHeading";
 import type { TreeChange } from "../../../api/tree";
 import type {

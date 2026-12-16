@@ -1,3 +1,4 @@
+import { IconButton } from "../../../core/ui/IconButton";
 import { X } from "../../../core/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
@@ -55,13 +56,9 @@ export function PbiInspector({ item, tree, byProduct, position, count, onDismiss
     >
       <div className="flex items-center justify-between border-b border-[#d7e4dc] bg-[#f5f9f6] px-5 py-3">
         <span className="text-sm font-semibold text-teal-900">PBI details</span>
-        <button
-          aria-label="Close details"
-          className="grid size-9 place-items-center rounded-lg hover:bg-emerald-100"
-          onClick={onDismiss}
-        >
+        <IconButton label="Close details" onPress={onDismiss}>
           <X aria-hidden="true" size="18" strokeWidth="1.7" />
-        </button>
+        </IconButton>
       </div>
       <div className="p-6 wrap-anywhere">
         <span className="rounded-md bg-[#e8f3ec] px-2 py-1 text-xs font-medium text-teal-900">

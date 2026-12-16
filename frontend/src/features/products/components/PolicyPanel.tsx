@@ -1,4 +1,4 @@
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { LoadingLayout } from "../../../core/components/LoadingPage";
 import { useState } from "react";
 import { skipped } from "../../../core/query/query";
@@ -6,7 +6,7 @@ import { usePolicy } from "../hooks/use-policy";
 import { usePolicyActions } from "../hooks/use-policy-actions";
 import type { Draft, PolicyVersion } from "../../../api/generated/types.gen";
 import type { PolicyPath } from "../../../api/policy";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { useIdentityAction } from "../../identity/hooks/use-identity-action";
 import { ActionFeedback } from "../../identity/components/controls";
 import { buttonClass, inputClass, secondaryClass } from "../../identity/lib/forms";

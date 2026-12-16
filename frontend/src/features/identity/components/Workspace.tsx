@@ -1,4 +1,4 @@
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { skipped, useRouteQuery } from "../../../core/query/query";
 import { useRef } from "react";
 import { PageHeading } from "../../../core/components/PageHeading";

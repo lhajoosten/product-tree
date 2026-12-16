@@ -1,4 +1,4 @@
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { BackgroundPicker } from "./CardBackground";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef } from "react";

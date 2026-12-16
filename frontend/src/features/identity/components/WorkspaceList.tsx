@@ -1,5 +1,5 @@
 import { Ticket } from "../../../core/icons";
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeading } from "../../../core/components/PageHeading";

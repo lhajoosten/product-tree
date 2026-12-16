@@ -1,4 +1,4 @@
-import { Button } from "../../../core/components/Button";
+import { Button } from "../../../core/ui/Button";
 import { useEstimate } from "../hooks/use-estimate";
 import { useState } from "react";
 import type { Draft, WorkspaceSummary } from "../../../api/generated/types.gen";

@@ -1,4 +1,4 @@
-import { Button, Spinner } from "../../../core/components/Button";
+import { Button, Spinner } from "../../../core/ui/Button";
 import { LoadingLayout } from "../../../core/components/LoadingPage";
 import { useState } from "react";
 import type {

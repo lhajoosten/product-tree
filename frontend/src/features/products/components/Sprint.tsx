@@ -1,4 +1,5 @@
-import { Button } from "../../../core/components/Button";
+import { TextField } from "../../../core/ui/TextField";
+import { Button } from "../../../core/ui/Button";
 import { estimateLabel } from "./Estimate";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -12,10 +13,10 @@ import type {
 import { skipped } from "../../../core/query/query";
 import { useSprintCreation } from "../hooks/use-sprint-creation";
 import { useSprintMembership } from "../hooks/use-sprint-membership";
-import { Select } from "../../../core/components/Select";
+import { Select } from "../../../core/ui/Select";
 import { useIdentityAction } from "../../identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "../../identity/components/controls";
-import { buttonClass, inputClass, secondaryClass } from "../../identity/lib/forms";
+import { buttonClass, secondaryClass } from "../../identity/lib/forms";
 import { backlogItems, type Branch } from "../lib/hierarchy";
 import { PbiList } from "./PbiList";
 
@@ -65,17 +66,14 @@ function NewSprint({
           }, "Could not create the sprint. Review the saved plans before retrying.");
         }}
       >
-        <label className="min-w-0 flex-auto text-sm font-medium">
-          Sprint name
-          <input
-            className={inputClass + " mt-2 block w-full"}
-            maxLength={120}
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            disabled={action.busy || mutation.busy}
-          />
-        </label>
+        <TextField
+          label="Sprint name"
+          maxLength={120}
+          required
+          value={name}
+          onChange={setName}
+          disabled={action.busy || mutation.busy}
+        />
         <Button
           loading={action.busy}
           className={buttonClass}

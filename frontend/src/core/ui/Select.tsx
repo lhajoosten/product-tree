@@ -1,3 +1,4 @@
+import { tv } from "tailwind-variants";
 import { ChevronDown } from "../icons";
 import { useId, type ComponentPropsWithoutRef } from "react";
 
@@ -6,6 +7,33 @@ export type SelectOption<T extends string> = {
   label: string;
   disabled?: boolean;
 };
+
+const select = tv({
+  slots: {
+    root: "min-w-0",
+    label: "",
+    control: "min-w-0 appearance-none rounded-md",
+    indicator: "pointer-events-none absolute",
+  },
+  variants: {
+    variant: {
+      field: {
+        root: "block flex-auto text-sm font-medium",
+        label: "mb-2 block",
+        control:
+          "w-full border border-stone-400 bg-surface py-2 pr-9 pl-3 text-sm disabled:opacity-60",
+        indicator: "right-3",
+      },
+      compact: {
+        root: "inline-flex",
+        label: "sr-only",
+        control:
+          "min-h-[30px] cursor-pointer bg-transparent text-[13px] py-1 pr-5 pl-1 hover:bg-emerald-50",
+        indicator: "right-0",
+      },
+    },
+  },
+});
 
 type SelectProps<T extends string> = Pick<
   ComponentPropsWithoutRef<"select">,
@@ -28,13 +56,10 @@ export function Select<const T extends string>({
   ...attributes
 }: SelectProps<T>) {
   const id = useId();
-  const compact = variant === "compact";
+  const { root, label: caption, control, indicator } = select({ variant });
   return (
-    <label
-      htmlFor={id}
-      className={compact ? "inline-flex min-w-0" : "block min-w-0 flex-auto text-sm font-medium"}
-    >
-      <span className={compact ? "sr-only" : "block mb-2"}>{label}</span>
+    <label htmlFor={id} className={root()}>
+      <span className={caption()}>{label}</span>
       <span className="relative flex w-full min-w-0 items-center">
         <select
           id={id}
@@ -44,11 +69,7 @@ export function Select<const T extends string>({
             const selected = options.find((option) => option.value === event.currentTarget.value);
             if (selected && !selected.disabled) onValueChange(selected.value);
           }}
-          className={
-            compact
-              ? "min-h-[30px] min-w-0 cursor-pointer appearance-none rounded-md bg-transparent text-[13px] py-1 pr-5 pl-1 hover:bg-emerald-50"
-              : "w-full min-w-0 appearance-none rounded-md border border-stone-400 bg-white py-2 pr-9 pl-3 text-sm disabled:opacity-60"
-          }
+          className={control()}
         >
           {options.map((option) => (
             <option key={option.value} value={option.value} disabled={option.disabled}>
@@ -56,7 +77,7 @@ export function Select<const T extends string>({
             </option>
           ))}
         </select>
-        <span className={"pointer-events-none absolute " + (compact ? "right-0" : "right-3")}>
+        <span className={indicator()}>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#517761]" />
         </span>
       </span>
