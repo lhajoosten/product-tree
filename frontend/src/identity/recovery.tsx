@@ -1,4 +1,6 @@
-import { createContext, useContext, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { retainAccount } from "../api/query";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { IdentityFeedback } from "./action";
@@ -32,6 +34,8 @@ export function IdentityRecovery({
   accountId: string | null;
   children: ReactNode;
 }) {
+  const client = useQueryClient();
+  useEffect(() => retainAccount(client, accountId), [client, accountId]);
   const [stored, setStored] = useState<DraftState>(empty);
   let state = stored;
   if (accountId !== null && stored.accountId !== accountId) {

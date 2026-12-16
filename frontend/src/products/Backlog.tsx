@@ -1,3 +1,4 @@
+import { skipped } from "../api/query";
 import { Button } from "../components/Button";
 import { useMemo } from "react";
 import { PbiList } from "./PbiList";
@@ -64,7 +65,7 @@ export function Backlog({ accountId, workspace, productId, tree, scope }: Props)
   const items = useMemo(() => backlogItems(tree, scope), [tree, scope]);
   function move(item: Draft, neighbor: Draft, direction: "up" | "down") {
     void action.run(
-      () => priority.run({ item, neighbor }),
+      async () => (await priority.run({ item, neighbor })) !== skipped,
       "Could not save this priority change. Review the backlog and try again.",
       { target: item.id + direction },
     );

@@ -779,3 +779,23 @@ test("requires a planning estimate only for an unestimated addition", async ({ p
   await click("Plan from backlog");
   await expect(add).toBeEnabled();
 });
+
+test("a confirmed move with a failed reload retries only the read", async ({ page }) => {
+  const tree = backlog();
+  let writes = 0;
+  await open(page, tree, "?view=backlog" + epicLink);
+  await expect(titles(page)).toHaveText(["Card", "Invoice"]);
+  await page.route(backlogApi, (route) => {
+    writes++;
+    tree.pbis[0].priority = 1;
+    tree.pbis[2].priority = 3;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api" + url + "/tree", (route) => route.abort(), { times: 1 });
+  await page.getByRole("button", { name: "Move Card down" }).click();
+  await expect(page.getByText("Saved, but the latest data couldn't be loaded.")).toBeVisible();
+  await expect(page.getByText("Backlog priority updated.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(titles(page)).toHaveText(["Invoice", "Card"]);
+  expect(writes).toBe(1);
+});

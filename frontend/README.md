@@ -74,7 +74,7 @@ Keep existing content mounted during local saves.
 Use `Button` with `loading` for the initiating control. When controls share an
 action, give each request a `target` and compare it with `action.pending`.
 
-For `useRouteMutation`, configure either or both messages in the domain hook.
+For `useAppMutation` and `useRouteMutation`, configure either or both messages in the domain hook.
 
 ```ts
 meta: {
@@ -99,18 +99,61 @@ The shared Sonner host survives navigation. Reads omit the message. Return
 `false` for handled conflicts or unconfirmed writes. Keep actionable errors,
 verification prompts and sensitive invitation results inline.
 
-## Product tree data
+## Server data
 
-Each router owns a TanStack Query client. The blocking loader checks the session,
-workspace and product before loading a fresh tree keyed by account, workspace
-and product. `routeQuery` pairs a key with a validated API read that accepts an
-abort signal. Call its `load` method in the loader and subscribe with
-`useRouteQuery` in the component. The typed key is available as `options.queryKey`.
+### Reads and private cache lifetime
 
-Use `useRouteMutation` for one write at a time per query key. Supply a write
-and a refresh function, plus an optional immutable optimistic update. The
-backlog refreshes the route on settlement so membership and server order are
-checked together. See `src/products/treeQuery.ts` for the complete example.
+Each router owns a QueryClient. Use `accountKey(accountId)` for private data
+and extend `productKey(accountId, workspaceId, productId)` for product resources.
+After a route commits an identity, `IdentityRecovery` removes other accounts'
+entries. A signed-out view drops all account entries. Sign-out also performs a
+full navigation. Keep tokens, credentials and unsaved form input out of the cache.
+
+Use `defineQuery(key, read, staleTime)` with a validated API read that accepts
+an abort signal. `useAppQuery(options, enabled)` shares reads and supports lazy
+panels. The default freshness interval is zero milliseconds. A disabled observer
+can still see cached data, so verify access before mounting private views.
+
+For protected routes use `routeQuery`. The loader checks session, workspace
+and product before calling `load(client, signal)` for a fresh snapshot.
+`useRouteQuery` subscribes without refetching on mount, focus or reconnect.
+The typed key is available as `options.queryKey`.
+
+### Writes and recovery
+
+Use `useRouteMutation` for one route snapshot. Its `refresh` must check access
+again. See `src/products/treeQuery.ts` for the backlog example. For a standalone
+write or multiple entries use `useAppMutation`. For example, a counter whose
+server response contains the authoritative value can skip the second read.
+
+```ts
+const count = defineQuery([...accountKey(accountId), "count"], readCount);
+const increment = useAppMutation({
+  mutationKey: [...accountKey(accountId), "increment"],
+  mutationFn: (delta: number) => saveIncrement(delta),
+  optimistic: (delta) => [writeQuery(count.queryKey, (old) => old + delta)],
+  onSuccess: (saved, _, __, { client }) => client.setQueryData(count.queryKey, saved),
+  meta: { toast: { success: "Count saved." } },
+});
+```
+
+- `run(variables)` returns the write result or the exported `skipped` symbol
+  when that mutation key is busy or another write owns a matching entry.
+  Check for `skipped` before navigating or dismissing a form.
+- `onMutate` runs after cancellation and before edits. Its return value goes
+  to the lifecycle callbacks. Use immutable updaters. `writeQuery` updates an
+  existing tagged entry. `writeQueries(filters, accepts, update)` also requires
+  a type guard for the family. Empty entries stay empty. Overlapping edits
+  run in order and share a snapshot. Failure restores only the same entry
+  and version. Returning `false` withdraws an unconfirmed edit without a toast.
+- Use `invalidate` for exact or prefix filters, independent of optimistic edits.
+  Overlapping filters refresh active matches once. Use `refresh` for additional
+  read-only work and reject it on failure. Avoid listing the same read in both.
+  Keep refreshes out of `onSettled` because lifecycle callbacks run once.
+- A rejected write retains its original error even if the subsequent read fails.
+  For an uncertain response, verify current state before offering resubmission.
+  A confirmed write with a failed refresh keeps its result, marks affected
+  queries stale and shows a warning. **Retry** repeats only the reads.
 
 ## Sign-in and workspace access
 
