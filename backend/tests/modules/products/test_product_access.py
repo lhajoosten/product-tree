@@ -1,5 +1,6 @@
 """Separation applies independently of the workspace role."""
 
+from typing import get_args
 from uuid import uuid4
 
 import pytest
@@ -46,3 +47,14 @@ def test_override_and_baseline() -> None:
         required_role(actor, DecideBaseline(actor, independent=True))
     with pytest.raises(PermissionDenied):
         required_role(other, ApproveOverride(actor, frozenset()))
+
+
+@pytest.mark.parametrize("decision", get_args(WorkDecision.__value__))
+def test_all_implementers_excluded(decision: WorkDecision) -> None:
+    """Neither contributor can sign off independently, including a delegated work sponsor."""
+    implementers = frozenset({uuid4(), uuid4()})
+    for actor in implementers:
+        with pytest.raises(PermissionDenied):
+            required_role(actor, AssessWork(decision, implementers, independent=True))
+    with pytest.raises(PermissionDenied):
+        required_role(uuid4(), AssessWork(decision, frozenset(), independent=True))

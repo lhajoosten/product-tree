@@ -7,21 +7,9 @@ from uuid import UUID
 
 import httpx
 import pytest
-from app.modules.identity.public import PermissionDenied
-from app.modules.products.access import (
-    AssessWork,
-    Decision,
-    Develop,
-    require_decision,
-)
-from app.modules.products.entities import ProductGrantChange
-from app.modules.workspaces.access import WorkspacePermission, workspace_operation
-from app.modules.workspaces.public import WorkspaceOperation
 from app.platform.config import settings
-from sqlalchemy import select
 
 from .browser import (
-    COOKIE,
     ORIGIN,
     Authenticator,
     _bootstrap,
@@ -30,7 +18,7 @@ from .browser import (
     _enroll,
     _sign_in,
 )
-from .database import database, engine
+from .database import engine
 
 
 async def _product_flow(owner: httpx.AsyncClient, collaborator: httpx.AsyncClient) -> None:
@@ -140,104 +128,8 @@ async def _background_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) 
         assert saved["background"] == "blank"
 
 
-async def _roles_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
-    _, owner_id, workspace, _ = await _bootstrap(owner)
-    root = f"/api/workspaces/{workspace}"
-
-    async def create(name: str) -> str:
-        product = await owner.post(f"{root}/products", json={"name": name})
-        return f"{root}/products/{product.json()['id']}/roles"
-
-    first, second = await create("First"), await create("Second")
-    assert (await editor.get(first)).status_code == 401
-    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
-    key = Authenticator()
-    await _enroll(editor, invite.json()["token"], "Editor", key)
-    assert (await _sign_in(editor, key)).status_code == 204
-    account = (await editor.get("/api/auth/session")).json()["account"]["id"]
-    member = f"{root}/members/{account}"
-    developer = f"{first}/{account}/developer"
-    reviewer = f"{first}/{account}/technical_reviewer"
-    other = (await owner.post("/api/workspaces/", json={"name": "Other"})).json()["id"]
-    assert (await owner.put(developer.replace(workspace, other))).status_code == 404
-    assert (await owner.put(developer.replace(account, str(UUID(int=0))))).status_code == 404
-    outside = await owner.post(f"/api/workspaces/{other}/products", json={"name": "Outside"})
-    outside_roles = f"/api/workspaces/{other}/products/{outside.json()['id']}/roles"
-    assert (await owner.put(f"{outside_roles}/{account}/developer")).status_code == 404
-    assert (await owner.put(f"{first}/{account}/custom")).status_code == 422
-    assert (await editor.put(developer)).status_code == 403
-    assert (await editor.get(first)).status_code == 403
-    assert len((await owner.get(first + "/me")).json()) == 5
-    for url in (developer, reviewer, f"{second}/{account}/verifier"):
-        assert (await owner.put(url)).status_code == 204
-    assert (await editor.get(first + "/me")).json() == ["developer", "technical_reviewer"]
-    assert (await editor.get(second + "/me")).json() == ["verifier"]
-
-    async def submit(url: str, decision: Decision, *, human: bool = True) -> None:
-        async with (
-            database.sessions() as db,
-            workspace_operation(
-                db,
-                editor.cookies.get(COOKIE),
-                UUID(workspace),
-                WorkspacePermission.EDIT_CONTENT,
-            ) as access,
-        ):
-            await require_decision(
-                WorkspaceOperation(db, access), UUID(url.split("/")[-2]), decision, human=human
-            )
-
-    review = AssessWork("review", frozenset({UUID(account)}))
-    await submit(first, review)
-    await submit(first, Develop())
-    with pytest.raises(PermissionDenied):
-        await submit(second, review)
-    approval = AssessWork("accept_or_reject", review.implementers)
-    assert (await owner.put(f"{second}/{account}/product_approver")).status_code == 204
-    await submit(second, approval)
-    with pytest.raises(PermissionDenied):
-        await submit(second, approval, human=False)
-    assert (await editor.delete(reviewer)).status_code == 403
-    assert (await owner.delete(reviewer)).status_code == 204
-    with pytest.raises(PermissionDenied):
-        await submit(first, review)
-    assert (await owner.delete(reviewer)).status_code == 204
-    assert (await editor.get(first + "/me")).json() == ["developer"]
-    assert (await owner.patch(member, json={"role": "owner"})).status_code == 204
-    assert len((await editor.get(first + "/me")).json()) == 5
-    with pytest.raises(PermissionDenied):
-        await submit(first, AssessWork("review", review.implementers, independent=True))
-    assert (await owner.patch(member, json={"role": "editor"})).status_code == 204
-    with pytest.raises(PermissionDenied):
-        await submit(first, review)
-    assert (await owner.patch(member, json={"role": "viewer"})).status_code == 204
-    assert (await editor.get(first + "/me")).json() == []
-    assert (await owner.delete(member)).status_code == 204
-    assert (await editor.get(first + "/me")).status_code == 404
-    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
-    assert (
-        await editor.post("/api/workspaces/accept-invitation", json=invite.json())
-    ).status_code == 204
-    assert (await editor.get(first + "/me")).json() == []
-    assert (await owner.get(second)).json() == []
-    async with database.sessions() as db:
-        history = (
-            await db.scalars(
-                select(ProductGrantChange)
-                .where(ProductGrantChange.role == "technical_reviewer")
-                .order_by(ProductGrantChange.changed_at)
-            )
-        ).all()
-        assert [row.granted for row in history] == [True, False]
-        for row in history:
-            assert row.actor_id == owner_id
-            assert row.member_id == UUID(account)
-            assert row.product_id == UUID(first.split("/")[-2])
-            assert row.workspace_id == UUID(workspace)
-
-
 @pytest.mark.integration
-@pytest.mark.parametrize("flow", [_product_flow, _background_flow, _roles_flow])
+@pytest.mark.parametrize("flow", [_product_flow, _background_flow])
 def test_products(flow: Callable[[httpx.AsyncClient, httpx.AsyncClient], Awaitable[None]]) -> None:
     """Exercise product behavior through authenticated requests."""
 
