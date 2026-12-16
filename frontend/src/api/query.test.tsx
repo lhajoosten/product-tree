@@ -3,9 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, waitFor, fireEvent } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
-
 import { optimisticUpdate, routeQuery, useRouteMutation, useRouteQuery } from "./query";
-import { treeQuery } from "../products/treeQuery";
+import { treeQuery } from "../products/lib/tree-query";
 
 afterEach(() => {
   vi.restoreAllMocks();

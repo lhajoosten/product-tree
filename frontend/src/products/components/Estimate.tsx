@@ -1,0 +1,75 @@
+import { Button } from "../../components/Button";
+import { useEstimate } from "../hooks/use-estimate";
+import { useState } from "react";
+import type { Draft, WorkspaceSummary } from "../../api/generated/types.gen";
+import { useIdentityAction } from "../../identity/hooks/use-identity-action";
+import { ActionFeedback } from "../../identity/components/controls";
+import { inputClass, secondaryClass } from "../../identity/lib/forms";
+
+export function estimateLabel(item: Draft) {
+  switch (item.estimate_rule) {
+    case "before_execution":
+      return "Estimate required before execution";
+    case "before_planning":
+      return "Estimate required before sprint planning";
+    default:
+      return "Estimate optional";
+  }
+}
+
+export function Estimate({
+  accountId,
+  workspace,
+  productId,
+  item,
+}: {
+  accountId: string;
+  workspace: WorkspaceSummary;
+  productId: string;
+  item: Draft;
+}) {
+  const action = useIdentityAction();
+  const mutation = useEstimate(accountId, workspace.id, productId, item);
+  const current = String(item.estimate_minutes ?? "");
+  const [minutes, setMinutes] = useState(current);
+  return (
+    <section className="my-4 space-y-2 text-sm">
+      <p>
+        {estimateLabel(item)} · {current ? current + " min" : "No estimate"}
+      </p>
+      {workspace.role !== "viewer" && (
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void action.run(async () => {
+              await mutation.run(minutes ? Number(minutes) : null);
+            }, "Could not save this estimate.");
+          }}
+        >
+          <label className="font-medium">
+            Estimate (minutes)
+            <input
+              className={inputClass}
+              disabled={action.busy || mutation.busy}
+              type="number"
+              placeholder="Unestimated"
+              min={1}
+              max={2147483647}
+              value={minutes}
+              onChange={(event) => setMinutes(event.target.value)}
+            />
+          </label>
+          <Button
+            loading={action.busy}
+            className={secondaryClass}
+            disabled={mutation.busy || minutes === current}
+          >
+            Save estimate
+          </Button>
+        </form>
+      )}
+      {action.feedback && <ActionFeedback feedback={action.feedback} />}
+    </section>
+  );
+}
