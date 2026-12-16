@@ -340,6 +340,39 @@ function Details(props: DetailProps) {
   );
 }
 
+function Scope({ path, select }: { path: Branch[]; select: (key: string) => void }) {
+  if (path.length === 1) return null;
+  const release = path.find((item) => item.kind === "release" || item.kind === "unscheduled");
+  const branch = path.at(-1);
+  const filtered = branch !== release ? branch : undefined;
+  const productKey = filtered ? "product/" + filtered.kind + "/" + filtered.id : "product";
+  return (
+    <fieldset aria-label="Current scope" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      {release && (
+        <button
+          className="rounded-full bg-badge px-3 py-1 text-link"
+          aria-label={"Clear release " + release.name}
+          onClick={() => select(productKey)}
+        >
+          Release · {release.name} ×
+        </button>
+      )}
+      {filtered && (
+        <button
+          className="rounded-full bg-badge px-3 py-1 text-link"
+          aria-label={"Clear branch " + filtered.name}
+          onClick={() => select(release?.key ?? "product")}
+        >
+          Branch · {filtered.name} ×
+        </button>
+      )}
+      <button className="px-1 py-1 text-link hover:underline" onClick={() => select("product")}>
+        Show whole product
+      </button>
+    </fieldset>
+  );
+}
+
 const productRoute = "/workspaces/$workspaceId_/products/$productId";
 export function ProductTree({
   accountId,
@@ -350,7 +383,10 @@ export function ProductTree({
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
-  const { root, path, current, opened, toggle, select, collapse } = useTreeSelection(product, tree);
+  const { root, path, current, opened, group, toggle, select, collapse } = useTreeSelection(
+    product,
+    tree,
+  );
   const release = tree.releases.find((item) => item.id === current.release);
   // A new content pane starts at the top. Keep the same PBI mounted across release changes.
   const detailKey = current.kind === "pbi" ? current.id : current.key;
@@ -360,7 +396,7 @@ export function ProductTree({
       explorer={
         <Explorer
           root={root}
-          nav={{ active: path.at(-1)?.key ?? "unavailable", opened, toggle, select }}
+          nav={{ active: path.at(-1)?.key ?? "unavailable", opened, group, toggle, select }}
           background={tree.background}
           icon={tree.icon}
           subtitle={release ? "Draft " + release.name : "No releases published"}
@@ -395,6 +431,7 @@ export function ProductTree({
             ← All products
           </Link>
         </div>
+        {(view || !path.length) && <Scope path={path} select={select} />}
       </div>
       {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
       {view === "sprint" ? (
@@ -415,14 +452,16 @@ export function ProductTree({
           scope={path.at(-1)}
         />
       ) : (
-        <Details
-          accountId={accountId}
-          workspace={workspace}
-          product={product}
-          tree={tree}
-          current={current}
-          select={select}
-        />
+        path.length > 0 && (
+          <Details
+            accountId={accountId}
+            workspace={workspace}
+            product={product}
+            tree={tree}
+            current={current}
+            select={select}
+          />
+        )
       )}
     </SplitPane>
   );

@@ -250,8 +250,17 @@ function SprintItems({
 }: Props & { scope: Branch; plan: SprintPlan }) {
   const mutation = useSprintMembership(accountId, workspace.id, productId);
   const action = useIdentityAction();
-  const [board, setBoard] = useState(false);
-  const [planning, setPlanning] = useState(false);
+  const { board = false, planning = false } = useSearch({
+    from: "/workspaces/$workspaceId_/products/$productId",
+  });
+  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
+  function mode(settings: { board?: boolean; planning?: boolean }) {
+    void navigate({
+      search: (previous) => ({ ...previous, ...settings }),
+      hash: true,
+      resetScroll: false,
+    });
+  }
   const editable = workspace.role !== "viewer";
   const showBacklog = editable && planning;
   const members = useMemo(() => sprintMemberships(tree.sprints), [tree.sprints]);
@@ -277,14 +286,28 @@ function SprintItems({
             sprint
           </p>
         </div>
-        <BoardToggle visible={!showBacklog} board={board} toggle={() => setBoard(!board)} />
+        <BoardToggle
+          visible={!showBacklog}
+          board={board}
+          toggle={() => mode({ board: !board || undefined })}
+        />
         {editable && (
-          <button className={actionButton()} disabled={busy} onClick={() => setPlanning(!planning)}>
+          <button
+            className={actionButton()}
+            disabled={busy}
+            onClick={() => mode({ planning: !planning || undefined })}
+          >
             {showBacklog ? "View sprint" : "Plan from backlog"}
           </button>
         )}
       </div>
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
+      {!showBacklog && !planned.length && plan.pbi_ids.length > 0 && (
+        <p className="my-3 text-sm text-muted">
+          {plan.pbi_ids.length} sprint {plan.pbi_ids.length === 1 ? "PBI" : "PBIs"} outside this
+          selection.
+        </p>
+      )}
       {board && !showBacklog ? (
         <SprintBoard
           items={planned}
@@ -323,7 +346,7 @@ export function Sprint(props: Props) {
   useEffect(() => {
     if (!sprint && selectedId)
       void navigate({
-        search: { view: "sprint", sprint: selectedId },
+        search: (previous) => ({ ...previous, view: "sprint", sprint: selectedId }),
         hash: true,
         replace: true,
         resetScroll: false,

@@ -230,7 +230,10 @@ for (const width of [739, 740, 750, 768, 820, 1366, 1440, 1728, 1920]) {
   test("aligns the explorer banner at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, plan().tree);
-    const banner = page.locator('[data-slot="product-banner"]');
+    const banner =
+      width < 740
+        ? page.getByRole("button", { name: "Explorer", exact: true })
+        : page.locator('[data-slot="product-banner"]');
     const loaded = await banner.evaluate((el) => {
       const rect = el.getBoundingClientRect();
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
@@ -720,6 +723,7 @@ test("plan a sprint across releases and keep the selected feature across views",
   await click("View sprint");
   const planned = page.getByRole("list", { name: "Sprint PBIs" }).getByRole("heading");
   await expect(planned).toHaveText(["Card", "Address"]);
+  await page.getByLabel("Group tree").selectOption("");
   await click("Expand " + first.name);
   await click("Expand Ordering");
   await click("Checkout");
@@ -1059,6 +1063,9 @@ test("explorer shows the active path and scrolls independently at the split brea
   expect(await aside.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   await page.setViewportSize({ width: 739, height: 640 });
   await expect(slider).toBeHidden();
+  await expect(nav).toBeHidden();
+  await page.getByRole("button", { name: "Explorer", exact: true }).click();
+  await expect(active).toHaveAttribute("aria-current", "true");
   const bottom = await aside.evaluate((el) => el.getBoundingClientRect().bottom);
   expect(await content.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
     bottom,
@@ -1231,10 +1238,68 @@ test("selected branch progress counts PBIs once and discloses missing estimates"
   await panel.getByRole("button", { name: "Estimated effort" }).press("Enter");
   await expect(panel.getByText("Implemented · 60 / 90 min")).toBeVisible();
   await expect(panel.getByText(/2 of 4 PBIs estimated/)).toBeVisible();
+  await page.getByLabel("Group tree").selectOption("");
   await page.getByRole("button", { name: "Expand " + first.name }).click();
   await page.getByRole("button", { name: "Expand Ordering" }).click();
   await page.getByRole("button", { name: "Checkout", exact: true }).click();
   await expect(panel.getByText("Implemented · 60 / 60 min")).toBeVisible();
   await expect(panel.getByText(/1 of 2 PBIs estimated/)).toBeVisible();
   await expect(panel.getByText(/Done ·/)).toHaveCount(0);
+});
+
+test("mobile explorer starts folded and restores keyboard focus on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await open(page, backlog(), "?view=backlog");
+  const toggle = page.getByRole("button", { name: "Explorer", exact: true });
+  const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(nav).toBeHidden();
+  await toggle.press("Enter");
+  await expect(page.getByLabel("Group tree")).toHaveValue("product");
+  await nav.getByRole("button", { name: "Expand Ordering" }).press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(nav).toBeHidden();
+  await toggle.press("Space");
+  await nav.getByRole("button", { name: "Ordering", exact: true }).press("Enter");
+  await expect(nav).toBeHidden();
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
+});
+
+test("widen sprint scope without losing the board or planning mode", async ({ page }) => {
+  const tree = sprintTree();
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [tree.pbis[1].id] };
+  tree.sprints = [sprint];
+  await open(page, tree, "?view=sprint&sprint=" + sprint.id + epicLink);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Work board").click();
+  await expect(page.getByText("1 sprint PBI outside this selection.")).toBeVisible();
+  await button("Clear branch Ordering").click();
+  await expect(page.getByRole("region", { name: "Sprint work" })).toContainText("0 work items");
+  await button("Clear release " + first.name).click();
+  await expect(page.getByRole("region", { name: "Sprint work" })).toContainText("Address");
+  await button("Plan from backlog").click();
+  await button("Ordering").click();
+  await button("Show whole product").click();
+  await expect(button("View sprint")).toBeVisible();
+  await expect(button("Remove Address from Delivery")).toBeVisible();
+});
+
+test("browsing groups keeps an empty shared feature scoped until explicitly widened", async ({
+  page,
+}) => {
+  const hash = "#" + second.id + "/feature/" + checkout.id;
+  await open(page, backlog(), "?view=backlog" + hash);
+  await page.getByLabel("Group tree").selectOption("product");
+  await expect(page.getByText("No PBIs in this selection.")).toBeVisible();
+  await expect(page).toHaveURL(url + "?view=backlog" + hash);
+  await page.getByRole("button", { name: "Clear release " + second.name }).press("Enter");
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
+  await expect(page.getByRole("button", { name: "Clear branch Checkout" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("No PBIs in this selection.")).toBeVisible();
+  await page.goto(url + "?view=backlog#product/feature/missing");
+  await expect(page.getByText(/That path is unavailable/)).toBeVisible();
+  await expect(titles(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Show whole product" }).click();
+  await expect(titles(page)).toHaveCount(4);
 });

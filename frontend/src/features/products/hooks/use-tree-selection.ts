@@ -6,14 +6,25 @@ import { hierarchy, trail, selectionKey } from "@/features/products/lib/hierarch
 export function useTreeSelection(product: Item, tree: TreeSnapshot) {
   const bookmark = useRouterState({ select: (state) => state.location.hash });
   const navigate = useNavigate();
-  const hash = selectionKey(tree, bookmark);
+  const canonical = selectionKey(tree, bookmark);
+  const hash = canonical === "releases" ? "" : canonical || "product";
   useEffect(() => {
-    if (bookmark !== hash) void navigate({ search: true, hash, replace: true, resetScroll: false });
-  }, [bookmark, hash, navigate]);
+    if (bookmark !== canonical)
+      void navigate({ search: true, hash: canonical, replace: true, resetScroll: false });
+  }, [bookmark, canonical, navigate]);
   const byProduct = hash.split("/")[0] === "product";
-  const root = useMemo(() => hierarchy(product, tree, byProduct), [product, tree, byProduct]);
-  const path = useMemo(() => trail(root, hash), [root, hash]);
-  const current = path.at(-1) ?? root;
+  const selectedRoot = useMemo(
+    () => hierarchy(product, tree, byProduct),
+    [product, tree, byProduct],
+  );
+  const path = useMemo(() => trail(selectedRoot, hash), [selectedRoot, hash]);
+  const current = path.at(-1) ?? selectedRoot;
+  // Browsing another grouping must not change the active filter.
+  const [grouping, setGrouping] = useState(byProduct);
+  const root = useMemo(
+    () => (grouping === byProduct ? selectedRoot : hierarchy(product, tree, grouping)),
+    [grouping, byProduct, selectedRoot, product, tree],
+  );
   const [expanded, setExpanded] = useState(() => ({
     hash,
     keys: new Set([root.key, ...path.map((item) => item.key)]),
@@ -22,8 +33,14 @@ export function useTreeSelection(product: Item, tree: TreeSnapshot) {
   function setOpened(keys: Set<string>) {
     setExpanded({ hash, keys });
   }
-  if (expanded.hash !== hash)
-    setOpened(new Set([...opened, root.key, ...path.map((item) => item.key)]));
+  if (expanded.hash !== hash) {
+    setGrouping(byProduct);
+    setOpened(new Set([...opened, selectedRoot.key, ...path.map((item) => item.key)]));
+  }
+  function group(key: string) {
+    setGrouping(key === "product");
+    setOpened(new Set([...opened, key]));
+  }
   function toggle(key: string) {
     const next = new Set(opened);
     if (!next.delete(key)) next.add(key);
@@ -31,13 +48,14 @@ export function useTreeSelection(product: Item, tree: TreeSnapshot) {
   }
   function select(key: string) {
     if (key === hash) setOpened(new Set([...opened, ...path.map((item) => item.key)]));
-    else void navigate({ search: true, hash: key, resetScroll: false });
+    else void navigate({ search: true, hash: key || "releases", resetScroll: false });
   }
   return {
     root,
     path,
     current,
     opened,
+    group,
     toggle,
     select,
     collapse: () => setOpened(new Set([root.key])),

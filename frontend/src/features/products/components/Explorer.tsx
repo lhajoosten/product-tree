@@ -7,7 +7,7 @@ import {
 import { tv } from "tailwind-variants";
 import { Glyph } from "@/core/icons";
 import { Select } from "@/core/ui/Select";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Artwork } from "./CardBackground";
 import type { CardBackground, ProductIcon } from "@/api/generated/types.gen";
 import type { Branch, Level } from "@/features/products/lib/hierarchy";
@@ -28,7 +28,7 @@ const explorerStyles = tv({
       "hidden min-[740px]:block w-2 h-auto min-w-0 appearance-none self-stretch border-0 cursor-col-resize touch-none bg-[linear-gradient(to_right,var(--color-explorer)_3px,var(--color-divider)_3px_4px,transparent_4px)] [&:is(:hover,:focus-visible,:active)]:[background:var(--color-selection)] [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:opacity-0",
     content: productContent(),
     explorer:
-      " min-w-0 bg-explorer pt-2 pr-3 pb-6 pl-4 text-[14px] text-explorer-ink max-[740px]:max-h-[40%] max-[740px]:pr-4",
+      " min-w-0 bg-explorer pt-2 pr-3 pb-6 pl-4 text-[14px] text-explorer-ink max-[740px]:max-h-[40%] max-[740px]:pr-4 max-[740px]:py-0",
     banner:
       "relative isolate mx-0.5 mt-0.5 mb-[13px] flex h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] has-[[aria-current]]:outline-2 has-[[aria-current]]:outline-offset-1 has-[[aria-current]]:outline-focus",
 
@@ -92,6 +92,7 @@ const branch = tv({
 
 type Navigation = {
   active: string;
+  group: (key: string) => void;
   opened: Set<string>;
   toggle: (key: string) => void;
   select: (key: string) => void;
@@ -149,7 +150,7 @@ function Rows({ items, nav }: { items: Branch[]; nav: Navigation }) {
 
 export function Explorer({
   root,
-  nav,
+  nav: navigation,
   icon,
   background,
   subtitle,
@@ -163,50 +164,90 @@ export function Explorer({
   collapse: () => void;
 }) {
   const { explorer: pane, collapse: collapseButton, banner, title, toggle } = explorerStyles();
+  const [visible, setVisible] = useState(false);
+  const trigger = useId();
+  const id = useId();
+  function dismiss() {
+    setVisible(false);
+    document.getElementById(trigger)?.focus({ preventScroll: true });
+  }
+  const nav = {
+    ...navigation,
+    select(key: string) {
+      if (visible) dismiss();
+      navigation.select(key);
+    },
+  };
   return (
-    <aside className={pane()}>
-      <div className="mb-[9px] flex items-center gap-2 text-muted">
-        <h2 className="mr-auto text-[11px] font-[750] tracking-[0.1em] uppercase">Explorer</h2>
-        <Select
-          variant="compact"
-          label="Group tree"
-          value={root.key === "product" ? "product" : ""}
-          onValueChange={nav.select}
-          options={[
-            { value: "", label: "By release" },
-            { value: "product", label: "By product" },
-          ]}
-        />
-        <button
-          className={collapseButton()}
-          aria-label="Collapse tree"
-          title="Collapse tree"
-          onClick={collapse}
-        >
-          <Glyph icon="collapse" />
-        </button>
-      </div>
-      <nav aria-label="Product hierarchy">
-        <div data-slot="product-banner" className={banner()}>
-          <Artwork background={background} />
+    <aside
+      className={pane()}
+      ref={(paneElement) => {
+        if (!visible || !paneElement) return undefined;
+        function escape(event: KeyboardEvent) {
+          if (event.key === "Escape" && !event.defaultPrevented) dismiss();
+        }
+        paneElement.addEventListener("keydown", escape);
+        return () => paneElement.removeEventListener("keydown", escape);
+      }}
+    >
+      <button
+        id={trigger}
+        aria-expanded={visible}
+        aria-controls={id}
+        onClick={() => setVisible(!visible)}
+        className="flex min-h-11 w-full items-center gap-2 text-sm font-semibold min-[740px]:hidden [&[aria-expanded=true]>svg]:rotate-90"
+      >
+        <Glyph icon="right" />
+        Explorer
+      </button>
+      <div
+        id={id}
+        data-visible={visible}
+        className="max-[740px]:data-[visible=false]:hidden max-[740px]:pb-4"
+      >
+        <div className="mb-[9px] flex items-center gap-2 text-muted">
+          <h2 className="mr-auto text-[11px] font-[750] tracking-[0.1em] uppercase">Explorer</h2>
+          <Select
+            variant="compact"
+            label="Group tree"
+            value={root.key === "product" ? "product" : ""}
+            onValueChange={nav.group}
+            options={[
+              { value: "", label: "By release" },
+              { value: "product", label: "By product" },
+            ]}
+          />
           <button
-            aria-current={nav.active === root.key || undefined}
-            className={title()}
-            title={root.name}
-            onClick={() => nav.select(root.key)}
+            className={collapseButton()}
+            aria-label="Collapse tree"
+            title="Collapse tree"
+            onClick={collapse}
           >
-            <Glyph icon={icon} />
-            <span className="min-w-0">
-              <strong className="block truncate">{root.name}</strong>
-              <small className="block truncate text-[12px] tracking-normal text-[#dbf8ed]">
-                {subtitle}
-              </small>
-            </span>
+            <Glyph icon="collapse" />
           </button>
-          <Twist item={root} nav={nav} className={toggle()} />
         </div>
-        {nav.opened.has(root.key) && <Rows items={root.children} nav={nav} />}
-      </nav>
+        <nav aria-label="Product hierarchy">
+          <div data-slot="product-banner" className={banner()}>
+            <Artwork background={background} />
+            <button
+              aria-current={nav.active === root.key || undefined}
+              className={title()}
+              title={root.name}
+              onClick={() => nav.select(root.key)}
+            >
+              <Glyph icon={icon} />
+              <span className="min-w-0">
+                <strong className="block truncate">{root.name}</strong>
+                <small className="block truncate text-[12px] tracking-normal text-[#dbf8ed]">
+                  {subtitle}
+                </small>
+              </span>
+            </button>
+            <Twist item={root} nav={nav} className={toggle()} />
+          </div>
+          {nav.opened.has(root.key) && <Rows items={root.children} nav={nav} />}
+        </nav>
+      </div>
     </aside>
   );
 }
