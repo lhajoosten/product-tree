@@ -18,6 +18,7 @@ dist-ssr
 # Generated from file-based routes
 /src/routeTree.gen.ts
 /.tanstack/
+/src/.tanstack/
 
 # Editor directories and files
 .vscode/*
