@@ -457,6 +457,8 @@ test("inspect a PBI below the fold and return to the same filtered row", async (
   for (let i = 5; i <= 45; i++)
     tree.pbis.push({ ...tree.pbis[0], name: "Payment " + i, id: crypto.randomUUID(), priority: i });
   await open(page, tree, "?view=backlog" + epicLink);
+  const search = page.getByRole("searchbox", { name: "Search backlog" });
+  await search.fill("payment");
   const row = titles(page).getByRole("button", { name: "Payment 12", exact: true });
   await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -486,6 +488,7 @@ test("inspect a PBI below the fold and return to the same filtered row", async (
   await expect(page.getByRole("heading", { level: 1, name: "Payment 12" })).toBeInViewport();
   expect(await offset()).toBe(0);
   await page.getByRole("button", { name: "Back to backlog" }).click();
+  await expect(search).toHaveValue("payment");
   await expect(row).toBeFocused();
   expect(await offset()).toBe(y);
   expect(page.url().endsWith("?view=backlog" + epicLink)).toBe(true);
@@ -1271,6 +1274,7 @@ test("selected branch progress counts PBIs once and discloses missing estimates"
   }));
   await open(page, tree);
   await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   const panel = page.getByRole("region", { name: "Lifecycle distribution" });
   await expect(panel.getByText("Done · 1 / 4 PBIs")).toBeVisible();
   await panel.getByRole("button", { name: "Estimated effort" }).press("Enter");
@@ -1522,4 +1526,32 @@ test("header guides an empty backlog through real parents to a PBI and optional 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Prevent overselling", level: 1 })).toBeVisible();
   await expect(menu).toHaveCount(0);
+});
+
+test("backlog filters keep product rank, hidden slots and planning dimensions separate", async ({
+  page,
+}) => {
+  const tree = backlog();
+  tree.pbis[2].stage = "done";
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery week", pbi_ids: [tree.pbis[0].id] }];
+  await page.setViewportSize({ width: 375, height: 760 });
+  await open(page, tree, "?view=backlog#product");
+  await expect(titles(page).first()).toBeInViewport();
+  const list = page.getByRole("list", { name: "Prioritized PBIs" });
+  await expect(list).toContainText("Delivery week");
+  await expect(list).toContainText("No release");
+  const search = page.getByRole("searchbox", { name: "Search backlog" });
+  await search.fill("CHECKOUT");
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
+  await expect(list.getByRole("listitem").last()).toContainText("Product rank 4");
+  await page.getByRole("button", { name: "Open work" }).click();
+  await page.getByRole("button", { name: "No sprint" }).click();
+  await expect(titles(page)).toHaveText(["Refund"]);
+  await search.fill("address");
+  await expect(titles(page)).toHaveText(["Address"]);
+  await expect(list).toContainText(first.name);
+  await search.fill("absent");
+  await expect(page.getByText("No PBIs match these filters.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(titles(page)).toHaveCount(4);
 });

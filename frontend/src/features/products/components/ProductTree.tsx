@@ -32,7 +32,7 @@ import { Explorer, SplitPane } from "./Explorer";
 import { Glyph } from "@/core/icons";
 import { DraftPanel } from "./DraftPanel";
 import { Sprint } from "./Sprint";
-import { Backlog } from "./Backlog";
+import { Backlog, initialFilters } from "./Backlog";
 import { ReleasePlanner } from "./ReleasePlanner";
 import { type Branch } from "@/features/products/lib/hierarchy";
 import { useTreeSelection } from "@/features/products/hooks/use-tree-selection";
@@ -509,6 +509,7 @@ export function ProductTree({
   productId,
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
   const listOrigin = useListNavigation();
+  const [filters, update] = useState(initialFilters);
   const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
@@ -579,6 +580,8 @@ export function ProductTree({
           />
         ) : view === "backlog" ? (
           <Backlog
+            filters={filters}
+            update={update}
             choice={{ measure, setMeasure }}
             accountId={accountId}
             workspace={workspace}
