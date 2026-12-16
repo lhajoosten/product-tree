@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { SavedVersion } from "./SavedVersion";
 import { SpecificationSummary } from "./SpecificationSummary";
@@ -114,6 +115,13 @@ function DraftBody({
   // An earlier save can settle after this editor opens. Keep field values and
   // their concurrency precondition bound to the same reviewed snapshot.
   const [editing, setEditing] = useState<{ mode: Mode; draft: Specification }>();
+  const { create } = useSearch({ from: "/workspaces/$workspaceId_/products/$productId" });
+  const [previous, setPrevious] = useState(create);
+  // Navigation reaches this point only after any dirty editor has allowed it.
+  if (previous !== create) {
+    setPrevious(create);
+    if (create === "task") setEditing(undefined);
+  }
   const draft = editing?.draft ?? latest;
 
   const selected = draft.tasks.find((t) => t.id === taskId);
