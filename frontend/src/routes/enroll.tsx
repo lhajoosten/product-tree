@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Page } from "../App";
-import { Enrollment } from "../identity/components/Enrollment";
+import { Page } from "../core/components/App";
+import { Enrollment } from "../features/identity/components/Enrollment";
 
 function EnrollmentPage() {
   return (

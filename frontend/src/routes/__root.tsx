@@ -1,8 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { Link, createRootRouteWithContext } from "@tanstack/react-router";
 
-import App, { Page } from "../App";
-import { PageHeading } from "../PageHeading";
+import App, { Page } from "../core/components/App";
+import { PageHeading } from "../core/components/PageHeading";
 
 function NotFound() {
   return (

@@ -53,10 +53,11 @@ test("recovers a failed batch with a full capture on the next save", async () =>
 
 test("narrows leaf edits and includes all views for shared or unfamiliar changes", () => {
   const views = captureViews("sample");
-  expect(affectedViews(views, ["products/PbiList.tsx"]).map((view) => view.name)).toEqual([
-    "backlog",
-    "sprint",
-  ]);
-  expect(affectedViews(views, ["products/PbiList.tsx", "index.css"])).toEqual(views);
+  expect(
+    affectedViews(views, ["features/products/components/PbiList.tsx"]).map((view) => view.name),
+  ).toEqual(["backlog", "sprint"]);
+  expect(affectedViews(views, ["features/products/components/PbiList.tsx", "index.css"])).toEqual(
+    views,
+  );
   expect(affectedViews(views, [])).toEqual(views);
 });

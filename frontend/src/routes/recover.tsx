@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Page } from "../App";
-import { PasskeyRecovery } from "../identity/components/PasskeyRecovery";
+import { Page } from "../core/components/App";
+import { PasskeyRecovery } from "../features/identity/components/PasskeyRecovery";
 
 function RecoveryPage() {
   return (

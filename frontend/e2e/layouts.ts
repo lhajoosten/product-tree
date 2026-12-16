@@ -1,5 +1,5 @@
 import type { PolicyVersion } from "../src/api/generated/types.gen";
-import { skeletons } from "../src/skeletons.ts";
+import { skeletons } from "../src/core/skeletons.ts";
 import { requestId, workspaceId } from "./identity.ts";
 
 export function captureViews(pbiId: string) {
