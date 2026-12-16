@@ -1,11 +1,6 @@
 // @vitest-environment node
-import { spawnSync } from "node:child_process";
-import { copyFileSync, symlinkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { z } from "zod";
 import { expect, test } from "vitest";
-
+import { lintFixtures } from "./fixtures.ts";
 const allowed = {
   "core/icons/Icon.tsx": 'export { X } from "lucide-react"; export const Icon = () => <svg/>;',
   "core/ui/Text.tsx": 'export { Input } from "react-aria-components";',
@@ -46,46 +41,22 @@ const invalid = [
 ];
 
 test("Oxlint enforces integration boundaries and checks classes only at use sites", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "design-lint-"));
-  try {
-    copyFileSync("oxlint.config.ts", join(cwd, "oxlint.config.ts"));
-    symlinkSync(resolve("node_modules"), join(cwd, "node_modules"), "junction");
-    mkdirSync(join(cwd, "lint"));
-    copyFileSync("lint/design.ts", join(cwd, "lint/design.ts"));
-    function fixture(path: string, source: string) {
-      const file = join(cwd, "src", path);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, source);
-    }
-    for (const [path, source] of Object.entries(allowed)) fixture(path, source);
-    const paths = invalid.map((source, index) => {
-      const path = "features/orders/components/Bad" + index + ".tsx";
-      fixture(path, source);
-      return path;
-    });
-    fixture("core/ui/Bad.tsx", 'export { X } from "lucide-react"');
-    paths.push("core/ui/Bad.tsx");
-    const result = spawnSync(resolve("node_modules/.bin/oxlint"), ["-f", "json", "src"], {
-      cwd,
-      encoding: "utf8",
-    });
-    expect(result.status).toBe(1);
-    const { diagnostics } = z
-      .object({
-        diagnostics: z.array(z.object({ filename: z.string(), code: z.string() })),
-      })
-      .parse(JSON.parse(result.stdout));
-    const rules = new Set([
-      "eslint(no-restricted-imports)",
-      "typescript(no-require-imports)",
-      "design(icons)",
-      "design(variants)",
-    ]);
-    const reports = diagnostics
-      .filter(({ code }) => rules.has(code))
-      .map(({ filename }) => filename.replaceAll("\\", "/").slice("src/".length));
-    expect(reports.sort()).toEqual(paths.sort());
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
+  const files: Record<string, string> = { ...allowed };
+
+  const paths = invalid.map((source, index) => {
+    const path = "features/orders/components/Bad" + index + ".tsx";
+    files[path] = source;
+    return path;
+  });
+  files["core/ui/Bad.tsx"] = 'export { X } from "lucide-react"';
+  paths.push("core/ui/Bad.tsx");
+  const diagnostics = lintFixtures(files);
+  const rules = new Set([
+    "eslint(no-restricted-imports)",
+    "typescript(no-require-imports)",
+    "design(icons)",
+    "design(variants)",
+  ]);
+  const reports = diagnostics.filter(({ code }) => rules.has(code)).map(({ filename }) => filename);
+  expect(reports.sort()).toEqual(paths.sort());
 });
