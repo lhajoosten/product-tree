@@ -1,6 +1,7 @@
 """Product values shared by persistence and the explorer."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
@@ -16,3 +17,13 @@ class ProductView:
     name: str
     icon: str
     background: str
+
+
+class ProductRole(StrEnum):
+    """Predefined responsibilities scoped to a single product."""
+
+    DEVELOPER = "developer"
+    TECHNICAL_REVIEWER = "technical_reviewer"
+    VERIFIER = "verifier"
+    PRODUCT_APPROVER = "product_approver"
+    BASELINE_APPROVER = "baseline_approver"

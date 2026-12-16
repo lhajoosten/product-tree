@@ -1,5 +1,11 @@
-"""Explorer operations and immutable values. The workspace operation owns the transaction."""
+"""Product decisions, explorer operations and immutable values. The workspace operation owns the transaction."""
 
+from app.modules.products.access import ApproveOverride as ApproveOverride
+from app.modules.products.access import AssessWork as AssessWork
+from app.modules.products.access import DecideBaseline as DecideBaseline
+from app.modules.products.access import Develop as Develop
+from app.modules.products.access import WorkDecision as WorkDecision
+from app.modules.products.access import require_decision as require_decision
 from app.modules.products.contracts import CardBackground as CardBackground
 from app.modules.products.contracts import ProductIcon as ProductIcon
 from app.modules.products.contracts import ProductView as ProductView

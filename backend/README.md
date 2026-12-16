@@ -493,6 +493,27 @@ preserve casing and must be unique within a workspace under PostgreSQL
 `lower`. Creation returns 201 with the product ID and name. A duplicate
 returns 409 with `product_name_taken`.
 
+### Product roles
+
+Open **Product roles** under a product in the workspace list. Owners inherit
+all five responsibilities. A recently verified Owner can check or uncheck
+individual roles for Editors. Editors retain ordinary drafting and planning
+rights and combine their assigned responsibilities within each product.
+Viewer access disables saved grants. Removing membership clears them, so
+rejoining requires fresh grants.
+
+Relative to the product URL, `GET /roles/me` returns effective roles and
+`GET /roles` lists explicit assignments for Owners. Use `PUT` or `DELETE` on
+`/roles/{member_id}/{role}` to assign or revoke one role. Each transition
+records the actor, member, workspace, product, role and time. Owners can
+revoke saved grants even when a workspace role change has disabled them.
+
+For human work decisions call `require_decision` inside the current workspace
+write operation with server-resolved actor and work facts. Solo is the default.
+Independent decisions exclude the responsible implementers or baseline proposer.
+Dependency override approval always excludes both requester and implementers.
+Product approval requires a human and grants no release authority.
+
 ### Operator recovery and suspension
 
 Before enrollment, establish an independently trusted contact or identity
