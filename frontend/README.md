@@ -64,11 +64,25 @@ Keep existing content mounted during local saves.
 Use `Button` with `loading` for the initiating control. When controls share an
 action, give each request a `target` and compare it with `action.pending`.
 
-For `useRouteMutation`, declare confirmation text in the domain hook with
-`meta: { toast: { success: "Backlog priority updated." } }`. A typed
-`success: (result, variables) => string | undefined` can choose the message
-or suppress it. The wrapper announces once after the write and refresh finish.
-Skipped calls and rejected writes stay silent. Leave the enclosing
+For `useRouteMutation`, configure either or both messages in the domain hook.
+
+```ts
+meta: {
+  toast: {
+    success: "Backlog priority updated.",
+    error: "Could not update the backlog. Review the saved order.",
+  },
+},
+```
+
+Each message can also be a formatter returning a string or `undefined` to
+stay silent. Success receives `(result, variables)` after the write and refresh.
+Error receives `(error, variables)` after any optimistic rollback. Narrow the
+`unknown` error before using it. The original rejection still reaches the caller.
+Skipped calls and handled `false` results stay silent. Omit the error message
+when inline feedback already explains the failure.
+
+Leave the enclosing
 `useIdentityAction().run` success option unset to avoid duplicate notices.
 For actions outside Query, pass the message to `useIdentityAction().run`.
 The shared Sonner host survives navigation. Reads omit the message. Return

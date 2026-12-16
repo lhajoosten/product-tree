@@ -69,6 +69,7 @@ test("a rejected optimistic write restores the previous value before refresh and
   const query = routeQuery(["count"], async () => 1);
   const key = query.options.queryKey;
   client.setQueryData(key, 1);
+  const errorToast = vi.spyOn(toast, "error").mockReturnValue("notice");
   const failure = new Error("conflict");
   let rejectWrite: (reason: Error) => void = () => {};
   const pending = new Promise<void>((_, reject) => {
@@ -79,7 +80,13 @@ test("a rejected optimistic write restores the previous value before refresh and
     expect(client.getQueryData(key)).toBe(1);
   });
   const { result } = renderHook(
-    () => useRouteMutation(query, { write, optimistic: (value, delta) => value + delta, refresh }),
+    () =>
+      useRouteMutation(query, {
+        write,
+        optimistic: (value, delta) => value + delta,
+        refresh,
+        meta: { toast: { error: "Could not save." } },
+      }),
     {
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -95,6 +102,7 @@ test("a rejected optimistic write restores the previous value before refresh and
     await expect(save).rejects.toBe(failure);
   });
   expect(refresh).toHaveBeenCalledTimes(1);
+  expect(errorToast).toHaveBeenCalledExactlyOnceWith("Could not save.");
 });
 
 test("mutation metadata announces a confirmed result only once after refresh", async () => {
@@ -124,7 +132,8 @@ test("mutation metadata announces a confirmed result only once after refresh", a
   expect(success).toHaveBeenCalledExactlyOnceWith("Added 2, total 3");
 });
 
-test("unconfirmed and rejected writes stay silent", async () => {
+test("unconfirmed and rejected writes stay silent without an error message", async () => {
+  const errorToast = vi.spyOn(toast, "error").mockReturnValue("notice");
   const success = vi.spyOn(toast, "success").mockReturnValue("notice");
   const client = new QueryClient();
   const query = routeQuery(["count"], async () => 1);
@@ -148,5 +157,44 @@ test("unconfirmed and rejected writes stay silent", async () => {
     await expect(result.current.run(false)).resolves.toBe(false);
     await expect(result.current.run(true)).rejects.toThrow("conflict");
   });
+  expect(success).not.toHaveBeenCalled();
+  expect(errorToast).not.toHaveBeenCalled();
+});
+
+test("error formatting receives the rejection and variables and can suppress feedback", async () => {
+  const success = vi.spyOn(toast, "success").mockReturnValue("notice");
+  const errorToast = vi.spyOn(toast, "error").mockReturnValue("notice");
+  const client = new QueryClient();
+  const query = routeQuery(["count"], async () => 1);
+  const conflict = new Error("conflict");
+  const { result } = renderHook(
+    () =>
+      useRouteMutation(query, {
+        write: async (delta: number) => {
+          if (delta < 0) throw conflict;
+          if (delta > 0) throw new Error("handled inline");
+          return false;
+        },
+        refresh: async () => {},
+        meta: {
+          toast: {
+            success: "Saved",
+            error: (error, delta) =>
+              error === conflict ? `Cannot subtract ${Math.abs(delta)}.` : undefined,
+          },
+        },
+      }),
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  await act(async () => {
+    await expect(result.current.run(-2)).rejects.toBe(conflict);
+    await expect(result.current.run(1)).rejects.toThrow("handled inline");
+    await expect(result.current.run(0)).resolves.toBe(false);
+  });
+  expect(errorToast).toHaveBeenCalledExactlyOnceWith("Cannot subtract 2.");
   expect(success).not.toHaveBeenCalled();
 });

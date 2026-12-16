@@ -7,7 +7,7 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import { notifySuccess } from "../notifications";
+import { notifyError, notifySuccess } from "../notifications";
 
 // The blocking route loader owns freshness and access checks. Components subscribe
 // to the same entry without a second request on mount, focus or reconnect.
@@ -60,9 +60,14 @@ export async function optimisticUpdate<T>(
   };
 }
 
+type ToastMessage<Value, Variables> =
+  | string
+  | ((value: Value, variables: Variables) => string | undefined);
+
 type MutationMeta<Result, Variables> = {
   toast?: {
-    success: string | ((result: Result, variables: Variables) => string | undefined);
+    success?: ToastMessage<Result, Variables>;
+    error?: ToastMessage<unknown, Variables>;
   };
 };
 
@@ -93,7 +98,11 @@ export function useRouteMutation<T, Variables, Result>(
       optimistic
         ? optimisticUpdate(client, query, (data) => optimistic(data, variables))
         : undefined,
-    onError: (_error, _variables, rollback) => rollback?.(),
+    onError: (error, variables, rollback) => {
+      rollback?.();
+      const message = meta?.toast?.error;
+      notifyError(typeof message === "function" ? message(error, variables) : message);
+    },
     onSettled: refresh,
   });
   // Cover repeated clicks before React renders and moves across a remount.
