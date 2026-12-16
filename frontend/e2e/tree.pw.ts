@@ -1474,3 +1474,52 @@ test("Structure counts shared features once and scopes missing estimates", async
   await expect(page.getByText(/0 of 1 PBIs estimated · 1 missing/)).toBeVisible();
   await expect(page.getByText("No estimated effort available.")).toBeVisible();
 });
+
+test("header guides an empty backlog through real parents to a PBI and optional task", async ({
+  page,
+}) => {
+  const tree: TreeSnapshot = {
+    icon: "box",
+    background: "blank",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  };
+  const state = await open(page, tree, "?view=backlog#product");
+  const menu = page.getByRole("button", { name: "Create work" });
+  await menu.click();
+  await page.getByLabel("Create in Structure").selectOption("pbi");
+  await expect(page.getByText("Start by creating an epic for this work.")).toBeVisible();
+  await page.getByRole("button", { name: "Continue to Epic" }).click();
+  await expect(page.getByLabel("New epic name")).toBeFocused();
+  for (const [label, name] of [
+    ["New epic name", "Ordering"],
+    ["New feature name", "Checkout"],
+  ]) {
+    const input = page.getByLabel(label);
+    await input.fill(name);
+    await input.press("Enter");
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  await menu.click();
+  await expect(
+    page.getByRole("combobox", { name: "Parent", exact: true }).locator("option:checked"),
+  ).toContainText("Ordering / Checkout");
+  await page.getByRole("button", { name: "Continue to PBI" }).click();
+  await expect(page.getByLabel("PBI title")).toBeFocused();
+  await page.getByLabel("PBI title").fill("Prevent overselling");
+  await page.getByRole("button", { name: "Create draft PBI" }).dblclick();
+  await expect(page.getByRole("heading", { name: "Prevent overselling", level: 1 })).toBeVisible();
+  expect(tree.pbis).toHaveLength(1);
+  expect(tree.pbis[0]).toMatchObject({ feature_id: tree.features[0].id, release_id: null });
+  expect(tree.releases).toHaveLength(0);
+  await menu.click();
+  await page.getByRole("button", { name: "Continue to Task" }).click();
+  await expect(page.getByRole("button", { name: "Add task" })).toBeFocused();
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Prevent overselling", level: 1 })).toBeVisible();
+  await expect(menu).toHaveCount(0);
+});

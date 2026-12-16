@@ -582,6 +582,10 @@ Use **Product settings** in Structure to change the icon or background for every
 Changes save immediately. Changing the background leaves the icon unchanged.
 
 Structure shows unique work counts and progress for the selected branch.
+Choose **Create work** in the header to pick a parent or start with the
+first missing level. Continue to the highlighted control in Structure.
+Creating from a feature there opens the new PBI even if the previous
+backlog scope excluded it. The header also offers **New product**.
 Create your first epic directly on the product. Under a release,
 create or include an epic, then create or include a feature. Adding an existing
 branch preserves its identity. Select a feature to create a draft PBI with

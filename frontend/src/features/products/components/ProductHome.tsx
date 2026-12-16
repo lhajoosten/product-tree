@@ -2,7 +2,7 @@ import { productEntry } from "@/features/products/lib/product-entry";
 import { Box, ChevronRight, Eye, Lock } from "@/core/icons";
 import { useProductSnapshot } from "@/features/products/hooks/use-product-snapshot";
 import { productsQuery } from "@/features/products/lib/product-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { PageHeading } from "@/core/components/PageHeading";
 import type { ProductSummary, WorkspaceSummary } from "@/api/generated/types.gen";
@@ -127,8 +127,10 @@ export function ProductHome({
   const draft = useIdentityDraft("product-name");
   const preset = useIdentityDraft("product-background", "mountains");
   const trigger = useRef<HTMLButtonElement>(null);
+  const navigate = useNavigate();
+  const creating = useRouterState({ select: (state) => state.location.hash === "new-product" });
   const [dialog, setDialog] = useState<"new" | "restored" | null>(
-    draft.value || preset.value !== "mountains" ? "restored" : null,
+    draft.value || preset.value !== "mountains" ? "restored" : creating ? "new" : null,
   );
   const items = useProductSnapshot(productsQuery(accountId, workspace.id));
   const empty = items.length === 0;
@@ -168,6 +170,7 @@ export function ProductHome({
             draft.clear();
             preset.clear();
             setDialog(null);
+            if (creating) void navigate({ hash: "", replace: true, resetScroll: false });
             trigger.current?.focus();
           }}
         />

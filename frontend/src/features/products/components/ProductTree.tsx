@@ -1,3 +1,4 @@
+import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { backlogItems } from "../lib/hierarchy";
 import { ListContext } from "@/features/products/lib/list-origin";
@@ -101,12 +102,17 @@ function AddItem({
     },
   });
   const existing = useStore(plan.store, (state) => state.values.existing);
-  if (parent.kind === "pbi") return null;
+
   const choices = options(parent, tree);
   const kind = child(parent, "", rootKind).kind;
+  const focus = useCreateFocus<HTMLInputElement>(kind);
   const label = kind === "pbi" ? "draft PBI" : kind;
   return (
     <div className="space-y-5">
+      <p className="metadata">
+        Under {parent.name}
+        {parent.release ? " · In selected release" : kind === "release" ? "" : " · No release"}
+      </p>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -119,6 +125,7 @@ function AddItem({
             {kind === "pbi" ? "PBI title" : "New " + kind + " name"}
           </span>
           <input
+            ref={focus}
             className={controlInput()}
             required
             maxLength={120}

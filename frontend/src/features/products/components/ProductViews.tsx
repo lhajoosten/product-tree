@@ -1,3 +1,4 @@
+import { CreationMenu } from "./CreationMenu";
 import { productEntry } from "@/features/products/lib/product-entry";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Box, ChevronDown } from "@/core/icons";
@@ -40,7 +41,12 @@ function ProductChoices({ accountId, workspaceId, productId }: Props) {
 }
 
 const productRoute = "/workspaces/$workspaceId_/products/$productId";
-export function ProductViews({ accountId, workspaceId, productId }: Props) {
+export function ProductViews({
+  accountId,
+  workspaceId,
+  productId,
+  editable,
+}: Props & { editable: boolean }) {
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const { view } = useSearch({ from: productRoute });
 
@@ -88,6 +94,22 @@ export function ProductViews({ accountId, workspaceId, productId }: Props) {
           {name}
         </button>
       ))}
+      {editable && (
+        <Dropdown
+          label="Create work"
+          trigger={
+            <>
+              <span aria-hidden="true" className="text-xl text-link">
+                +
+              </span>
+              <span className="hidden sm:inline">Create</span>
+            </>
+          }
+          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 right-4 lg:top-16 lg:right-1/4"
+        >
+          <CreationMenu accountId={accountId} workspaceId={workspaceId} product={product} />
+        </Dropdown>
+      )}
     </nav>
   );
 }

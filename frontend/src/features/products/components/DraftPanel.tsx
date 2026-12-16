@@ -1,3 +1,4 @@
+import { useCreateFocus } from "../hooks/use-create-focus";
 import { SavedVersion } from "./SavedVersion";
 import { SpecificationSummary } from "./SpecificationSummary";
 import { actionButton } from "@/core/ui/controls";
@@ -28,6 +29,7 @@ function Overview({
   editable: boolean;
   edit: (mode: Mode) => void;
 }) {
+  const add = useCreateFocus<HTMLButtonElement>("task");
   return (
     <>
       <SpecificationSummary draft={draft} task={task} />
@@ -44,7 +46,11 @@ function Overview({
           <div className="mt-6 flex items-center justify-between gap-2 border-t border-divider pt-5">
             <h2 className="section-title">Tasks</h2>
             {editable && (
-              <button className={actionButton({ tone: "secondary" })} onClick={() => edit("task")}>
+              <button
+                ref={add}
+                className={actionButton({ tone: "secondary" })}
+                onClick={() => edit("task")}
+              >
                 Add task
               </button>
             )}
