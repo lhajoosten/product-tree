@@ -723,7 +723,7 @@ test("plan a sprint across releases and keep the selected feature across views",
   await click("View sprint");
   const planned = page.getByRole("list", { name: "Sprint PBIs" }).getByRole("heading");
   await expect(planned).toHaveText(["Card", "Address"]);
-  await page.getByLabel("Group tree").selectOption("");
+  await page.getByLabel("Group tree").selectOption("release");
   await click("Expand " + first.name);
   await click("Expand Ordering");
   await click("Checkout");
@@ -1238,7 +1238,7 @@ test("selected branch progress counts PBIs once and discloses missing estimates"
   await panel.getByRole("button", { name: "Estimated effort" }).press("Enter");
   await expect(panel.getByText("Implemented · 60 / 90 min")).toBeVisible();
   await expect(panel.getByText(/2 of 4 PBIs estimated/)).toBeVisible();
-  await page.getByLabel("Group tree").selectOption("");
+  await page.getByLabel("Group tree").selectOption("release");
   await page.getByRole("button", { name: "Expand " + first.name }).click();
   await page.getByRole("button", { name: "Expand Ordering" }).click();
   await page.getByRole("button", { name: "Checkout", exact: true }).click();

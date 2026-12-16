@@ -1,7 +1,12 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import type { Item, TreeSnapshot } from "@/api/generated/types.gen";
-import { hierarchy, trail, selectionKey } from "@/features/products/lib/hierarchy";
+import {
+  type ExplorerGrouping,
+  hierarchy,
+  trail,
+  selectionKey,
+} from "@/features/products/lib/hierarchy";
 
 export function useTreeSelection(product: Item, tree: TreeSnapshot) {
   const bookmark = useRouterState({ select: (state) => state.location.hash });
@@ -20,10 +25,12 @@ export function useTreeSelection(product: Item, tree: TreeSnapshot) {
   const path = useMemo(() => trail(selectedRoot, hash), [selectedRoot, hash]);
   const current = path.at(-1) ?? selectedRoot;
   // Browsing another grouping must not change the active filter.
-  const [grouping, setGrouping] = useState(byProduct);
+  const selectedGroup = byProduct ? "product" : "release";
+  const [grouping, setGrouping] = useState<ExplorerGrouping>(selectedGroup);
   const root = useMemo(
-    () => (grouping === byProduct ? selectedRoot : hierarchy(product, tree, grouping)),
-    [grouping, byProduct, selectedRoot, product, tree],
+    () =>
+      grouping === selectedGroup ? selectedRoot : hierarchy(product, tree, grouping === "product"),
+    [grouping, selectedGroup, selectedRoot, product, tree],
   );
   const [expanded, setExpanded] = useState(() => ({
     hash,
@@ -34,11 +41,12 @@ export function useTreeSelection(product: Item, tree: TreeSnapshot) {
     setExpanded({ hash, keys });
   }
   if (expanded.hash !== hash) {
-    setGrouping(byProduct);
+    setGrouping(selectedGroup);
     setOpened(new Set([...opened, selectedRoot.key, ...path.map((item) => item.key)]));
   }
-  function group(key: string) {
-    setGrouping(key === "product");
+  function group(next: ExplorerGrouping) {
+    const key = next === "product" ? "product" : "";
+    setGrouping(next);
     setOpened(new Set([...opened, key]));
   }
   function toggle(key: string) {
@@ -54,6 +62,7 @@ export function useTreeSelection(product: Item, tree: TreeSnapshot) {
     root,
     path,
     current,
+    grouping,
     opened,
     group,
     toggle,

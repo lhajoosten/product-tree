@@ -10,7 +10,7 @@ import { Select } from "@/core/ui/Select";
 import { useId, useState } from "react";
 import { Artwork } from "./CardBackground";
 import type { CardBackground, ProductIcon } from "@/api/generated/types.gen";
-import type { Branch, Level } from "@/features/products/lib/hierarchy";
+import type { ExplorerGrouping, Level } from "@/features/products/lib/hierarchy";
 
 const marks: Record<Level, React.ComponentProps<typeof Glyph>["icon"]> = {
   product: "box",
@@ -90,29 +90,52 @@ const branch = tv({
   ],
 });
 
-type Navigation = {
-  active: string;
-  group: (key: string) => void;
-  opened: Set<string>;
-  toggle: (key: string) => void;
-  select: (key: string) => void;
+export type ExplorerNode = {
+  readonly key: string;
+  readonly kind: Level;
+  readonly name: string;
+  readonly children: readonly ExplorerNode[];
 };
 
-function Twist({ item, nav, className }: { item: Branch; nav: Navigation; className: string }) {
-  const open = nav.opened.has(item.key);
+export type ExplorerProps = {
+  root: ExplorerNode;
+  icon: ProductIcon;
+  background: CardBackground;
+  subtitle: string;
+  grouping: ExplorerGrouping;
+  activeKey: string | null;
+  expandedKeys: ReadonlySet<string>;
+  onGroupChange: (grouping: ExplorerGrouping) => void;
+  onToggle: (key: string) => void;
+  onSelect: (key: string) => void;
+  onCollapse: () => void;
+};
+
+type Navigation = Pick<ExplorerProps, "activeKey" | "expandedKeys" | "onToggle" | "onSelect">;
+
+function Twist({
+  item,
+  nav,
+  className,
+}: {
+  item: ExplorerNode;
+  nav: Navigation;
+  className: string;
+}) {
+  const open = nav.expandedKeys.has(item.key);
   return (
     <button
       className={className}
       aria-expanded={open}
       aria-label={(open ? "Collapse " : "Expand ") + item.name}
-      onClick={() => nav.toggle(item.key)}
+      onClick={() => nav.onToggle(item.key)}
     >
       <Glyph icon="right" />
     </button>
   );
 }
 
-function Rows({ items, nav }: { items: Branch[]; nav: Navigation }) {
+function Rows({ items, nav }: { items: readonly ExplorerNode[]; nav: Navigation }) {
   return (
     <ul className="pl-[17px] [nav>&]:pl-[7px]">
       {items.map((item) => {
@@ -131,14 +154,14 @@ function Rows({ items, nav }: { items: Branch[]; nav: Navigation }) {
               <button
                 className={label()}
                 title={item.name}
-                aria-current={nav.active === item.key || undefined}
-                onClick={() => nav.select(item.key)}
+                aria-current={nav.activeKey === item.key || undefined}
+                onClick={() => nav.onSelect(item.key)}
               >
                 <Glyph icon={marks[item.kind]} />
                 <span className="truncate">{item.name}</span>
               </button>
             </div>
-            {item.children.length > 0 && nav.opened.has(item.key) && (
+            {item.children.length > 0 && nav.expandedKeys.has(item.key) && (
               <Rows items={item.children} nav={nav} />
             )}
           </li>
@@ -150,19 +173,14 @@ function Rows({ items, nav }: { items: Branch[]; nav: Navigation }) {
 
 export function Explorer({
   root,
-  nav: navigation,
   icon,
   background,
   subtitle,
-  collapse,
-}: {
-  root: Branch;
-  nav: Navigation;
-  icon: ProductIcon;
-  background: CardBackground;
-  subtitle: string;
-  collapse: () => void;
-}) {
+  grouping,
+  onGroupChange,
+  onCollapse,
+  ...navigation
+}: ExplorerProps) {
   const { explorer: pane, collapse: collapseButton, banner, title, toggle } = explorerStyles();
   const [visible, setVisible] = useState(false);
   const trigger = useId();
@@ -173,9 +191,9 @@ export function Explorer({
   }
   const nav = {
     ...navigation,
-    select(key: string) {
+    onSelect(key: string) {
       if (visible) dismiss();
-      navigation.select(key);
+      navigation.onSelect(key);
     },
   };
   return (
@@ -210,10 +228,10 @@ export function Explorer({
           <Select
             variant="compact"
             label="Group tree"
-            value={root.key === "product" ? "product" : ""}
-            onValueChange={nav.group}
+            value={grouping}
+            onValueChange={onGroupChange}
             options={[
-              { value: "", label: "By release" },
+              { value: "release", label: "By release" },
               { value: "product", label: "By product" },
             ]}
           />
@@ -221,7 +239,7 @@ export function Explorer({
             className={collapseButton()}
             aria-label="Collapse tree"
             title="Collapse tree"
-            onClick={collapse}
+            onClick={onCollapse}
           >
             <Glyph icon="collapse" />
           </button>
@@ -230,10 +248,10 @@ export function Explorer({
           <div data-slot="product-banner" className={banner()}>
             <Artwork background={background} />
             <button
-              aria-current={nav.active === root.key || undefined}
+              aria-current={nav.activeKey === root.key || undefined}
               className={title()}
               title={root.name}
-              onClick={() => nav.select(root.key)}
+              onClick={() => nav.onSelect(root.key)}
             >
               <Glyph icon={icon} />
               <span className="min-w-0">
@@ -245,7 +263,7 @@ export function Explorer({
             </button>
             <Twist item={root} nav={nav} className={toggle()} />
           </div>
-          {nav.opened.has(root.key) && <Rows items={root.children} nav={nav} />}
+          {nav.expandedKeys.has(root.key) && <Rows items={root.children} nav={nav} />}
         </nav>
       </div>
     </aside>

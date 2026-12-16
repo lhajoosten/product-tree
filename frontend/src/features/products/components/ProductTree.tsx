@@ -383,10 +383,8 @@ export function ProductTree({
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
-  const { root, path, current, opened, group, toggle, select, collapse } = useTreeSelection(
-    product,
-    tree,
-  );
+  const { root, path, current, opened, grouping, group, toggle, select, collapse } =
+    useTreeSelection(product, tree);
   const release = tree.releases.find((item) => item.id === current.release);
   // A new content pane starts at the top. Keep the same PBI mounted across release changes.
   const detailKey = current.kind === "pbi" ? current.id : current.key;
@@ -396,11 +394,16 @@ export function ProductTree({
       explorer={
         <Explorer
           root={root}
-          nav={{ active: path.at(-1)?.key ?? "unavailable", opened, group, toggle, select }}
+          activeKey={path.at(-1)?.key ?? null}
+          expandedKeys={opened}
+          grouping={grouping}
+          onGroupChange={group}
+          onToggle={toggle}
+          onSelect={select}
           background={tree.background}
           icon={tree.icon}
           subtitle={release ? "Draft " + release.name : "No releases published"}
-          collapse={collapse}
+          onCollapse={collapse}
         />
       }
     >
