@@ -9,6 +9,11 @@ vi.mock("../../api/identity", () => ({ getSession: async () => null }));
 
 beforeEach(() => {
   // A slow lazy route can mount the loading skeleton before the page.
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn<() => void>(),
+    removeEventListener: vi.fn<() => void>(),
+  }));
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -52,6 +57,9 @@ test("returns home by keyboard and restores the route and heading focus through 
   await screen.findByRole("heading", { name: "Page not found" });
 
   await user.tab();
+  expect(screen.getByRole("combobox", { name: "Appearance" })).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole("link", { name: "Home" })).toHaveFocus();
   await user.tab();
   expect(screen.getByRole("link", { name: "Return home" })).toHaveFocus();
   await user.keyboard("{Enter}");

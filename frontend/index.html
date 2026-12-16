@@ -4,6 +4,25 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/brand.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Resolve appearance before CSS or the application bundle can paint. -->
+    <script>
+      (() => {
+        const root = document.documentElement;
+        let choice;
+        try {
+          choice = localStorage.getItem("product-tree.appearance");
+        } catch {
+          // Browser storage can be disabled. System still works.
+        }
+        const explicit = choice === "light" || choice === "dark";
+        root.dataset.appearance = explicit ? choice : "system";
+        const dark = explicit
+          ? choice === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches;
+        root.classList.toggle("dark", dark);
+        root.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
     <title>Product Tree</title>
   </head>
   <body>

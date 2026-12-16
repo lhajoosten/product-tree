@@ -1,4 +1,5 @@
 import { tv } from "tailwind-variants";
+import { AppearanceProvider, AppearanceSelect } from "./Appearance";
 import { Feedback } from "./Feedback";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
@@ -20,9 +21,11 @@ export default function App() {
 
   return (
     <div data-route-shell ref={app} className="min-h-dvh">
-      <Feedback>
-        <Outlet />
-      </Feedback>
+      <AppearanceProvider>
+        <Feedback>
+          <Outlet />
+        </Feedback>
+      </AppearanceProvider>
     </div>
   );
 }
@@ -84,7 +87,8 @@ export function Page({
         <header className={pageHeader()}>
           <div className={bar()}>
             <Brand />
-            <nav aria-label="Main">
+            <nav aria-label="Main" className="flex items-center gap-2">
+              <AppearanceSelect compact />
               <Link
                 to="/"
                 activeOptions={{ exact: true }}

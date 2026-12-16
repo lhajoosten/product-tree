@@ -75,6 +75,10 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
   :root.dark {
     color-scheme: dark;
     --color-surface: #101b2a;

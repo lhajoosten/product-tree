@@ -1,5 +1,6 @@
 import { useRouterState } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { useAppearance } from "./Appearance";
 import { Toaster } from "sonner";
 import { notifySuccess } from "@/core/notifications";
 
@@ -15,6 +16,7 @@ export function useActionFeedback() {
 }
 
 export function Feedback({ children }: { children: ReactNode }) {
+  const { theme } = useAppearance();
   const loading = useRouterState({ select: (state) => state.isLoading });
   const [pending, setPending] = useState(0);
   const track = useCallback(async (action: Action, success?: string) => {
@@ -37,6 +39,7 @@ export function Feedback({ children }: { children: ReactNode }) {
         </div>
       )}
       <Toaster
+        theme={theme}
         position="bottom-center"
         duration={5000}
         richColors

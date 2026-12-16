@@ -236,6 +236,15 @@ Use `page-title` for responsive page headings, `section-title` for sections,
 `metadata` for supporting text and `identifier` for compact codes. Shared form
 controls use `px-control-x py-control-y`. Keep layout-specific sizing local.
 
+### Appearance
+
+Choose System, Light or Dark in the account menu or the signed-out header.
+System follows operating system changes. The preference is local to this
+browser. When storage is unavailable it lasts until reload. The early script
+in `index.html` sets the initial palette before app startup. The appearance
+provider then synchronizes the root dark class, skeletons and notifications.
+The transparent logo uses the colour scheme inherited from the page.
+
 ## Typed forms
 
 Import `useAppForm` from `core/form/use-app-form` and `FormTextField` or
