@@ -1,24 +1,27 @@
 import { Button } from "../components/Button";
 import { LoadingLayout } from "../LoadingPage";
 import { useState } from "react";
-import { useRouter } from "@tanstack/react-router";
+import { skipped } from "../api/query";
+import { usePolicy, usePolicyActions } from "./policyQuery";
 import type { Draft, PolicyVersion } from "../api/generated/types.gen";
-import { previewPolicy, readPolicy, savePolicy, type PolicyPath } from "../api/policy";
+import type { PolicyPath } from "../api/policy";
 import { Select } from "../components/Select";
 import { useIdentityAction } from "../identity/action";
 import { ActionFeedback, buttonClass, inputClass, secondaryClass } from "../identity/controls";
 import { PolicyFields } from "./PolicyFields";
 
-type Props = { path: PolicyPath; owner: boolean; pbis: Draft[] };
+type Props = { accountId: string; path: PolicyPath; owner: boolean; pbis: Draft[] };
 
 export function PolicyPanel(props: Props) {
   const action = useIdentityAction();
-  const [policy, setPolicy] = useState<PolicyVersion>();
+  const [expanded, setExpanded] = useState(false);
+  const query = usePolicy(props.accountId, props.path);
+  const policy = expanded ? query.data : undefined;
   function open() {
-    void action.run(
-      async () => setPolicy(await readPolicy(props.path)),
-      "Could not load product policy.",
-    );
+    void action.run(async () => {
+      await query.refetch({ throwOnError: true });
+      setExpanded(true);
+    }, "Could not load product policy.");
   }
   return (
     <section className="mt-6 space-y-4 rounded-xl border border-[#d7e4dc] p-4">
@@ -27,25 +30,26 @@ export function PolicyPanel(props: Props) {
         loading={action.busy}
         className={secondaryClass}
         aria-expanded={!!policy}
-        onClick={() => (policy ? setPolicy(undefined) : open())}
+        onClick={() => (policy ? setExpanded(false) : open())}
       >
         Product policy
       </Button>
       {action.busy && <LoadingLayout name="policy" message="Loading product policy…" />}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      {policy && <PolicyForm {...props} policy={policy} saved={() => setPolicy(undefined)} />}
+      {policy && <PolicyForm {...props} policy={policy} saved={() => setExpanded(false)} />}
     </section>
   );
 }
 
 function PolicyForm({
+  accountId,
   path,
   owner,
   pbis,
   policy,
   saved,
 }: Props & { policy: PolicyVersion; saved: () => void }) {
-  const router = useRouter();
+  const mutations = usePolicyActions(accountId, path);
   const action = useIdentityAction();
   const [rules, setRules] = useState(policy.rules);
   const [scope, setScope] = useState<"new" | "unfinished">("new");
@@ -55,20 +59,20 @@ function PolicyForm({
   const canSave =
     (scope === "new" || !!reason.trim()) && JSON.stringify(rules) !== JSON.stringify(policy.rules);
   function submit() {
-    void action.run(
-      async () => {
-        const proposal = { revision: policy.revision, rules };
-        if (preview) {
-          setAffected(await previewPolicy(path, proposal));
-          return;
-        }
-        await savePolicy(path, { ...proposal, reason: reason.trim() || null, affected });
-        saved();
-        await router.invalidate({ sync: true });
-      },
-      "Could not update the policy. Check the current rules before retrying.",
-      preview ? {} : { success: "Policy saved." },
-    );
+    void action.run(async () => {
+      const proposal = { revision: policy.revision, rules };
+      if (preview) {
+        const ids = await mutations.preview.run(proposal);
+        if (ids !== skipped) setAffected(ids);
+        return;
+      }
+      const result = await mutations.save.run({
+        ...proposal,
+        reason: reason.trim() || null,
+        affected,
+      });
+      if (result !== skipped) saved();
+    }, "Could not update the policy. Check the current rules before retrying.");
   }
   return (
     <form
@@ -78,7 +82,10 @@ function PolicyForm({
         submit();
       }}
     >
-      <fieldset disabled={!owner || action.busy} className="min-w-0 space-y-4">
+      <fieldset
+        disabled={!owner || action.busy || mutations.preview.busy || mutations.save.busy}
+        className="min-w-0 space-y-4"
+      >
         <legend className="mb-3 font-semibold">
           Rules for new work · Revision {policy.revision}
         </legend>

@@ -1,3 +1,4 @@
+import { productQuery } from "./productQuery";
 import { Button } from "../components/Button";
 import { skipped, useRouteQuery } from "../api/query";
 import { useChangeTree, treeQuery } from "./treeQuery";
@@ -262,6 +263,7 @@ function Details(props: DetailProps) {
       <AccessFeedback />
       {current.kind === "product" && (
         <PolicyPanel
+          accountId={props.accountId}
           key={props.product.id}
           path={{ workspace_id: workspace.id, product_id: props.product.id }}
           owner={workspace.role === "owner"}
@@ -372,8 +374,9 @@ function useTreeSelection(product: Item, tree: TreeSnapshot) {
 export function ProductTree({
   accountId,
   workspace,
-  product,
-}: Omit<Props, "tree"> & { accountId: string }) {
+  productId,
+}: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
+  const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useRouteQuery(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
   const { root, path, current, opened, toggle, select, collapse } = useTreeSelection(product, tree);

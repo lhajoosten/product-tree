@@ -3,7 +3,7 @@ import { LoadingLayout } from "../LoadingPage";
 import { useState } from "react";
 import type { ProductRole, ProductSummary, WorkspaceSummary } from "../api/generated/types.gen";
 import { zProductRole } from "../api/generated/zod.gen";
-import { responsibilities, changeGrant } from "../api/productRoles";
+import { useProductRoles } from "./roleQuery";
 import { useIdentityAction } from "../identity/action";
 import { ActionFeedback } from "../identity/controls";
 
@@ -33,31 +33,37 @@ function Summary({ roles }: { roles: ProductRole[] }) {
 }
 
 export function ProductRoles({
+  accountId,
   product,
   workspace,
 }: {
+  accountId: string;
   product: ProductSummary;
   workspace: WorkspaceSummary;
 }) {
   const action = useIdentityAction();
-  const [data, setData] = useState<Awaited<ReturnType<typeof responsibilities>>>();
-  const path = { workspace_id: workspace.id, product_id: product.id };
-  const owner = workspace.role === "owner";
-  async function load() {
-    setData(await responsibilities(path, owner));
-  }
+  const [expanded, setExpanded] = useState(false);
+  const roles = useProductRoles(accountId, workspace.id, product.id, workspace.role === "owner");
+  const data = expanded ? roles.data : undefined;
   function toggle() {
-    if (data) setData(undefined);
-    else void action.run(load, "Could not load product roles.", { target: "load" });
+    if (data) setExpanded(false);
+    else
+      void action.run(
+        async () => {
+          await roles.load();
+          setExpanded(true);
+        },
+        "Could not load product roles.",
+        { target: "load" },
+      );
   }
   function change(member: string, role: ProductRole, grant: boolean) {
     void action.run(
       async () => {
-        await changeGrant(path, member, role, grant);
-        await load();
+        await roles.mutation.run({ member, role, grant });
       },
-      "Could not refresh product roles. Check the current assignments before retrying.",
-      { target: member + role, success: grant ? "Product role granted." : "Product role revoked." },
+      "Could not change product roles. Check the current assignments before retrying.",
+      { target: member + role },
     );
   }
   return (
@@ -66,7 +72,7 @@ export function ProductRoles({
         loading={action.pending === "load"}
         type="button"
         className="font-medium text-emerald-800 hover:underline"
-        disabled={action.busy}
+        disabled={roles.mutation.busy || action.busy}
         aria-expanded={!!data}
         aria-label={`Product roles for ${product.name}`}
         onClick={toggle}
@@ -91,7 +97,7 @@ export function ProductRoles({
                 member={member}
                 pending={action.pending}
                 change={change}
-                disabled={action.busy || action.feedback?.kind === "verify"}
+                disabled={roles.mutation.busy || action.busy || action.feedback?.kind === "verify"}
                 duplicate={data.members.some(
                   (other) => other.name === member.name && other.id !== member.id,
                 )}
@@ -103,7 +109,7 @@ export function ProductRoles({
   );
 }
 
-type Directory = Extract<Awaited<ReturnType<typeof responsibilities>>, { kind: "directory" }>;
+type Directory = Extract<ReturnType<typeof useProductRoles>["data"], { kind: "directory" }>;
 
 function MemberRoles({
   member,

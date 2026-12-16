@@ -427,3 +427,62 @@ test("Editors can see their combined roles without administration controls", asy
   await expect(page.getByText("Product approver")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
+
+test("a confirmed grant retries a failed roles read without repeating the write", async ({
+  page,
+}) => {
+  const { attempts } = await roleDirectory(page);
+  const developer = page.getByRole("checkbox", { name: "Developer" });
+  await expect(developer).toBeVisible();
+  await page.route(`**/api${detail}/roles`, (route) => route.abort(), { times: 1 });
+  await developer.click();
+  await expect(page.getByText("Saved, but the latest data couldn't be loaded.")).toBeVisible();
+  await expect(page.getByText("Product role granted.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(developer).toBeChecked();
+  expect(attempts).toEqual(["PUT developer"]);
+});
+
+test("a denied grant removes the directory after downgrade", async ({ page }) => {
+  const { state, attempts } = await roleDirectory(page);
+  const developer = page.getByRole("checkbox", { name: "Developer" });
+  await expect(developer).toBeVisible();
+  state.role = "editor";
+  await page.route(`**/api${detail}/roles/${secondAccount}/*`, (route) =>
+    problem(route, 403, "permission_denied"),
+  );
+  await page.route(`**/api${detail}/roles/me`, (route) => route.fulfill({ json: [] }));
+  await developer.click();
+  await expect(developer).toHaveCount(0);
+  await page.getByRole("button", { name: "Product roles for " + name }).click();
+  await expect(page.getByText("No additional responsibilities.")).toBeVisible();
+  await expect(page.getByText("Leo Park")).toHaveCount(0);
+  expect(attempts).toEqual([]);
+});
+
+test("opens product roles lazily and shares one recent member list", async ({ page }) => {
+  const { state } = await products(page, [
+    { id: requestId, name },
+    { id: crypto.randomUUID(), name: "Other" },
+  ]);
+  state.role = "owner";
+  let members = 0;
+  let grants = 0;
+  await page.route(`**/api${home}/members`, (route) => {
+    members++;
+    return route.fulfill({ json: [] });
+  });
+  await page.route(`**/api${path}/*/roles`, (route) => {
+    grants++;
+    return route.fulfill({ json: [] });
+  });
+  await open(page);
+  const toggles = page.getByRole("button", { name: /Product roles for/ });
+  await expect(toggles).toHaveCount(2);
+  expect([members, grants]).toEqual([0, 0]);
+  for (const toggle of await toggles.all()) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
+  expect([members, grants]).toEqual([1, 2]);
+});
