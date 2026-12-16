@@ -17,9 +17,12 @@ export function accountKey(accountId: string) {
 
 // Only prune namespaced private data after the router commits an identity.
 export function retainAccount(client: QueryClient, accountId: string | null) {
-  client.removeQueries({
-    predicate: ({ queryKey }) => queryKey[0] === "account" && queryKey[1] !== accountId,
-  });
+  const obsolete = (key: QueryKey | undefined) => key?.[0] === "account" && key[1] !== accountId;
+  client.removeQueries({ predicate: ({ queryKey }) => obsolete(queryKey) });
+  const mutations = client.getMutationCache();
+  for (const mutation of mutations.getAll()) {
+    if (obsolete(mutation.options.mutationKey)) mutations.remove(mutation);
+  }
 }
 
 export function productKey(accountId: string, workspaceId: string, productId: string) {

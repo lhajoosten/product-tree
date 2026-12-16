@@ -956,3 +956,25 @@ test("a reopened editor keeps the reviewed revision when a prior save finishes",
   expect(draft.goal).toBe("First save");
   await expect(page.getByLabel("Goal")).toHaveValue("Different goal");
 });
+
+test("an expired tree write runs a single access check without replay", async ({ page }) => {
+  await open(page, plan().tree);
+  const star = page.getByRole("button", { name: "star", exact: true });
+  await expect(star).toBeVisible();
+  let checks = 0;
+  let writes = 0;
+  await page.route("**/api/auth/session", (route) => {
+    checks++;
+    return route.fallback();
+  });
+  await page.route("**/api" + url + "/tree", (route) => {
+    if (route.request().method() === "GET") return route.fallback();
+    writes++;
+    return problem(route, 401, "authentication_required");
+  });
+  await page.context().clearCookies();
+  await star.click();
+  await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
+  expect(checks).toBe(1);
+  expect(writes).toBe(1);
+});

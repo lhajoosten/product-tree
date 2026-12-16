@@ -505,3 +505,19 @@ test("reconciles an unacknowledged grant without replay or confirmation", async 
   await expect(page.getByText("Product role granted.")).toHaveCount(0);
   expect(writes).toBe(1);
 });
+
+test("back navigation checks the session before restoring private data", async ({ page }) => {
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("link", { name: "All products" }).click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  await page.context().clearCookies();
+  await page.route("**/api/auth/session", async (route) => {
+    await expect(page.getByRole("heading", { name })).toHaveCount(0);
+    await route.fallback();
+  });
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+});

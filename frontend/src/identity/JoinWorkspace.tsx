@@ -1,10 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { freshSession } from "./sessionQuery";
 import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { PageHeading } from "../PageHeading";
 import type { AccountSummary } from "../api/generated/types.gen";
-import { acceptInvitation, getSession } from "../api/identity";
+import { acceptInvitation } from "../api/identity";
 import { GrantCode, useGrantCode } from "./GrantCode";
 import { useIdentityAction } from "./action";
 import { ActionFeedback, AccessFeedback, buttonClass, secondaryClass } from "./controls";
@@ -17,7 +19,9 @@ export function JoinWorkspace({
   account: AccountSummary;
   onAccepted: () => void;
 }) {
+  const client = useQueryClient();
   const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
   const recovery = useIdentityRecovery();
   const draft = useIdentityDraft("workspace-invitation");
   const code = useGrantCode(draft.value, draft.set);
@@ -33,6 +37,7 @@ export function JoinWorkspace({
       <PageHeading focus>Join with a code</PageHeading>
       <p className="wrap-anywhere text-slate-600">Signed in as {account.name}</p>
       <form
+        ref={form}
         className="space-y-5"
         autoComplete="off"
         onSubmit={(event) => {
@@ -41,7 +46,8 @@ export function JoinWorkspace({
             () =>
               code.submit(async (token) => {
                 // Another tab may have replaced the session since the account was displayed.
-                const current = await getSession();
+                const current = await freshSession(client);
+                if (!form.current) return;
                 if (current?.account.id !== account.id) {
                   if (current === null) recovery?.expire();
                   await router.invalidate({ sync: true });

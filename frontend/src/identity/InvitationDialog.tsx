@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { freshSession } from "./sessionQuery";
 import { Button } from "../components/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -6,7 +8,7 @@ import { Select } from "../components/Select";
 import { roles, roleOptions } from "./roles";
 import { zRole } from "../api/generated/zod.gen";
 import { ApiRequestError } from "../api/failure";
-import { getSession, issueInvitation } from "../api/identity";
+import { issueInvitation } from "../api/identity";
 import { PasskeyIcon } from "./SignIn";
 import { InvitationResult } from "./InvitationResult";
 import { useIdentityAction } from "./action";
@@ -22,10 +24,11 @@ const permissions = {
 };
 
 function useOwnerCheck({ workspace, accountId }: Props, busy: boolean) {
+  const client = useQueryClient();
   const router = useRouter();
   const recovery = useIdentityRecovery();
   async function check() {
-    const session = await getSession();
+    const session = await freshSession(client);
     if (
       session?.account.id === accountId &&
       session.workspaces.some((item) => item.id === workspace.id && item.role === "owner")
@@ -180,6 +183,7 @@ export function InvitationDialog(props: Props) {
   function submit() {
     if (action.busy || issued) return;
     void action.run(async () => {
+      if (!(await check()) || !dialog.current?.open) return;
       const token = await issueInvitation(workspace.id, role);
       draft.clear();
       setIssued({ token, role: roles[role], workspace: workspace.name });

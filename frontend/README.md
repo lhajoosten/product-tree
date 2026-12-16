@@ -117,14 +117,41 @@ can still see cached data, so verify access before mounting private views.
 For protected routes use `routeQuery`. The loader checks session, workspace
 and product before calling `load(client, signal)` for a fresh snapshot.
 `useRouteQuery` subscribes without refetching on mount, focus or reconnect.
-The typed key is available as `options.queryKey`.
+The typed key is available as `options.queryKey`. Workspace detail and roster
+reads always recheck access on navigation. Open product role panels reuse a
+workspace roster for up to 15 seconds and request grants separately. Membership
+changes invalidate those projections for that workspace. Personal roles and
+owner directories use separate keys.
+
+### Session and credential boundaries
+
+- Home, workspace routes and invitation actions call `freshSession`. Each check
+  uses its own request and drops its query on completion so a prior focus check
+  cannot authorize a later action. The router owns the committed session.
+- The invitation dialog checks access on return to a visible tab and before
+  issuance, reveal, selection and copy. Acceptance checks the displayed account.
+  There is no polling or automatic retry.
+- Sign-in, passkey verification, enrollment and recovery call WebAuthn and the
+  identity API directly to preserve user gestures and keep credentials out of
+  query and mutation state. Invitation issuance and acceptance also stay direct
+  because their responses or inputs contain secrets. Logout replaces the page
+  after the server confirms the session ended.
+- Sign-in, verification, permission changes and session expiry reload the
+  active route to rebuild navigation and access together. The route error
+  boundary retries reads. Tree writes refresh that route for server-derived
+  hierarchy and counts. Draft edits use the returned revision directly and
+  only task changes refresh the tree. Product creation with a lost response
+  checks the list before allowing another attempt.
 
 ### Writes and recovery
 
-Use `useRouteMutation` for one route snapshot. Its `refresh` must check access
-again. See `src/products/treeQuery.ts` for the backlog example. For a standalone
-write or multiple entries use `useAppMutation`. For example, a counter whose
-server response contains the authoritative value can skip the second read.
+Use `useRouteMutation` for one route snapshot or `useAppMutation` for domain
+writes with shared keys, custom refreshes or multiple entries. See
+`src/products/treeQuery.ts` for the shared tree mutation key. Appearance,
+backlog priority and sprint membership preview changes immediately. Creation,
+access changes and revision-sensitive saves wait for confirmation.
+
+This counter uses the authoritative value returned by the server to skip a second read.
 
 ```ts
 const count = defineQuery([...accountKey(accountId), "count"], readCount);
