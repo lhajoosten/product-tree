@@ -109,7 +109,7 @@ export function WorkspacePage({
           </div>
         </Page>
       ) : (
-        <Page layout="account">
+        <Page layout="account" brandOnly>
           <SignIn />
         </Page>
       )}

@@ -75,9 +75,11 @@ export function Page({
   children,
   header,
   layout = "standard",
+  brandOnly = false,
 }: {
   children: React.ReactNode;
   header?: React.ReactNode;
+  brandOnly?: boolean;
   layout?: "standard" | "full" | "workspace" | "picker" | "account";
 }) {
   const { root, main, header: pageHeader, bar } = page({ layout });
@@ -87,16 +89,18 @@ export function Page({
         <header className={pageHeader()}>
           <div className={bar()}>
             <Brand />
-            <nav aria-label="Main" className="flex items-center gap-2">
-              <AppearanceSelect compact />
-              <Link
-                to="/"
-                activeOptions={{ exact: true }}
-                className="inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium hover:bg-hover aria-[current=page]:bg-badge aria-[current=page]:text-link"
-              >
-                Home
-              </Link>
-            </nav>
+            {!brandOnly && (
+              <nav aria-label="Main" className="flex items-center gap-2">
+                <AppearanceSelect compact />
+                <Link
+                  to="/"
+                  activeOptions={{ exact: true }}
+                  className="inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium hover:bg-hover aria-[current=page]:bg-badge aria-[current=page]:text-link"
+                >
+                  Home
+                </Link>
+              </nav>
+            )}
           </div>
         </header>
       )}

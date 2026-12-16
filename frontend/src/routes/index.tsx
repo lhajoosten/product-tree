@@ -17,7 +17,7 @@ function Home() {
           <WorkspaceList key={session.account.id} session={session} joining={join === true} />
         </Page>
       ) : (
-        <Page layout="account">
+        <Page layout="account" brandOnly>
           <SignIn joining={join} />
         </Page>
       )}
