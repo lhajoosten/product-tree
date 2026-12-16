@@ -14,6 +14,7 @@ type Move = { item: Draft; neighbor: Draft };
 export function useMovePriority(accountId: string, workspaceId: string, productId: string) {
   const router = useRouter();
   return useRouteMutation(treeQuery(accountId, workspaceId, productId), {
+    meta: { toast: { success: "Backlog priority updated." } },
     write: ({ item, neighbor }: Move) => swapPriority(workspaceId, productId, item, neighbor),
     optimistic: (tree, { item, neighbor }) => ({
       ...tree,

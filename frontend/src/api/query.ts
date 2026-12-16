@@ -7,6 +7,7 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
+import { notifyError, notifySuccess } from "../notifications";
 
 // The blocking route loader owns freshness and access checks. Components subscribe
 // to the same entry without a second request on mount, focus or reconnect.
@@ -59,13 +60,26 @@ export async function optimisticUpdate<T>(
   };
 }
 
+type ToastMessage<Value, Variables> =
+  | string
+  | ((value: Value, variables: Variables) => string | undefined);
+
+type MutationMeta<Result, Variables> = {
+  toast?: {
+    success?: ToastMessage<Result, Variables>;
+    error?: ToastMessage<unknown, Variables>;
+  };
+};
+
 export function useRouteMutation<T, Variables, Result>(
   query: RouteQuery<T>,
   {
     write,
     optimistic,
     refresh,
+    meta,
   }: {
+    meta?: MutationMeta<Result, Variables>;
     write: (variables: Variables) => Promise<Result>;
     optimistic?: (current: T, variables: Variables) => T;
     refresh: () => Promise<void>;
@@ -78,18 +92,29 @@ export function useRouteMutation<T, Variables, Result>(
   const mutation = useMutation({
     mutationKey: queryKey,
     mutationFn: write,
+    meta,
     networkMode: "always",
     onMutate: (variables) =>
       optimistic
         ? optimisticUpdate(client, query, (data) => optimistic(data, variables))
         : undefined,
-    onError: (_error, _variables, rollback) => rollback?.(),
+    onError: (error, variables, rollback) => {
+      rollback?.();
+      const message = meta?.toast?.error;
+      notifyError(typeof message === "function" ? message(error, variables) : message);
+    },
     onSettled: refresh,
   });
   // Cover repeated clicks before React renders and moves across a remount.
   async function run(variables: Variables) {
     if (client.isMutating(filter)) return undefined;
-    return mutation.mutateAsync(variables);
+    // Wait for settlement, including refresh. A handled conflict can resolve to false.
+    const result = await mutation.mutateAsync(variables);
+    const message = meta?.toast?.success;
+    if (result !== false) {
+      notifySuccess(typeof message === "function" ? message(result, variables) : message);
+    }
+    return result;
   }
   return { run, busy };
 }
