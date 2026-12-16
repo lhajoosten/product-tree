@@ -295,6 +295,27 @@ Keep revision tokens, policy previews and reconciliation outcomes with their
 feature actions. Immediate commands such as product appearance changes,
 backlog moves and passkey verification use the existing action hooks directly.
 
+## Tree views
+
+Use `TreeView` from `core/ui/TreeView` inside a labelled navigation region.
+The connector describes how each node appears. Give each occurrence a stable
+key, including its parent path when the same record appears in two branches.
+
+```tsx
+type Folder = { path: string; name: string; files?: Folder[] };
+const connectFolder: TreeViewItemConnector<Folder> = (folder) => ({
+  key: folder.path,
+  label: folder.name,
+  children: folder.files ?? [],
+});
+```
+
+Pass `items`, `connectItem={connectFolder}`, `activeKey`, `expandedKeys`,
+`onToggle` and `onSelect`. The caller controls both states. The nested lists
+use native disclosure and selection buttons. An optional decorative icon
+and emphasis can distinguish groups. Keep business rules, routing and
+mobile presentation in the caller, as in the product Explorer.
+
 ## Data tables
 
 Define columns with `columnsFor<Row>()` and its typed `accessor` and `display`

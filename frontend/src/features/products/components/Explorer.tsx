@@ -1,3 +1,4 @@
+import { TreeView, TreeDisclosure, type TreeViewItemConnector } from "@/core/ui/TreeView";
 import {
   initialExplorerWidth,
   paneColumns,
@@ -55,41 +56,6 @@ const explorerStyles = tv({
   ],
 });
 
-const branch = tv({
-  slots: {
-    root: "relative before:absolute before:left-0 before:top-0 before:h-[18px] before:border-l before:border-b before:border-tree-line after:absolute after:left-0 after:top-[18px] after:bottom-0 after:border-l after:border-tree-line last:after:hidden",
-    row: "ml-2.5 flex h-9 items-center",
-    label:
-      "flex-1 p-1 aria-[current=true]:bg-explorer-selection aria-[current=true]:text-selection-ink aria-[current=true]:font-semibold",
-    toggle: "w-6 flex-none justify-center text-muted [&[aria-expanded=true]>svg]:rotate-90",
-  },
-  compoundSlots: [
-    {
-      slots: ["label", "toggle"],
-      class:
-        "flex min-h-[30px] min-w-0 cursor-pointer gap-2 rounded-md text-left [&>svg]:flex-none items-center hover:bg-explorer-hover",
-    },
-  ],
-  variants: {
-    kind: {
-      product: {},
-      release: {},
-      unscheduled: {},
-      epic: { label: "[&>svg]:text-action" },
-      feature: { label: "[&>svg]:text-feature" },
-      pbi: { label: "[&>svg]:text-pbi" },
-      task: {},
-    },
-    leaf: { true: { root: "before:w-[33px]" }, false: { root: "before:w-[11px]" } },
-  },
-  compoundVariants: [
-    {
-      kind: ["release", "unscheduled"],
-      class: { row: "h-10 font-semibold [&_svg]:text-muted" },
-    },
-  ],
-});
-
 export type ExplorerNode = {
   readonly key: string;
   readonly kind: Level;
@@ -111,65 +77,27 @@ export type ExplorerProps = {
   onCollapse: () => void;
 };
 
-type Navigation = Pick<ExplorerProps, "activeKey" | "expandedKeys" | "onToggle" | "onSelect">;
-
-function Twist({
-  item,
-  nav,
-  className,
-}: {
-  item: ExplorerNode;
-  nav: Navigation;
-  className: string;
-}) {
-  const open = nav.expandedKeys.has(item.key);
-  return (
-    <button
-      className={className}
-      aria-expanded={open}
-      aria-label={(open ? "Collapse " : "Expand ") + item.name}
-      onClick={() => nav.onToggle(item.key)}
-    >
-      <Glyph icon="right" />
-    </button>
-  );
-}
-
-function Rows({ items, nav }: { items: readonly ExplorerNode[]; nav: Navigation }) {
-  return (
-    <ul className="pl-[17px] [nav>&]:pl-[7px]">
-      {items.map((item) => {
-        const { root, row, toggle, label } = branch({
-          kind: item.kind,
-          leaf: item.children.length === 0,
-        });
-        return (
-          <li key={item.key} className={root()}>
-            <div className={row()}>
-              {item.children.length ? (
-                <Twist item={item} nav={nav} className={toggle()} />
-              ) : (
-                <span className="w-6 flex-none" />
-              )}
-              <button
-                className={label()}
-                title={item.name}
-                aria-current={nav.activeKey === item.key || undefined}
-                onClick={() => nav.onSelect(item.key)}
-              >
-                <Glyph icon={marks[item.kind]} />
-                <span className="truncate">{item.name}</span>
-              </button>
-            </div>
-            {item.children.length > 0 && nav.expandedKeys.has(item.key) && (
-              <Rows items={item.children} nav={nav} />
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+const iconTone = tv({
+  variants: {
+    kind: {
+      product: "",
+      release: "",
+      unscheduled: "",
+      epic: "[&>svg]:text-action",
+      feature: "[&>svg]:text-feature",
+      pbi: "[&>svg]:text-pbi",
+      task: "",
+    },
+  },
+});
+const connectItem: TreeViewItemConnector<ExplorerNode> = (item) => ({
+  key: item.key,
+  label: item.name,
+  children: item.children,
+  icon: <Glyph icon={marks[item.kind]} />,
+  emphasized: item.kind === "release" || item.kind === "unscheduled",
+  labelClassName: iconTone({ kind: item.kind }),
+});
 
 export function Explorer({
   root,
@@ -261,9 +189,16 @@ export function Explorer({
                 </small>
               </span>
             </button>
-            <Twist item={root} nav={nav} className={toggle()} />
+            <TreeDisclosure
+              item={{ key: root.key, label: root.name }}
+              expandedKeys={nav.expandedKeys}
+              onToggle={nav.onToggle}
+              className={toggle()}
+            />
           </div>
-          {nav.expandedKeys.has(root.key) && <Rows items={root.children} nav={nav} />}
+          {nav.expandedKeys.has(root.key) && (
+            <TreeView items={root.children} connectItem={connectItem} {...nav} />
+          )}
         </nav>
       </div>
     </aside>
