@@ -2,6 +2,9 @@
 
 See [Backend architecture](ARCHITECTURE.md) for capability boundaries, import checks and guidance on adding a use case.
 
+For local environment setup, passkey recovery and disposable database resets, see
+[Local backend and passkey operations](LOCAL-OPERATIONS.md).
+
 Start in `app/modules/identity`, `workspaces` or `products` for business changes.
 The explorer lives under `products/tree`. Health routes and shared HTTP plumbing
 live in `app/platform/http`. Run `task backend:architecture` from the repository
