@@ -82,6 +82,7 @@ export function Backlog({ accountId, workspace, productId, tree, scope, choice }
           </div>
           <ProgressBreakdown items={items} {...choice} />
           <PbiList
+            context={{ accountId, workspaceId: workspace.id, productId }}
             tree={tree}
             scope={scope}
             items={items}

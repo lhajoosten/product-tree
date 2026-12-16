@@ -1303,3 +1303,55 @@ test("browsing groups keeps an empty shared feature scoped until explicitly wide
   await page.getByRole("button", { name: "Show whole product" }).click();
   await expect(titles(page)).toHaveCount(4);
 });
+
+test("inspector isolates delayed specifications, retries locally and shows linked work", async ({
+  page,
+}) => {
+  const tree = backlog();
+  const [card, , invoice] = tree.pbis;
+  const state = await open(page, tree, "?view=backlog");
+  const criterion = { id: crypto.randomUUID(), text: "Check inventory" };
+  const task = {
+    id: crypto.randomUUID(),
+    name: "Count orders",
+    change: "",
+    limits: "",
+    criterion_ids: [criterion.id],
+  };
+  const draft = {
+    ...emptySpecification(),
+    goal: "Prevent overselling",
+    rules: "Reserve stock",
+    criteria: [criterion],
+    tasks: [task],
+  };
+  const pending = delaySave();
+  await page.route("**/pbis/" + card.id + "/specification", async (route) => {
+    await pending.promise;
+    await route.fulfill({ json: { ...draft, goal: "Card goal" } });
+  });
+  const endpoint = "**/pbis/" + invoice.id + "/specification";
+  await page.route(endpoint, (route) => route.fulfill({ json: draft }));
+  await page.route(endpoint, (route) => route.abort(), { times: 1 });
+  const panel = page.getByRole("dialog");
+  const requested = page.waitForRequest("**/pbis/" + card.id + "/specification", { timeout: 5000 });
+  await titles(page).getByRole("button", { name: "Card" }).click();
+  await requested;
+  await titles(page).getByRole("button", { name: "Invoice" }).click();
+  await panel.getByRole("button", { name: "Retry specification" }).click();
+  await expect(panel).toContainText("Prevent overselling");
+  pending.resolve();
+  await expect(panel).toContainText("Check inventory");
+  await expect(panel).toContainText("Count orders");
+  await expect(panel).toContainText("Reserve stock");
+  await expect(panel).toContainText("No sprint");
+  await expect(panel).not.toContainText("Card goal");
+  await titles(page).getByRole("button", { name: "Refund" }).click();
+  await expect(panel).toContainText("No goal yet");
+  await expect(panel).not.toContainText("Prevent overselling");
+  state.role = "viewer";
+  await page.reload();
+  await titles(page).getByRole("button", { name: "Invoice" }).click();
+  await expect(panel).toContainText("Prevent overselling");
+  await expect(panel.getByRole("button", { name: /Edit/ })).toHaveCount(0);
+});
