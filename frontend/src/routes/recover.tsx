@@ -4,7 +4,7 @@ import { PasskeyRecovery } from "@/features/identity/components/PasskeyRecovery"
 
 function RecoveryPage() {
   return (
-    <Page layout="account">
+    <Page layout="account" brandOnly>
       <PasskeyRecovery />
     </Page>
   );
