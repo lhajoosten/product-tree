@@ -54,7 +54,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
       )
         throw error;
       await refresh();
-      return;
+      return undefined;
     }
     draft.clear();
     preset.clear();
@@ -62,6 +62,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
       to: "/workspaces/$workspaceId/products/$productId",
       params: { workspaceId: workspace.id, productId: product.id },
     });
+    return "Product created.";
   }
 
   const canSubmit = !busy && !(check?.kind === "checked" && check.match);
@@ -213,7 +214,13 @@ export function CreateProduct(props: Props) {
             Cancel
           </button>
           <button type="submit" className={productButtonClass} disabled={!canSubmit}>
-            {retryRead ? "Refresh list" : busy ? "Creating…" : "Create product"}
+            {retryRead
+              ? busy
+                ? "Refreshing…"
+                : "Refresh list"
+              : busy
+                ? "Creating…"
+                : "Create product"}
           </button>
         </div>
       </form>

@@ -74,6 +74,7 @@ export function ReleasePlanner({
         throw error;
       }
       await router.invalidate({ sync: true });
+      return "Release assignment saved.";
     }, "Could not save this assignment. Review the current release before retrying.");
   }
   return (

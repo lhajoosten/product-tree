@@ -73,6 +73,17 @@ function submit(page: Page) {
   return page.getByRole("dialog").getByRole("button", { name: "Create product" }).click();
 }
 
+test("shows a skeleton while checking the session", async ({ page }) => {
+  await products(page);
+  await page.route("**/api/auth/session", async (route) => {
+    await expect(page.getByText("Loading workspace…")).toBeVisible();
+    await route.fallback();
+  });
+  await page.goto(home);
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+  await expect(page.getByText("Loading workspace…")).toHaveCount(0);
+});
+
 test("creates, reloads and reopens a product with keyboard focus", async ({ page }) => {
   const { writes } = await products(page);
   await open(page);
@@ -100,9 +111,20 @@ test("creates, reloads and reopens a product with keyboard focus", async ({ page
     },
     { times: 1 },
   );
+  await page.route(
+    `**/api${detail}/tree`,
+    async (route) => {
+      await expect(page.getByText("Loading product…")).toBeVisible();
+      await route.fallback();
+    },
+    { times: 1 },
+  );
   await submit(page);
   await expect(page).toHaveURL(detail);
   await expect(page.getByRole("heading", { name })).toBeFocused();
+  await expect(page.getByText("Product created.")).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(page.getByText("Product created.")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("This product has no releases yet")).toBeVisible();
   await page.getByRole("link", { name: "All products" }).click();
@@ -147,6 +169,7 @@ test("keeps a failed save editable and rejects duplicate names", async ({ page }
   await page.route(`**/api${path}`, (r) => problem(r, 500, "database_error"), { times: 1 });
   await submit(page);
   await expect(page.getByRole("alert")).toContainText(/could not/i);
+  await expect(page.getByText("Product created.")).toHaveCount(0);
   await expect(input).toHaveValue(name);
   await expect(page.getByRole("link", { name, includeHidden: true })).toHaveCount(0);
   await submit(page);

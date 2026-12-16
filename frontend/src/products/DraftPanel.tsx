@@ -134,6 +134,7 @@ function Editor({
       const updated = await saveSpecification(path, edit);
       finish(updated);
       if (edit.kind === "task") await router.invalidate({ sync: true });
+      return edit.kind === "task" ? "Task saved." : "Specification saved.";
     }, "Could not save this draft. Review the current PBI before retrying.");
   }
   const form = { draft, save, cancel: () => finish(draft) };

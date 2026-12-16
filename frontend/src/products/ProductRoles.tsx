@@ -52,6 +52,7 @@ export function ProductRoles({
     void action.run(async () => {
       await changeGrant(path, member, role, grant);
       await load();
+      return grant ? "Product role granted." : "Product role revoked.";
     }, "Could not refresh product roles. Check the current assignments before retrying.");
   }
   return (
@@ -64,7 +65,7 @@ export function ProductRoles({
         aria-label={`Product roles for ${product.name}`}
         onClick={toggle}
       >
-        Product roles {data ? "−" : "+"}
+        {action.busy && !data ? "Loading roles…" : data ? "Product roles −" : "Product roles +"}
       </button>
       {action.feedback && (
         <ActionFeedback

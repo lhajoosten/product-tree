@@ -1,3 +1,4 @@
+import { useActionFeedback, type Action } from "../Feedback";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -110,16 +111,17 @@ export function describeIdentityFailure(error: unknown, fallback: string): Ident
 
 export function useIdentityAction() {
   const router = useRouter();
+  const track = useActionFeedback();
   const recovery = useIdentityRecovery();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<IdentityFeedback | null>(null);
 
-  async function run(action: () => Promise<void>, fallback: string) {
+  async function run(action: Action, fallback: string) {
     setBusy(true);
     setFeedback(null);
     if (recovery?.state.accessFeedback) recovery.showAccessFeedback();
     try {
-      await action();
+      await track(action);
     } catch (failure) {
       const result = describeIdentityFailure(failure, fallback);
       if (result.kind === "access" && recovery) recovery.showAccessFeedback(result);

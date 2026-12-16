@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "./products/explorer.css";
 
+@keyframes progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
 @layer base {
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-teal-700;

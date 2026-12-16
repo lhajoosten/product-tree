@@ -116,13 +116,15 @@ function BranchEditor({ workspace, product, tree, current, select }: DetailProps
     void action.run(async () => {
       const item = await changeTree(workspace.id, product.id, change);
       await router.invalidate({ sync: true });
-      if (change.kind === "icon" || change.kind === "background") return;
+      if (change.kind === "icon") return "Product icon updated.";
+      if (change.kind === "background") return "Product background updated.";
       if (change.kind === "release") {
         select(item.id);
-        return;
+        return "Release created.";
       }
       const scope = current.key.split("/")[0];
       select(scope + "/" + change.kind.replace("plan_", "") + "/" + item.id);
+      return "Product tree updated.";
     }, "Could not save this change. Check the tree before retrying.");
   }
   return (

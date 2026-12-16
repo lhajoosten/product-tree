@@ -22,6 +22,12 @@ The root route renders the shared application shell. Use `PageHeading` for the
 main heading of each page so the shell can focus it after client-side navigation.
 `PageState` provides headings and feedback for loading, empty, and failed pages.
 
+Slow routes show a skeleton after 200 ms. The top progress bar tracks navigation
+and requests started by `useIdentityAction`. Return a short confirmation message
+from a successful change to show a toast across navigation. Return nothing for
+reads and unconfirmed writes. Keep errors and recovery steps beside the action.
+Notifications disappear after five seconds and pause on hover or keyboard focus.
+
 ## Sign-in and workspace access
 
 Sign in at http://localhost:5173 to choose a workspace, or open a workspace

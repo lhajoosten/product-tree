@@ -60,7 +60,7 @@ export function JoinWorkspace({
         {feedback && <ActionFeedback feedback={feedback} />}
         <div className="flex flex-wrap gap-3">
           <button type="submit" disabled={busy} className={buttonClass}>
-            Accept invitation
+            {busy ? "Joining…" : "Accept invitation"}
           </button>
           <button
             type="button"

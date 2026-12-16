@@ -77,6 +77,7 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }
             await renameWorkspace(workspace.id, name);
             await router.invalidate({ sync: true });
             nameDraft.clear();
+            return "Workspace renamed.";
           }, "Could not rename the workspace. Check the name and try again.");
         }}
       >
@@ -92,7 +93,7 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceSummary }
           />
         </label>
         <button type="submit" className={secondaryClass} disabled={busy}>
-          Rename workspace
+          {busy ? "Renaming…" : "Rename workspace"}
         </button>
       </form>
       <AccessFeedback />

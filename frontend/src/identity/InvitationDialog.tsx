@@ -118,6 +118,7 @@ function InvitationReview({
       <p className="rounded-lg bg-[#f0f5f0] p-3" aria-live="polite">
         {permissions[role]}
       </p>
+      {busy && <output>Working…</output>}
       {feedback && <ActionFeedback feedback={feedback} />}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={secondaryClass} disabled={busy} onClick={close}>

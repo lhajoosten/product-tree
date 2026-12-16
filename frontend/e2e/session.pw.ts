@@ -12,6 +12,27 @@ async function openWorkspace(page: Page, destination = "Settings") {
   await expect(page.getByRole("heading", { name: destination })).toBeVisible();
 }
 
+test("shows progress during a rename and expires the confirmation", async ({ page }) => {
+  await fixture(page);
+  await openWorkspace(page);
+  const progress = page.getByRole("progressbar", { name: "Working" });
+  const confirmation = page.getByText("Workspace renamed.");
+  await page.route(
+    `**/api/workspaces/${workspaceId}`,
+    async (route) => {
+      await expect(progress).toBeVisible();
+      await expect(confirmation).toHaveCount(0);
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  await page.getByLabel("Workspace name").fill("Updated workspace");
+  await page.getByRole("button", { name: "Rename workspace" }).click();
+  await expect(confirmation).toBeVisible();
+  await expect(progress).toHaveCount(0);
+  await expect(confirmation).toHaveCount(0, { timeout: 7500 });
+});
+
 test("recovers an expired session without replaying the unfinished write", async ({ page }) => {
   const state = await fixture(page);
   await openWorkspace(page);

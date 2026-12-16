@@ -71,6 +71,7 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
                   to: "/workspaces/$workspaceId",
                   params: { workspaceId: workspace.id },
                 });
+                return "Workspace created.";
               }, "Could not create the workspace. Check the name and try again.");
             }}
           >
@@ -86,7 +87,7 @@ export function WorkspaceList({ session, joining }: { session: SessionSummary; j
               />
             </label>
             <button type="submit" className={buttonClass} disabled={busy}>
-              Create workspace
+              {busy ? "Creating…" : "Create workspace"}
             </button>
           </form>
         </details>

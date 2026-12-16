@@ -90,7 +90,7 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
             }, "Could not sign out. Try again.")
           }
         >
-          Sign out
+          {busy ? "Signing out…" : "Sign out"}
         </button>
         {feedback && <ActionFeedback feedback={feedback} />}
       </Dropdown>

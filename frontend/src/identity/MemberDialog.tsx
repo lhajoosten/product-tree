@@ -65,7 +65,12 @@ function useMemberChange({ workspace, member, draftKey, onClose }: Props) {
     }
     draft.clear();
     await router.invalidate({ sync: true });
+    if (feedback.kind === "notice") {
+      onClose();
+      return feedback.message;
+    }
     onClose(feedback);
+    return undefined;
   }
   const blocked = action.busy || verify;
   const canSave = !blocked && (removing || role !== member.role);
@@ -207,7 +212,7 @@ export function MemberDialog(props: Props) {
               : buttonClass
           }
         >
-          {removing ? "Confirm removal" : "Save role"}
+          {action.busy ? "Working…" : removing ? "Confirm removal" : "Save role"}
         </button>
       </div>
     </dialog>

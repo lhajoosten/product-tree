@@ -65,6 +65,7 @@ export function Backlog({ workspace, productId, tree, scope }: Props) {
       } finally {
         await router.invalidate({ sync: true });
       }
+      return "Backlog priority updated.";
     }, "Could not save this priority change. Review the backlog and try again.");
   }
   return (

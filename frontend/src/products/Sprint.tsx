@@ -48,6 +48,7 @@ function NewSprint({
             const plan = await createSprint(workspace.id, productId, name);
             await router.invalidate({ sync: true });
             await choose(plan.id);
+            return "Sprint created.";
           }, "Could not create the sprint. Review the saved plans before retrying.");
         }}
       >
@@ -156,6 +157,7 @@ function SprintItems({
       } finally {
         await router.invalidate({ sync: true });
       }
+      return included ? "PBI added to sprint." : "PBI removed from sprint.";
     }, "Could not update this sprint. Review the saved plan before retrying.");
   }
   return (
