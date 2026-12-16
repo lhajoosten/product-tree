@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.7.0
+
+### ✨ Features
+
+- add persistent system, light and dark themes ([#243](https://github.com/lhajoosten/product-tree/pull/243)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- reuse authorized snapshots and align loading views ([#240](https://github.com/lhajoosten/product-tree/pull/240)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- define shared product surface and type tokens ([#241](https://github.com/lhajoosten/product-tree/pull/241)) by [@lhajoosten](https://github.com/lhajoosten)
+- apply shared palettes to controls and feedback ([#242](https://github.com/lhajoosten/product-tree/pull/242)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.6.1...v0.7.0](https://github.com/lhajoosten/product-tree/compare/v0.6.1...v0.7.0)
+
 ## v0.6.1
 
 ### 🐛 Fixes
