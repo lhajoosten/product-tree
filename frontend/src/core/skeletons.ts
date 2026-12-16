@@ -131,5 +131,5 @@ export function findSkeleton(fullPath: unknown, search: string, hash: string) {
   if (!route) return undefined;
   const params = new URLSearchParams(search);
   const view = route.variants.find((variant) => variant.matches(params, hash)) ?? route.defaultView;
-  return { name: view.name, message: route.message, fullWidth: route.fullWidth ?? false };
+  return { name: view.name, message: route.message };
 }

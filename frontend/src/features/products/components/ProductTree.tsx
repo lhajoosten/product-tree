@@ -1,3 +1,4 @@
+import { productBody } from "@/core/ui/product-layout";
 import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import type { Measure } from "@/features/products/lib/progress";
@@ -5,6 +6,7 @@ import { ExecutionPanel } from "./ExecutionPanel";
 import { stages } from "@/features/products/lib/execution";
 import { productQuery } from "@/features/products/lib/product-query";
 import { Button } from "@/core/ui/Button";
+import { useProductSnapshot } from "@/features/products/hooks/use-product-snapshot";
 import { skipped, useRouteQuery } from "@/core/query/query";
 import { useTreeChange } from "@/features/products/hooks/use-tree-change";
 import { treeQuery } from "@/features/products/lib/tree-query";
@@ -284,8 +286,8 @@ function Details(props: DetailProps) {
   const { workspace, tree, current, select } = props;
   const work = current.kind === "pbi" || current.kind === "task";
   return (
-    <div className="max-w-3xl">
-      <p className="mt-8 mb-2 text-xs font-semibold tracking-widest text-action uppercase">
+    <div data-product-body className={productBody({ list: false })}>
+      <p className="mb-2 text-xs font-semibold tracking-widest text-action uppercase">
         {workLabel(current, tree)}
       </p>
       <PageHeading focus>{current.name}</PageHeading>
@@ -356,13 +358,14 @@ function ProductViews() {
           key={name}
           className="px-3 py-2 text-sm font-medium rounded-lg text-muted hover:bg-hover aria-pressed:bg-selection aria-pressed:text-link"
           aria-pressed={view === value}
-          onClick={() =>
+          onClick={() => {
+            if (view === value) return;
             void navigate({
               search: ({ sprint }) => ({ view: value, sprint }),
               hash: true,
               resetScroll: false,
-            })
-          }
+            });
+          }}
         >
           {name}
         </button>
@@ -378,7 +381,7 @@ export function ProductTree({
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
   const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
-  const tree = useRouteQuery(treeQuery(accountId, workspace.id, product.id));
+  const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
   const { root, path, current, opened, toggle, select, collapse } = useTreeSelection(product, tree);
   const release = tree.releases.find((item) => item.id === current.release);
@@ -398,30 +401,32 @@ export function ProductTree({
         />
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-divider pb-4 text-sm">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1">
-          {path.map((item) => (
-            <span key={item.key} className="flex min-w-0 items-center gap-1">
-              <button
-                className="min-w-0 text-left text-link hover:underline aria-current:font-semibold"
-                aria-current={item === current || undefined}
-                onClick={() => select(item.key)}
-              >
-                {item.name}
-              </button>
-              {item !== current && <Glyph icon="right" />}
-            </span>
-          ))}
-        </nav>
-        <Link
-          to="/workspaces/$workspaceId"
-          params={{ workspaceId: workspace.id }}
-          className="text-link hover:underline"
-        >
-          ← All products
-        </Link>
+      <div data-product-navigation>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-divider pb-4 text-sm">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1">
+            {path.map((item) => (
+              <span key={item.key} className="flex min-w-0 items-center gap-1">
+                <button
+                  className="min-w-0 text-left text-link hover:underline aria-current:font-semibold"
+                  aria-current={item === current || undefined}
+                  onClick={() => select(item.key)}
+                >
+                  {item.name}
+                </button>
+                {item !== current && <Glyph icon="right" />}
+              </span>
+            ))}
+          </nav>
+          <Link
+            to="/workspaces/$workspaceId"
+            params={{ workspaceId: workspace.id }}
+            className="text-link hover:underline"
+          >
+            ← All products
+          </Link>
+        </div>
+        <ProductViews />
       </div>
-      <ProductViews />
       {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
       {view === "sprint" ? (
         <Sprint

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useAppMutation } from "@/core/query/query";
+import { invalidateSnapshot, useAppMutation } from "@/core/query/query";
 import { createProduct } from "@/api/products";
 import type { CardBackground } from "@/api/generated/types.gen";
 import { productsQuery } from "@/features/products/lib/product-query";
@@ -11,6 +11,7 @@ export function useProductCreation(account: string, workspace: string) {
     mutationKey: options.queryKey,
     mutationFn: ({ name, background }: { name: string; background: CardBackground }) =>
       createProduct(workspace, name, background),
+    onSettled: () => invalidateSnapshot(client, options.queryKey),
     meta: { toast: { success: "Product created." } },
   });
   return {

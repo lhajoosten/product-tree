@@ -3,7 +3,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, waitFor, fireEvent } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
-import { optimisticUpdate, routeQuery, useRouteMutation, useRouteQuery } from "./query";
+import {
+  invalidateSnapshot,
+  optimisticUpdate,
+  routeQuery,
+  useRouteMutation,
+  useRouteQuery,
+} from "./query";
 import { treeQuery } from "@/features/products/lib/tree-query";
 
 afterEach(() => {
@@ -30,6 +36,40 @@ test("a route rechecks fresh data, shares the result with subscribers and forwar
   await expect(pending).rejects.toBe(controller.signal.reason);
   expect(read.mock.calls[1][0].aborted).toBe(true);
   expect(client.getQueryData(query.options.queryKey)).toBe(1);
+});
+
+test("snapshot reuse respects expiry, explicit invalidation and forced reads", async () => {
+  const client = new QueryClient();
+  const read = vi.fn<() => Promise<number>>(async () => 1);
+  const query = routeQuery(["snapshot"], read);
+  const signal = new AbortController().signal;
+  await query.load(client, signal, 15000);
+  await query.load(client, signal, 15000);
+  expect(read).toHaveBeenCalledTimes(1);
+  await client.invalidateQueries({ queryKey: query.options.queryKey });
+  await query.load(client, signal, 15000);
+  expect(read).toHaveBeenCalledTimes(2);
+  client.setQueryData(query.options.queryKey, 1, { updatedAt: Date.now() - 16000 });
+  await query.load(client, signal, 15000);
+  expect(read).toHaveBeenCalledTimes(3);
+  await query.load(client, signal);
+  expect(read).toHaveBeenCalledTimes(4);
+});
+
+test("a write cancels an older background read and waits for authoritative data", async () => {
+  const client = new QueryClient();
+  const read = vi.fn<(signal: AbortSignal) => Promise<number>>(async () => 3);
+  const query = routeQuery(["snapshot"], read);
+  const key = query.options.queryKey;
+  const signal = new AbortController().signal;
+  client.setQueryData(key, 1, { updatedAt: Date.now() - 16000 });
+  read.mockImplementationOnce(() => new Promise<number>(() => {}));
+  expect(await query.load(client, signal, 15000)).toBe(1);
+  expect(read).toHaveBeenCalledTimes(1);
+  await invalidateSnapshot(client, key);
+  expect(read.mock.calls[0][0].aborted).toBe(true);
+  expect(await query.load(client, signal, 15000)).toBe(3);
+  expect(read).toHaveBeenCalledTimes(2);
 });
 
 test("tree entries are isolated by account, workspace and product", () => {

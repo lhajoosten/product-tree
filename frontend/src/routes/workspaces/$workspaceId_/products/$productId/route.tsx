@@ -13,6 +13,8 @@ export const Route = createFileRoute("/workspaces/$workspaceId_/products/$produc
     view: search.view === "backlog" || search.view === "sprint" ? search.view : undefined,
     sprint: typeof search.sprint === "string" ? search.sprint : undefined,
   }),
+  // Allow three sequential access checks to finish on a warm return before replacing the page.
+  pendingMs: 350,
   loader: {
     handler: ({ params, context, abortController }) =>
       loadWorkspacePage(

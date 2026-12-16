@@ -1,3 +1,4 @@
+import { productBody } from "@/core/ui/product-layout";
 import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
@@ -336,7 +337,7 @@ export function Sprint(props: Props) {
     setAdding(false);
   }
   return (
-    <div className="mt-6 max-w-4xl">
+    <div data-product-body className={productBody({ list: true })}>
       <PageHeading focus>Sprint</PageHeading>
       <AccessFeedback />
       <div className="mt-5 max-w-lg">

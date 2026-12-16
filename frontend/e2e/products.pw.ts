@@ -183,6 +183,9 @@ test("creates, reloads and reopens a product with keyboard focus", async ({ page
   await expect(page.getByText("Product created.")).toBeVisible();
   await page.getByRole("button", { name: "Dismiss notification" }).click();
   await expect(page.getByText("Product created.")).toHaveCount(0);
+  await page.getByRole("link", { name: "All products" }).click();
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
   await page.reload();
   await expect(page.getByText("This product has no releases yet")).toBeVisible();
   await page.getByRole("link", { name: "All products" }).click();
@@ -306,6 +309,174 @@ test("refreshes permissions after a denied save and conceals mismatched links", 
   await expect(page.getByText(state.name)).toHaveCount(0);
 });
 
+test("reuses recent snapshots only after fresh access checks on Back", async ({ page }) => {
+  const { state } = await products(page, [{ id: requestId, name }]);
+  await open(page);
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/")) reads.push(url.pathname.slice(4));
+  });
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
+  reads.length = 0;
+  await page.getByRole("link", { name: "Products", exact: true }).click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  expect(reads).toEqual(["/auth/session", home]);
+  reads.length = 0;
+  await page.goBack();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(reads).toEqual(["/auth/session", home, detail]);
+  state.account = secondAccount;
+  reads.length = 0;
+  await page.goForward();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  expect(reads).toEqual(["/auth/session", home, path]);
+  reads.length = 0;
+  await page.goBack();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
+});
+
+for (const outcome of ["success", "offline", "denied", "expired session"] as const) {
+  test("expired product list refreshes in place on Back: " + outcome, async ({ page }) => {
+    const now = Date.now();
+    await page.clock.setFixedTime(now);
+    await products(page, [{ id: requestId, name }]);
+    await open(page);
+    await page.getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await page.clock.setFixedTime(now + 16_000);
+    const cached = page.getByRole("link", { name });
+    const reads: string[] = [];
+    page.on("request", (request) => reads.push(new URL(request.url()).pathname));
+    let release = () => {};
+    const refresh = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api" + path, async (route) => {
+      await refresh;
+      if (outcome === "expired session") return route.fulfill({ status: 401 });
+      if (outcome === "denied") return problem(route, 403, "permission_denied");
+      if (outcome === "offline") return route.abort();
+      return route.fulfill({ json: [{ id: requestId, name: "Updated product" }] });
+    });
+    try {
+      await page.goBack();
+      await expect(cached).toBeVisible();
+      await expect(page.locator("[data-loading-page]")).toHaveCount(0);
+      expect(reads).toEqual(["/api/auth/session", "/api" + home, "/api" + path]);
+    } finally {
+      release();
+    }
+    if (outcome === "success") {
+      await expect(page.getByRole("link", { name: "Updated product" })).toBeVisible();
+    } else if (outcome === "offline") {
+      await expect(
+        page.getByText("Could not refresh. Showing previously loaded data."),
+      ).toBeVisible();
+      await expect(cached).toBeVisible();
+    } else {
+      await expect(
+        page.getByRole("heading", { name: "Unable to load your workspace" }),
+      ).toBeVisible();
+      await expect(cached).toHaveCount(0);
+    }
+  });
+}
+
+test("active product views and workspace tabs do not start a new load", async ({ page }) => {
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/")) calls.push(request.url());
+  });
+  await page.getByRole("link", { name: "Products", exact: true }).click();
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(calls).toHaveLength(4);
+  calls.length = 0;
+  const tabs = page.getByRole("navigation", { name: "Product views" });
+  for (const tab of ["Structure", "Backlog", "Sprint", "Structure"]) {
+    const button = tabs.getByRole("button", { name: tab, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await button.click();
+  }
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(calls).toEqual([]);
+  const homeLink = page.getByRole("link", { name: "Home", exact: true });
+  await homeLink.click();
+  await expect(page.getByRole("heading", { name: "Choose a workspace" })).toBeVisible();
+  await homeLink.click();
+  await page.getByRole("link", { name: /Design workspace/ }).click();
+  await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+  expect(calls.map((url) => new URL(url).pathname)).toEqual([
+    "/api/auth/session",
+    "/api/auth/session",
+    "/api" + home,
+  ]);
+});
+
+test("Back checks product access before rendering an expired tree and refreshing it", async ({
+  page,
+}) => {
+  const now = Date.now();
+  await page.clock.setFixedTime(now);
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("link", { name: "All products" }).click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  await page.clock.setFixedTime(now + 16_000);
+  const hierarchy = page.getByRole("navigation", { name: "Product hierarchy" });
+  const reads: string[] = [];
+  page.on("request", (request) => reads.push(new URL(request.url()).pathname));
+  await page.route("**/api" + detail, async (route) => {
+    await expect(hierarchy).toHaveCount(0);
+    await route.fallback();
+  });
+  await page.route("**/api" + detail + "/tree", async (route) => {
+    await expect(hierarchy.locator('[data-artwork="mountains"]')).toBeVisible();
+    await route.fulfill({
+      json: {
+        background: "coast",
+        icon: "box",
+        releases: [],
+        epics: [],
+        features: [],
+        pbis: [],
+      },
+    });
+  });
+  await page.goBack();
+  await expect(hierarchy.locator('[data-artwork="coast"]')).toBeVisible();
+  expect(reads).toEqual([
+    "/api/auth/session",
+    "/api" + home,
+    "/api" + detail,
+    "/api" + detail + "/tree",
+  ]);
+});
+
+test("rechecks the product before reusing a tree when product access is lost", async ({ page }) => {
+  const { items } = await products(page, [{ id: requestId, name }]);
+  await open(page);
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("link", { name: "All products" }).click();
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  items.length = 0;
+  await page.route("**/api" + detail, async (route) => {
+    await expect(page.getByRole("heading", { name })).toHaveCount(0);
+    await route.fallback();
+  });
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+});
+
 test("waits for current authorization before showing a previously opened tree", async ({
   page,
 }) => {
@@ -313,7 +484,7 @@ test("waits for current authorization before showing a previously opened tree", 
   await open(page);
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
-  const loaded = page.waitForResponse((response) => response.url().endsWith(path));
+  const loaded = page.waitForResponse((response) => response.url().endsWith(home));
   await page.getByRole("link", { name: "All products" }).click();
   await loaded;
   await expect(page.getByRole("link", { name })).toBeVisible();

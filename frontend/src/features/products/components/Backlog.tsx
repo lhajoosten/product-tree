@@ -1,3 +1,4 @@
+import { productBody } from "@/core/ui/product-layout";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { ArrowDown, ArrowUp } from "@/core/icons";
 import { skipped } from "@/core/query/query";
@@ -62,7 +63,7 @@ export function Backlog({ accountId, workspace, productId, tree, scope, choice }
     );
   }
   return (
-    <div className="mt-6 max-w-4xl">
+    <div data-product-body className={productBody({ list: true })}>
       <PageHeading focus>Backlog</PageHeading>
       <AccessFeedback />
       {action.feedback && (

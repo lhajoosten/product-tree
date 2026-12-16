@@ -106,12 +106,19 @@ type Destination = "products" | "members" | "settings";
 type Selection = { workspace: WorkspaceSummary; active: Destination };
 const labels = { products: "Products", members: "Members", settings: "Settings" };
 const icons = { products: Box, members: Users, settings: SlidersHorizontal };
+// Products is also highlighted inside a product, where the link must still navigate.
+function skipCurrentDestination(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (event.currentTarget.href === window.location.href) event.preventDefault();
+}
+
 function DestinationLink({ workspace, active, tab }: Selection & { tab: Destination }) {
   const TabIcon = icons[tab];
   const props = useLinkProps({
     to: "/workspaces/$workspaceId",
     params: { workspaceId: workspace.id },
     search: tab === "products" ? {} : { tab },
+    onClick: skipCurrentDestination,
   });
   // Mark only the authorized view on screen, even during pending navigation or a role change.
   return (
@@ -152,7 +159,13 @@ export function Navigation({
   return (
     <header className="border-b border-divider bg-header text-sm font-medium">
       <div className="relative mx-auto flex min-h-15 max-w-6xl items-center gap-1 px-4 sm:min-h-16 sm:gap-2 sm:px-8">
-        <Link to="/" aria-label="Home" className="shrink-0" activeOptions={{ exact: true }}>
+        <Link
+          to="/"
+          onClick={skipCurrentDestination}
+          aria-label="Home"
+          className="shrink-0"
+          activeOptions={{ exact: true }}
+        >
           <Brand compact={!!workspace} />
         </Link>
         {workspace && (

@@ -1,7 +1,7 @@
 import { DataTable } from "@/core/table/DataTable";
 import { columnsFor, useAppTable } from "@/core/table/use-app-table";
 import { Button, Spinner } from "@/core/ui/Button";
-import { LoadingLayout } from "@/core/components/LoadingPage";
+import { LoadingPanel } from "@/core/components/LoadingPage";
 import { useState } from "react";
 import type { ProductRole, ProductSummary, WorkspaceSummary } from "@/api/generated/types.gen";
 import { zProductRole } from "@/api/generated/zod.gen";
@@ -83,7 +83,7 @@ export function ProductRoles({
       </Button>
       {action.pending === "load" && (
         <div className="mt-2">
-          <LoadingLayout name="roles" message="Loading product roles…" />
+          <LoadingPanel name="roles" message="Loading product roles…" />
         </div>
       )}
       {action.feedback && (

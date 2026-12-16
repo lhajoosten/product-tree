@@ -1,7 +1,7 @@
 import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Button } from "@/core/ui/Button";
-import { LoadingLayout } from "@/core/components/LoadingPage";
+import { LoadingPanel } from "@/core/components/LoadingPage";
 import { useState } from "react";
 import { skipped } from "@/core/query/query";
 import { usePolicy } from "@/features/products/hooks/use-policy";
@@ -37,7 +37,7 @@ export function PolicyPanel(props: Props) {
       >
         Product policy
       </Button>
-      {action.busy && <LoadingLayout name="policy" message="Loading product policy…" />}
+      {action.busy && <LoadingPanel name="policy" message="Loading product policy…" />}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
       {policy && <PolicyForm {...props} policy={policy} saved={() => setExpanded(false)} />}
     </section>

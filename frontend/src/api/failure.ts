@@ -23,10 +23,12 @@ const requestIdSchema = z.uuid();
 
 export class ApiRequestError extends Error {
   readonly failure: RequestFailure;
+  readonly status: number | undefined;
   readonly requestId: string | undefined;
 
   constructor(error: unknown, response?: Response) {
     super("The API request could not be completed.");
+    this.status = response?.status;
     this.failure = classifyFailure(error, response);
     const header = requestIdSchema.safeParse(response?.headers.get("X-Request-ID"));
     this.requestId =
