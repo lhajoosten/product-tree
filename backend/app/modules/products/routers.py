@@ -3,7 +3,11 @@
 from uuid import UUID
 
 from app.modules.identity.dependencies import IdentityRoute
-from app.modules.identity.public import IdentityConflict, WorkspaceResourceNotFound
+from app.modules.identity.public import (
+    IdentityConflict,
+    PermissionDenied,
+    WorkspaceResourceNotFound,
+)
 from app.modules.products.contracts import ProductRole
 from app.modules.products.dependencies import (
     ManageGrants,
@@ -50,11 +54,13 @@ def product_router() -> APIRouter:
         return ProductSummary(id=product_id, name=body.name)
 
     @router.get("/{product_id}/roles/me", dependencies=[operation("product.roles.read")])
+    @raises(WorkspaceResourceNotFound)
     async def my_roles(reader: OwnRoles) -> list[ProductRole]:
         """Show the current actor's effective responsibilities."""
         return await reader.effective()
 
     @router.get("/{product_id}/roles", dependencies=[operation("product.roles.list")])
+    @raises(WorkspaceResourceNotFound, PermissionDenied)
     async def list_grants(reader: ReadGrants) -> list[Assignment]:
         """List explicit grants for Owner administration."""
         return [
@@ -66,7 +72,7 @@ def product_router() -> APIRouter:
         dependencies=[operation("product.roles.grant")],
         status_code=204,
     )
-    @raises(IdentityConflict)
+    @raises(WorkspaceResourceNotFound, PermissionDenied, IdentityConflict)
     async def grant_role(member_id: UUID, role: ProductRole, writer: ManageGrants) -> None:
         """Assign a responsibility to a current Editor."""
         await writer.change(member_id, role, grant=True)
@@ -76,6 +82,7 @@ def product_router() -> APIRouter:
         dependencies=[operation("product.roles.revoke")],
         status_code=204,
     )
+    @raises(WorkspaceResourceNotFound, PermissionDenied)
     async def revoke_role(member_id: UUID, role: ProductRole, writer: ManageGrants) -> None:
         """Remove an explicit assignment, including an inactive one."""
         await writer.change(member_id, role, grant=False)
