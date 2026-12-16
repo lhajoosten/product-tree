@@ -57,27 +57,28 @@ _WORK_ROLES = {
 }
 
 
+def _require_independent(actor: UUID, implementers: frozenset[UUID]) -> None:
+    """Unknown implementers cannot establish an independent decision."""
+    if not implementers or actor in implementers:
+        raise PermissionDenied()
+
+
 def required_role(actor: UUID, decision: Decision) -> ProductRole:
     """Fail closed when independence cannot be established."""
     match decision:
         case Develop():
             return ProductRole.DEVELOPER
         case AssessWork():
-            if decision.independent and (
-                not decision.implementers or actor in decision.implementers
-            ):
-                raise PermissionDenied()
+            if decision.independent:
+                _require_independent(actor, decision.implementers)
             return _WORK_ROLES[decision.decision]
         case DecideBaseline():
             if decision.independent and actor == decision.proposer:
                 raise PermissionDenied()
             return ProductRole.BASELINE_APPROVER
         case ApproveOverride():
-            if (
-                not decision.implementers
-                or actor == decision.requester
-                or actor in decision.implementers
-            ):
+            _require_independent(actor, decision.implementers)
+            if actor == decision.requester:
                 raise PermissionDenied()
             return ProductRole.TECHNICAL_REVIEWER
 
