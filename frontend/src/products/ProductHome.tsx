@@ -1,3 +1,5 @@
+import { useRouteQuery } from "../api/query";
+import { productsQuery } from "./productQuery";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -49,9 +51,11 @@ function EmptyState({
 }
 
 function ProductList({
+  accountId,
   products,
   workspace,
 }: {
+  accountId: string;
   products: ProductSummary[];
   workspace: WorkspaceSummary;
 }) {
@@ -71,7 +75,12 @@ function ProductList({
             </span>
           </Link>
           {workspace.role !== "viewer" && (
-            <ProductRoles key={workspace.role} product={product} workspace={workspace} />
+            <ProductRoles
+              accountId={accountId}
+              key={workspace.role}
+              product={product}
+              workspace={workspace}
+            />
           )}
         </li>
       ))}
@@ -135,12 +144,12 @@ function ProductAccess({
 }
 
 export function ProductHome({
+  accountId,
   invitationDenied,
   workspace,
-  products,
 }: {
   workspace: WorkspaceSummary;
-  products: ProductSummary[];
+  accountId: string;
   invitationDenied: boolean;
 }) {
   const viewer = workspace.role === "viewer";
@@ -150,11 +159,7 @@ export function ProductHome({
   const [dialog, setDialog] = useState<"new" | "restored" | null>(
     draft.value || preset.value !== "mountains" ? "restored" : null,
   );
-  const [refreshed, setRefreshed] = useState<{
-    source: ProductSummary[];
-    items: ProductSummary[];
-  }>();
-  const items = refreshed?.source === products ? refreshed.items : products;
+  const items = useRouteQuery(productsQuery(accountId, workspace.id));
   const empty = items.length === 0;
   useEffect(() => {
     if (viewer && draft.value) draft.clear();
@@ -181,13 +186,13 @@ export function ProductHome({
       {empty ? (
         <EmptyState viewer={viewer}>{create}</EmptyState>
       ) : (
-        <ProductList products={items} workspace={workspace} />
+        <ProductList accountId={accountId} products={items} workspace={workspace} />
       )}
       {!viewer && dialog && (
         <CreateProduct
           workspace={workspace}
           restored={dialog === "restored"}
-          onRefresh={(updated) => setRefreshed({ source: products, items: updated })}
+          accountId={accountId}
           onDismiss={() => {
             draft.clear();
             preset.clear();

@@ -6,7 +6,7 @@ import { Page } from "../App";
 import { PageHeading } from "../PageHeading";
 import { ApiRequestError } from "../api/failure";
 import { getSession, listMembers, readWorkspace } from "../api/identity";
-import { listProducts, readProduct } from "../api/products";
+import { productsQuery, productQuery } from "./productQuery";
 import type { WorkspaceSummary } from "../api/generated/types.gen";
 import { AccountLayout } from "../identity/AccountLayout";
 import { SignIn } from "../identity/SignIn";
@@ -18,12 +18,7 @@ import { ProductTree } from "./ProductTree";
 import { treeQuery } from "./treeQuery";
 import { ProductHome } from "./ProductHome";
 
-type View =
-  | "products"
-  | "members"
-  | "settings"
-  | "admin"
-  | { productId: string; client: QueryClient };
+type View = "products" | "members" | "settings" | "admin" | { productId: string };
 
 async function loadMembers(workspace: WorkspaceSummary, signal: AbortSignal) {
   try {
@@ -41,12 +36,18 @@ async function loadMembers(workspace: WorkspaceSummary, signal: AbortSignal) {
   }
 }
 
-async function loadContent(id: string, view: View, signal: AbortSignal, accountId: string) {
+async function loadContent(
+  id: string,
+  view: View,
+  signal: AbortSignal,
+  accountId: string,
+  client: QueryClient,
+) {
   let workspace = await readWorkspace(id, signal);
   if (typeof view === "object") {
-    const product = await readProduct(id, view.productId, signal);
-    await treeQuery(accountId, id, view.productId).load(view.client, signal);
-    return { kind: "tree", workspace, product } as const;
+    await productQuery(accountId, id, view.productId).load(client, signal);
+    await treeQuery(accountId, id, view.productId).load(client, signal);
+    return { kind: "tree", workspace, productId: view.productId } as const;
   }
 
   if ((view === "members" || view === "admin") && workspace.role === "owner") {
@@ -56,14 +57,20 @@ async function loadContent(id: string, view: View, signal: AbortSignal, accountI
   }
   if ((view === "settings" || view === "admin") && workspace.role !== "viewer")
     return { kind: "settings", workspace } as const;
-  return { kind: "products", workspace, products: await listProducts(id, signal) } as const;
+  await productsQuery(accountId, id).load(client, signal);
+  return { kind: "products", workspace } as const;
 }
 
-export async function loadWorkspacePage(id: string, view: View, signal: AbortSignal) {
+export async function loadWorkspacePage(
+  id: string,
+  view: View,
+  signal: AbortSignal,
+  client: QueryClient,
+) {
   try {
     const session = await getSession(signal);
     if (session === null) return { kind: "signed-out" } as const;
-    const data = await loadContent(id, view, signal, session.account.id);
+    const data = await loadContent(id, view, signal, session.account.id, client);
     return { kind: "ready", session, data } as const;
   } catch (error) {
     if (!(error instanceof ApiRequestError)) throw error;
@@ -100,7 +107,7 @@ function Content({
     case "settings":
       return <WorkspaceSettings workspace={data.workspace} />;
     case "products":
-      return <ProductHome {...data} invitationDenied={inviting} />;
+      return <ProductHome accountId={accountId} {...data} invitationDenied={inviting} />;
     case "tree":
       return <ProductTree accountId={accountId} {...data} />;
   }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireSuccess } from "./failure";
-import { listMembers } from "./identity";
+
 import {
   myRolesApiWorkspacesWorkspaceIdProductsProductIdRolesMeGet as mine,
   listGrantsApiWorkspacesWorkspaceIdProductsProductIdRolesGet as grants,
@@ -12,22 +12,15 @@ import { zAssignment, zProductRole } from "./generated/zod.gen";
 
 type ProductPath = { workspace_id: string; product_id: string };
 
-export async function responsibilities(path: ProductPath, owner: boolean) {
+export async function readRoles(path: ProductPath, owner: boolean, signal: AbortSignal) {
   if (!owner) {
-    const result = await mine({ path });
+    const result = await mine({ path, signal });
     requireSuccess(result);
     return { kind: "personal" as const, roles: z.array(zProductRole).parse(result.data) };
   }
-  const [members, result] = await Promise.all([listMembers(path.workspace_id), grants({ path })]);
+  const result = await grants({ path, signal });
   requireSuccess(result);
-  const rows = z.array(zAssignment).parse(result.data);
-  return {
-    kind: "directory" as const,
-    members: members.map((member) => ({
-      ...member,
-      assigned: rows.filter((row) => row.member_id === member.id).map((row) => row.role),
-    })),
-  };
+  return { kind: "directory" as const, rows: z.array(zAssignment).parse(result.data) };
 }
 
 export async function changeGrant(

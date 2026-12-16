@@ -16,8 +16,9 @@ export const Route = createFileRoute("/workspaces/$workspaceId_/products/$produc
     handler: ({ params, context, abortController }) =>
       loadWorkspacePage(
         params.workspaceId,
-        { productId: params.productId, client: context.queryClient },
+        { productId: params.productId },
         abortController.signal,
+        context.queryClient,
       ),
     // Never paint a cached workspace or tree while membership is being rechecked.
     staleReloadMode: "blocking",

@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { ApiRequestError } from "../api/failure";
 import type { ProductSummary, WorkspaceSummary } from "../api/generated/types.gen";
-import { createProduct, listProducts } from "../api/products";
+import { skipped } from "../api/query";
+import { useCreateProduct } from "./productQuery";
 import { useIdentityAction } from "../identity/action";
 import { ActionFeedback, secondaryClass } from "../identity/controls";
 import { useIdentityDraft } from "../identity/recovery";
@@ -18,12 +19,13 @@ type Props = {
   workspace: WorkspaceSummary;
   restored: boolean;
   onDismiss: () => void;
-  onRefresh: (items: ProductSummary[]) => void;
+  accountId: string;
 };
 
 type Check = { kind: "required" } | { kind: "checked"; match?: ProductSummary };
 
-function useProductSave({ workspace, onRefresh }: Props) {
+function useProductSave({ workspace, accountId }: Props) {
+  const mutation = useCreateProduct(accountId, workspace.id);
   const router = useRouter();
   const draft = useIdentityDraft("product-name");
   const { busy, feedback, run } = useIdentityAction();
@@ -36,8 +38,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
   async function refresh() {
     // A lost response can follow a committed write. Only offer retry after a successful read.
     setCheck({ kind: "required" });
-    const items = await listProducts(workspace.id);
-    onRefresh(items);
+    const items = await mutation.refresh();
     const match = items.find((item) => item.name.toLowerCase() === name.toLowerCase());
     setCheck({ kind: "checked", match });
   }
@@ -45,7 +46,9 @@ function useProductSave({ workspace, onRefresh }: Props) {
   async function save() {
     let product: ProductSummary;
     try {
-      product = await createProduct(workspace.id, name, background);
+      const result = await mutation.run({ name, background });
+      if (result === skipped) return false;
+      product = result;
     } catch (error) {
       if (!(error instanceof ApiRequestError)) throw error;
       if (
@@ -66,7 +69,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
     return true;
   }
 
-  const canSubmit = !busy && !(check?.kind === "checked" && check.match);
+  const canSubmit = !mutation.busy && !busy && !(check?.kind === "checked" && check.match);
 
   function submit() {
     if (!canSubmit) return;
@@ -75,9 +78,7 @@ function useProductSave({ workspace, onRefresh }: Props) {
     } else if (!name) {
       setInvalid(true);
     } else {
-      void run(save, "Could not create the product. Review the name and try again.", {
-        success: "Product created.",
-      });
+      void run(save, "Could not create the product. Review the name and try again.");
     }
   }
 

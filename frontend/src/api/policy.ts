@@ -12,8 +12,11 @@ import {
 
 export type PolicyPath = { workspace_id: string; product_id: string };
 
-export async function readPolicy(path: PolicyPath) {
-  const result = await readPolicyApiWorkspacesWorkspaceIdProductsProductIdPolicyGet({ path });
+export async function readPolicy(path: PolicyPath, signal: AbortSignal) {
+  const result = await readPolicyApiWorkspacesWorkspaceIdProductsProductIdPolicyGet({
+    path,
+    signal,
+  });
   requireSuccess(result);
   return zPolicyVersion.parse(result.data);
 }
