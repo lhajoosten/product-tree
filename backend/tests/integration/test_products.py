@@ -12,10 +12,8 @@ from app.modules.products.access import (
     AssessWork,
     Decision,
     Develop,
-    WorkDecision,
     require_decision,
 )
-from app.modules.products.contracts import ProductRole
 from app.modules.products.entities import ProductGrantChange
 from app.modules.workspaces.access import WorkspacePermission, workspace_operation
 from app.modules.workspaces.public import WorkspaceOperation
@@ -166,6 +164,7 @@ async def _roles_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> No
     outside = await owner.post(f"/api/workspaces/{other}/products", json={"name": "Outside"})
     outside_roles = f"/api/workspaces/{other}/products/{outside.json()['id']}/roles"
     assert (await owner.put(f"{outside_roles}/{account}/developer")).status_code == 404
+    assert (await owner.put(f"{first}/{account}/custom")).status_code == 422
     assert (await editor.put(developer)).status_code == 403
     assert (await editor.get(first)).status_code == 403
     assert len((await owner.get(first + "/me")).json()) == 5
@@ -188,12 +187,12 @@ async def _roles_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> No
                 WorkspaceOperation(db, access), UUID(url.split("/")[-2]), decision, human=human
             )
 
-    review = AssessWork(WorkDecision.REVIEW, frozenset({UUID(account)}))
+    review = AssessWork("review", frozenset({UUID(account)}))
     await submit(first, review)
     await submit(first, Develop())
     with pytest.raises(PermissionDenied):
         await submit(second, review)
-    approval = AssessWork(WorkDecision.ACCEPT_OR_REJECT, review.implementers)
+    approval = AssessWork("accept_or_reject", review.implementers)
     assert (await owner.put(f"{second}/{account}/product_approver")).status_code == 204
     await submit(second, approval)
     with pytest.raises(PermissionDenied):
@@ -207,7 +206,7 @@ async def _roles_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> No
     assert (await owner.patch(member, json={"role": "owner"})).status_code == 204
     assert len((await editor.get(first + "/me")).json()) == 5
     with pytest.raises(PermissionDenied):
-        await submit(first, AssessWork(WorkDecision.REVIEW, review.implementers, independent=True))
+        await submit(first, AssessWork("review", review.implementers, independent=True))
     assert (await owner.patch(member, json={"role": "editor"})).status_code == 204
     with pytest.raises(PermissionDenied):
         await submit(first, review)
@@ -225,7 +224,7 @@ async def _roles_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> No
         history = (
             await db.scalars(
                 select(ProductGrantChange)
-                .where(ProductGrantChange.role == ProductRole.TECHNICAL_REVIEWER)
+                .where(ProductGrantChange.role == "technical_reviewer")
                 .order_by(ProductGrantChange.changed_at)
             )
         ).all()

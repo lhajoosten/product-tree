@@ -3,11 +3,11 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from app.modules.products.contracts import ProductRole
+from app.modules.products.contracts import PRODUCT_ROLES, ProductRole
 from app.platform.database import Base
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
-    Enum,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -44,10 +44,9 @@ class ProductGrant(Base):
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
     product_id: Mapped[UUID] = mapped_column(primary_key=True)
     member_id: Mapped[UUID] = mapped_column(primary_key=True)
-    role: Mapped[ProductRole] = mapped_column(
-        Enum(ProductRole, native_enum=False, create_constraint=True), primary_key=True
-    )
+    role: Mapped[ProductRole] = mapped_column(String(24), primary_key=True)
     __table_args__ = (
+        CheckConstraint(role.in_(PRODUCT_ROLES), name="ck_product_grants_role"),
         ForeignKeyConstraint(
             ["workspace_id", "product_id"], ["products.workspace_id", "products.id"]
         ),
@@ -68,8 +67,9 @@ class ProductGrantChange(Base):
     product_id: Mapped[UUID]
     member_id: Mapped[UUID]
     actor_id: Mapped[UUID]
-    role: Mapped[ProductRole] = mapped_column(
-        Enum(ProductRole, native_enum=False, create_constraint=True)
-    )
+    role: Mapped[ProductRole] = mapped_column(String(24))
     granted: Mapped[bool]
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        CheckConstraint(role.in_(PRODUCT_ROLES), name="ck_product_grant_changes_role"),
+    )

@@ -1,8 +1,7 @@
 """Product values shared by persistence and the explorer."""
 
 from dataclasses import dataclass
-from enum import StrEnum
-from typing import Literal
+from typing import Literal, get_args
 from uuid import UUID
 
 type CardBackground = Literal["mountains", "coast", "dunes", "blank"]
@@ -19,11 +18,7 @@ class ProductView:
     background: str
 
 
-class ProductRole(StrEnum):
-    """Predefined responsibilities scoped to a single product."""
-
-    DEVELOPER = "developer"
-    TECHNICAL_REVIEWER = "technical_reviewer"
-    VERIFIER = "verifier"
-    PRODUCT_APPROVER = "product_approver"
-    BASELINE_APPROVER = "baseline_approver"
+type ProductRole = Literal[
+    "developer", "technical_reviewer", "verifier", "product_approver", "baseline_approver"
+]
+PRODUCT_ROLES: tuple[ProductRole, ...] = get_args(ProductRole.__value__)

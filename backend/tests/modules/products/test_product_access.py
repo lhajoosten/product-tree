@@ -17,9 +17,9 @@ from app.modules.products.contracts import ProductRole
 @pytest.mark.parametrize(
     ("decision", "role"),
     [
-        (WorkDecision.REVIEW, ProductRole.TECHNICAL_REVIEWER),
-        (WorkDecision.VERIFY, ProductRole.VERIFIER),
-        (WorkDecision.ACCEPT_OR_REJECT, ProductRole.PRODUCT_APPROVER),
+        ("review", "technical_reviewer"),
+        ("verify", "verifier"),
+        ("accept_or_reject", "product_approver"),
     ],
 )
 def test_separation(decision: WorkDecision, role: ProductRole) -> None:
@@ -40,8 +40,8 @@ def test_override_and_baseline() -> None:
     for excluded in (actor, worker):
         with pytest.raises(PermissionDenied):
             required_role(excluded, override)
-    assert required_role(other, override) == ProductRole.TECHNICAL_REVIEWER
-    assert required_role(actor, DecideBaseline(actor)) == ProductRole.BASELINE_APPROVER
+    assert required_role(other, override) == "technical_reviewer"
+    assert required_role(actor, DecideBaseline(actor)) == "baseline_approver"
     with pytest.raises(PermissionDenied):
         required_role(actor, DecideBaseline(actor, independent=True))
     with pytest.raises(PermissionDenied):

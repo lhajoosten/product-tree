@@ -11,15 +11,9 @@ depends_on = None
 
 def upgrade() -> None:
     """Constrain both sides of each grant to the same workspace."""
-    role = sa.Enum(
-        "DEVELOPER",
-        "TECHNICAL_REVIEWER",
-        "VERIFIER",
-        "PRODUCT_APPROVER",
-        "BASELINE_APPROVER",
-        name="productrole",
-        native_enum=False,
-        create_constraint=True,
+    valid_role = (
+        "role IN ('developer', 'technical_reviewer', 'verifier', "
+        "'product_approver', 'baseline_approver')"
     )
     op.create_unique_constraint("uq_product_scope", "products", ["workspace_id", "id"])
     op.create_table(
@@ -27,7 +21,8 @@ def upgrade() -> None:
         sa.Column("workspace_id", sa.Uuid(), primary_key=True),
         sa.Column("product_id", sa.Uuid(), primary_key=True),
         sa.Column("member_id", sa.Uuid(), primary_key=True),
-        sa.Column("role", role, primary_key=True),
+        sa.Column("role", sa.String(24), primary_key=True),
+        sa.CheckConstraint(valid_role, name="ck_product_grants_role"),
         sa.ForeignKeyConstraint(
             ["workspace_id", "product_id"], ["products.workspace_id", "products.id"]
         ),
@@ -44,7 +39,8 @@ def upgrade() -> None:
         sa.Column("product_id", sa.Uuid(), nullable=False),
         sa.Column("member_id", sa.Uuid(), nullable=False),
         sa.Column("actor_id", sa.Uuid(), nullable=False),
-        sa.Column("role", role, nullable=False),
+        sa.Column("role", sa.String(24), nullable=False),
+        sa.CheckConstraint(valid_role, name="ck_product_grant_changes_role"),
         sa.Column("granted", sa.Boolean(), nullable=False),
         sa.Column(
             "changed_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False

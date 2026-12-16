@@ -8,7 +8,13 @@ from app.modules.identity.public import (
     Role,
     WorkspaceResourceNotFound,
 )
-from app.modules.products.contracts import CardBackground, ProductIcon, ProductRole, ProductView
+from app.modules.products.contracts import (
+    PRODUCT_ROLES,
+    CardBackground,
+    ProductIcon,
+    ProductRole,
+    ProductView,
+)
 from app.modules.products.entities import Product, ProductGrant, ProductGrantChange
 from app.modules.products.exceptions import ProductNameTaken
 from app.modules.workspaces.public import WorkspaceOperation, member_role
@@ -124,14 +130,14 @@ class GrantReader(Reader):
     async def effective(self) -> list[ProductRole]:
         """Resolve the current actor's responsibilities in definition order."""
         if self.access.role == Role.OWNER:
-            return list(ProductRole)
+            return list(PRODUCT_ROLES)
         if self.access.role != Role.EDITOR:
             return []
         rows = await self._list(
             self._grants.where(ProductGrant.member_id == self.access.account_id)
         )
         granted = {row.role for row in rows}
-        return [role for role in ProductRole if role in granted]
+        return [role for role in PRODUCT_ROLES if role in granted]
 
 
 class GrantWriter(GrantReader, Writer):
