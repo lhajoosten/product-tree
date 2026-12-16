@@ -59,7 +59,12 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
             )
             for f in rows.features
         ],
-        pbis=[Draft.model_validate(p) for p in rows.pbis],
+        pbis=[
+            Draft.model_validate(p).model_copy(
+                update={"estimate_rule": rows.pinned_estimates.get(p.id, rows.default_estimate)}
+            )
+            for p in rows.pbis
+        ],
         sprints=[
             SprintPlan(id=s.id, name=s.name, pbi_ids=rows.sprint_members.get(s.id, []))
             for s in rows.sprints

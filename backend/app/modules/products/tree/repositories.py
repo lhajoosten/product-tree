@@ -6,8 +6,10 @@ from uuid import UUID
 from app.modules.identity.public import WorkspaceResourceNotFound
 from app.modules.products.public import (
     CardBackground,
+    EstimateRule,
     ProductIcon,
     ProductView,
+    estimate_rules,
     set_background,
     set_icon,
 )
@@ -51,6 +53,8 @@ class TreeRows:
     epics: list[Epic]
     features: list[Feature]
     pbis: list[Pbi]
+    default_estimate: EstimateRule
+    pinned_estimates: dict[UUID, EstimateRule]
     epic_scope: dict[UUID, list[UUID]]
     feature_scope: dict[UUID, list[UUID]]
     tasks: list[TaskRow]
@@ -75,6 +79,7 @@ class TreeReader(Reader):
         """Bind the authorized session to the locked product."""
         super().__init__(op.db)
         self.product = product
+        self._op = op
 
     async def require_item[T: NamedItem](self, model: type[T], item: UUID) -> T:
         """Reject missing and cross-product references alike."""
@@ -126,7 +131,10 @@ class TreeReader(Reader):
         members: dict[UUID, list[UUID]] = {}
         for row in memberships:
             members.setdefault(row.sprint_id, []).append(row.pbi_id)
+        default, pinned = await estimate_rules(self._op, self.product.id)
         return TreeRows(
+            default_estimate=default,
+            pinned_estimates=pinned,
             sprints=await items(Sprint),
             sprint_members=members,
             releases=await items(Release),
@@ -195,10 +203,10 @@ class TreeReader(Reader):
 class TreeWriter(TreeReader, Writer):
     """Stage changes against the exclusively locked product."""
 
-    def __init__(self, op: WorkspaceOperation, product: ProductView) -> None:
-        """Bind the authorized session to the locked product."""
-        super().__init__(op, product)
-        self._op = op
+    async def estimate_rule(self, pbi_id: UUID) -> EstimateRule:
+        """Resolve the effective planning rule under the write lock."""
+        default, pinned = await estimate_rules(self._op, self.product.id, pbi_id)
+        return pinned.get(pbi_id, default)
 
     async def change_background(self, value: CardBackground) -> None:
         """Delegate changes to Products."""
@@ -309,3 +317,16 @@ class TreeWriter(TreeReader, Writer):
         """Map the unique index race to the same failure as the locked precheck."""
         with translate_unique("uq_sprints_product_name", SprintNameTaken):
             return await self.add(Sprint(product_id=self.product.id, name=name))
+
+
+async def start_facts(op: WorkspaceOperation, product_id: UUID, pbi_id: UUID) -> tuple[bool, bool]:
+    """Resolve the parent estimate and criteria even for task execution."""
+    pbi = await op.db.get(Pbi, (product_id, pbi_id))
+    if pbi is None:
+        raise WorkspaceResourceNotFound()
+    criteria = (
+        select(Criterion)
+        .join(PbiSpecification)
+        .where(PbiSpecification.product_id == product_id, PbiSpecification.pbi_id == pbi_id)
+    )
+    return pbi.estimate_minutes is not None, bool(await op.db.scalar(select(criteria.exists())))

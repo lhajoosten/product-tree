@@ -12,12 +12,15 @@ from app.modules.products.tree.dependencies import EditTree, ReadTree
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
+    EstimateChanged,
+    EstimateRequired,
     SpecificationChanged,
     SprintConflict,
     SprintNameTaken,
 )
 from app.modules.products.tree.schemas import (
     BacklogSwap,
+    EstimateEdit,
     Item,
     NewEpic,
     NewFeature,
@@ -151,9 +154,17 @@ def tree_router() -> APIRouter:
         status_code=204,
         dependencies=[operation("tree.assign_sprint")],
     )
-    @raises(WorkspaceResourceNotFound, SprintConflict)
+    @raises(WorkspaceResourceNotFound, SprintConflict, EstimateRequired)
     async def plan_pbi(pbi_id: UUID, body: SprintAssignment, tree: EditTree) -> None:
         """Include or remove one PBI without changing release or backlog position."""
         await services.assign_sprint(tree, pbi_id, body.sprint_id, body.included)
+
+    @router.put(
+        "/pbis/{pbi_id}/estimate", status_code=204, dependencies=[operation("tree.estimate")]
+    )
+    @raises(WorkspaceResourceNotFound, EstimateChanged)
+    async def estimate_pbi(pbi_id: UUID, body: EstimateEdit, tree: EditTree) -> None:
+        """Set or clear a reviewed PBI effort estimate in whole minutes."""
+        await services.estimate_pbi(tree, pbi_id, body.expected_minutes, body.estimate_minutes)
 
     return router

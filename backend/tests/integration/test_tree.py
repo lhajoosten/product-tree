@@ -55,6 +55,8 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
     saved = (await owner.get(url)).json()
     assert saved["pbis"][0] == {
         "name": "Pay",
+        "estimate_minutes": None,
+        "estimate_rule": "optional",
         "id": draft,
         "priority": 1,
         "feature_id": feature,
