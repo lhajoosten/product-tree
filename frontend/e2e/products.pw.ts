@@ -976,3 +976,20 @@ test("restores a bookmarked branch, identifies removed scope and recovers from m
   await enter();
   await expect(page).toHaveURL(detail + "?view=backlog");
 });
+
+test("the product header opens the existing creation dialog and respects cancellation", async ({
+  page,
+}) => {
+  const { writes } = await products(page, [{ id: requestId, name }]);
+  await open(page);
+  await page.goto(detail);
+  await page.getByRole("button", { name: "Create work" }).click();
+  await page.getByRole("link", { name: "New product" }).click();
+  await expect(page.getByLabel("Product name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(home);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "New product" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});

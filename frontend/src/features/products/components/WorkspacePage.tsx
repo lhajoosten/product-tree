@@ -91,6 +91,7 @@ export function WorkspacePage({
               productViews={
                 result.data.kind === "tree" ? (
                   <ProductViews
+                    editable={result.data.workspace.role !== "viewer"}
                     accountId={result.session.account.id}
                     workspaceId={result.data.workspace.id}
                     productId={result.data.productId}
