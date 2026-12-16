@@ -1,11 +1,11 @@
-import { skipped } from "../../../core/query/query";
+import { skipped } from "@/core/query/query";
 import { useState } from "react";
-import type { MemberSummary, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { zRole } from "../../../api/generated/zod.gen";
-import { ApiRequestError } from "../../../api/failure";
+import type { MemberSummary, WorkspaceSummary } from "@/api/generated/types.gen";
+import { zRole } from "@/api/generated/zod.gen";
+import { ApiRequestError } from "@/api/failure";
 import { useWorkspaceMembership } from "./use-workspace-membership";
 import { useIdentityAction } from "./use-identity-action";
-import type { IdentityFeedback } from "../lib/feedback";
+import type { IdentityFeedback } from "@/features/identity/lib/feedback";
 import { useIdentityDraft } from "./use-identity-draft";
 
 export type MemberFormOptions = {

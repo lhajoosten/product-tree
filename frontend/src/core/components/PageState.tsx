@@ -1,4 +1,4 @@
-import { Button } from "../ui/Button";
+import { Button } from "@/core/ui/Button";
 import { PageHeading } from "./PageHeading";
 
 type PageStateProps = { heading: string; message: string } & (

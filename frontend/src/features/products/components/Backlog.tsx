@@ -1,14 +1,14 @@
-import { ArrowDown, ArrowUp } from "../../../core/icons";
-import { skipped } from "../../../core/query/query";
-import { Button } from "../../../core/ui/Button";
+import { ArrowDown, ArrowUp } from "@/core/icons";
+import { skipped } from "@/core/query/query";
+import { Button } from "@/core/ui/Button";
 import { useMemo } from "react";
 import { PbiList } from "./PbiList";
-import { PageHeading } from "../../../core/components/PageHeading";
-import type { Draft, TreeSnapshot, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { useBacklogPriority } from "../hooks/use-backlog-priority";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { AccessFeedback, ActionFeedback } from "../../identity/components/controls";
-import { backlogItems, type Branch } from "../lib/hierarchy";
+import { PageHeading } from "@/core/components/PageHeading";
+import type { Draft, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
+import { useBacklogPriority } from "@/features/products/hooks/use-backlog-priority";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
+import { backlogItems, type Branch } from "@/features/products/lib/hierarchy";
 
 type Props = {
   accountId: string;

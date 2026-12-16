@@ -1,9 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { ApiRequestError } from "../../../api/failure";
-import { membersQuery, workspaceQuery } from "../../identity/lib/workspace-query";
-import { freshSession } from "../../identity/lib/session-query";
+import { ApiRequestError } from "@/api/failure";
+import { membersQuery, workspaceQuery } from "@/features/identity/lib/workspace-query";
+import { freshSession } from "@/features/identity/lib/session-query";
 import { productsQuery, productQuery } from "./product-query";
-import type { WorkspaceSummary } from "../../../api/generated/types.gen";
+import type { WorkspaceSummary } from "@/api/generated/types.gen";
 import { treeQuery } from "./tree-query";
 
 type View = "products" | "members" | "settings" | "admin" | { productId: string };

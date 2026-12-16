@@ -1,10 +1,10 @@
-import { useActionFeedback, type Action } from "../../../core/components/Feedback";
+import { useActionFeedback, type Action } from "@/core/components/Feedback";
 import { useRouter } from "@tanstack/react-router";
 import { useState, useRef } from "react";
-import { signInWithPasskey } from "../../../api/identity";
+import { signInWithPasskey } from "@/api/identity";
 import { useIdentityRecovery } from "./use-identity-recovery";
-import type { IdentityFeedback } from "../lib/feedback";
-import { describeIdentityFailure } from "../lib/feedback";
+import type { IdentityFeedback } from "@/features/identity/lib/feedback";
+import { describeIdentityFailure } from "@/features/identity/lib/feedback";
 
 export function useIdentityAction() {
   const router = useRouter();

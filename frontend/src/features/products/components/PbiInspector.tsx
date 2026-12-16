@@ -1,9 +1,9 @@
-import { IconButton } from "../../../core/ui/IconButton";
-import { X } from "../../../core/icons";
+import { IconButton } from "@/core/ui/IconButton";
+import { X } from "@/core/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
-import type { Draft, TreeSnapshot } from "../../../api/generated/types.gen";
-import { buttonClass } from "../../identity/lib/forms";
+import type { Draft, TreeSnapshot } from "@/api/generated/types.gen";
+import { buttonClass } from "@/features/identity/lib/forms";
 
 type Props = {
   item: Draft;

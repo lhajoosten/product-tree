@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ApiRequestError } from "../../../api/failure";
-import { zToken } from "../../../api/generated/zod.gen";
+import { ApiRequestError } from "@/api/failure";
+import { zToken } from "@/api/generated/zod.gen";
 
 type CodeError = { message: string; requestId?: string };
 

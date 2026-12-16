@@ -1,18 +1,18 @@
-import { PasskeyIcon } from "../../../core/icons";
-import { Button } from "../../../core/ui/Button";
+import { PasskeyIcon } from "@/core/icons";
+import { Button } from "@/core/ui/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Role, WorkspaceSummary } from "../../../api/generated/types.gen";
-import { Select } from "../../../core/ui/Select";
-import { roles, roleOptions } from "../lib/roles";
-import { zRole } from "../../../api/generated/zod.gen";
-import { issueInvitation } from "../../../api/identity";
+import type { Role, WorkspaceSummary } from "@/api/generated/types.gen";
+import { Select } from "@/core/ui/Select";
+import { roles, roleOptions } from "@/features/identity/lib/roles";
+import { zRole } from "@/api/generated/zod.gen";
+import { issueInvitation } from "@/api/identity";
 import { InvitationResult } from "./InvitationResult";
-import { useIdentityAction } from "../hooks/use-identity-action";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback, RequestReference } from "./controls";
-import { buttonClass, secondaryClass } from "../lib/forms";
-import { useIdentityDraft } from "../hooks/use-identity-draft";
-import { useInvitationOwnerCheck } from "../hooks/use-invitation-owner-check";
+import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
+import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
+import { useInvitationOwnerCheck } from "@/features/identity/hooks/use-invitation-owner-check";
 
 type InvitationProps = { workspace: WorkspaceSummary; accountId: string; onClose: () => void };
 

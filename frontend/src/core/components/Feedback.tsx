@@ -1,7 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
-import { notifySuccess } from "../notifications";
+import { notifySuccess } from "@/core/notifications";
 
 // A handled conflict or uncertain write can resolve without confirming the change.
 export type Action = () => Promise<boolean | void>;

@@ -1,4 +1,4 @@
-import type { Item, TreeSnapshot } from "../../../api/generated/types.gen";
+import type { Item, TreeSnapshot } from "@/api/generated/types.gen";
 
 export type Level = "product" | "release" | "unscheduled" | "epic" | "feature" | "pbi" | "task";
 export type Branch = Item & {

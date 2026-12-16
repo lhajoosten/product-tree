@@ -1,4 +1,4 @@
-import type layouts from "../layouts.bones.json";
+import type layouts from "@/layouts.bones.json";
 
 export type Layout = keyof typeof layouts;
 type View = {

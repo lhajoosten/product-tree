@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { getSession } from "../../../api/identity";
-import { routeQuery } from "../../../core/query/query";
+import { getSession } from "@/api/identity";
+import { routeQuery } from "@/core/query/query";
 
 let nextCheck = 0;
 

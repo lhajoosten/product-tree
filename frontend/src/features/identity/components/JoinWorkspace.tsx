@@ -1,18 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { freshSession } from "../lib/session-query";
-import { Button } from "../../../core/ui/Button";
+import { freshSession } from "@/features/identity/lib/session-query";
+import { Button } from "@/core/ui/Button";
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { PageHeading } from "../../../core/components/PageHeading";
-import type { AccountSummary } from "../../../api/generated/types.gen";
-import { acceptInvitation } from "../../../api/identity";
+import { PageHeading } from "@/core/components/PageHeading";
+import type { AccountSummary } from "@/api/generated/types.gen";
+import { acceptInvitation } from "@/api/identity";
 import { GrantCode } from "./GrantCode";
-import { useGrantCode } from "../hooks/use-grant-code";
-import { useIdentityAction } from "../hooks/use-identity-action";
+import { useGrantCode } from "@/features/identity/hooks/use-grant-code";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback, AccessFeedback } from "./controls";
-import { buttonClass, secondaryClass } from "../lib/forms";
-import { useIdentityDraft } from "../hooks/use-identity-draft";
-import { useIdentityRecovery } from "../hooks/use-identity-recovery";
+import { buttonClass, secondaryClass } from "@/features/identity/lib/forms";
+import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
+import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 
 export function JoinWorkspace({
   account,

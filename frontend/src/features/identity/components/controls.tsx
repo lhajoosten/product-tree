@@ -1,11 +1,11 @@
-import { Button } from "../../../core/ui/Button";
+import { Button } from "@/core/ui/Button";
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import { Page } from "../../../core/components/App";
-import { PageState } from "../../../core/components/PageState";
-import { describeIdentityFailure } from "../lib/feedback";
-import type { IdentityFeedback } from "../lib/feedback";
-import { useIdentityRecovery } from "../hooks/use-identity-recovery";
-import { secondaryClass } from "../lib/forms";
+import { Page } from "@/core/components/App";
+import { PageState } from "@/core/components/PageState";
+import { describeIdentityFailure } from "@/features/identity/lib/feedback";
+import type { IdentityFeedback } from "@/features/identity/lib/feedback";
+import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
+import { secondaryClass } from "@/features/identity/lib/forms";
 
 export function RequestReference({ requestId }: { requestId?: string }) {
   return requestId && <p className="break-all text-xs text-stone-700">Request ID {requestId}</p>;

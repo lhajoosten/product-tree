@@ -1,5 +1,5 @@
-import { accountKey, routeQuery } from "../../../core/query/query";
-import { readWorkspace, listMembers } from "../../../api/identity";
+import { accountKey, routeQuery } from "@/core/query/query";
+import { readWorkspace, listMembers } from "@/api/identity";
 
 export function workspaceKey(account: string, workspace: string) {
   return [...accountKey(account), "workspace", workspace] as const;

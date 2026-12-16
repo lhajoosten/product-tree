@@ -1,5 +1,5 @@
 import { tv } from "tailwind-variants";
-import { ChevronDown } from "../icons";
+import { ChevronDown } from "@/core/icons";
 import { useId, type ComponentPropsWithoutRef } from "react";
 
 export type SelectOption<T extends string> = {

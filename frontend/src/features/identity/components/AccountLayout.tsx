@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import tree from "../../../assets/product-tree.svg";
+import tree from "@/assets/product-tree.svg";
 
 export function AccountLayout({
   children,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Draft } from "../../../api/generated/types.gen";
+import type { Draft } from "@/api/generated/types.gen";
 
 export function usePbiInspection(items: Draft[]) {
   const [selection, select] = useState<{ id: string; opener: HTMLButtonElement }>();

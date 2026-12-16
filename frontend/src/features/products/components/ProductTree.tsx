@@ -1,33 +1,28 @@
-import { productQuery } from "../lib/product-query";
-import { Button } from "../../../core/ui/Button";
-import { skipped, useRouteQuery } from "../../../core/query/query";
-import { useTreeChange } from "../hooks/use-tree-change";
-import { treeQuery } from "../lib/tree-query";
+import { productQuery } from "@/features/products/lib/product-query";
+import { Button } from "@/core/ui/Button";
+import { skipped, useRouteQuery } from "@/core/query/query";
+import { useTreeChange } from "@/features/products/hooks/use-tree-change";
+import { treeQuery } from "@/features/products/lib/tree-query";
 import { BackgroundPicker } from "./CardBackground";
 import { Estimate } from "./Estimate";
 import { PolicyPanel } from "./PolicyPanel";
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { Select } from "../../../core/ui/Select";
-import { PageHeading } from "../../../core/components/PageHeading";
-import type { TreeChange } from "../../../api/tree";
-import type {
-  Item,
-  ProductIcon,
-  TreeSnapshot,
-  WorkspaceSummary,
-} from "../../../api/generated/types.gen";
-import { useIdentityAction } from "../../identity/hooks/use-identity-action";
-import { AccessFeedback, ActionFeedback } from "../../identity/components/controls";
-import { buttonClass, inputClass } from "../../identity/lib/forms";
+import { Select } from "@/core/ui/Select";
+import { PageHeading } from "@/core/components/PageHeading";
+import type { TreeChange } from "@/api/tree";
+import type { Item, ProductIcon, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
+import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
+import { buttonClass, inputClass } from "@/features/identity/lib/forms";
 import { Explorer, SplitPane } from "./Explorer";
-import { Glyph } from "../../../core/icons";
+import { Glyph } from "@/core/icons";
 import { DraftPanel } from "./DraftPanel";
 import { Sprint } from "./Sprint";
 import { Backlog } from "./Backlog";
 import { ReleasePlanner } from "./ReleasePlanner";
-import { type Branch } from "../lib/hierarchy";
-import { useTreeSelection } from "../hooks/use-tree-selection";
+import { type Branch } from "@/features/products/lib/hierarchy";
+import { useTreeSelection } from "@/features/products/hooks/use-tree-selection";
 
 const icons: ProductIcon[] = ["box", "chef", "book", "leaf", "code", "star"];
 

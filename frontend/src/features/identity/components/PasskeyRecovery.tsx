@@ -1,15 +1,15 @@
-import { Lock, PasskeyIcon } from "../../../core/icons";
-import { Button } from "../../../core/ui/Button";
+import { Lock, PasskeyIcon } from "@/core/icons";
+import { Button } from "@/core/ui/Button";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import { PageHeading } from "../../../core/components/PageHeading";
-import { registerPasskey } from "../../../api/identity";
+import { PageHeading } from "@/core/components/PageHeading";
+import { registerPasskey } from "@/api/identity";
 import { AccountLayout } from "./AccountLayout";
 import { GrantCode } from "./GrantCode";
-import { useGrantCode } from "../hooks/use-grant-code";
+import { useGrantCode } from "@/features/identity/hooks/use-grant-code";
 import { PasskeySaved } from "./PasskeySaved";
 import { passkeyButtonClass } from "./SignIn";
-import { useIdentityAction } from "../hooks/use-identity-action";
+import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "./controls";
 
 export function PasskeyRecovery() {

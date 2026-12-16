@@ -1,7 +1,7 @@
 import { Feedback } from "./Feedback";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import brand from "../../assets/brand.svg";
+import brand from "@/assets/brand.svg";
 
 export default function App() {
   const app = useRef<HTMLDivElement>(null);

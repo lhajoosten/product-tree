@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
-import { getSession } from "../../../api/identity";
+import { getSession } from "@/api/identity";
 import { freshSession } from "./session-query";
 
 vi.mock("../../../api/identity", () => ({ getSession: vi.fn<typeof getSession>() }));

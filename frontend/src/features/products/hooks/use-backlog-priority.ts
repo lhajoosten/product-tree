@@ -1,6 +1,6 @@
-import type { Draft } from "../../../api/generated/types.gen";
-import { useAppMutation, writeQuery } from "../../../core/query/query";
-import { swapPriority } from "../../../api/tree";
+import type { Draft } from "@/api/generated/types.gen";
+import { useAppMutation, writeQuery } from "@/core/query/query";
+import { swapPriority } from "@/api/tree";
 import { useTreeWrite } from "./use-tree-write";
 
 type Move = { item: Draft; neighbor: Draft };
