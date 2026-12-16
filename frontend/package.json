@@ -12,6 +12,7 @@
     "generate:api": "openapi-ts",
     "generate:routes": "tsr generate",
     "generate:bones": "node e2e/capture.ts",
+    "check:bones": "node e2e/capture.ts --check",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "pnpm generate:routes && tsc -b",

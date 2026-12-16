@@ -97,6 +97,10 @@ jobs:
         working-directory: frontend
         run: pnpm exec playwright install --with-deps --only-shell chromium
 
+      - name: Verify Boneyard layouts against rendered pages
+        working-directory: frontend
+        run: pnpm check:bones
+
       - name: Test frontend authentication in Chromium
         working-directory: frontend
         run: pnpm test:browser

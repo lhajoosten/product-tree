@@ -1,11 +1,14 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { chromium, type Page } from "@playwright/test";
+import { captureViews, affectedViews } from "./layouts.ts";
 import { createServer } from "vite";
 import type { ResponsiveBones } from "boneyard-js";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import { fixture, requestId, secondAccount, workspaceId } from "./identity.ts";
 
-const baseURL = "http://127.0.0.1:4181";
+const output = "src/layouts.bones.json";
+const check = process.argv[2] === "--check";
+const devURL = process.argv[2] === "--dev" ? process.argv[3] : undefined;
 const workspace = "/workspaces/" + workspaceId;
 const product = workspace + "/products/" + requestId;
 const item = (name: string) => ({ id: crypto.randomUUID(), name });
@@ -62,7 +65,7 @@ async function prepare(page: Page) {
 }
 
 const layouts: Record<string, ResponsiveBones> = {};
-async function capture(page: Page, name: string, selector = ".app") {
+async function capture(page: Page, name: string, selector: string) {
   const result = await page.locator(selector).evaluate(async (element, layoutName) => {
     await document.fonts.ready;
     const { snapshotBones, normalizeBone } = await import("/e2e/boneyard.ts");
@@ -78,46 +81,49 @@ async function capture(page: Page, name: string, selector = ".app") {
   layout.breakpoints[result.viewportWidth] = result;
 }
 
-async function generate(page: Page) {
-  await prepare(page);
-  await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+async function captureWidths(page: Page, name: string, selector = ".app") {
   for (const width of [375, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const [name, path] of Object.entries({
-      account: "/",
-      join: "/?join=true",
-      settings: workspace + "?tab=settings",
-      members: workspace + "?tab=members",
-      products: workspace,
-      tree: product,
-      backlog: product + "?view=backlog#product",
-      sprint: product + "?view=sprint#product",
-      detail: product + "#product/pbi/" + pbis[0].id,
-    })) {
-      console.log(width, name);
-      await page.goto(path);
-      await page.locator("main h1").waitFor();
-      await page
-        .locator("main :is(.workspace-page, .tree-layout, .picker, form)")
-        .first()
-        .waitFor();
-      if (name === "detail") await page.locator('[data-layout="draft"]').waitFor();
-      await capture(page, name);
-      if (name === "detail") await capture(page, "draft", '[data-layout="draft"]');
-      if (name === "products") {
-        await page.getByRole("button", { name: "Product roles for Meal Picker" }).click();
-        await capture(page, "roles", '[data-layout="roles"]');
-      }
-    }
+    await capture(page, name, selector);
   }
-  await writeFile("src/layouts.bones.json", JSON.stringify(layouts) + "\n");
 }
 
-const server = await createServer({
-  server: { host: "127.0.0.1", port: 4181, strictPort: true, open: false },
-});
-try {
-  await server.listen();
+async function generate(page: Page, baseURL: string) {
+  await prepare(page);
+  await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+  const all = captureViews(pbis[0].id);
+  const views = affectedViews(all, devURL ? process.argv.slice(4) : []);
+  console.log("Capturing", views.map((view) => view.name).join(", "));
+  for (const { name, destination, ready, panel } of views) {
+    await page.goto(destination);
+    await page.locator(ready).first().waitFor();
+    await captureWidths(page, name);
+    if (panel) {
+      if (panel.open) await page.locator(panel.open).first().click();
+      await captureWidths(page, panel.name, `[data-layout="${panel.name}"]`);
+    }
+  }
+  const previous = await readFile(output, "utf8");
+  const current =
+    views.length === all.length
+      ? layouts
+      : {
+          ...(await import("../src/layouts.bones.json", { with: { type: "json" } })).default,
+          ...layouts,
+        };
+  const next = JSON.stringify(current) + "\n";
+  if (next === previous) return;
+  if (check)
+    throw new Error(
+      "Stale Boneyard layouts. Run pnpm generate:bones in frontend and commit " + output,
+    );
+  const temp = output + "." + process.pid + ".tmp";
+  await writeFile(temp, next);
+  await rename(temp, output);
+  console.log("Updated", output);
+}
+
+async function run(baseURL: string) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ baseURL, reducedMotion: "reduce" });
@@ -125,10 +131,23 @@ try {
       throw error;
     });
     page.setDefaultTimeout(5000);
-    await generate(page);
+    await generate(page, baseURL);
   } finally {
     await browser.close();
   }
-} finally {
-  await server.close();
+}
+
+if (devURL) {
+  await run(devURL);
+} else {
+  const server = await createServer({
+    mode: "bones",
+    server: { host: "127.0.0.1", port: 4181, strictPort: true, open: false },
+  });
+  try {
+    await server.listen();
+    await run("http://127.0.0.1:4181");
+  } finally {
+    await server.close();
+  }
 }

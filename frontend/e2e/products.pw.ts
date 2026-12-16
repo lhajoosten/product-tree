@@ -1,3 +1,4 @@
+import { captureViews } from "./layouts";
 import { zProductCreate } from "../src/api/generated/zod.gen";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -73,26 +74,11 @@ function submit(page: Page) {
   return page.getByRole("dialog").getByRole("button", { name: "Create product" }).click();
 }
 
-for (const [layout, destination] of Object.entries({
-  account: "/",
-  join: "/?join=true",
-  products: home,
-  settings: home + "?tab=settings",
-  members: home + "?tab=members",
-  tree: detail,
-  backlog: detail + "?view=backlog",
-  sprint: detail + "?view=sprint",
-  detail: detail + "#product/pbi/" + requestId,
-})) {
+for (const { name: layout, destination, message } of captureViews(requestId)) {
   test("shows the " + layout + " skeleton until the session resolves", async ({ page }) => {
     await products(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     const bone = page.locator(`[data-boneyard="${layout}"] [data-boneyard-bone]`).first();
-    const message = destination.startsWith(detail)
-      ? "Loading product…"
-      : destination.startsWith(home)
-        ? "Loading workspace…"
-        : "Loading account…";
     await page.route("**/api/auth/session", async (route) => {
       await expect(page.getByText(message)).toBeVisible();
       await expect(bone).toBeVisible();
