@@ -611,6 +611,7 @@ yet. Bookmark a specific selection using the URL, including its fragment.
 Use Tab and Enter or Space on the separate disclosure and selection buttons.
 Choose an ancestor in the breadcrumb to return to it. Drag the divider or
 focus it and use the arrow keys to resize the explorer on larger screens.
+The card keeps its height so the tree stays in place as you resize.
 
 Open a PBI to see its **Planned release**. Owners and Editors can choose a
 release or **Unscheduled** under **Move to**, then **Save assignment**.

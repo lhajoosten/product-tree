@@ -2158,6 +2158,23 @@ test("the product backlog confirms inline release and sprint choices and recover
   await expect(sprint).toHaveCount(0);
   await expect(release).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^New PBI$|^Plan sprint$/ })).toHaveCount(0);
+  // The viewer must see the confirmed transfer and release together after a fresh load.
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page
+    .getByRole("navigation", { name: "Product views" })
+    .getByRole("button", { name: "Sprint", exact: true })
+    .press("Enter");
+  const selected = page.getByLabel("Selected sprint");
+  await selected.selectOption(b.id);
+  const card = page.getByRole("article", { name: item.name, exact: true });
+  await expect(card).toContainText(second.name);
+  await page.reload();
+  await expect(selected).toHaveValue(b.id);
+  await expect(card).toContainText(second.name);
+  await expect(page.getByRole("button", { name: "New sprint" })).toHaveCount(0);
+  await selected.selectOption(c.id);
+  await expect(card).toHaveCount(0);
+  expect(writes).toEqual(["release", "transfer", "transfer"]);
 });
 
 test("backlog shortcuts keep the selected feature for creation and sprint planning", async ({

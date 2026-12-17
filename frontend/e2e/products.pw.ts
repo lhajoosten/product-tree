@@ -845,6 +845,14 @@ test("keeps product navigation in the header and switches products with the keyb
   const workspace = header.getByRole("button", { name: /^Account,/ });
   await workspace.click();
   await expect(header.getByRole("link", { name: "Members" })).toBeVisible();
+  const menu = header.getByRole("navigation", { name: "Workspace" });
+  await expect(menu.locator("[aria-current]")).toHaveCount(0);
+  const rows = await menu
+    .getByRole("link")
+    .evaluateAll((links) => links.map((el) => el.getBoundingClientRect()));
+  expect(rows).toHaveLength(3);
+  expect(rows[1].top).toBeGreaterThanOrEqual(rows[0].bottom);
+  expect(rows[2].top).toBeGreaterThanOrEqual(rows[1].bottom);
   await page.keyboard.press("Escape");
   const picker = header.getByRole("button", { name: /Switch product,/ });
   await picker.press("Enter");
@@ -1052,7 +1060,7 @@ test("keeps product navigation centered between long names", async ({ page, base
   }
 });
 
-test("keeps the explorer card controls usable as the artwork resizes", async ({
+test("keeps the explorer card height and controls stable while resizing", async ({
   page,
   baseURL,
 }) => {
@@ -1067,7 +1075,7 @@ test("keeps the explorer card controls usable as the artwork resizes", async ({
     expect(bounds.right).toBeLessThan(
       await divider.evaluate((el) => el.getBoundingClientRect().left),
     );
-    expect(bounds.height).toBeCloseTo(Math.max(108, bounds.width * 0.4), 0);
+    expect(bounds.height).toBe(108);
     const toggle = await banner
       .getByRole("button")
       .last()
