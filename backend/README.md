@@ -658,6 +658,22 @@ Independent decisions exclude the responsible implementers or baseline proposer.
 Dependency override approval always excludes both requester and implementers.
 Product approval requires a human and grants no release authority.
 
+### Forgotten passwords
+
+Apply migration `0019_password_reset`. Configure the public `AUTH_ORIGIN`,
+the mail transport, the authenticator key and the password blocklist. Run
+`uv run python -m app.operator deliver-email-changes` regularly to deliver
+both address changes and password reset notices. It retries pending notices.
+
+`POST /api/auth/password/reset/request` schedules a neutral response flow.
+Lookup and mail delivery happen after the response. The email link carries
+a 15-minute random token in its fragment. Only a POST with a new password
+and a fresh code from the existing authenticator can spend the link. Five
+failed code attempts invalidate it. Successful replacement invalidates all
+reset links, login challenges, operator grants and sessions for the account.
+Passkeys and the existing authenticator remain registered. A verified address
+change or suspension also invalidates outstanding reset links.
+
 ### Account recovery codes
 
 Apply migration `0018_recovery_codes`. Security returns only a count and

@@ -114,3 +114,34 @@ export function EmailChanged() {
     </AccountEmail>
   );
 }
+
+export function ResetPassword({ link }: { link: string }) {
+  return (
+    <AccountEmail title="Reset your password" preview="Your link expires in 15 minutes.">
+      <Text style={paragraph}>
+        Use your authenticator app and this link to choose a new password. The link expires in 15
+        minutes.
+      </Text>
+      <Text style={paragraph}>
+        <a href={link}>Reset password</a>
+      </Text>
+      <Text style={paragraph}>
+        Keep this link private. If you didn’t request a reset, ignore this email.
+      </Text>
+    </AccountEmail>
+  );
+}
+
+export function PasswordChanged() {
+  return (
+    <AccountEmail title="Your password changed" preview="We signed you out on all devices.">
+      <Text style={paragraph}>
+        Your Product Tree password was reset. We signed you out on all devices. Your authenticator
+        and passkeys still work.
+      </Text>
+      <Text style={paragraph}>
+        If this wasn’t you, contact the person who runs Product Tree for your team immediately.
+      </Text>
+    </AccountEmail>
+  );
+}

@@ -10,6 +10,7 @@ from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.entities import (
     Grant,
     PasswordChallenge,
+    PasswordReset,
     PendingAuthenticator,
     PendingEmail,
     RecoveryNotice,
@@ -117,6 +118,7 @@ async def redeem_proof(
             if pending.failed_attempts >= _MAX_FAILURES
             else AuthenticationFailed()
         )
+    await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account_id))
     await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account_id))
     await db.execute(
         delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)

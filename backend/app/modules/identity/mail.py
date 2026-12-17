@@ -7,6 +7,10 @@ from app.modules.identity.exceptions import EmailDeliveryFailed
 from app.platform.mail import DeliveryError, send_email
 
 _TEMPLATES = Path(__file__).with_name("templates")
+_RESET_TEXT = (_TEMPLATES / "reset.txt").read_text(encoding="utf-8")
+_RESET_HTML = (_TEMPLATES / "reset.html").read_text(encoding="utf-8")
+_PASSWORD_TEXT = (_TEMPLATES / "password.txt").read_text(encoding="utf-8")
+_PASSWORD_HTML = (_TEMPLATES / "password.html").read_text(encoding="utf-8")
 _CODE = "{{verification_code}}"
 _VERIFY_TEXT = (_TEMPLATES / "verify.txt").read_text(encoding="utf-8")
 _VERIFY_HTML = (_TEMPLATES / "verify.html").read_text(encoding="utf-8")
@@ -35,3 +39,18 @@ async def send_verification(recipient: str, code: str) -> None:
 async def send_change_notice(recipient: str) -> None:
     """Notify the old mailbox without disclosing the new one."""
     await _send(recipient, "Your Product Tree email changed", _CHANGED_TEXT, _CHANGED_HTML)
+
+
+async def send_reset_link(recipient: str, link: str) -> None:
+    """Insert only a server-generated URL based on the configured origin."""
+    await _send(
+        recipient,
+        "Reset your Product Tree password",
+        _RESET_TEXT.replace("{{reset_link}}", link),
+        _RESET_HTML.replace("{{reset_link}}", escape(link)),
+    )
+
+
+async def send_password_notice(recipient: str) -> None:
+    """Confirm a completed password reset without including credentials."""
+    await _send(recipient, "Your Product Tree password changed", _PASSWORD_TEXT, _PASSWORD_HTML)

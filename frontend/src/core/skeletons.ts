@@ -23,6 +23,7 @@ export type SkeletonRoute = {
 const registry = {
   "/enroll": null,
   "/recover": null,
+  "/reset-password": null,
   "/security": {
     message: "Loading security…",
     defaultView: {
