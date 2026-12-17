@@ -180,7 +180,7 @@ def test_graph_trace(
     with ExitStack() as stack, tracing_context(enabled=False):
         pipeline = Telemetry(settings, str(settings.telemetry_endpoint).rstrip("/"), stack)
         with pipeline.tracer.start_as_current_span("request"):
-            callback = AgentTracer(pipeline)
+            callback = AgentTracer(pipeline, lmstudio_model="test-model")
             asyncio.run(
                 workflow.ainvoke({"messages": ["private-input"]}, config={"callbacks": [callback]})
             )
@@ -196,6 +196,9 @@ def test_graph_trace(
     step = parents[chat.parent_span_id]
     graph = parents[step.parent_span_id]
     assert parents[graph.parent_span_id].name == "request"
+    attributes = {a.key: a.value.string_value for a in chat.attributes}
+    assert attributes["gen_ai.provider.name"] == "lmstudio"
+    assert attributes["gen_ai.request.model"] == "test-model"
     usage = {a.key: a.value.int_value for a in chat.attributes}
     assert usage["gen_ai.usage.input_tokens"] == 3
     assert usage["gen_ai.usage.output_tokens"] == 5
