@@ -2,6 +2,8 @@ export { Glyph } from "./Glyph";
 export { PasskeyIcon } from "./PasskeyIcon";
 export { VisibilityIcon } from "./VisibilityIcon";
 export {
+  ChartNoAxesColumn,
+  CalendarDays,
   Circle,
   CircleDot,
   CircleDashed,

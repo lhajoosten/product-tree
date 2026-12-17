@@ -113,6 +113,8 @@ const registry = {
         ready: '[aria-label="Prioritized PBIs"]',
         sources: [
           "features/products/components/Backlog.tsx",
+          "features/products/components/BacklogAssignments.tsx",
+          "features/products/components/WorkStatus.tsx",
           "features/products/components/PbiList.tsx",
         ],
       },

@@ -72,12 +72,15 @@ export function ReleasePlanner({
   releases: Item[];
   editable: boolean;
 }) {
-  const mutation = useReleaseAssignment(accountId, workspaceId, productId, current.id);
+  const mutation = useReleaseAssignment(accountId, workspaceId, productId);
   const action = useIdentityAction();
   const release = releases.find((r) => r.id === current.release);
   function save(destination: string | null) {
     return action.run(async () => {
-      await mutation.run({ expected_release_id: current.release, release_id: destination });
+      await mutation.run({
+        id: current.id,
+        body: { expected_release_id: current.release, release_id: destination },
+      });
     }, "Could not save this assignment. Review the current release before retrying.");
   }
   return (
