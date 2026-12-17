@@ -62,6 +62,7 @@ export function problem(
 export async function fixture(page: Page, existing = true) {
   const state: {
     account: string;
+    displayName: string;
     role: Role;
     name: string;
     member: boolean;
@@ -71,6 +72,7 @@ export async function fixture(page: Page, existing = true) {
     invitationAttempts: number;
   } = {
     account: firstAccount,
+    displayName: "Workspace owner",
     role: "owner",
     name: "Design workspace",
     member: true,
@@ -119,7 +121,7 @@ export async function fixture(page: Page, existing = true) {
     const data: SessionSummary = {
       account: {
         id: state.account,
-        name: state.account === secondAccount ? "Second account" : "Workspace owner",
+        name: state.account === secondAccount ? "Second account" : state.displayName,
       },
       workspaces: state.member ? [...state.joined, workspace()] : [],
       freshly_verified: state.freshlyVerified,
