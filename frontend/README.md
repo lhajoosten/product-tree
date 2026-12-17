@@ -265,6 +265,11 @@ verify a sensitive change. Enter your verified address and password, then a
 fresh code from the app. After verification, review the change and submit it
 again. A password alone cannot open a workspace.
 
+If you forget your password, choose **Forgot password?** under **Use email
+and password**. Open the link in your email, enter a new password and a fresh
+authenticator code, then sign in again. If you also lost your authenticator,
+use another passkey or choose **Lost your authenticator?**.
+
 When **Password and authenticator** is available, verify your address in
 **My profile** first. Enter a new password, scan the QR code in an
 authenticator app or enter the setup key manually, then enter its six-digit

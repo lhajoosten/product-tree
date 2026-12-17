@@ -156,6 +156,15 @@ function PasswordPrompt({ purpose, complete, close }: Props & { close: () => voi
           </Button>
         </div>
       </form>
+      {!challenge && (
+        <Link
+          to="/reset-password"
+          className="mr-4 inline-block font-medium text-link hover:underline"
+          onClick={close}
+        >
+          Forgot password?
+        </Link>
+      )}
       <Link
         to="/recover"
         className="inline-block font-medium text-link hover:underline"

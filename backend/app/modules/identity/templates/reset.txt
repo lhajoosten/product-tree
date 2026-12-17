@@ -1,0 +1,14 @@
+Product Tree
+
+
+RESET YOUR PASSWORD
+
+Use your authenticator app and this link to choose a new password. The link expires in 15 minutes.
+
+Reset password {{reset_link}}
+
+Keep this link private. If you didn’t request a reset, ignore this email.
+
+----------------------------------------
+
+Product Tree · Account security
