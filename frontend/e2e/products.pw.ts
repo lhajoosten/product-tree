@@ -1167,3 +1167,38 @@ test("keeps the explorer card height and controls stable while resizing", async 
     );
   }
 });
+
+test.describe("touch recovery", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("recover a whole product from an empty workspace after reload", async ({ page }) => {
+    const { items, state } = await products(page);
+    const record = {
+      id: crypto.randomUUID(),
+      root: { kind: "product", name, id: requestId },
+      state: "archived",
+      count: 3,
+      product_id: requestId,
+    };
+    await page.route("**/api" + home + "/recovery", (route) =>
+      route.fulfill({ json: items.length ? [] : [record] }),
+    );
+    await page.route("**/api" + home + "/recovery/" + record.id, (route) => {
+      expect(route.request().method()).toBe("PUT");
+      items.push({ name, id: requestId });
+      return route.fulfill({ status: 204 });
+    });
+    await open(page);
+    await page.reload();
+    const launch = page.getByRole("button", { name: "Archive & trash" });
+    await launch.tap();
+    const modal = page.getByRole("dialog", { name: "Archive & trash" });
+    await modal.getByRole("button", { name: "Restore " + name }).tap();
+    await expect(modal).toContainText("No archived items");
+    await modal.getByRole("button", { name: "Close" }).tap();
+    await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
+    state.role = "viewer";
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+    await expect(launch).toHaveCount(0);
+  });
+});

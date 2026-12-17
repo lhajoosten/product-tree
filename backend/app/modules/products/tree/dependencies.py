@@ -26,6 +26,8 @@ async def _writer(product_id: UUID, op: EditContent) -> TreeWriter:
 
 
 type ReadTree = Annotated[TreeReader, Depends(_reader, scope="function")]
+RecoveryAccess = EditContent
+
 type EditTree = Annotated[TreeWriter, Depends(_writer, scope="function")]
 
 

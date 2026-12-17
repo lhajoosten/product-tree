@@ -817,7 +817,10 @@ Owners and Editors can choose **Archive…** on eligible work. Review the
 affected PBIs and tasks before confirming. The branch leaves active views,
 search results and planning totals together. Its execution status and history
 are preserved. Cancelled work remains in **All** until separately retired.
-Find archived branches in **Archive & trash** in the Explorer.
+Open **Archive & trash** in the Explorer or on Products. Choose Trash or
+Archive and restore the parent first. Independent retirements stay hidden.
+Restoring a plan keeps current assignments. Moved children stay under their
+new parents. Owners can recover a hidden product from Products.
 
 **Delete…** previews nested items, planning references and protected work.
 Only eligible unused items can move to Trash. A protected preview explains

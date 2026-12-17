@@ -478,6 +478,7 @@ class Impact(BaseModel):
     children: list[AffectedItem]
     parent_id: UUID | None = None
     links: list[AffectedItem] = Field(default_factory=list)
+    path: list[str] = Field(default_factory=list)
     destinations: list[AffectedItem] = Field(default_factory=list)
     destination_id: UUID | None = None
     blocked: str | None = None
@@ -499,5 +500,9 @@ class RecoveryEntry(BaseModel):
 
     id: UUID
     root: AffectedItem
+    product_id: UUID
+    path: list[str] = Field(default_factory=list)
+    parent_hidden: bool = False
+    note: str | None = None
     count: int
     state: Literal["archived", "trashed"]

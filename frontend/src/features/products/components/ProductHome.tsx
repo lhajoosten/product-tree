@@ -1,3 +1,4 @@
+import { WorkspaceRecovery } from "./Recovery";
 import { firstEntry, savedEntry, resumeLabel } from "@/features/products/lib/product-entry";
 import { Box, ChevronRight, Eye, Lock, Glyph } from "@/core/icons";
 import { useProductSnapshot } from "@/features/products/hooks/use-product-snapshot";
@@ -165,7 +166,12 @@ export function ProductHome({
     <section data-view="products">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <PageHeading focus>Products</PageHeading>
-        {!empty && create}
+        {!viewer && (
+          <div className="flex flex-wrap gap-2">
+            <WorkspaceRecovery accountId={accountId} workspaceId={workspace.id} />
+            {!empty && create}
+          </div>
+        )}
       </div>
       {!empty && (
         <p className="mb-4 text-sm text-muted wrap-anywhere">
