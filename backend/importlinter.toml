@@ -56,7 +56,7 @@ source_modules = [
     "app.operator",
     "app.modules.**.public", "app.modules.**.contracts",
     "app.modules.workspaces.access", "app.modules.workspaces.events", "app.modules.workspaces.enrollment",
-    "app.modules.identity.directory", "app.modules.authn.grants", "app.modules.authn.webauthn",
+    "app.modules.identity.directory", "app.modules.authn.grants", "app.modules.authn.methods", "app.modules.authn.registration",
     "app.modules.authn.secrets", "app.modules.authn.attempts", "app.modules.authn.operator", "app.modules.authn.config",
     "app.platform.config", "app.platform.database", "app.platform.persistence", "app.platform.exceptions", "app.platform.observability",
     "app.modules.**.services", "app.modules.**.repositories",
@@ -85,3 +85,14 @@ name = "Infrastructure stays below capabilities"
 type = "forbidden"
 source_modules = ["app.platform"]
 forbidden_modules = ["app.cli", "app.__main__", "app.modules", "app.operator", "app.migrations", "app.main", "app.hooks", "app.postgres_metrics"]
+
+
+[[tool.importlinter.contracts]]
+name = "Credential verification is independent of grants and recovery"
+type = "forbidden"
+source_modules = ["app.modules.authn.methods"]
+forbidden_modules = [
+    "app.modules.authn.grants", "app.modules.authn.registration",
+    "app.modules.authn.guided_recovery", "app.modules.authn.password_reset",
+    "app.modules.authn.email_verification", "app.modules.authn.recovery_codes",
+]

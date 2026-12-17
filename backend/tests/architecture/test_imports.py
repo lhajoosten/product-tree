@@ -43,6 +43,17 @@ BACKEND = Path(__file__).resolve().parents[2]
         ("app.migrations.metadata", "authn.entities", None),
         ("identity.directory", "authn.public", "reverse dependency"),
         ("authn.services", "identity.public", None),
+        (
+            "authn.methods.webauthn",
+            "authn.registration",
+            "Credential verification is independent of grants and recovery BROKEN",
+        ),
+        (
+            "authn.methods.password_login",
+            "authn.password_reset",
+            "Credential verification is independent of grants and recovery BROKEN",
+        ),
+        ("accounts.routers", "authn.methods.passkeys", "private import"),
         ("workspaces.access", "authn.public", None),
         ("authn.services", "identity.entities", "private import"),
         ("app.migrations.env", "products.entities", "private import"),

@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 from app.modules.authn.entities import PasswordMethod, Session
-from app.modules.authn.passwords import hash_password, seal_seed
+from app.modules.authn.methods.passwords import hash_password, seal_seed
 from app.modules.authn.secrets import now
 from app.modules.identity.entities import Account, VerifiedEmail
 from app.platform.config import settings
@@ -73,7 +73,8 @@ async def _login() -> None:
         verify = {**proof, **step.json(), "purpose": "reauthenticate"}
         assert (await owner.post(FINISH, json=verify)).status_code == 400
         with patch(
-            "app.modules.authn.password_login.now", return_value=instant + timedelta(seconds=30)
+            "app.modules.authn.methods.password_login.now",
+            return_value=instant + timedelta(seconds=30),
         ):
             verify["code"] = generator.generate(int(instant.timestamp()) + 30).decode()
             assert (await owner.post(FINISH, json=verify)).status_code == 204
@@ -83,7 +84,7 @@ async def _login() -> None:
         # A fresh step would work without these guards.
         valid_at = instant + timedelta(seconds=60)
         proof["code"] = generator.generate(int(valid_at.timestamp())).decode()
-        with patch("app.modules.authn.password_login.now", return_value=valid_at):
+        with patch("app.modules.authn.methods.password_login.now", return_value=valid_at):
             stranger.cookies.set(COOKIE, "different")
             assert (await stranger.post(FINISH, json={**proof, **challenge})).status_code == 400
             stranger.cookies.delete(COOKIE)
@@ -97,7 +98,8 @@ async def _login() -> None:
             assert (await stranger.post(FINISH, json={**proof, **challenge})).status_code == 400
         challenge = (await stranger.post(START, json=LOGIN)).json()
         with patch(
-            "app.modules.authn.password_login.now", return_value=instant + timedelta(minutes=7)
+            "app.modules.authn.methods.password_login.now",
+            return_value=instant + timedelta(minutes=7),
         ):
             expired_code = generator.generate(int(instant.timestamp()) + 420).decode()
             assert (
@@ -105,7 +107,7 @@ async def _login() -> None:
             ).status_code == 400
         async with engine.begin() as conn:
             await conn.execute(update(Account).values(disabled_at=now()))
-        with patch("app.modules.authn.password_login.now", return_value=valid_at):
+        with patch("app.modules.authn.methods.password_login.now", return_value=valid_at):
             assert (await stranger.post(FINISH, json={**proof, **challenge})).status_code == 400
 
 

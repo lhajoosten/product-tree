@@ -3,7 +3,7 @@
 import asyncio
 from datetime import UTC, datetime
 
-from app.modules.authn.passwords import hash_password, matches_password, totp_step
+from app.modules.authn.methods.passwords import hash_password, matches_password, totp_step
 
 
 def test_totp_window() -> None:

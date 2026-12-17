@@ -9,9 +9,14 @@ from uuid import uuid4
 import pytest
 from app.modules.authn.email_verification import issue_proof, redeem_proof
 from app.modules.authn.entities import PasswordMethod, PasswordReset, RecoveryNotice
+from app.modules.authn.methods.passwords import (
+    hash_password,
+    matches_password,
+    open_seed,
+    seal_seed,
+)
 from app.modules.authn.operator import _deliver_notices
 from app.modules.authn.password_reset import _issue
-from app.modules.authn.passwords import hash_password, matches_password, open_seed, seal_seed
 from app.modules.authn.secrets import now
 from app.modules.identity.entities import VerifiedEmail
 from app.platform.config import settings

@@ -13,6 +13,7 @@ from app.modules.authn.dependencies import (
     source,
 )
 from app.modules.authn.exceptions import AuthenticationRateLimited
+from app.modules.authn.methods.webauthn import Options
 from app.modules.authn.password_routes import password_routes
 from app.modules.authn.recovery_codes import IssuedCodes
 from app.modules.authn.schemas import (
@@ -24,7 +25,6 @@ from app.modules.authn.schemas import (
     WorkspaceSummary,
 )
 from app.modules.authn.sessions import device_label
-from app.modules.authn.webauthn import Options
 from app.modules.identity.public import (
     AuthenticationFailed,
     AuthenticationRequired,

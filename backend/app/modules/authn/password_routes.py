@@ -16,7 +16,7 @@ from app.modules.authn.exceptions import (
     AuthenticationUnavailable,
     PasswordRejected,
 )
-from app.modules.authn.password_login import (
+from app.modules.authn.methods.password_login import (
     Purpose,
     cancel_login,
     finish_login,
