@@ -33,6 +33,7 @@ import type { TreeChange } from "@/api/tree";
 import type { Item, ProductIcon, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
+import { BranchActions } from "./ItemActions";
 import { Explorer, SplitPane } from "./Explorer";
 import { Glyph } from "@/core/icons";
 import { DraftPanel } from "./DraftPanel";
@@ -273,7 +274,7 @@ function LinkedTasks({ current, tree, select }: Pick<DetailProps, "current" | "t
   return (
     <ul aria-label="Linked tasks" className="mt-3 divide-y divide-divider">
       {current.children.map((node) => (
-        <li key={node.key}>
+        <li key={node.key} className="flex items-center gap-1">
           <button
             className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm font-medium text-link hover:underline"
             aria-label={node.name}
@@ -282,6 +283,7 @@ function LinkedTasks({ current, tree, select }: Pick<DetailProps, "current" | "t
             {node.name}
             <span className="metadata">{stages[status.get(node.id) ?? "todo"]}</span>
           </button>
+          <BranchActions item={node} />
         </li>
       ))}
     </ul>
@@ -435,14 +437,7 @@ function ProductMap({ product, tree, workspace, select }: DetailProps) {
                 {epic.name} <span className="metadata">· {epic.count}</span>
               </button>
             </h2>
-            {editable && (
-              <button
-                className="rounded-md px-2 py-1.5 text-sm text-link hover:bg-hover"
-                onClick={() => open("feature", epic.key)}
-              >
-                + New feature
-              </button>
-            )}
+            <BranchActions item={epic} create={editable ? open : undefined} />
           </div>
           {epic.children.map((feature) => (
             <div
@@ -457,14 +452,7 @@ function ProductMap({ product, tree, workspace, select }: DetailProps) {
                 <span className="flex-1 wrap-anywhere">{feature.name}</span>
                 <span className="metadata">{childrenLabel(feature)}</span>
               </button>
-              {editable && (
-                <button
-                  className="rounded-md px-2 py-1.5 text-link hover:bg-hover"
-                  onClick={() => open("pbi", feature.key)}
-                >
-                  + New PBI
-                </button>
-              )}
+              <BranchActions item={feature} create={editable ? open : undefined} />
             </div>
           ))}
         </section>
@@ -512,6 +500,7 @@ function BranchProgress({
   );
 }
 function BranchDetails(props: OverviewProps) {
+  const { open } = useContext(Creation);
   const { workspace, tree, current, select } = props;
   const items = backlogItems(tree, current);
   const root = current.kind === "product";
@@ -529,7 +518,7 @@ function BranchDetails(props: OverviewProps) {
       {!root && current.children.length > 0 && (
         <ul className="mt-8 divide-y divide-divider border-y border-divider">
           {current.children.map((c) => (
-            <li key={c.key}>
+            <li key={c.key} className="flex items-center gap-2">
               <button
                 className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm font-medium hover:text-action"
                 onClick={() => select(c.key)}
@@ -539,6 +528,7 @@ function BranchDetails(props: OverviewProps) {
                   {childrenLabel(c)} <Glyph icon="right" />
                 </span>
               </button>
+              <BranchActions item={c} create={workspace.role === "viewer" ? undefined : open} />
             </li>
           ))}
         </ul>
@@ -580,6 +570,11 @@ function Details(props: OverviewProps) {
       )}
       <div className={productHeading()}>
         <PageHeading focus>{current.name}</PageHeading>
+        <BranchActions
+          item={current}
+          detail
+          create={props.workspace.role === "viewer" ? undefined : open}
+        />
         {current.kind === "product" && props.workspace.role !== "viewer" && (
           <button
             className="rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
@@ -731,6 +726,13 @@ export function ProductTree({
         contentKey={view ? view + "/" + current.key : detailKey}
         explorer={
           <Explorer
+            renderActions={(item, leave) => (
+              <BranchActions
+                item={item}
+                leave={leave}
+                create={workspace.role === "viewer" ? undefined : open}
+              />
+            )}
             mobileContext={
               <>
                 <nav

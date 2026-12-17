@@ -75,7 +75,11 @@ const registry = {
         "features/products/components/ProductHome.tsx",
         "features/products/components/ProductRoles.tsx",
       ],
-      panel: { name: "roles", open: "button[aria-label^='Manage access for ']" },
+      panel: {
+        name: "roles",
+        beforeOpen: "[data-view=products] li:first-child button[aria-label^='Actions for ']",
+        open: "[popover] button:has-text('Manage access')",
+      },
     },
     variants: [
       {

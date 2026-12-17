@@ -1,3 +1,4 @@
+import { ItemActions } from "./ItemActions";
 import { lanes, laneFor } from "../lib/sprint-lanes";
 import { workReferences } from "../lib/work-reference";
 import { Link } from "@tanstack/react-router";
@@ -134,23 +135,30 @@ function WorkCard({
 }) {
   const { item, task } = card;
   const work = task ?? item;
+  const itemKey = (task ? "product/task/" : "product/pbi/") + work.id;
   return (
     <article
       aria-label={work.name}
-      className="relative min-w-0 rounded-lg border border-divider bg-raised p-3.5 hover:border-focus"
+      className="@container/card relative min-w-0 rounded-lg border border-divider bg-raised p-3.5 hover:border-focus"
     >
-      <div className="flex items-start justify-between gap-2 text-sm text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-1 text-sm text-muted">
         <Link
           from="/workspaces/$workspaceId/products/$productId"
-          hash={(task ? "product/task/" : "product/pbi/") + work.id}
+          hash={itemKey}
           search={({ sprint }) => ({ sprint, board: true })}
-          className="identifier inline-flex items-center wrap-anywhere hover:underline"
+          className="identifier inline-flex max-w-[calc(100%-2.75rem)] items-center wrap-anywhere hover:underline"
           aria-label={(task ? "Open task " : "Open full PBI ") + work.name}
           title={work.id}
         >
           {reference}
         </Link>
-        <span>{release ?? "Unscheduled"}</span>
+        <span
+          title={release ?? "Unscheduled"}
+          className="order-last min-w-0 basis-full truncate @min-[13rem]/card:order-none @min-[13rem]/card:ml-auto @min-[13rem]/card:basis-auto @min-[13rem]/card:flex-1 @min-[13rem]/card:text-right"
+        >
+          {release ?? "Unscheduled"}
+        </span>
+        <ItemActions kind={task ? "task" : "pbi"} name={work.name} itemKey={itemKey} />
       </div>
       <h4 className="mt-3 font-semibold">
         <button

@@ -584,6 +584,82 @@ test("Overview and parent breadcrumbs keep the selected branch and backlog searc
   await expect(titles(page)).toHaveText(["Invoice"]);
 });
 
+test("item actions preserve the list origin and only dismiss the innermost popover", async ({
+  page,
+}) => {
+  const tree = backlog();
+  await open(page, tree, "?view=backlog" + epicLink);
+  const list = page.getByRole("list", { name: "Prioritized PBIs" });
+  const trigger = list.getByRole("button", { name: "Actions for Card" });
+  await trigger.press("Enter");
+  const actions = page.getByRole("group", { name: "Actions for Card" });
+  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog"]);
+  await expect(actions.getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await titles(page).getByRole("button", { name: "Card" }).click();
+  const panel = page.getByRole("dialog", { name: "Card" });
+  const inside = panel.getByRole("button", { name: "Actions for Card" });
+  await inside.press("Enter");
+  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog"]);
+  await page.keyboard.press("Escape");
+  await expect(inside).toBeFocused();
+  await inside.press("Enter");
+  await actions.getByRole("button", { name: "Open full PBI" }).press("Enter");
+  await page.getByRole("button", { name: "Back to backlog" }).click();
+  await expect(page).toHaveURL(url + "?view=backlog" + epicLink);
+  await expect(titles(page).getByRole("button", { name: "Card" })).toBeFocused();
+  await trigger.click();
+  await actions.getByRole("button", { name: "Open full PBI" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Card" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to backlog" }).click();
+  await expect(page).toHaveURL(url + "?view=backlog" + epicLink);
+});
+
+test.describe("touch item actions", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
+  test("keeps actions inside the screen and follows the selected feature", async ({ page }) => {
+    await open(page, backlog());
+    const explorer = page.getByRole("button", { name: "Explorer", exact: true });
+    await explorer.tap();
+    const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+    await nav.getByRole("button", { name: "Expand Ordering" }).tap();
+    const more = nav.getByRole("button", { name: "Actions for Checkout" });
+    await more.tap();
+    const group = nav.getByRole("group", { name: "Actions for Checkout" });
+    await expect(group).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await more.tap();
+    await group.getByRole("button", { name: "View backlog" }).tap();
+    await expect(explorer).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("button", { name: "Clear branch Checkout" })).toBeVisible();
+    await titles(page).getByRole("button", { name: "Card" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Card" });
+    await dialog.getByRole("button", { name: "Actions for Card" }).tap();
+    await expect(dialog.getByRole("group", { name: "Actions for Card" })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+  });
+});
+
+test("board actions open the same PBI without expanding execution controls", async ({ page }) => {
+  const tree = sprintTree();
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [tree.pbis[0].id] };
+  tree.sprints = [sprint];
+  await open(page, tree, "?view=sprint&sprint=" + sprint.id + "&board=true");
+  const card = page.getByRole("article", { name: "Card", exact: true });
+  await card.getByRole("button", { name: "Actions for Card" }).press("Enter");
+  await expect(card.getByRole("button", { name: "Card", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await card.getByRole("button", { name: "Open full PBI", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Card" })).toBeVisible();
+});
+
 test("inspect a PBI below the fold and return to the same filtered row", async ({ page }) => {
   const tree = backlog();
   for (let i = 5; i <= 45; i++)
@@ -1646,7 +1722,8 @@ test("Overview counts shared features once and scopes missing estimates", async 
   const map = page.getByRole("region", { name: "Product map" });
   await expect(map.getByRole("heading", { name: "Ordering · 3" })).toHaveCount(1);
   await expect(map.getByRole("button", { name: "Checkout 3 PBIs" })).toHaveCount(1);
-  await map.getByRole("button", { name: "+ New PBI" }).click();
+  await map.getByRole("button", { name: "Actions for Checkout" }).click();
+  await map.getByRole("button", { name: "Add PBI", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Feature" })).toHaveValue(
     checkout.id,
   );
@@ -1770,7 +1847,7 @@ test("plan in the backlog inspector, keep filtered feedback and confirm removal"
   await open(page, tree, "?view=backlog#product");
   await page.getByRole("searchbox").fill(item.name);
   await page.getByRole("button", { name: "Unplanned", exact: true }).click();
-  const row = titles(page).getByRole("button", { name: item.name });
+  const row = titles(page).getByRole("button", { name: item.name, exact: true });
   await row.click();
   const panel = page.getByRole("dialog", { name: item.name });
   const button = (name: string) => panel.getByRole("button", { name, exact: true });
@@ -1819,7 +1896,7 @@ test("inspector handles a conflicting sprint without replay or transfer", async 
     return problem(route, 409, "sprint_conflict");
   });
   await open(page, tree, "?view=backlog#product");
-  await titles(page).getByRole("button", { name: item.name }).click();
+  await titles(page).getByRole("button", { name: item.name, exact: true }).click();
   const panel = page.getByRole("dialog", { name: item.name });
   await panel.getByText("Edit planning").click();
   await panel.getByRole("combobox", { name: "Plan in sprint" }).selectOption(firstPlan.id);
@@ -1839,7 +1916,7 @@ test("inspector keeps stale estimate feedback alongside the refreshed value", as
     return problem(route, 409, "estimate_changed");
   });
   await open(page, tree, "?view=backlog#product");
-  await titles(page).getByRole("button", { name: item.name }).click();
+  await titles(page).getByRole("button", { name: item.name, exact: true }).click();
   const panel = page.getByRole("dialog", { name: item.name });
   await panel.getByText("Edit planning").click();
   const minutes = panel.getByLabel("Estimate (minutes)");
@@ -1913,7 +1990,7 @@ test("Releases keeps a moved PBI visible for review without changing its sprint"
   await open(page, tree, "?view=releases#" + first.id);
   await page
     .getByRole("list", { name: "Release PBIs" })
-    .getByRole("button", { name: item.name })
+    .getByRole("button", { name: item.name, exact: true })
     .click();
   const panel = page.getByRole("dialog");
   await panel.getByText("Edit planning").click();
@@ -2047,7 +2124,7 @@ test("inspector refreshes a stale transfer and requires fresh intent from the ne
     return route.fulfill({ status: 204 });
   });
   await open(page, tree, "?view=backlog#product");
-  await titles(page).getByRole("button", { name: item.name }).click();
+  await titles(page).getByRole("button", { name: item.name, exact: true }).click();
   const panel = page.getByRole("dialog", { name: item.name });
   await panel.getByText("Edit planning").click();
   const picker = panel.getByLabel("Transfer to");
@@ -2123,7 +2200,7 @@ test("task lanes retain direct work, exact status and parent navigation for a re
   await expect(board.getByText("2 work items")).toBeVisible();
   await expect(card(parent.name)).toContainText("In progress");
   await expect(card(parent.name)).toContainText("1/3");
-  await card(parent.name).getByRole("button", { name: parent.name }).click();
+  await card(parent.name).getByRole("button", { name: parent.name, exact: true }).click();
   await expect(card(parent.name)).toContainText(review.name);
   await board.getByRole("button", { name: "Show individual tasks", exact: true }).press("Enter");
   await expect(board.getByRole("article")).toHaveCount(4);
@@ -2140,7 +2217,7 @@ test("task lanes retain direct work, exact status and parent navigation for a re
     /In review.*1/,
     /Done.*1/,
   ]);
-  await card(review.name).getByRole("button", { name: review.name }).click();
+  await card(review.name).getByRole("button", { name: review.name, exact: true }).click();
   await expect(card(review.name)).toContainText("No action available");
   await expect(
     board.getByRole("button", { name: /Confirm implementation|Reopen|Approve/ }),
@@ -2396,7 +2473,8 @@ test("Explorer counts unique work, switches scope, resets and starts creation on
   await expect(button(first.name)).toHaveAttribute("aria-current", "true");
   await button("All work").click();
   await page.getByLabel("Group tree").selectOption("product");
-  await button("Add PBI to Checkout").press("Enter");
+  await button("Actions for Checkout").press("Enter");
+  await button("Add PBI").press("Enter");
   await expect(page.getByLabel("PBI title")).toBeFocused();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Feature" })).toHaveValue(
     checkout.id,
@@ -2407,6 +2485,8 @@ test("Explorer counts unique work, switches scope, resets and starts creation on
   await page.getByLabel("Group tree").selectOption("product");
   await button("Expand Ordering").click();
   await expect(button("Checkout")).toBeVisible();
+  await button("Actions for Checkout").press("Enter");
+  await expect(button("View backlog")).toBeVisible();
   await expect(nav.getByRole("button", { name: /^Add / })).toHaveCount(0);
 });
 
@@ -2556,6 +2636,16 @@ test("the sprint board follows available width at desktop, tablet and phone size
         ),
       )
       .toBe(columns);
+    const reference = page
+      .getByRole("article", { name: "Card", exact: true })
+      .getByRole("link", { name: "Open full PBI Card" });
+    await expect(reference).toBeVisible();
+    const lines = await reference.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return new Set(Array.from(text.getClientRects(), (r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
   }
 });
 
