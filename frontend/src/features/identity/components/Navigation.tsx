@@ -98,10 +98,11 @@ function Account({
           My profile
         </Link>
         {workspace && (
-          <section aria-label="Switch workspace" className="border-y border-divider py-2">
-            <p className="px-2 text-xs text-muted">Current workspace</p>
-            <p className="px-2 py-1 font-semibold wrap-anywhere">{workspace.name}</p>
-            {inProduct && <Destinations workspace={workspace} active="products" />}
+          <section aria-label="Workspace actions" className="border-y border-divider py-2">
+            <p className="px-2 py-1 text-xs font-semibold text-muted wrap-anywhere">
+              {workspace.name}
+            </p>
+            {inProduct && <Destinations workspace={workspace} active={null} />}
             {alternatives.length > 0 && (
               <>
                 <p className="px-2 mt-2 mb-1 text-xs text-muted">Switch workspace</p>
@@ -109,7 +110,7 @@ function Account({
               </>
             )}
             <Link
-              className="flex items-center gap-2 min-h-11 rounded-lg px-2 text-link hover:bg-hover"
+              className="flex items-center gap-2 min-h-11 rounded-lg px-2 hover:bg-hover"
               to="/"
             >
               <Layers aria-hidden="true" size={16} />
@@ -146,13 +147,29 @@ type Destination = "products" | "members" | "settings";
 type Selection = { workspace: WorkspaceSummary; active: Destination };
 const labels = { products: "Products", members: "Members", settings: "Settings" };
 const icons = { products: Box, members: Users, settings: SlidersHorizontal };
-// Products is also highlighted inside a product, where the link must still navigate.
+
 function skipCurrentDestination(event: React.MouseEvent<HTMLAnchorElement>) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   if (event.currentTarget.href === window.location.href) event.preventDefault();
 }
 
-function DestinationLink({ workspace, active, tab }: Selection & { tab: Destination }) {
+// A product is outside the three workspace pages. No menu link is current there.
+type WorkspaceNavigation = { workspace: WorkspaceSummary; active: Destination | null };
+const destinations = tv({
+  slots: { list: "flex", link: "flex items-center hover:bg-hover", icon: "size-4" },
+  variants: {
+    menu: {
+      true: { list: "flex-col", link: "min-h-11 gap-2 rounded-lg px-2" },
+      false: {
+        list: "flex-wrap justify-center gap-x-4 sm:gap-6 max-lg:col-span-full max-lg:row-start-2",
+        link: "min-h-[46px] gap-1 border-b-2 border-transparent hover:text-action aria-[current=page]:border-focus aria-[current=page]:font-semibold aria-[current=page]:text-selection-ink sm:gap-2",
+        icon: "hidden min-[360px]:block",
+      },
+    },
+  },
+});
+function DestinationLink({ workspace, active, tab }: WorkspaceNavigation & { tab: Destination }) {
+  const { link, icon } = destinations({ menu: active === null });
   const TabIcon = icons[tab];
   const props = useLinkProps({
     to: "/workspaces/$workspaceId",
@@ -162,31 +179,23 @@ function DestinationLink({ workspace, active, tab }: Selection & { tab: Destinat
   });
   // Mark only the authorized view on screen, even during pending navigation or a role change.
   return (
-    <a
-      {...props}
-      aria-current={active === tab ? "page" : undefined}
-      className="flex min-h-[46px] items-center gap-1 border-b-2 border-transparent hover:text-action aria-[current=page]:border-focus aria-[current=page]:font-semibold aria-[current=page]:text-selection-ink sm:gap-2"
-    >
-      <TabIcon aria-hidden="true" className="hidden size-4 min-[360px]:block" strokeWidth="1.6" />
+    <a {...props} aria-current={active === tab ? "page" : undefined} className={link()}>
+      <TabIcon aria-hidden="true" className={icon()} strokeWidth="1.6" />
       {labels[tab]}
     </a>
   );
 }
 
-function Destinations({ workspace, active }: Selection) {
+function Destinations({ workspace, active }: WorkspaceNavigation) {
+  const { list } = destinations({ menu: active === null });
   const tabs: Destination[] = ["products"];
   if (workspace.role === "owner") tabs.push("members");
   if (workspace.role !== "viewer") tabs.push("settings");
   return (
-    <nav
-      aria-label="Workspace"
-      className="flex justify-center max-lg:col-span-full max-lg:row-start-2"
-    >
-      <div className="flex flex-wrap justify-center gap-x-4 sm:gap-6">
-        {tabs.map((tab) => (
-          <DestinationLink key={tab} tab={tab} active={active} workspace={workspace} />
-        ))}
-      </div>
+    <nav aria-label="Workspace" className={list()}>
+      {tabs.map((tab) => (
+        <DestinationLink key={tab} tab={tab} active={active} workspace={workspace} />
+      ))}
     </nav>
   );
 }

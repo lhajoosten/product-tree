@@ -549,6 +549,23 @@ async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClien
     assert rows[drafts[1]]["feature_id"] == features[1]
     assert rows[drafts[1]]["release_id"] is None
 
+    # Release and sprint are independent even when two users update the same PBI.
+    sprint = await owner.post(f"{url}/sprints", json={"name": "Delivery"})
+    assert sprint.status_code == 200
+    sprint_id = sprint.json()["id"]
+    destination = next(release for release in releases if release != winner)
+    reschedule, plan = await asyncio.gather(
+        owner.put(target, json={"expected_release_id": winner, "release_id": destination}),
+        editor.put(
+            f"{url}/pbis/{drafts[0]}/sprint", json={"sprint_id": sprint_id, "included": True}
+        ),
+    )
+    assert (reschedule.status_code, plan.status_code) == (204, 204)
+    current = (await editor.get(url)).json()
+    assert current["sprints"] == [{**sprint.json(), "pbi_ids": [drafts[0]]}]
+    updated = {row["id"]: row for row in current["pbis"]}
+    assert updated == {**rows, drafts[0]: {**rows[drafts[0]], "release_id": destination}}
+
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
