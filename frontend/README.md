@@ -593,6 +593,8 @@ are only used to build those links. Bookmarks, refresh, Back and Forward
 use the URL directly. A bare product URL still opens Structure, including
 the link used to set up a newly created product.
 
+Backlog, Structure, Releases and Sprints use the full working pane. Full work items retain a reading width limit. The breadcrumb shows the path inside a product. At the root, the product switcher already identifies the product on larger screens.
+
 The header keeps the brand on the left, navigation centered and the account with the active workspace on the right. Open the account menu to switch workspaces, manage your profile, choose an appearance or sign out. Below 1024px the navigation moves to a second row.
 
 Use the header to switch products or move between Structure, Backlog, Releases and

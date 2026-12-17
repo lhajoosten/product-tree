@@ -69,7 +69,6 @@ function PageBones({ name }: { name: Layout }) {
           <div
             className={productBody({
               work: name === "detail",
-              list: name === "releases" || name === "backlog" || name === "sprint",
             })}
           >
             <Bones name={name} bones={bones.body} />

@@ -115,7 +115,7 @@ function AddItem({
         {parent.release ? " · In selected release" : kind === "release" ? "" : " · No release"}
       </p>
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex max-w-2xl flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void create.handleSubmit();
@@ -140,7 +140,7 @@ function AddItem({
       </form>
       {choices.length > 0 && (
         <form
-          className="flex flex-wrap items-end gap-3"
+          className="flex max-w-2xl flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             void plan.handleSubmit();
@@ -473,15 +473,44 @@ function Details(props: OverviewProps) {
   const { tree, current } = props;
   const work = current.kind === "pbi" || current.kind === "task";
   return (
-    <div data-product-body className={productBody({ list: false, work })}>
+    <div data-product-body className={productBody({ work })}>
       {work && <ReturnToList />}
-      <p className="mb-2 text-xs font-semibold tracking-widest text-action uppercase">
-        {workLabel(current, tree)}
-      </p>
+      {current.kind !== "product" && (
+        <p className="mb-2 text-xs font-semibold tracking-widest text-action uppercase">
+          {workLabel(current, tree)}
+        </p>
+      )}
       <PageHeading focus>{current.name}</PageHeading>
       <AccessFeedback />
       {work ? <WorkDetails {...props} /> : <BranchDetails {...props} />}
     </div>
+  );
+}
+
+function Breadcrumb({ path, select }: { path: Branch[]; select: (key: string) => void }) {
+  const current = path.at(-1);
+  return (
+    <nav
+      aria-label="Breadcrumb"
+      className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere"
+    >
+      {path.length === 1 ? (
+        <span className="min-[540px]:sr-only">{path[0].name}</span>
+      ) : (
+        path.map((item) => (
+          <span key={item.key} className="flex min-w-0 items-center gap-1">
+            <button
+              className="min-w-0 text-left text-link hover:underline aria-current:font-semibold"
+              aria-current={item === current || undefined}
+              onClick={() => select(item.key)}
+            >
+              {item.name}
+            </button>
+            {item !== current && <Glyph icon="right" />}
+          </span>
+        ))
+      )}
+    </nav>
   );
 }
 
@@ -557,28 +586,12 @@ export function ProductTree({
         }
       >
         <div data-product-navigation>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-divider pb-4 text-sm">
-            <nav
-              aria-label="Breadcrumb"
-              className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere"
-            >
-              {path.map((item) => (
-                <span key={item.key} className="flex min-w-0 items-center gap-1">
-                  <button
-                    className="min-w-0 text-left text-link hover:underline aria-current:font-semibold"
-                    aria-current={item === current || undefined}
-                    onClick={() => select(item.key)}
-                  >
-                    {item.name}
-                  </button>
-                  {item !== current && <Glyph icon="right" />}
-                </span>
-              ))}
-            </nav>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-divider pb-2 text-sm">
+            <Breadcrumb path={path} select={select} />
             <Link
               to="/workspaces/$workspaceId"
               params={{ workspaceId: workspace.id }}
-              className="text-link hover:underline"
+              className="inline-flex min-h-6 items-center text-muted hover:text-link hover:underline"
             >
               ← All products
             </Link>

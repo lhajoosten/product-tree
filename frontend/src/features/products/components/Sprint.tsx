@@ -1,5 +1,5 @@
 import { useSprintSelection } from "../hooks/use-sprint-selection";
-import { productBody } from "@/core/ui/product-layout";
+import { productBody, productHeading } from "@/core/ui/product-layout";
 import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
@@ -340,7 +340,7 @@ function SprintItems({
     );
   }
   return (
-    <div className="mt-6">
+    <div className="mt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PlanPicker plans={tree.sprints ?? []} selected={plan} choose={choose} />
         <SprintModes editable={editable} current={current} choose={mode} busy={busy} />
@@ -401,11 +401,11 @@ function SprintHeading({
 }) {
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className={productHeading()}>
         <PageHeading focus>Sprints</PageHeading>
         {start && (
           <button
-            className="flex items-center gap-2 rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
+            className="flex min-h-11 items-center gap-2 rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
             onClick={start}
           >
             <Plus size={18} aria-hidden="true" />
@@ -428,7 +428,7 @@ export function Sprint(props: Props) {
   const editable = workspace.role !== "viewer";
   const creating = editable && (adding || !plans.length);
   return (
-    <div data-product-body className={productBody({ list: true })}>
+    <div data-product-body className={productBody()}>
       <SprintHeading
         requested={sprint}
         selected={selected}

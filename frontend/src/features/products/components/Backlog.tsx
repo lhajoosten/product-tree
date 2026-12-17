@@ -5,7 +5,7 @@ import { BacklogAssignments } from "./BacklogAssignments";
 import { useSprintMembership } from "../hooks/use-sprint-membership";
 import { useReleaseAssignment } from "../hooks/use-release-assignment";
 
-import { productBody } from "@/core/ui/product-layout";
+import { productBody, productHeading } from "@/core/ui/product-layout";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { ArrowDown, ArrowUp, Plus, CalendarDays, ChartNoAxesColumn } from "@/core/icons";
 import { skipped } from "@/core/query/query";
@@ -31,7 +31,7 @@ function BacklogFilters({
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const clear = () => update({ ...initialFilters, progress: filters.progress });
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-sm">
+    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm">
       <div className="flex items-center gap-1">
         <fieldset
           aria-label="Backlog filters"
@@ -177,8 +177,8 @@ export function Backlog({
     );
   }
   return (
-    <div data-product-body className={productBody({ list: true })}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div data-product-body className={productBody()}>
+      <div className={productHeading()}>
         <PageHeading focus>Product backlog</PageHeading>
         {editable && (
           <div className="rounded-lg border border-divider font-semibold">
@@ -190,7 +190,7 @@ export function Backlog({
                   New PBI
                 </>
               }
-              panelClassName="w-[min(22rem,calc(100%-2rem))] top-44 right-4 lg:right-24"
+              panelClassName="w-[min(22rem,calc(100%-2rem))] top-40 right-5 min-[1200px]:right-10"
             >
               <CreationMenu
                 accountId={accountId}
