@@ -1,3 +1,4 @@
+import { DuplicateProvider } from "./Duplicate";
 import { OrderProvider } from "./Reorder";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Draft, TreeSnapshot, Specification } from "@/api/generated/types.gen";
@@ -33,7 +34,9 @@ export function MoveProvider({ tree, enabled, children, ...scope }: Context) {
   return (
     <Moving value={enabled ? open : undefined}>
       <OrderProvider scope={scope} tree={tree} enabled={enabled}>
-        {children}
+        <DuplicateProvider tree={tree} scope={scope} enabled={enabled}>
+          {children}
+        </DuplicateProvider>
       </OrderProvider>
       {enabled && preview && <MoveDialog {...preview} scope={scope} close={() => set(undefined)} />}
     </Moving>

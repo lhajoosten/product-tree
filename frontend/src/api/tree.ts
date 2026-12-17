@@ -1,5 +1,6 @@
 import { requireSuccess } from "./failure";
 import {
+  duplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePost,
   orderItemsApiWorkspacesWorkspaceIdProductsProductIdTreeOrderPut,
   moveItemApiWorkspacesWorkspaceIdProductsProductIdTreeMovePut,
   renameItemApiWorkspacesWorkspaceIdProductsProductIdTreeNamePut,
@@ -13,6 +14,7 @@ import {
   reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
 import type {
+  DuplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePostData,
   SiblingOrder,
   PriorityOrder,
   MoveFeature,
@@ -158,4 +160,15 @@ export async function renameItem(
     body,
   });
   requireSuccess(result);
+}
+
+export type Duplicate =
+  DuplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePostData["body"];
+export async function duplicateItem(workspace_id: string, product_id: string, body: Duplicate) {
+  const result = await duplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePost({
+    path: { workspace_id, product_id },
+    body,
+  });
+  requireSuccess(result);
+  return zItem.parse(result.data);
 }
