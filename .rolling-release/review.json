@@ -4,34 +4,256 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "5936b1ef97c95febb1f7cc4286a45e0fb172c41a",
-  "source": "d7c7b6a4b60212032022ae649062bb17712ff266",
-  "previousVersion": "0.6.0",
+  "baseline": "174bc1c4b391cc83cd33bf5e8d26c8ad3b354fac",
+  "source": "5ff665cc77413c5b567ab0812060fd59c26c43fb",
+  "previousVersion": "0.6.1",
   "changes": [
     {
-      "number": 212,
-      "title": "chore(frontend): enforce design system rules with Oxlint",
+      "number": 240,
+      "title": "fix(frontend): reuse authorized snapshots and align loading views",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 213,
-      "title": "refactor(frontend): enforce feature paths and hooks in Oxlint",
+      "number": 241,
+      "title": "refactor(frontend): define shared product surface and type tokens",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 215,
-      "title": "fix(frontend): prevent skeleton flashes and responsive layout jumps",
+      "number": 242,
+      "title": "refactor(frontend): apply shared palettes to controls and feedback",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 243,
+      "title": "feat(frontend): add persistent system, light and dark themes",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 246,
+      "title": "ci(backend): fall back to ECR Public for PostgreSQL pulls",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 247,
+      "title": "feat(frontend): promote product views into the application header",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 248,
+      "title": "feat(frontend): keep product scope visible across planning views",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 250,
+      "title": "refactor(frontend): define the product explorer contract",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 251,
+      "title": "feat(frontend): resume the last valid product view",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 252,
+      "title": "fix(frontend): simplify sign-in and theme the interactive tree",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 256,
+      "title": "refactor(frontend): extract a typed tree view and item connector",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 258,
+      "title": "feat(frontend): show specifications and tasks in the inspector",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 259,
+      "title": "feat(frontend): lead work item details with the specification",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 260,
+      "title": "fix(frontend): simplify enrollment and recovery headers",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 261,
+      "title": "feat(frontend): protect draft edits and compare saved revisions",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 262,
+      "title": "feat(frontend): lead Structure with scope and epic creation",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 267,
+      "title": "feat(frontend): guide work creation from the product header",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 279,
+      "title": "feat(frontend): filter backlog work while preserving product rank",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 280,
+      "title": "fix(frontend): honor task shortcuts in an open PBI editor",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 281,
+      "title": "feat(frontend): edit planning from the backlog inspector",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 282,
+      "title": "feat(accounts): let users edit their profile display name",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 283,
+      "title": "feat(frontend): add a scoped Releases view",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 285,
+      "title": "feat(frontend): add explicit sprint planning and board modes",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 287,
+      "title": "feat(planning): transfer PBIs between sprints atomically",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 288,
+      "title": "feat(backend): trace local agent runs in OpenLIT and Grafana",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 289,
+      "title": "feat(frontend): group sprint work by stage and show individual tasks",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 290,
+      "title": "feat(frontend): plan releases and sprints from compact backlog rows",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 291,
+      "title": "feat(accounts): verify private profile email and bind operator recovery",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 292,
+      "title": "feat(frontend): center navigation and group workspace actions by account",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 294,
+      "title": "fix(frontend): keep workspace access recovery keyboard accessible",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 295,
+      "title": "feat(backend): add development console delivery for transactional email",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 297,
+      "title": "fix(frontend): stabilize the explorer and simplify workspace actions",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 298,
+      "title": "feat(accounts): render profile emails from typed React Email templates",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 300,
+      "title": "feat(accounts)!: verify profile email with eight-digit codes",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 311,
+      "title": "feat(backend): verify LM Studio tool calls in Grafana and OpenLIT",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 312,
+      "title": "feat(accounts): manage passkeys from security settings",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 313,
+      "title": "fix(frontend): use the available product pane for planning views",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 315,
+      "title": "feat(accounts): manage active sessions from security settings",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 317,
+      "title": "feat(frontend): show Explorer scope counts and inline backlog filters",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 319,
+      "title": "feat(infra): bootstrap a local OpenLIT login from .env",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.6.1",
+  "version": "0.7.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "0d4208794ca27302fe9f19250535231d4e63d0516f705c90015c26c0f19e0922"
+      "sha256": "332f8edc79184077daa7708b6c8ee40782f9fea2827d6563109e6197950202b2"
     }
   ]
 }
