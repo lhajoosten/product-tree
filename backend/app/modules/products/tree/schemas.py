@@ -12,6 +12,48 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
+class MoveFeature(BaseModel, extra="forbid"):
+    """Keep the feature in every reviewed release, including empty scope."""
+
+    kind: Literal["feature"]
+    id: UUID
+    source_id: UUID
+    destination_id: UUID
+    release_ids: list[UUID]
+
+
+class PlannedItem(BaseModel, extra="forbid"):
+    """Reject plan changes after preview."""
+
+    id: UUID
+    release_id: UUID | None
+    sprint_id: UUID | None
+
+
+class MovePbi(PlannedItem):
+    """Change structural ownership without changing the plan."""
+
+    kind: Literal["pbi"]
+    source_id: UUID
+    destination_id: UUID
+
+
+class TaskParent(PlannedItem):
+    """The reviewed criteria and planning context of one parent."""
+
+    revision: int = Field(ge=0)
+
+
+class MoveTask(BaseModel, extra="forbid"):
+    """Explicit destination links replace the previous criterion links."""
+
+    kind: Literal["task"]
+    id: UUID
+    source: TaskParent
+    destination: TaskParent
+    criterion_ids: list[UUID]
+
+
 class RenameItem(BaseModel, extra="forbid"):
     """Compare only the field this change replaces."""
 

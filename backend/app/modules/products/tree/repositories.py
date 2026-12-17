@@ -208,6 +208,17 @@ class TreeReader(Reader):
         """Look up a task only within the reviewed draft."""
         return await self._session.get(Task, (spec, identifier))
 
+    async def feature_releases(self, feature: UUID) -> set[UUID]:
+        """Include explicit scope even when there are no scheduled descendants."""
+        return set(
+            await self._session.scalars(
+                select(ReleaseFeature.release_id).where(
+                    ReleaseFeature.product_id == self.product.id,
+                    ReleaseFeature.feature_id == feature,
+                )
+            )
+        )
+
     async def sprint_name_taken(self, name: str) -> bool:
         """Compare names with the same normalization as the unique index."""
         return await self._exists(
@@ -333,9 +344,11 @@ class TreeWriter(TreeReader, Writer):
         else:
             await self._session.execute(
                 delete(TaskCriterion).where(
-                    TaskCriterion.spec_id == spec, TaskCriterion.task_id == task.id
+                    TaskCriterion.spec_id == task.spec_id, TaskCriterion.task_id == task.id
                 )
             )
+            # Remove links before changing the composite key on a parent move.
+            task.spec_id = spec
         task.name, task.change, task.limits = name, change, limits
         await self._flush()
         self._add_all(

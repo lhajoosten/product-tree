@@ -745,6 +745,12 @@ criteria. Reopen the task in the explorer to read or edit it. A task inherits
 its PBI's release and has a bookmark that follows release changes. Selecting
 a task in Backlog shows its parent PBI once.
 
+Choose **Move to…** from the item actions to change a feature's epic, a PBI's
+feature or a pending task's PBI. A planned branch stays in scope even when
+empty. The destination joins the required releases. A task inherits its new
+PBI's plan. Review both draft revisions and choose replacement criteria or
+explicitly move without links. Started and reviewed tasks stay in place.
+
 Each save checks the revision of the entire draft, including tasks. If another
 person saved first, use **Review saved version** to compare without losing
 your edits. Copy anything you want to keep before choosing **Discard edits

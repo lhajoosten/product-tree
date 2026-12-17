@@ -6,7 +6,7 @@ from uuid import UUID
 from app.modules.authn.dependencies import IdentityRoute
 from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
-from app.modules.products.tree import execution, mapping, renaming, services
+from app.modules.products.tree import execution, mapping, moving, renaming, services
 from app.modules.products.tree.dependencies import EditTree, ReadTree
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
@@ -14,6 +14,7 @@ from app.modules.products.tree.exceptions import (
     EstimateChanged,
     EstimateRequired,
     ExecutionChanged,
+    MoveChanged,
     NameChanged,
     SpecificationChanged,
     SprintConflict,
@@ -26,6 +27,9 @@ from app.modules.products.tree.schemas import (
     ExecutionEdit,
     GoalEdit,
     Item,
+    MoveFeature,
+    MovePbi,
+    MoveTask,
     NewEpic,
     NewFeature,
     NewPbi,
@@ -98,6 +102,12 @@ def tree_router() -> APIRouter:
             case _:
                 assert_never(body)
         return Item.model_validate(row)
+
+    @router.put("/move", status_code=204, dependencies=[operation("tree.move")])
+    @raises(WorkspaceResourceNotFound, MoveChanged)
+    async def move_item(body: MoveFeature | MovePbi | MoveTask, tree: EditTree) -> None:
+        """Change one structural parent inside the locked product."""
+        await moving.move(tree, body)
 
     @router.put("/name", status_code=204, dependencies=[operation("tree.rename")])
     @raises(

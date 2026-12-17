@@ -596,7 +596,12 @@ test("item actions preserve the list origin and only dismiss the innermost popov
   const trigger = list.getByRole("button", { name: "Actions for Card" });
   await trigger.press("Enter");
   const actions = page.getByRole("group", { name: "Actions for Card" });
-  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog", "Rename"]);
+  await expect(actions.getByRole("button")).toHaveText([
+    "Open full PBI",
+    "View backlog",
+    "Rename",
+    "Move to…",
+  ]);
   await expect(actions.getByRole("button").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -604,7 +609,12 @@ test("item actions preserve the list origin and only dismiss the innermost popov
   const panel = page.getByRole("dialog", { name: "Card" });
   const inside = panel.getByRole("button", { name: "Actions for Card" });
   await inside.press("Enter");
-  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog", "Rename"]);
+  await expect(actions.getByRole("button")).toHaveText([
+    "Open full PBI",
+    "View backlog",
+    "Rename",
+    "Move to…",
+  ]);
   await page.keyboard.press("Escape");
   await expect(inside).toBeFocused();
   await inside.press("Enter");
@@ -3045,7 +3055,12 @@ test("completed tasks keep their reviewed title and do not offer rename or editi
   await content.getByRole("button", { name: "Actions for Check receipt" }).click();
   await expect(
     content.getByRole("group", { name: "Actions for Check receipt" }).getByRole("button"),
-  ).toHaveText(["View backlog"]);
+  ).toHaveText(["View backlog", "Move to…"]);
+  await page.getByRole("button", { name: "Move to…", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Move Check receipt" })).toContainText(
+    "Started or reviewed tasks",
+  );
+  await expect(page.getByRole("button", { name: "Move task", exact: true })).toHaveCount(0);
 });
 
 test("Overview returns from a selected detail and Back restores its path", async ({ page }) => {
@@ -3062,4 +3077,136 @@ test("Overview returns from a selected detail and Back restores its path", async
   await page.goBack();
   await expect(page).toHaveURL(url + hash);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checkout");
+});
+
+test("move a feature and its empty release scope with the keyboard", async ({ page }) => {
+  const tree = backlog();
+  const delivery = tree.epics[1];
+  const feature = tree.features[0];
+  const hash = "#product/feature/" + feature.id;
+  await open(page, tree, hash);
+  let writes = 0;
+  await page.route("**/api" + url + "/tree/move", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      kind: "feature",
+      id: feature.id,
+      source_id: ordering.id,
+      destination_id: delivery.id,
+      release_ids: feature.release_ids,
+    });
+    tree.features[0] = { ...feature, epic_id: delivery.id };
+    delivery.release_ids = [...feature.release_ids];
+    writes++;
+    return route.fulfill({ status: 204 });
+  });
+  const trigger = page
+    .locator("[data-product-body]")
+    .getByRole("button", { name: "Actions for Checkout", exact: true });
+  await trigger.press("Enter");
+  await page.getByRole("button", { name: "Move to…", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Move Checkout" });
+  await dialog.getByLabel("New epic").selectOption(delivery.id);
+  await expect(dialog).toContainText(second.name);
+  expect(writes).toBe(0);
+  await dialog.getByRole("button", { name: "Move feature" }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Collapse Delivery" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+    "DeliveryCheckout",
+  );
+  await expect(page).toHaveURL(url + hash);
+  expect(writes).toBe(1);
+});
+
+test.describe("touch structural moves", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("preview a PBI move from the inspector and reject an obsolete plan", async ({ page }) => {
+    const tree = backlog();
+    const item = tree.pbis[0];
+    const shipping = tree.features[1];
+    await open(page, tree, "?view=backlog#product");
+    let writes = 0;
+    await page.route("**/api" + url + "/tree/move", (route) => {
+      writes++;
+      expect(route.request().postDataJSON()).toEqual({
+        kind: "pbi",
+        id: item.id,
+        source_id: item.feature_id,
+        destination_id: shipping.id,
+        release_id: first.id,
+        sprint_id: null,
+      });
+      return problem(route, 409, "move_changed");
+    });
+    await titles(page).getByRole("button", { name: "Card" }).tap();
+    const panel = page.getByRole("dialog", { name: "Card" });
+    await panel.getByRole("button", { name: "Actions for Card" }).tap();
+    await panel.getByRole("button", { name: "Move to…", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Move Card" });
+    await dialog.getByLabel("New feature").selectOption(shipping.id);
+    await expect(dialog).toContainText(first.name);
+    await dialog.getByRole("button", { name: "Move PBI" }).tap();
+    await expect(dialog.getByRole("alert")).toContainText("no longer available");
+    await dialog.getByRole("button", { name: "Cancel" }).tap();
+    await expect(panel).toBeVisible();
+    expect(writes).toBe(1);
+  });
+});
+
+test("reconcile a draft task against the destination revision and follow its bookmark", async ({
+  page,
+}) => {
+  const tree = backlog();
+  const source = tree.pbis[0],
+    target = tree.pbis[3];
+  const old = { id: crypto.randomUUID(), text: "Source check" },
+    next = { id: crypto.randomUUID(), text: "Destination check" };
+  const task = {
+    id: crypto.randomUUID(),
+    name: "Count portions",
+    change: "Count",
+    limits: "",
+    criterion_ids: [old.id],
+  };
+  tree.tasks = [{ id: task.id, name: task.name, pbi_id: source.id }];
+  const draft = { ...emptySpecification(), revision: 2, tasks: [task], criteria: [old] };
+  const dest: Specification = { ...emptySpecification(), revision: 3, criteria: [next] };
+  await open(page, tree, "#" + first.id + "/task/" + task.id, draft);
+  await page.route("**/api" + url + "/tree/pbis/" + target.id + "/specification", (route) =>
+    route.fulfill({ json: dest }),
+  );
+  await page.route("**/api" + url + "/tree/move", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      kind: "task",
+      id: task.id,
+      source: { id: source.id, revision: 2, release_id: first.id, sprint_id: null },
+      destination: { id: target.id, revision: 3, release_id: null, sprint_id: null },
+      criterion_ids: [next.id],
+    });
+    tree.tasks = [{ id: task.id, name: task.name, pbi_id: target.id }];
+    dest.tasks = [{ ...task, criterion_ids: [next.id] }];
+    dest.revision++;
+    draft.tasks = [];
+    draft.revision++;
+    return route.fulfill({ status: 204 });
+  });
+  await page
+    .locator("[data-product-body]")
+    .getByRole("button", { name: "Actions for Count portions" })
+    .click();
+  await page.getByRole("button", { name: "Move to…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Move Count portions" });
+  await dialog.getByLabel("New PBI").selectOption(target.id);
+  await expect(dialog).toContainText(old.text);
+  const move = dialog.getByRole("button", { name: "Move task" });
+  await expect(move).toBeDisabled();
+  await dialog.getByLabel(next.text).check();
+  await move.click();
+  await expect(page).toHaveURL(url + "#unscheduled/task/" + task.id);
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+    "RefundCount portions",
+  );
+  await expect(page.getByText(next.text, { exact: true })).toBeVisible();
 });

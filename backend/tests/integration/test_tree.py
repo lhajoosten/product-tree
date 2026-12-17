@@ -202,6 +202,143 @@ async def _specification_flow(
     assert (await owner.put(url, json={**goal, "goal": "Conflict"})).status_code == 409
     assert (await viewer.get(url)).json() == {**updated, "goal": goal["goal"], "revision": 7}
     await _rename(owner, viewer, tree, other)
+    await _move_task(owner, viewer, tree, pbi, sibling)
+    await _move_branches(owner, viewer, tree, other)
+
+
+async def _move_task(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, pbi: str, sibling: str
+) -> None:
+    url = f"{tree}/move"
+    source = f"{tree}/pbis/{pbi}/specification"
+    target = f"{tree}/pbis/{sibling}/specification"
+    current = (await owner.get(source)).json()
+    task = current["tasks"][0]
+    new = {
+        "kind": "specification",
+        "revision": 0,
+        "goal": "Ship",
+        "scope": "",
+        "rules": "",
+        "examples": "",
+        "questions": "",
+        "criteria": [{"id": None, "text": "Deliver"}],
+    }
+    dest = (await owner.put(target, json=new)).json()
+    ship = (await owner.get(tree)).json()["pbis"][1]
+    command = {
+        "kind": "task",
+        "id": task["id"],
+        "source": {
+            "id": pbi,
+            "revision": current["revision"],
+            "release_id": None,
+            "sprint_id": None,
+        },
+        "destination": {
+            "id": sibling,
+            "revision": 1,
+            "release_id": ship["release_id"],
+            "sprint_id": None,
+        },
+        "criterion_ids": [dest["criteria"][0]["id"]],
+    }
+    assert (await viewer.put(url, json=command)).status_code == 403
+    for invalid in [
+        {"source": {**command["source"], "revision": 0}},
+        {"destination": {**command["destination"], "revision": 0}},
+        {"destination": {**command["destination"], "release_id": None}},
+        {"destination": command["source"]},
+        {"criterion_ids": task["criterion_ids"]},
+    ]:
+        assert (await owner.put(url, json={**command, **invalid})).status_code == 409
+    assert (await owner.get(source)).json() == current
+    assert (await owner.get(target)).json() == dest
+    result = await owner.put(url, json=command)
+    assert result.status_code == 204, result.text
+    assert (await viewer.get(source)).json() == {
+        **current,
+        "revision": current["revision"] + 1,
+        "tasks": current["tasks"][1:],
+    }
+    assert (await viewer.get(target)).json() == {
+        **dest,
+        "revision": 2,
+        "tasks": [{**task, "criterion_ids": command["criterion_ids"]}],
+    }
+    assert (await owner.put(url, json=command)).status_code == 409
+
+
+async def _move_branches(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, other: str
+) -> None:
+    url = f"{tree}/move"
+    before = (await owner.get(tree)).json()
+    feature = before["features"][0]
+    epic = (
+        await owner.post(tree, json={"kind": "epic", "name": "Other", "release_id": None})
+    ).json()["id"]
+    change = {
+        "kind": "feature",
+        "id": feature["id"],
+        "source_id": feature["epic_id"],
+        "destination_id": epic,
+        "release_ids": feature["release_ids"],
+    }
+    assert (await viewer.put(url, json=change)).status_code == 403
+    assert (await owner.put(f"{other}/move", json=change)).status_code == 404
+    assert (
+        await owner.put(url, json={**change, "destination_id": feature["id"]})
+    ).status_code == 404
+    assert (await owner.put(url, json={**change, "release_ids": []})).status_code == 409
+    assert (await owner.put(url, json=change)).status_code == 204
+    assert (await owner.put(url, json=change)).status_code == 409
+    moved = (await viewer.get(tree)).json()
+    assert moved["features"] == [{**feature, "epic_id": epic}]
+    assert all(set(e["release_ids"]) == set(feature["release_ids"]) for e in moved["epics"])
+    assert moved["pbis"] == before["pbis"]
+    assert moved["tasks"] == before["tasks"]
+    await _move_pbi(owner, tree)
+
+
+async def _move_pbi(owner: httpx.AsyncClient, tree: str) -> None:
+    data = (await owner.get(tree)).json()
+    target = (
+        await owner.post(
+            tree,
+            json={
+                "kind": "feature",
+                "name": "Cart",
+                "epic_id": data["epics"][0]["id"],
+                "release_id": None,
+            },
+        )
+    ).json()["id"]
+    item = data["pbis"][1]
+    sprint = data["sprints"][0]["id"]
+    assert (
+        await owner.put(
+            f"{tree}/pbis/{item['id']}/sprint", json={"sprint_id": sprint, "included": True}
+        )
+    ).is_success
+    before = (await owner.get(tree)).json()
+    change = {
+        "kind": "pbi",
+        "id": item["id"],
+        "source_id": item["feature_id"],
+        "destination_id": target,
+        "release_id": item["release_id"],
+        "sprint_id": sprint,
+    }
+    assert (await owner.put(f"{tree}/move", json={**change, "sprint_id": None})).status_code == 409
+    assert (await owner.put(f"{tree}/move", json=change)).status_code == 204
+    moved = (await owner.get(tree)).json()
+    assert moved["pbis"] == [before["pbis"][0], {**item, "feature_id": target}]
+    assert moved["tasks"] == before["tasks"]
+    assert moved["sprints"] == before["sprints"]
+    assert next(f for f in moved["features"] if f["id"] == target)["release_ids"] == [
+        item["release_id"]
+    ]
 
 
 async def _rename(

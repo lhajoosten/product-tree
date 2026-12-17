@@ -1,7 +1,8 @@
+import { Moving } from "../lib/moving";
 import { Renaming, type Named } from "../lib/renaming";
 import { useNavigate } from "@tanstack/react-router";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
-import { Pencil, Ellipsis, Plus, List, ChevronRight, Users } from "@/core/icons";
+import { ArrowLeftRight, Pencil, Ellipsis, Plus, List, ChevronRight, Users } from "@/core/icons";
 import type { ExplorerNode, ExplorerProps } from "./Explorer";
 import type { Level } from "../lib/hierarchy";
 
@@ -196,11 +197,15 @@ export function ItemActions(props: Props) {
     visit(props.kind === "release" || props.kind === "unscheduled" ? "releases" : undefined);
   }
   const rename = useContext(Renaming)(props);
+  const move = useContext(Moving);
   const commands = addCommand(props);
   if (!props.detail)
     commands.push({ label: "Open " + names[props.kind], icon: ChevronRight, run: open });
   commands.push({ label: "View backlog", icon: List, run: () => visit("backlog") });
   if (rename) commands.push(renameCommand(rename));
+  const { kind, id, name } = props;
+  if (move && (kind === "feature" || kind === "pbi" || kind === "task"))
+    commands.push({ label: "Move to…", icon: ArrowLeftRight, run: () => move({ kind, id, name }) });
   return <Actions name={props.name} commands={commands} />;
 }
 
