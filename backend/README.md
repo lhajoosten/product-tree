@@ -682,7 +682,7 @@ Ten independent 160-bit codes are returned once in the response. Persist only
 their domain-separated SHA-256 digests. A lost response requires refreshing
 Security and confirming a new replacement. Redemption consumes a code inside
 the restricted recovery transaction. No recovery code is a sign-in method
-or a substitute for recent authentication. Full recovery clears the set.
+or a substitute for recent authentication. Full recovery invalidates this set.
 
 ### Password and authenticator setup
 
@@ -828,6 +828,22 @@ the old address remains current until confirmation. A competing claim
 cannot merge accounts or displace an existing owner. Addresses stay out
 of workspace membership lists and session summaries.
 
+### Guided account recovery
+
+Apply migration `0020_guided_recovery`. At `/recover`, try another sign-in
+method first. Otherwise request a link to the current verified mailbox.
+The configured email backend sends a 15-minute link only for an active
+account with remaining codes. Keep the link private. Opening it does
+nothing to the account. Submit one unused code to consume both proofs
+and authorize passkey replacement for 15 minutes. A new code generation
+invalidates unredeemed links. Changing the address invalidates both links
+and outstanding grants.
+
+Recovery never creates a session. Canceling a device prompt preserves
+existing sign-in methods. Retry on the same page while the grant is valid.
+After leaving, use a fresh link and another code or seek operator help.
+Both recovery paths queue a replacement notice for `deliver-notices`.
+
 ### Operator recovery and suspension
 
 Before enrollment, establish an independently trusted contact or identity
@@ -850,13 +866,16 @@ uv run python -m app.operator restore ACCOUNT_ID
 
 Issue recovery immediately after verification and deliver the token through
 the verified channel. Direct the owner to **Can’t use your passkey?** on the
-sign-in page. On **Replace your passkey**, paste the single-use token into
+sign-in page. Choose **Use an operator token** and paste the token into
 **Recovery token** and choose **Create replacement passkey**. Complete the
 device prompt within 15 minutes of issuance. Opening the page does not
 restart the time limit. If the token expires, repeat verification before
 issuing a new one.
 
-Successful replacement revokes all previous passkeys and ends every session.
+Successful replacement revokes previous passkeys, any password and paired
+authenticator, old recovery codes and all sessions. Save the new recovery
+codes before continuing. If delivery of the response is interrupted, try
+the new passkey and regenerate codes in Security after signing in.
 On **Passkey replaced**, choose **Sign in with a passkey**. If the sign-in
 prompt is canceled, retry sign-in with the new passkey.
 

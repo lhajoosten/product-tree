@@ -3,6 +3,9 @@ import { z } from "zod";
 import { ApiRequestError, requireSuccess } from "./failure";
 
 import {
+  requestRecoveryApiAuthRecoveryRequestPost,
+  redeemRecoveryApiAuthRecoveryRedeemPost,
+  verifyRecoveryApiAuthRecoveryVerifyPost,
   acceptInvitationApiWorkspacesAcceptInvitationPost,
   completeReauthenticationApiAuthReauthenticationVerifyPost,
   completeRegistrationApiAuthRegistrationVerifyPost,
@@ -23,6 +26,7 @@ import {
 import type { MemberSummary, Options, Role } from "./generated/types.gen";
 import {
   zGrantToken,
+  zIssuedCodes,
   zMemberSummary,
   zOptions,
   zSessionSummary,
@@ -99,11 +103,32 @@ type Registration =
   | { purpose: "enrollment"; token: string; name: string }
   | { purpose: "recovery"; token: string };
 
-export async function registerPasskey(body: Registration) {
+async function prepareRegistration(body: Registration) {
   requireBrowserPasskeys();
   const start = await startRegistrationApiAuthRegistrationOptionsPost({ body });
   requireSuccess(start);
-  const response = await createPasskeyResponse(start.data);
+  return createPasskeyResponse(start.data);
+}
+
+export async function requestRecovery(email: string) {
+  requireSuccess(await requestRecoveryApiAuthRecoveryRequestPost({ body: { email } }));
+}
+
+export async function redeemRecovery(token: string, code: string) {
+  const result = await redeemRecoveryApiAuthRecoveryRedeemPost({ body: { token, code } });
+  requireSuccess(result);
+  return zGrantToken.parse(result.data).token;
+}
+
+export async function replacePasskey(token: string) {
+  const body = await prepareRegistration({ purpose: "recovery", token });
+  const result = await verifyRecoveryApiAuthRecoveryVerifyPost({ body });
+  requireSuccess(result);
+  return zIssuedCodes.parse(result.data).codes;
+}
+
+export async function registerPasskey(body: Extract<Registration, { purpose: "enrollment" }>) {
+  const response = await prepareRegistration(body);
   requireSuccess(
     await completeRegistrationApiAuthRegistrationVerifyPost({
       body: response,

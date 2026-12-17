@@ -523,6 +523,13 @@ For a new account, paste the full 43-character invitation or operator setup
 code and enter your display name. After saving your passkey, sign in with
 it to open the workspace picker.
 
+On `/recover`, try another method or device first. With a verified mailbox
+and a saved recovery code, request a link and open it within 15 minutes.
+Entering a code uses it immediately. Only completing the new passkey
+removes previous sign-in methods, ends sessions and replaces the backup
+codes. Save the new set and sign in again. Without email access or a code,
+choose **Use an operator token** after independent identity verification.
+
 The browser must support WebAuthn JSON options. First-account setup and operator recovery
 are documented in the [backend guide](../backend/README.md#passkeys-and-workspace-access).
 The app keeps the session cookie on the same origin as the browser and sends

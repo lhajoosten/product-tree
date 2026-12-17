@@ -1,0 +1,14 @@
+Product Tree
+
+
+RECOVER YOUR ACCOUNT
+
+Open this link within 15 minutes and enter an unused recovery code to start replacing your sign-in methods.
+
+Recover account {{recovery_link}}
+
+Keep this link and your codes private. If you didn’t request recovery, ignore this email.
+
+----------------------------------------
+
+Product Tree · Account security

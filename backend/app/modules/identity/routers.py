@@ -1,6 +1,7 @@
 """Browser enrollment, passkey sign-in, and session endpoints."""
 
-from app.modules.identity import services
+from app.modules.identity import guided_recovery, services
+from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.contracts import WorkspaceOperations
 from app.modules.identity.dependencies import (
     Browser,
@@ -19,9 +20,11 @@ from app.modules.identity.exceptions import (
     PermissionDenied,
 )
 from app.modules.identity.password_routes import password_routes
+from app.modules.identity.recovery_codes import IssuedCodes
 from app.modules.identity.schemas import (
     AccountSummary,
     CeremonyFinish,
+    GrantToken,
     RegistrationStart,
     SessionSummary,
     WorkspaceSummary,
@@ -29,8 +32,10 @@ from app.modules.identity.schemas import (
 from app.modules.identity.sessions import device_label
 from app.modules.identity.webauthn import Options
 from app.platform.exceptions import raises
+from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
+from pydantic import BaseModel, EmailStr, Field
 
 _REGISTRATION = (
     AuthenticationRateLimited,
@@ -170,5 +175,59 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         )
         set_session(response, config, token)
 
+    recovery_routes(router, workspaces)
     password_routes(router)
     return router
+
+
+class RecoveryRequest(BaseModel, extra="forbid"):
+    """Request a proof sent to the existing address."""
+
+    email: EmailStr = Field(max_length=254)
+
+
+class RecoveryProof(GrantToken, extra="forbid"):
+    """Pair a mailbox proof with a single unused backup."""
+
+    code: str = Field(min_length=1, max_length=80, repr=False)
+
+
+def recovery_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
+    """These routes never create a browser session."""
+
+    @router.post(
+        "/recovery/request", status_code=204, dependencies=[operation("auth.recovery.request")]
+    )
+    @raises(AuthenticationRateLimited)
+    async def request_recovery(
+        body: RecoveryRequest,
+        request: Request,
+        config: Browser,
+        db: Database,
+        database: RequestDatabase,
+        tasks: BackgroundTasks,
+    ) -> None:
+        """Limit attempts even for unknown addresses."""
+        await limit_attempts(db, "link-peer", source(request), limit=12)
+        await limit_attempts(db, "link-email", body.email.casefold(), limit=3)
+        tasks.add_task(guided_recovery.deliver_link, database.sessions, body.email, config.origin)
+
+    @router.post("/recovery/redeem", dependencies=[operation("auth.recovery.redeem")])
+    @raises(AuthenticationRateLimited, AuthenticationFailed)
+    async def redeem_recovery(
+        body: RecoveryProof, request: Request, config: Browser, db: Database
+    ) -> GrantToken:
+        """Authorize replacement only."""
+        return GrantToken(
+            token=await guided_recovery.redeem(db, source(request), body.token, body.code)
+        )
+
+    @router.post("/recovery/verify", dependencies=[operation("auth.recovery.verify")])
+    @raises(*_REGISTRATION)
+    async def verify_recovery(
+        body: CeremonyFinish, request: Request, db: Database, config: Browser
+    ) -> IssuedCodes:
+        """Return new codes only after a complete replacement."""
+        return await services.complete_recovery(
+            db, config, source(request), body.ceremony_id, body.credential_json, workspaces
+        )

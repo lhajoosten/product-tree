@@ -17,6 +17,7 @@ from app.modules.identity.entities import (
     PasswordReset,
     PendingAuthenticator,
     PendingEmail,
+    RecoveryLink,
     RecoveryNotice,
     Session,
 )
@@ -81,7 +82,8 @@ def _send(executable: str, sender: str, recipient: str) -> None:
     message["Subject"] = "Your Product Tree passkey was replaced"
     message.set_content(
         "A passkey replacement was completed for your Product Tree account. "
-        "Prior passkeys and sessions were revoked. Contact your deployment operator "
+        "Previous sign-in methods, sessions and recovery codes were revoked. "
+        "Contact your deployment operator "
         "immediately if you did not request this change."
     )
     run(
@@ -128,6 +130,7 @@ async def _prune(db: AsyncSession) -> None:
     for statement in (
         delete(Ceremony).where(Ceremony.expires_at <= timestamp),
         delete(PasswordReset).where(PasswordReset.expires_at <= timestamp),
+        delete(RecoveryLink).where(RecoveryLink.expires_at <= timestamp),
         delete(PasswordChallenge).where(PasswordChallenge.expires_at <= timestamp),
         delete(PendingAuthenticator).where(PendingAuthenticator.expires_at <= timestamp),
         delete(PendingEmail).where(PendingEmail.expires_at <= timestamp),

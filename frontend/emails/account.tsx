@@ -145,3 +145,23 @@ export function PasswordChanged() {
     </AccountEmail>
   );
 }
+
+export function RecoverAccount({ link }: { link: string }) {
+  return (
+    <AccountEmail
+      title="Recover your account"
+      preview="Use an unused recovery code within 15 minutes."
+    >
+      <Text style={paragraph}>
+        Open this link within 15 minutes and enter an unused recovery code to start replacing your
+        sign-in methods.
+      </Text>
+      <Text style={paragraph}>
+        <a href={link}>Recover account</a>
+      </Text>
+      <Text style={paragraph}>
+        Keep this link and your codes private. If you didn’t request recovery, ignore this email.
+      </Text>
+    </AccountEmail>
+  );
+}

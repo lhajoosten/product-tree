@@ -241,12 +241,19 @@ export async function registration(
       },
     });
   });
-  await page.route("**/api/auth/registration/verify", (route) => {
-    expect(route.request().postDataJSON()).toEqual({
-      ceremony_id: requestId,
-      credential_json: expect.any(String),
-    });
-    return route.fulfill({ status: 204 });
-  });
+  await page.route(
+    expected.purpose === "recovery"
+      ? "**/api/auth/recovery/verify"
+      : "**/api/auth/registration/verify",
+    (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        ceremony_id: requestId,
+        credential_json: expect.any(String),
+      });
+      if (expected.purpose === "recovery")
+        return route.fulfill({ json: { generation: requestId, codes: ["REPLACEMENT-CODE"] } });
+      return route.fulfill({ status: 204 });
+    },
+  );
   return { state, prompts: () => prompts };
 }

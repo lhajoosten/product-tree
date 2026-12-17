@@ -13,6 +13,7 @@ from app.modules.identity.entities import (
     PasswordReset,
     PendingAuthenticator,
     PendingEmail,
+    RecoveryLink,
     RecoveryNotice,
     VerifiedEmail,
 )
@@ -119,6 +120,7 @@ async def redeem_proof(
             else AuthenticationFailed()
         )
     await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account_id))
+    await db.execute(delete(RecoveryLink).where(RecoveryLink.account_id == account_id))
     await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account_id))
     await db.execute(
         delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)
