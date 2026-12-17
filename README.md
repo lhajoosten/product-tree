@@ -207,10 +207,11 @@ dependencies, but not a running backend server. Production builds remain in CI.
   diagnostics in the JSON report.
 - **Rolling Release** can preview a release from `main` via **Run workflow**
   with an empty `retry-pr`. The initial baseline includes the frontend and
-  backend initialization PRs. A release proposal manages the repository
-  changelog and release metadata. The provider discovers version files from
-  repository-root manifests or workspaces, so the standalone manifests and
-  lockfiles under `frontend/` and `backend/` need separate version management.
+  backend initialization PRs. A release proposal updates the changelog,
+  release metadata, `frontend/package.json`, `backend/pyproject.toml` and the
+  local project version in `backend/uv.lock`. The `versionDirectories` setting
+  in [the release configuration](.rolling-release/config.json) selects the
+  frontend and backend projects. Both use the same release version.
 
 Before enabling release writes, install the Rolling Release Log GitHub App
 with contents and pull request write access. Set the Actions secret
