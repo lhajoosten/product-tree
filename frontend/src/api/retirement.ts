@@ -3,6 +3,7 @@ import {
   workspaceRecoveryApiWorkspacesWorkspaceIdRecoveryGet,
   restoreWorkspaceItemApiWorkspacesWorkspaceIdRecoveryRecordIdPut,
   restoreItemApiWorkspacesWorkspaceIdProductsProductIdTreeRecoveryRecordIdPut,
+  undoChangeApiWorkspacesWorkspaceIdProductsProductIdTreeUndoTokenPost,
   reviewImpactApiWorkspacesWorkspaceIdProductsProductIdTreeImpactPost,
   retireItemApiWorkspacesWorkspaceIdProductsProductIdTreeRetirePut,
   recoveryItemsApiWorkspacesWorkspaceIdProductsProductIdTreeRecoveryGet,
@@ -27,7 +28,10 @@ export async function retire(path: Path, body: Retire) {
     body,
   });
   requireSuccess(result);
-  return zRecoveryEntry.parse(result.data);
+  return {
+    ...zRecoveryEntry.parse(result.data),
+    undo: result.response?.headers.get("X-Undo-Id") ?? null,
+  };
 }
 export async function recovery(path: Path, signal: AbortSignal) {
   const result = await recoveryItemsApiWorkspacesWorkspaceIdProductsProductIdTreeRecoveryGet({
@@ -54,5 +58,12 @@ export async function restore(workspace_id: string, record_id: string, product_i
     : await restoreWorkspaceItemApiWorkspacesWorkspaceIdRecoveryRecordIdPut({
         path: { workspace_id, record_id },
       });
+  requireSuccess(result);
+}
+
+export async function undo(path: Path, token: string) {
+  const result = await undoChangeApiWorkspacesWorkspaceIdProductsProductIdTreeUndoTokenPost({
+    path: { ...path, token },
+  });
   requireSuccess(result);
 }

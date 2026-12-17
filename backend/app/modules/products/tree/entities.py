@@ -20,6 +20,17 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 
+class PendingUndo(Base):
+    """Only the latest reversible operation is offered to its author."""
+
+    __tablename__ = "product_undos"
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    actor_id: Mapped[UUID] = mapped_column(primary_key=True)
+    token: Mapped[UUID]
+    inverse: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Retirement(Base):
     """The root and all active descendants share a single recovery identity."""
 

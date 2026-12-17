@@ -193,6 +193,12 @@
   pointer-events: none;
 }
 
+[data-sonner-toast][data-type="success"] [data-action] {
+  pointer-events: auto;
+  min-height: 36px;
+  min-width: 56px;
+}
+
 [data-sonner-toast][data-type="success"] [data-close-button] {
   pointer-events: auto;
 }

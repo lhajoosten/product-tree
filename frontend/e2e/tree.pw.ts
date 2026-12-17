@@ -3265,6 +3265,7 @@ test("filtered priority shows global positions and preserves hidden slots on key
   const tree = backlog();
   const [card, address, invoice, refund] = tree.pbis;
   await open(page, tree, "?view=backlog" + epicLink);
+  const token = crypto.randomUUID();
   await page.route("**/api" + url + "/tree/order", (route) => {
     expect(route.request().postDataJSON()).toEqual({
       kind: "pbi",
@@ -3278,7 +3279,7 @@ test("filtered priority shows global positions and preserves hidden slots on key
       })),
     });
     [card.priority, invoice.priority] = [invoice.priority, card.priority];
-    return route.fulfill({ status: 204 });
+    return route.fulfill({ status: 204, headers: { "X-Undo-Id": token } });
   });
   const list = page.getByRole("list", { name: "Prioritized PBIs" });
   await list.getByRole("button", { name: "Actions for Invoice" }).press("Enter");
@@ -3292,6 +3293,12 @@ test("filtered priority shows global positions and preserves hidden slots on key
   await input.fill("2");
   await input.press("Enter");
   await expect(titles(page)).toHaveText(["Invoice", "Card"]);
+  await page.route("**/tree/undo/" + token, (route) => {
+    expect(route.request().method()).toBe("POST");
+    return problem(route, 409, "backlog_changed");
+  });
+  await page.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect(page.getByText(/Could not undo. Someone changed the order/)).toBeVisible();
   await page.goto(url + "?view=backlog#product");
   await expect(titles(page)).toHaveText(["Refund", "Invoice", "Address", "Card"]);
 });
@@ -3325,12 +3332,18 @@ test.describe("touch reorder", () => {
   test("jump to the top without dragging", async ({ page }) => {
     const tree = backlog();
     await open(page, tree, "?view=backlog#product");
+    const token = crypto.randomUUID();
+    const original = structuredClone(tree.pbis);
+    await page.route("**/tree/undo/" + token, (route) => {
+      tree.pbis = original;
+      return route.fulfill({ status: 204 });
+    });
     await page.route("**/api" + url + "/tree/order", (route) => {
       tree.pbis[2].priority = 4;
       tree.pbis[0].priority = 2;
       tree.pbis[1].priority = 1;
       tree.pbis[3].priority = 3;
-      return route.fulfill({ status: 204 });
+      return route.fulfill({ status: 204, headers: { "X-Undo-Id": token } });
     });
     await page
       .getByRole("list", { name: "Prioritized PBIs" })
@@ -3341,6 +3354,8 @@ test.describe("touch reorder", () => {
     await dialog.getByRole("spinbutton").fill("1");
     await dialog.getByRole("button", { name: "Save position" }).tap();
     await expect(titles(page)).toHaveText(["Invoice", "Refund", "Card", "Address"]);
+    await page.getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(titles(page)).toHaveText(["Refund", "Card", "Address", "Invoice"]);
   });
 });
 
@@ -3643,4 +3658,36 @@ test("relocate nested work by keyboard before trashing only the parent", async (
   await modal.getByRole("button", { name: "Move work and trash parent" }).press("Enter");
   await expect(modal.getByRole("alert")).toBeVisible();
   await expect(modal.getByLabel("Nested work")).toHaveValue(destination.id);
+});
+
+test("undo a deleted draft from the open inspector and preserve later edits", async ({ page }) => {
+  const { tree, item } = plan();
+  const original = tree.pbis.slice();
+  const token = crypto.randomUUID();
+  const root = { kind: "pbi", name: item.name, id: item.id };
+  await open(page, tree, "?view=backlog#product");
+  await page.route("**/tree/impact", (route) =>
+    route.fulfill({ json: { root, version: "draft", children: [] } }),
+  );
+  await page.route("**/tree/retire", (route) => {
+    tree.pbis = tree.pbis.filter((x) => x.id !== item.id);
+    return route.fulfill({
+      headers: { "X-Undo-Id": token },
+      json: { id: crypto.randomUUID(), root, product_id: product.id, state: "trashed", count: 0 },
+    });
+  });
+  await page.route("**/tree/undo/" + token, (route) => {
+    tree.pbis = original.map((x) => (x.id === item.id ? x : { ...x, name: "Edited " + x.name }));
+    return route.fulfill({ status: 204 });
+  });
+  await titles(page).getByRole("button", { name: "Invoice" }).click();
+  const drawer = page.getByRole("dialog", { name: "Invoice", exact: true });
+  await drawer.getByRole("button", { name: "Actions for Invoice" }).click();
+  await page.getByRole("button", { name: "Delete…", exact: true }).click();
+  await page.getByRole("button", { name: "Move to trash", exact: true }).click();
+  await expect(titles(page)).toHaveText(["Card", "Cash"]);
+  await titles(page).getByRole("button", { name: "Card" }).click();
+  const other = page.getByRole("dialog", { name: "Card", exact: true });
+  await other.getByRole("button", { name: "Undo", exact: true }).press("Enter");
+  await expect(titles(page)).toHaveText(["Edited Card", "Edited Cash", "Invoice"]);
 });

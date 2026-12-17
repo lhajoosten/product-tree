@@ -10,12 +10,11 @@ from app.modules.products.tree import (
     duplicating,
     execution,
     mapping,
-    moving,
-    ordering,
     recovery,
     renaming,
     retirement,
     services,
+    undo,
 )
 from app.modules.products.tree.dependencies import EditTree, ReadTree, RecoveryAccess
 from app.modules.products.tree.exceptions import (
@@ -32,6 +31,7 @@ from app.modules.products.tree.exceptions import (
     SpecificationChanged,
     SprintConflict,
     SprintNameTaken,
+    UndoUnavailable,
 )
 from app.modules.products.tree.schemas import (
     BacklogSwap,
@@ -73,7 +73,7 @@ from app.modules.products.tree.schemas import (
 from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 
 def recovery_router() -> APIRouter:
@@ -158,9 +158,12 @@ def tree_router() -> APIRouter:
         AssignmentChanged,
         SprintConflict,
     )
-    async def retire_item(body: Retire, tree: EditTree) -> RecoveryEntry:
+    async def retire_item(response: Response, body: Retire, tree: EditTree) -> RecoveryEntry:
         """Recheck the reviewed branch under the same product lock."""
-        return await retirement.retire(tree, body)
+        entry, token = await undo.retire(tree, body)
+        if token:
+            response.headers["X-Undo-Id"] = token
+        return entry
 
     @router.get("/recovery", dependencies=[operation("tree.recovery")])
     @raises(WorkspaceResourceNotFound)
@@ -180,17 +183,34 @@ def tree_router() -> APIRouter:
         """Create an independent item with descriptive details only."""
         return Item.model_validate(await duplicating.duplicate(tree, body))
 
+    @router.post("/undo/{token}", status_code=204, dependencies=[operation("tree.undo")])
+    @raises(
+        WorkspaceResourceNotFound,
+        RestoreConflict,
+        RestoreParent,
+        BacklogChanged,
+        MoveChanged,
+        UndoUnavailable,
+    )
+    async def undo_change(product_id: UUID, token: UUID, op: RecoveryAccess) -> None:
+        """Reverse one recent eligible change made by this actor."""
+        await undo.reverse(op, product_id, token)
+
     @router.put("/order", status_code=204, dependencies=[operation("tree.order")])
     @raises(WorkspaceResourceNotFound, BacklogChanged)
-    async def order_items(body: PriorityOrder | SiblingOrder, tree: EditTree) -> None:
+    async def order_items(
+        response: Response, body: PriorityOrder | SiblingOrder, tree: EditTree
+    ) -> None:
         """Reposition within visible slots of one reviewed sequence."""
-        await ordering.reposition(tree, body)
+        response.headers["X-Undo-Id"] = await undo.reorder(tree, body)
 
     @router.put("/move", status_code=204, dependencies=[operation("tree.move")])
     @raises(WorkspaceResourceNotFound, MoveChanged)
-    async def move_item(body: MoveFeature | MovePbi | MoveTask, tree: EditTree) -> None:
+    async def move_item(
+        response: Response, body: MoveFeature | MovePbi | MoveTask, tree: EditTree
+    ) -> None:
         """Change one structural parent inside the locked product."""
-        await moving.move(tree, body)
+        response.headers["X-Undo-Id"] = await undo.move(tree, body)
 
     @router.put("/name", status_code=204, dependencies=[operation("tree.rename")])
     @raises(
@@ -224,11 +244,9 @@ def tree_router() -> APIRouter:
         dependencies=[operation("tree.reorder")],
     )
     @raises(WorkspaceResourceNotFound, BacklogChanged)
-    async def reorder_backlog(body: BacklogSwap, tree: EditTree) -> None:
+    async def reorder_backlog(response: Response, body: BacklogSwap, tree: EditTree) -> None:
         """Swap two product backlog positions, preserving scheduling and ownership."""
-        await services.swap_priority(
-            tree, mapping.position(body.item), mapping.position(body.neighbor)
-        )
+        response.headers["X-Undo-Id"] = await undo.swap(tree, body)
 
     @router.get(
         "/pbis/{pbi_id}/specification",

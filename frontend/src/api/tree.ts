@@ -79,6 +79,7 @@ export async function swapPriority(
     body: { item: position(item), neighbor: position(neighbor) },
   });
   requireSuccess(result);
+  return result.response?.headers.get("X-Undo-Id") ?? null;
 }
 
 export async function createSprint(workspace_id: string, product_id: string, name: string) {
@@ -139,6 +140,7 @@ export async function orderItems(workspace_id: string, product_id: string, body:
     body,
   });
   requireSuccess(result);
+  return result.response?.headers.get("X-Undo-Id") ?? null;
 }
 
 export type Move = MoveFeature | MovePbi | MoveTask;
@@ -148,6 +150,7 @@ export async function moveItem(workspace_id: string, product_id: string, body: M
     body,
   });
   requireSuccess(result);
+  return result.response?.headers.get("X-Undo-Id") ?? null;
 }
 
 export async function renameItem(

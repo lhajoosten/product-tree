@@ -1,3 +1,4 @@
+import { useUndo } from "./use-undo";
 import type { Draft } from "@/api/generated/types.gen";
 import { useAppMutation, writeQuery } from "@/core/query/query";
 import { swapPriority } from "@/api/tree";
@@ -7,9 +8,10 @@ type Move = { item: Draft; neighbor: Draft };
 
 export function useBacklogPriority(accountId: string, workspaceId: string, productId: string) {
   const tree = useTreeWrite(accountId, workspaceId, productId);
+  const offer = useUndo({ accountId, workspaceId, productId });
   return useAppMutation({
     ...tree,
-    meta: { toast: { success: "Backlog priority updated." } },
+    onSuccess: (token) => offer(token, "Backlog priority updated."),
     mutationFn: ({ item, neighbor }: Move) => swapPriority(workspaceId, productId, item, neighbor),
     optimistic: ({ item, neighbor }) => [
       writeQuery(tree.refreshKey, (current) => ({

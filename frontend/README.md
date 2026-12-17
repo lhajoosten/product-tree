@@ -834,6 +834,13 @@ plan clears its active assignments and keeps the PBIs. Plans with started
 or independently hidden members stay protected. Only Owners can retire a
 whole product. Its name stays reserved for recovery.
 
+**Undo** appears for 15 seconds on supported moves, priority and sibling
+changes, and simple Archive or Trash actions. The server accepts only your
+latest eligible operation in that product, once, within 30 seconds. Access,
+parents and affected work are checked again. Undoing a move preserves
+explicit release scope. Use **Archive & trash** for plans and branches whose
+children were relocated. Restoring those does not undo later planning edits.
+
 ## Releases
 
 Choose **Releases** for separate progress, estimate and sprint summaries.
