@@ -2636,6 +2636,16 @@ test("the sprint board follows available width at desktop, tablet and phone size
         ),
       )
       .toBe(columns);
+    const reference = page
+      .getByRole("article", { name: "Card", exact: true })
+      .getByRole("link", { name: "Open full PBI Card" });
+    await expect(reference).toBeVisible();
+    const lines = await reference.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return new Set(Array.from(text.getClientRects(), (r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
   }
 });
 
