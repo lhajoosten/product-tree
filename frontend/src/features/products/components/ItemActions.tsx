@@ -127,7 +127,7 @@ type Props = Target & {
   id: string;
   name: string;
   itemKey: string;
-  leave?: () => void;
+  leave?: () => void | boolean;
   detail?: boolean;
 };
 export function BranchActions({
@@ -138,7 +138,7 @@ export function BranchActions({
 }: {
   item: Pick<ExplorerNode, "id" | "kind" | "key" | "name">;
   create?: ExplorerProps["onCreate"];
-  leave?: () => void;
+  leave?: () => void | boolean;
   detail?: boolean;
 }) {
   if (item.kind === "product") return <NameActions item={item} />;
@@ -179,7 +179,7 @@ export function ItemActions(props: Props) {
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
 
   function visit(view?: "backlog" | "releases") {
-    props.leave?.();
+    if (props.leave?.() === false) return;
     void navigate({
       hash: props.itemKey,
       search: ({ sprint, planning, board }) => ({ view, sprint, planning, board }),

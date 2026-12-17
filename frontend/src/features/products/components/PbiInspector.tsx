@@ -1,6 +1,7 @@
 import { ItemTitle } from "./Rename";
 import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
+import { canEditGoal, type GoalContext } from "./Goal";
 import { DraftEditor } from "./DraftPanel";
 import { InspectorPlanning } from "./InspectorPlanning";
 import { useInspectorNavigation } from "../hooks/use-inspector-navigation";
@@ -32,7 +33,8 @@ type Props = {
   byProduct: boolean;
   position: number;
   count: number;
-  onDismiss: () => void;
+  onDismiss: () => boolean;
+  goalState: GoalContext["goalState"];
 };
 
 type Edit = { mode: "specification" | "task"; draft: Specification };
@@ -111,26 +113,36 @@ function Inspection(props: Props) {
         draft={result.data}
         reload={() => void result.refetch()}
       />
-      <SpecificationSummary draft={result.data} compact />
-      {editable && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-          <button
-            className="rounded-md bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
-            onClick={() => setEdit({ mode: "specification", draft: result.data })}
-          >
-            Edit specification
-          </button>
-          <button
-            className="rounded-md border border-divider px-3 py-2 font-semibold hover:bg-hover"
-            onClick={() => setEdit({ mode: "task", draft: result.data })}
-          >
-            Add task
-          </button>
-        </div>
-      )}
-      {editable && edit && (
-        <InspectorEditor edit={edit} finish={() => setEdit(undefined)} props={props} />
-      )}
+      <SpecificationSummary
+        key={item.id}
+        draft={result.data}
+        compact
+        goal={
+          editable && canEditGoal(tree, item.id)
+            ? { accountId, path, goalState: props.goalState }
+            : undefined
+        }
+      >
+        {editable && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+            <button
+              className="rounded-md bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
+              onClick={() => setEdit({ mode: "specification", draft: result.data })}
+            >
+              Edit specification
+            </button>
+            <button
+              className="rounded-md border border-divider px-3 py-2 font-semibold hover:bg-hover"
+              onClick={() => setEdit({ mode: "task", draft: result.data })}
+            >
+              Add task
+            </button>
+          </div>
+        )}
+        {editable && edit && (
+          <InspectorEditor edit={edit} finish={() => setEdit(undefined)} props={props} />
+        )}
+      </SpecificationSummary>
       <TaskSummary draft={result.data} tree={tree} />
       <p className="mt-4 metadata">Revision {result.data.revision}</p>
     </>
@@ -145,7 +157,10 @@ export function PbiInspector(props: Props) {
       ref={dialog}
       aria-labelledby="inspected-title"
       onCancel={(event) => {
-        if (event.target === event.currentTarget) onDismiss();
+        if (event.target === event.currentTarget) {
+          event.preventDefault();
+          onDismiss();
+        }
       }}
       className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(36rem,48vw)]"
     >

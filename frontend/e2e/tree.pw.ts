@@ -13,6 +13,7 @@ import {
   zSprintTransfer,
   zNewSprint,
   zSpecificationEdit,
+  zGoalEdit,
   zTaskEdit,
   zBacklogSwap,
   zChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostBody as change,
@@ -768,6 +769,7 @@ test("inspect an unscheduled PBI on mobile as a viewer and open the full item", 
   await row.click();
   const panel = page.getByRole("dialog", { name: "Refund" });
   await expect(panel).toContainText("Unscheduled");
+  await expect(panel.getByRole("button", { name: "Edit goal" })).toHaveCount(0);
   await expect(panel.getByText("Edit planning")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(row).toBeFocused();
@@ -795,9 +797,19 @@ async function specificationFixture(page: Page, fromBacklog = false) {
   const endpoint = "**/api" + url + "/tree/pbis/" + item.id + "/specification";
   const draft = emptySpecification();
   await page.route(endpoint, (route) => {
-    const body = zSpecificationEdit.or(zTaskEdit).parse(route.request().postDataJSON());
+    const body = zSpecificationEdit
+      .or(zTaskEdit)
+      .or(zGoalEdit)
+      .parse(route.request().postDataJSON());
     if (body.revision !== draft.revision) return problem(route, 409, "specification_changed");
-    if (body.kind === "specification") {
+    if (body.kind === "goal") {
+      expect(route.request().postDataJSON()).toEqual({
+        kind: "goal",
+        goal: body.goal,
+        revision: body.revision,
+      });
+      draft.goal = body.goal;
+    } else if (body.kind === "specification") {
       const { goal, scope, rules, examples, questions } = body;
       Object.assign(draft, { goal, scope, rules, examples, questions });
       draft.criteria = body.criteria.map((c) => ({
@@ -839,7 +851,9 @@ test("edit a draft and follow two tasks with distinct links to matching criteria
     if (request.url().endsWith("/tree")) trees++;
   });
   await button("Edit specification").click();
-  await page.getByLabel("Goal").fill("Reserve the last portion once");
+  await page
+    .getByRole("textbox", { name: "Goal", exact: true })
+    .fill("Reserve the last portion once");
   await page.getByLabel("Examples").fill("First request succeeds. Second request conflicts.");
   for (const number of [1, 2]) {
     await button("Add criterion").click();
@@ -891,20 +905,24 @@ test("edit a draft and follow two tasks with distinct links to matching criteria
 test("a stale save keeps local edits for review", async ({ page }) => {
   const { draft } = await specificationFixture(page);
   await page.getByRole("button", { name: "Edit specification" }).click();
-  await page.getByLabel("Goal").fill("Local changes");
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Local changes");
   draft.goal = "Newer changes";
   draft.revision++;
   await page.getByRole("button", { name: "Save specification" }).click();
   await expect(page.getByRole("alert")).toContainText("draft changed");
-  await expect(page.getByLabel("Goal")).toHaveValue("Local changes");
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue(
+    "Local changes",
+  );
   await page.route("**/tree/pbis/*/specification", (route) => route.abort(), { times: 1 });
   await page.getByRole("button", { name: "Review saved version" }).click();
   await expect(page.getByText("Could not load the saved version.")).toBeVisible();
   await page.getByRole("button", { name: "Review saved version" }).click();
   await expect(page.getByText("Newer changes")).toBeVisible();
-  await expect(page.getByLabel("Goal")).toHaveValue("Local changes");
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue(
+    "Local changes",
+  );
   await page.getByRole("button", { name: "Discard edits and use saved version" }).click();
-  await expect(page.getByLabel("Goal")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveCount(0);
   await expect(page.getByText("Newer changes")).toBeVisible();
   expect(draft.goal).toBe("Newer changes");
 });
@@ -915,10 +933,10 @@ test("dirty editors guard navigation and allow deliberate cancellation", async (
     .getByRole("navigation", { name: "Product hierarchy" })
     .getByRole("button", { name: "Card", exact: true });
   await page.getByRole("button", { name: "Edit specification" }).click();
-  await page.getByLabel("Goal").fill("Unsaved");
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Unsaved");
   page.once("dialog", (dialog) => dialog.dismiss());
   await card.click();
-  await expect(page.getByLabel("Goal")).toHaveValue("Unsaved");
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue("Unsaved");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByText("No goal yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add task" }).click();
@@ -928,22 +946,44 @@ test("dirty editors guard navigation and allow deliberate cancellation", async (
   await expect(page.getByRole("heading", { name: "Card", level: 1 })).toBeVisible();
 });
 
-test("same-PBI task shortcut respects the unsaved specification decision", async ({ page }) => {
-  await specificationFixture(page);
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Edit specification").click();
-  await page.getByLabel("Goal").fill("Unsaved specification");
-  async function shortcut(discard: boolean) {
-    await button("Create work").click();
-    page.once("dialog", (dialog) => (discard ? dialog.accept() : dialog.dismiss()));
-    await button("Continue to Task").click();
-  }
-  await shortcut(false);
-  await expect(page.getByLabel("Goal")).toHaveValue("Unsaved specification");
-  await shortcut(true);
-  await expect(button("Add task")).toBeFocused();
-  await button("Add task").click();
-  await expect(page.getByLabel("Task name")).toBeFocused();
+for (const edit of ["Edit specification", "Edit goal"]) {
+  test("same-PBI task shortcut respects the discard decision for " + edit, async ({ page }) => {
+    await specificationFixture(page);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button(edit).click();
+    await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Unsaved specification");
+    async function shortcut(discard: boolean) {
+      await button("Create work").click();
+      page.once("dialog", (dialog) => (discard ? dialog.accept() : dialog.dismiss()));
+      await button("Continue to Task").click();
+    }
+    await shortcut(false);
+    await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue(
+      "Unsaved specification",
+    );
+    await shortcut(true);
+    await expect(button("Add task")).toBeFocused();
+    await button("Add task").click();
+    await expect(page.getByLabel("Task name")).toBeFocused();
+  });
+}
+test("inspector checks unsaved goal edits when closing or switching rows", async ({ page }) => {
+  await specificationFixture(page, true);
+  const rows = titles(page).getByRole("button", { name: "Invoice" });
+  await rows.click();
+  const panel = page.getByRole("dialog", { name: "Invoice" });
+  await panel.getByRole("button", { name: "Edit goal" }).click();
+  const input = panel.getByRole("textbox", { name: "Goal", exact: true });
+  await input.fill("Keep me");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await expect(input).toHaveValue("Keep me");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await titles(page).locator("[data-row-id][aria-expanded=false]").first().click();
+  await expect(input).toHaveValue("Keep me");
+  page.once("dialog", (dialog) => dialog.accept());
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await expect(rows).toBeFocused();
 });
 
 function sprintTree() {
@@ -1257,7 +1297,7 @@ test("a reopened editor keeps the reviewed revision when a prior save finishes",
   });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Edit specification").click();
-  await page.getByLabel("Goal").fill("First save");
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("First save");
   const pending = page.waitForRequest(
     (r) => r.method() === "PUT" && r.url().endsWith("/specification"),
   );
@@ -1269,14 +1309,16 @@ test("a reopened editor keeps the reviewed revision when a prior save finishes",
   await nav.getByRole("button", { name: "Invoice", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Invoice", level: 1 })).toBeVisible();
   await button("Edit specification").click();
-  await expect(page.getByLabel("Goal")).toBeDisabled();
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toBeDisabled();
   gate.resolve();
-  await expect(page.getByLabel("Goal")).toBeEnabled();
-  await page.getByLabel("Goal").fill("Different goal");
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toBeEnabled();
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Different goal");
   await button("Save specification").click();
   await expect(page.getByRole("alert")).toContainText("draft changed");
   expect(draft.goal).toBe("First save");
-  await expect(page.getByLabel("Goal")).toHaveValue("Different goal");
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue(
+    "Different goal",
+  );
 });
 
 test("an expired tree write runs a single access check without replay", async ({ page }) => {
@@ -2632,6 +2674,63 @@ test("Escape dismisses only the innermost parent dialog and preserves the draft"
   await expect(button("New PBI")).toBeFocused();
 });
 
+test("a completed task protects its PBI goal", async ({ page }) => {
+  const { tree, item, link } = plan();
+  tree.tasks = [
+    { id: crypto.randomUUID(), name: "Count orders", pbi_id: item.id, stage: "completed" },
+  ];
+  await open(page, tree, link(first.id), { ...emptySpecification(), goal: "Keep evidence" });
+  await expect(page.getByText("Keep evidence")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit goal" })).toHaveCount(0);
+});
+
+test("inline goal retains the proposed text and requires review after a conflict", async ({
+  page,
+}) => {
+  const { draft } = await specificationFixture(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const input = page.getByRole("textbox", { name: "Goal", exact: true });
+  await button("Edit goal").click();
+  await expect(input).toBeFocused();
+  await input.fill("Cancelled");
+  await input.press("Escape");
+  await expect(button("Edit goal")).toBeFocused();
+  expect(draft.revision).toBe(0);
+  await button("Edit goal").press("Enter");
+  await input.fill("Only available stock");
+  Object.assign(draft, { goal: "Another goal", scope: "Keep this scope", revision: 1 });
+  await button("Save goal").click();
+  await expect(page.getByRole("alert")).toContainText("draft changed");
+  await expect(input).toHaveValue("Only available stock");
+  await button("Review saved version").click();
+  await expect(page.getByText("Another goal", { exact: true })).toBeVisible();
+  await button("Replace goal in revision 1").click();
+  await expect(button("Edit goal")).toBeFocused();
+  await page.reload();
+  await expect(page.getByText("Only available stock", { exact: true })).toBeVisible();
+  await expect(page.getByText("Keep this scope", { exact: true })).toBeVisible();
+  await expect(page.getByText("Draft · Revision 2")).toBeVisible();
+});
+test("save just the goal and reopen from the same filtered backlog row", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { draft } = await specificationFixture(page, true);
+  await page.getByLabel("Search backlog").fill("Invoice");
+  const row = titles(page).getByRole("button", { name: "Invoice" });
+  await row.click();
+  const panel = page.getByRole("dialog", { name: "Invoice" });
+  await panel.getByRole("button", { name: "Edit goal" }).click();
+  const input = panel.getByRole("textbox", { name: "Goal", exact: true });
+  await input.fill("Provide a receipt");
+  await panel.getByRole("button", { name: "Save goal" }).click();
+  await expect(panel).toContainText("Revision 1");
+  expect(draft.goal).toBe("Provide a receipt");
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await expect(row).toBeFocused();
+  await row.click();
+  await expect(panel.getByText("Provide a receipt", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Edit specification")).toBeVisible();
+});
+
 test("edit the inspected specification and add a task without losing the filtered list", async ({
   page,
 }) => {
@@ -2642,10 +2741,12 @@ test("edit the inspected specification and add a task without losing the filtere
   const panel = page.getByRole("dialog", { name: "Invoice" });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Edit specification").click();
-  await page.getByLabel("Goal").fill("Keep this goal");
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Keep this goal");
   page.once("dialog", (dialog) => dialog.dismiss());
   await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Goal")).toHaveValue("Keep this goal");
+  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue(
+    "Keep this goal",
+  );
   await button("Save specification").click();
   await expect(panel).toContainText("Keep this goal");
   await button("Add task").click();

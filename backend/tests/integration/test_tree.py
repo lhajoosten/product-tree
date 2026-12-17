@@ -189,6 +189,18 @@ async def _specification_flow(
     updated = (await viewer.get(url)).json()
     assert updated["revision"] == 6
     assert {**a, "name": "Hold"} in updated["tasks"]
+    goal = {"kind": "goal", "revision": 6, "goal": "Reserve available portions only"}
+    assert (await viewer.put(url, json=goal)).status_code == 403
+    assert (await owner.put(other + path, json=goal)).status_code == 404
+    assert (await owner.put(url, json={**goal, "criteria": []})).status_code == 422
+    assert (await owner.put(url, json={**goal, "revision": 5})).status_code == 409
+    assert (await owner.put(url, json=goal)).json() == {
+        **updated,
+        "goal": goal["goal"],
+        "revision": 7,
+    }
+    assert (await owner.put(url, json={**goal, "goal": "Conflict"})).status_code == 409
+    assert (await viewer.get(url)).json() == {**updated, "goal": goal["goal"], "revision": 7}
     await _rename(owner, viewer, tree, other)
 
 

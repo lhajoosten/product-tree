@@ -242,6 +242,14 @@ class CriterionEdit(BaseModel, extra="forbid"):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
+class GoalEdit(BaseModel, extra="forbid"):
+    """Update only the goal from the reviewed specification revision."""
+
+    kind: Literal["goal"]
+    revision: int = Field(ge=0)
+    goal: Notes
+
+
 class SpecificationEdit(Context):
     """Edit the specification without replacing its tasks."""
 

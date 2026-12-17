@@ -729,7 +729,12 @@ history sit alongside the text on wide screens and below it on smaller
 screens. Use **Back to backlog** or **Back to sprint** in the same visit to
 restore the original selection, view and scroll position.
 
-Select a PBI in Structure and choose **Edit specification**. Owners and Editors
+Open an editable PBI from the backlog or Explorer. Use the pencil beside
+**Goal** to save that field alone. If a newer revision exists, compare the
+saved goal before replacing it. The draft keeps its other fields, criteria
+and tasks. Reviewed work must be reopened before changing its goal.
+
+For the whole draft choose **Edit specification**. Owners and Editors
 can save a partial draft with a goal, scope boundaries, domain rules, examples,
 acceptance criteria and unresolved questions. Viewers can read saved drafts.
 Each saved criterion keeps its number and links when its wording changes.

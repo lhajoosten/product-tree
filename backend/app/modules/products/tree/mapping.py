@@ -11,6 +11,7 @@ from app.modules.products.tree.schemas import (
     CriterionDetail,
     Draft,
     Execution,
+    GoalEdit,
     HistoryEntry,
     Item,
     ScopedEpic,
@@ -24,7 +25,7 @@ from app.modules.products.tree.schemas import (
     TreeSnapshot,
     WorkStatus,
 )
-from app.modules.products.tree.services import DraftChange, Position, TaskChange
+from app.modules.products.tree.services import DraftChange, GoalChange, Position, TaskChange
 from pydantic import TypeAdapter
 
 
@@ -33,8 +34,12 @@ def position(value: BacklogPosition) -> Position:
     return Position(value.id, value.priority, value.release_id)
 
 
-def specification_change(body: SpecificationEdit | TaskEdit) -> DraftChange | TaskChange:
+def specification_change(
+    body: SpecificationEdit | TaskEdit | GoalEdit,
+) -> DraftChange | TaskChange | GoalChange:
     """Convert the discriminated edit into an immutable change."""
+    if isinstance(body, GoalEdit):
+        return GoalChange(body.goal)
     if isinstance(body, TaskEdit):
         return TaskChange(body.id, body.name, body.change, body.limits, tuple(body.criterion_ids))
     return DraftChange(
