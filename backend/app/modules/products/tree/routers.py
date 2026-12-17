@@ -12,11 +12,12 @@ from app.modules.products.tree import (
     mapping,
     moving,
     ordering,
+    recovery,
     renaming,
     retirement,
     services,
 )
-from app.modules.products.tree.dependencies import EditTree, ReadTree
+from app.modules.products.tree.dependencies import EditTree, ReadTree, RecoveryAccess
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
@@ -26,6 +27,8 @@ from app.modules.products.tree.exceptions import (
     ImpactChanged,
     MoveChanged,
     NameChanged,
+    RestoreConflict,
+    RestoreParent,
     SpecificationChanged,
     SprintConflict,
     SprintNameTaken,
@@ -71,6 +74,26 @@ from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
 from fastapi import APIRouter
+
+
+def recovery_router() -> APIRouter:
+    """Workspace access remains reachable even with no visible products."""
+    router = APIRouter(
+        prefix="/workspaces/{workspace_id}/recovery", tags=["Products"], route_class=IdentityRoute
+    )
+
+    @router.get("", dependencies=[operation("workspace.recovery")])
+    async def workspace_recovery(op: RecoveryAccess) -> list[RecoveryEntry]:
+        """Only show independently accessible recoveries."""
+        return retirement.entries(await recovery.visible(op))
+
+    @router.put("/{record_id}", status_code=204, dependencies=[operation("workspace.restore")])
+    @raises(WorkspaceResourceNotFound, RestoreConflict, RestoreParent)
+    async def restore_workspace_item(record_id: UUID, op: RecoveryAccess) -> None:
+        """Recheck visibility and lock the current product before restoring."""
+        await recovery.restore_visible(op, record_id)
+
+    return router
 
 
 def tree_router() -> APIRouter:
@@ -143,7 +166,13 @@ def tree_router() -> APIRouter:
     @raises(WorkspaceResourceNotFound)
     async def recovery_items(tree: EditTree) -> list[RecoveryEntry]:
         """List retired branches only for people allowed to manage them."""
-        return [retirement.entry(row) for row in await tree.recoverable()]
+        return retirement.entries(await tree.recoverable())
+
+    @router.put("/recovery/{record_id}", status_code=204, dependencies=[operation("tree.restore")])
+    @raises(WorkspaceResourceNotFound, RestoreConflict, RestoreParent)
+    async def restore_item(record_id: UUID, tree: EditTree) -> None:
+        """Restore only the original retirement group."""
+        await recovery.restore(tree, record_id)
 
     @router.post("/duplicate", dependencies=[operation("tree.duplicate")])
     @raises(WorkspaceResourceNotFound, NameChanged, SpecificationChanged, SprintNameTaken)

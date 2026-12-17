@@ -3452,7 +3452,14 @@ test("archive a feature by keyboard, return home and find it after reload", asyn
   const target = { kind: "feature", id: checkout.id };
   const root = { ...target, name: checkout.name };
   const children = tree.pbis.map((p) => ({ id: p.id, name: p.name, kind: "pbi", stage: "draft" }));
-  const entry = { id: crypto.randomUUID(), root, count: children.length, state: "archived" };
+  const entry = {
+    id: crypto.randomUUID(),
+    product_id: product.id,
+    path: [product.name, "Ordering"],
+    root,
+    count: children.length,
+    state: "archived",
+  };
   let saves = 0;
   await page.route("**/tree/impact", (route) => {
     expect(route.request().postDataJSON()).toEqual(target);
@@ -3494,6 +3501,20 @@ test("archive a feature by keyboard, return home and find it after reload", asyn
   const list = page.getByRole("dialog", { name: "Archive & trash" });
   await expect(list).toContainText("Checkout");
   await expect(list).toContainText("Archived feature");
+  await expect(list).toContainText("Meal Picker / Ordering");
+  await page.route("**/tree/recovery/" + entry.id, (route) =>
+    route.fulfill({
+      status: 409,
+      json: { code: "restore_parent", detail: "Restore parent", request_id: requestId },
+    }),
+  );
+  const restore = list.getByRole("button", { name: "Restore Checkout" });
+  await restore.press("Enter");
+  await expect(list).toContainText("Restore the parent first");
+  await page.route("**/tree/recovery/" + entry.id, (route) => route.fulfill({ status: 204 }));
+  await page.route("**/tree/recovery", (route) => route.fulfill({ json: [] }));
+  await restore.click();
+  await expect(list).toContainText("No archived items");
   expect(saves).toBe(1);
 });
 
@@ -3544,7 +3565,9 @@ test("preview a draft deletion, cancel, then confirm the reviewed item only", as
     saves++;
     expect(route.request().postDataJSON()).toEqual({ target, state: "trashed", version: "draft" });
     tree.pbis = tree.pbis.filter((p) => p.id !== item.id);
-    return route.fulfill({ json: { root, id: crypto.randomUUID(), state: "trashed", count: 0 } });
+    return route.fulfill({
+      json: { root, product_id: product.id, id: crypto.randomUUID(), state: "trashed", count: 0 },
+    });
   });
   const launch = async () => {
     await list.getByRole("button", { name: "Actions for Invoice" }).press("Enter");

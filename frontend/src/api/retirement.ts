@@ -1,5 +1,8 @@
 import { requireSuccess } from "./failure";
 import {
+  workspaceRecoveryApiWorkspacesWorkspaceIdRecoveryGet,
+  restoreWorkspaceItemApiWorkspacesWorkspaceIdRecoveryRecordIdPut,
+  restoreItemApiWorkspacesWorkspaceIdProductsProductIdTreeRecoveryRecordIdPut,
   reviewImpactApiWorkspacesWorkspaceIdProductsProductIdTreeImpactPost,
   retireItemApiWorkspacesWorkspaceIdProductsProductIdTreeRetirePut,
   recoveryItemsApiWorkspacesWorkspaceIdProductsProductIdTreeRecoveryGet,
@@ -33,4 +36,23 @@ export async function recovery(path: Path, signal: AbortSignal) {
   });
   requireSuccess(result);
   return zRecoveryEntry.array().parse(result.data);
+}
+
+export async function workspaceRecovery(workspace_id: string, signal: AbortSignal) {
+  const result = await workspaceRecoveryApiWorkspacesWorkspaceIdRecoveryGet({
+    path: { workspace_id },
+    signal,
+  });
+  requireSuccess(result);
+  return zRecoveryEntry.array().parse(result.data);
+}
+export async function restore(workspace_id: string, record_id: string, product_id?: string) {
+  const result = product_id
+    ? await restoreItemApiWorkspacesWorkspaceIdProductsProductIdTreeRecoveryRecordIdPut({
+        path: { workspace_id, record_id, product_id },
+      })
+    : await restoreWorkspaceItemApiWorkspacesWorkspaceIdRecoveryRecordIdPut({
+        path: { workspace_id, record_id },
+      });
+  requireSuccess(result);
 }

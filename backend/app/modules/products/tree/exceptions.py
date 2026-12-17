@@ -91,3 +91,19 @@ class ImpactChanged(ConflictException):
 
     code = "impact_changed"
     message = "This work changed. Review the impact again before continuing."
+
+
+@final
+class RestoreParent(ConflictException):
+    """An independently hidden ancestor must be restored first."""
+
+    code = "restore_parent"
+    message = "Restore the parent first, then try this item again."
+
+
+@final
+class RestoreConflict(ConflictException):
+    """Revealing the saved branch would violate current work constraints."""
+
+    code = "restore_conflict"
+    message = "Review the current plan, criteria and execution before restoring this work."

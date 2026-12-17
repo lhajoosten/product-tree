@@ -31,6 +31,7 @@ def create_app() -> Application:
         workspaces.workspace_router(),
         products.product_router(),
         tree.tree_router(),
+        tree.recovery_router(),
         agent_router(),
     )
     failures = ExceptionRegistry(*declare_responses(routers, *database_bindings))

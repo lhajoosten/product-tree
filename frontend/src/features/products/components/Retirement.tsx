@@ -9,7 +9,7 @@ import { skipped } from "@/core/query/query";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "@/features/identity/components/controls";
 import { useImpact } from "../hooks/use-impact";
-import { useRecovery } from "../hooks/use-recovery";
+import { Recovery } from "./Recovery";
 import { useRetire } from "../hooks/use-retire";
 import type { MoveScope } from "../lib/moving";
 import { CanRetireProduct, Retiring, type RetirementAction } from "../lib/retirement";
@@ -100,32 +100,6 @@ function RetirementDialog(props: DialogProps) {
       )}
       <DialogNotifications />
     </dialog>
-  );
-}
-function Recovery({ scope }: { scope: MoveScope }) {
-  const query = useRecovery(scope);
-  if (query.isError)
-    return (
-      <>
-        <button className={actionButton()} onClick={() => void query.refetch()}>
-          Retry loading archive
-        </button>
-      </>
-    );
-  if (query.isPending) return <output>Loading archive…</output>;
-  if (!query.data.length) return <p>No archived or deleted items.</p>;
-  return (
-    <ul className="divide-y divide-divider">
-      {query.data.map((row) => (
-        <li key={row.id} className="py-2">
-          <strong>{row.root.name}</strong>
-          <p className="text-muted">
-            {row.state === "archived" ? "Archived" : "Trashed"} {row.root.kind} · {row.count} nested{" "}
-            {row.count === 1 ? "item" : "items"}
-          </p>
-        </li>
-      ))}
-    </ul>
   );
 }
 function ImpactList({ impact }: { impact: Impact }) {

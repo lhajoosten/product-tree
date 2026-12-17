@@ -97,6 +97,34 @@ async def lock_product(op: WorkspaceOperation, product_id: UUID, *, read: bool) 
     return await ProductReader(op).lock(product_id, read=read)
 
 
+async def recovery_products(op: WorkspaceOperation) -> dict[UUID, UUID | None]:
+    """Active products and, for Owners only, each hidden root's recovery identity."""
+    statement = select(Product.id, Product.retirement_id).where(
+        Product.workspace_id == op.access.workspace_id
+    )
+    if op.access.role != "owner":
+        statement = statement.where(Product.retirement_id.is_(None))
+    return dict((await op.db.execute(statement)).tuples().all())
+
+
+async def restore_product(op: WorkspaceOperation, product_id: UUID, record: UUID) -> None:
+    """Compare the original retirement under the current workspace lock."""
+    if op.access.role != "owner":
+        raise WorkspaceResourceNotFound()
+    row = await op.db.scalar(
+        update(Product)
+        .where(
+            Product.workspace_id == op.access.workspace_id,
+            Product.id == product_id,
+            Product.retirement_id == record,
+        )
+        .values(retirement_id=None)
+        .returning(Product.id)
+    )
+    if row is None:
+        raise WorkspaceResourceNotFound()
+
+
 async def retire_product(op: WorkspaceOperation, product_id: UUID, record: UUID) -> None:
     """Hide the locked root without modifying independent descendant retirements."""
     if op.access.role != "owner":

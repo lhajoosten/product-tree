@@ -297,6 +297,23 @@ def _branch_protection(root: AffectedItem, branch: Branch) -> tuple[str | None, 
     return None, None
 
 
+def _path(product: str, root: AffectedItem, branch: Branch, data: TreeSnapshot) -> list[str]:
+    path = [product]
+    if root.kind not in ("feature", "pbi", "task"):
+        return path
+    feature = next(
+        f
+        for f in data.features
+        if f.id == (root.id if root.kind == "feature" else branch.drafts[0].feature_id)
+    )
+    path.append(next(e.name for e in data.epics if e.id == feature.epic_id))
+    if root.kind != "feature":
+        path.append(feature.name)
+    if root.kind == "task":
+        path.append(branch.drafts[0].name)
+    return path
+
+
 async def preview(tree: TreeReader, target: RetirementTarget) -> Impact:
     """Compare only affected records including execution and specification versions."""
     if target.kind == "product" and tree.operation.access.role != "owner":
@@ -317,6 +334,7 @@ async def preview(tree: TreeReader, target: RetirementTarget) -> Impact:
     branch.revisions = dict(sorted(branch.revisions.items()))
     impact = Impact(
         root=root,
+        path=_path(tree.product.name, root, branch, data),
         destinations=branch.destinations,
         children=children,
         parent_id=branch.parent,
@@ -331,13 +349,43 @@ async def preview(tree: TreeReader, target: RetirementTarget) -> Impact:
     return impact
 
 
+def entries(rows: list[Retirement]) -> list[RecoveryEntry]:
+    """Explain missing ancestors before the user tries to restore a child."""
+    impacts = [Impact.model_validate_json(row.snapshot) for row in rows]
+    hidden: set[tuple[UUID, UUID]] = set()
+    for row, saved in zip(rows, impacts, strict=True):
+        hidden.add((row.product_id, saved.root.id))
+        if not saved.destination_id:
+            hidden.update((row.product_id, item.id) for item in saved.children)
+    result = []
+    for row, saved in zip(rows, impacts, strict=True):
+        item = _entry(row, saved)
+        item.parent_hidden = (
+            row.product_id,
+            saved.parent_id,
+        ) in hidden and saved.root.kind != "product"
+        result.append(item)
+    return result
+
+
 def entry(row: Retirement) -> RecoveryEntry:
     """Use the archived label even when the original path has disappeared."""
-    saved = Impact.model_validate_json(row.snapshot)
+    return _entry(row, Impact.model_validate_json(row.snapshot))
+
+
+def _entry(row: Retirement, saved: Impact) -> RecoveryEntry:
+    note = None
+    if saved.root.kind in ("sprint", "release"):
+        note = "Restores the plan without reassigning PBIs. Current assignments stay unchanged."
+    elif saved.destination_id:
+        note = "Moved children stay with their new parent."
     return RecoveryEntry.model_validate(
         {
             "id": row.id,
             "root": saved.root,
+            "product_id": row.product_id,
+            "path": saved.path,
+            "note": note,
             "count": 0 if saved.destination_id else len(saved.children),
             "state": row.state,
         }
