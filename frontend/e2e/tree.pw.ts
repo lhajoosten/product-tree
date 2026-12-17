@@ -2553,3 +2553,107 @@ test("compact actions keep focus and padding within the intended control", async
   await expect(titles(page)).toHaveText(["Card", "Cash", "Invoice"]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("the last approved task moves its PBI out of review without accepting it", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const [item, other, active, ready] = tree.pbis;
+  item.stage = "in_review";
+  other.stage = "ready";
+  active.stage = "in_progress";
+  ready.stage = "ready";
+  const task: NonNullable<TreeSnapshot["tasks"]>[number] = {
+    id: crypto.randomUUID(),
+    name: "Check payment",
+    pbi_id: item.id,
+    stage: "in_review",
+  };
+  tree.tasks = [task];
+  tree.sprints = [
+    { id: crypto.randomUUID(), name: "Delivery", pbi_ids: tree.pbis.map((p) => p.id) },
+  ];
+  let writes = 0;
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toMatchObject({
+        action: "complete",
+        task_id: task.id,
+        version: 4,
+        spec_revision: 1,
+      });
+      writes++;
+      item.stage = "implemented";
+      task.stage = "completed";
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({
+      json: {
+        version: 4 + writes,
+        spec_revision: 1,
+        parent: { stage: item.stage, task_id: null, actions: [] },
+        tasks: [
+          { task_id: task.id, stage: task.stage, actions: writes ? ["reopen"] : ["complete"] },
+        ],
+        history: [],
+      },
+    });
+  });
+  await open(page, tree, "?view=sprint&board=true#product");
+  const board = page.getByRole("region", { name: "Sprint work" });
+  const progress = page.getByRole("region", { name: "Sprint progress" });
+  const headers = board.getByRole("heading", { level: 3 });
+  const press = (name: string) => board.getByRole("button", { name, exact: true }).press("Enter");
+  await expect(headers).toHaveText([/To do.*2/, /In progress.*1/, /In review.*1/, /Done.*0/]);
+  await expect(progress).toContainText("0 of 4 done · 2 underway");
+  await press(item.name);
+  await press("Actions and history");
+  await press("Confirm implementation");
+  await press("Confirm · Confirm implementation");
+  await expect(headers).toHaveText([
+    /To do.*2/,
+    /In progress.*1/,
+    /In review.*0/,
+    /Implemented.*1/,
+    /Done.*0/,
+  ]);
+  await expect(progress).toContainText("0 of 4 done · 1 underway · 1 implemented");
+  await expect(board.getByRole("button", { name: "Reopen" })).toBeVisible();
+  expect(writes).toBe(1);
+  await press("Show individual tasks");
+  await expect(headers).toHaveText([/To do.*2/, /In progress.*1/, /In review.*0/, /Done.*1/]);
+  await expect(board.getByRole("article", { name: task.name })).toContainText("Completed");
+  await expect(progress).toContainText("0 of 4 done · 1 underway · 1 implemented");
+});
+
+test("post-review stages keep their badges, scope and separate progress segments", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const [testing, review, approved, done] = tree.pbis;
+  testing.stage = "ready_for_test";
+  review.stage = "in_review";
+  approved.stage = "approved_for_release";
+  done.stage = "done";
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: tree.pbis.map((p) => p.id) };
+  tree.sprints = [sprint];
+  await open(page, tree, "?view=sprint&board=true&sprint=" + sprint.id + "#product");
+  const board = page.getByRole("region", { name: "Sprint work" });
+  const progress = page.getByRole("region", { name: "Sprint progress" });
+  const lane = board
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { level: 3, name: /Implemented/ }) });
+  await expect(lane.getByRole("article", { name: testing.name })).toContainText("Ready for test");
+  await expect(lane.getByRole("article", { name: approved.name })).toContainText(
+    "Approved for release",
+  );
+  await expect(progress).toContainText("1 of 4 done · 1 underway · 2 implemented");
+  await expect(progress.locator("[aria-hidden=true] > span")).toHaveCount(4);
+  for (const width of [1440, 1024, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    await expect.poll(() => board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  }
+  await page.goto(url + "?view=sprint&board=true&sprint=" + sprint.id + epicLink);
+  await expect(progress).toContainText("0 of 2 done · 0 underway · 2 implemented");
+  await expect(board.getByRole("heading", { name: /In review.*0/ })).toBeVisible();
+});
