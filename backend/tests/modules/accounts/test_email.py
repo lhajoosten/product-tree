@@ -74,7 +74,30 @@ def test_smtp_requires_tls_and_redacts_provider_errors() -> None:
         client.login.assert_called_once_with("user", "private")
         message = client.send_message.call_args.args[0]
         assert message["To"] == "me@example.org"
-        assert "\ncode\n" in message.get_content()
+        assert message.get_content_type() == "multipart/alternative"
+        plain, html = message.iter_parts()
+        assert plain.get_content_type() == "text/plain"
+        assert html.get_content_type() == "text/html"
+        assert "\ncode\n" in plain.get_content()
+        assert "code" in html.get_content()
+        assert "{{verification_code}}" not in message.as_string()
+
+        proof = "x<&" + "0" * 40
+        asyncio.run(send_verification("me@example.org", proof))
+        plain, html = client.send_message.call_args.args[0].iter_parts()
+        assert plain.get_content().splitlines().count(proof) == 1
+        assert html.get_content().count("x&lt;&amp;" + "0" * 40) == 1
+        assert proof not in html.get_content()
+
+        asyncio.run(send_change_notice("old@example.org"))
+        notice = client.send_message.call_args.args[0]
+        assert notice["To"] == "old@example.org"
+        plain, html = notice.iter_parts()
+        for part in (plain, html):
+            content = part.get_content()
+            assert "deployment operator" in content
+            assert "me@example.org" not in content
+            assert "{{verification_code}}" not in content
 
 
 def test_console_mail_is_private(
@@ -96,6 +119,8 @@ def test_console_mail_is_private(
         assert "new@example.org" in verification.args[0]
         assert "secret-marker" in verification.args[0]
         assert "15 minutes" in verification.args[0]
+        assert "<html" not in verification.args[0]
+        assert "{{verification_code}}" not in verification.args[0]
         assert "old@example.org" in notice.args[0]
         assert "new@example.org" not in notice.args[0]
         assert "secret-marker" not in notice.args[0]

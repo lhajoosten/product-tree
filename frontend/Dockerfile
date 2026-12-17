@@ -5,7 +5,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 RUN npm install -g pnpm@12.29.0
 
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 # Playwright installs Debian's older Liberation fonts. Match Ubuntu CI metrics.
 RUN pnpm install --frozen-lockfile \
     && pnpm exec playwright install --with-deps --only-shell chromium \

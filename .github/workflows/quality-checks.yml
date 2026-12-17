@@ -85,6 +85,10 @@ jobs:
           OPENAPI_SCHEMA_URL: ${{ runner.temp }}/openapi.json
         run: pnpm generate:api
 
+      - name: Check generated email templates
+        working-directory: frontend
+        run: pnpm check:emails
+
       - name: Check frontend
         working-directory: frontend
         run: pnpm check

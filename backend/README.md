@@ -602,6 +602,19 @@ without email and during mail outages. Keep verification optional until every
 owner has a working mailbox or an independently verified recovery path. Check
 delivery, outstanding accounts and support procedures before any enforcement.
 
+#### Editing profile emails
+
+Edit the typed React Email components in `frontend/emails/account.tsx`.
+From `frontend/`, run `pnpm generate:emails` and commit the HTML and text
+files in `backend/app/modules/identity/templates/` with the source change.
+Run `pnpm check:emails` to check for stale output, as CI does. Open a generated
+HTML file in a browser to preview its layout.
+
+The Python package includes these files. Only the build tools need Node.
+Keep `{{verification_code}}` in text content, outside attributes and links.
+Python substitutes the actual code just before delivery and escapes it in
+HTML. SMTP includes both alternatives. The local terminal uses plain text.
+
 #### Local terminal delivery
 
 From `backend/`, run the API in a private interactive terminal on Linux, WSL
