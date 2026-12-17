@@ -122,6 +122,8 @@ test("offers both paths with no memberships and signs out from a new workspace",
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
   await page.getByRole("button", { name: /Account/ }).press("Enter");
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
@@ -195,6 +197,8 @@ test("aligns workspace controls and keeps the current role with the account", as
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   await account.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Escape");

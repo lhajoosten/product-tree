@@ -1,6 +1,7 @@
 """Main entry point for the backend application."""
 
 from app.hooks import lifespan
+from app.modules.accounts.routers import account_router
 from app.modules.identity.config import configured_browser_identity
 from app.modules.identity.dependencies import private_responses
 from app.modules.identity.routers import authentication_router
@@ -25,6 +26,7 @@ def create_app() -> Application:
     configured_browser_identity(settings)
     routers = (
         authentication_router(enrollment),
+        account_router(),
         workspaces.workspace_router(),
         products.product_router(),
         tree.tree_router(),

@@ -525,6 +525,15 @@ Use `enrollment` for setup and invitations and `recovery` for replacement.
 A mismatch returns the same rejection as an invalid grant before the device
 prompt opens. Older clients that omit the field retain grant-based behavior.
 
+### Account profile
+
+Read the current account from `GET /api/auth/session`. Send `name` and
+`expected_account_id` to `PATCH /api/accounts/me` with the browser session
+and configured origin. The name uses the enrollment limit of 1–120 characters
+after trimming. The server updates only the session owner and returns 204.
+A changed account returns 409 (`identity_conflict`). Reload the session and
+discard the previous account's edits. No workspace membership is required.
+
 ### Workspace products
 
 Use `GET /api/workspaces/{workspace_id}/products` for the name-sorted list

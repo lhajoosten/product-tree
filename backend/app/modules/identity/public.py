@@ -20,5 +20,6 @@ from app.modules.identity.grants import invite as invite
 from app.modules.identity.grants import revoke_invitations as revoke_invitations
 from app.modules.identity.repositories import account_directory as account_directory
 from app.modules.identity.repositories import check_issuer as check_issuer
+from app.modules.identity.repositories import rename_current_account as rename_current_account
 from app.modules.identity.repositories import require_fresh as require_fresh
 from app.modules.identity.repositories import verify_session as verify_session

@@ -23,6 +23,15 @@ export type SkeletonRoute = {
 const registry = {
   "/enroll": null,
   "/recover": null,
+  "/profile": {
+    message: "Loading profile…",
+    defaultView: {
+      name: "profile",
+      ready: '[data-view="profile"]',
+      sources: ["features/accounts/components/Profile.tsx"],
+    },
+    variants: [],
+  },
   "/": {
     message: "Loading account…",
     defaultView: {

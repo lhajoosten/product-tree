@@ -238,6 +238,14 @@ Use `page-title` for responsive page headings, `section-title` for sections,
 `metadata` for supporting text and `identifier` for compact codes. Shared form
 controls use `px-control-x py-control-y`. Keep layout-specific sizing local.
 
+### My profile
+
+Open **My profile** from the account menu, even if you have no workspace memberships.
+Your display name is shared across workspaces. Save changes or cancel to return to
+the previous view. Opening `/profile` directly returns you to the workspace picker
+when you finish. Unsaved edits are discarded when your session ends or you switch
+accounts.
+
 ### Appearance
 
 Choose System, Light or Dark in the account menu. Sign-in, enrollment and
