@@ -196,12 +196,11 @@ def test_graph_trace(
     step = parents[chat.parent_span_id]
     graph = parents[step.parent_span_id]
     assert parents[graph.parent_span_id].name == "request"
-    attributes = {a.key: a.value.string_value for a in chat.attributes}
-    assert attributes["gen_ai.provider.name"] == "lmstudio"
-    assert attributes["gen_ai.request.model"] == "test-model"
-    usage = {a.key: a.value.int_value for a in chat.attributes}
-    assert usage["gen_ai.usage.input_tokens"] == 3
-    assert usage["gen_ai.usage.output_tokens"] == 5
+    attributes = {a.key: a.value for a in chat.attributes}
+    assert attributes["gen_ai.provider.name"].string_value == "lmstudio"
+    assert attributes["gen_ai.request.model"].string_value == "test-model"
+    assert attributes["gen_ai.usage.input_tokens"].int_value == 3
+    assert attributes["gen_ai.usage.output_tokens"].int_value == 5
     assert sorted(s.name for s in openlit) == [
         "chat",
         "execute_tool",
