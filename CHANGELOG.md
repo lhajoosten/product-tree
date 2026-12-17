@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.1
+
+### 🐛 Fixes
+
+- compact mobile navigation and consolidate save feedback ([#348](https://github.com/lhajoosten/product-tree/pull/348)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.7.0...v0.7.1](https://github.com/lhajoosten/product-tree/compare/v0.7.0...v0.7.1)
+
 ## v0.7.0
 
 ### ✨ Features
