@@ -395,6 +395,24 @@ async def _execution(r: Roles) -> None:
     board = (await r.editor.get(f"{r.root}/products/{r.first}/tree")).json()
     assert board["pbis"][0]["stage"] == "in_progress"
     assert [t["stage"] for t in board["tasks"]] == ["completed", "in_progress"]
+    destination = await _policy_draft(r, r.first)
+    for work in board["tasks"]:
+        move = {
+            "kind": "task",
+            "id": work["id"],
+            "source": {"id": str(pbi), "revision": 3, "release_id": None, "sprint_id": None},
+            "destination": {
+                "id": str(destination),
+                "revision": 0,
+                "release_id": None,
+                "sprint_id": None,
+            },
+            "criterion_ids": [],
+        }
+        assert (
+            await r.owner.put(f"{r.root}/products/{r.first}/tree/move", json=move)
+        ).status_code == 409
+    assert (await r.owner.get(spec)).json() == reviewed
 
 
 async def _policy_requests(r: Roles) -> None:

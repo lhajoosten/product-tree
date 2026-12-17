@@ -44,6 +44,11 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     message: "The draft changed. Review the saved version before discarding your edits.",
   },
   estimate_required: { kind: "error", message: "Estimate this PBI before adding it to a sprint." },
+  move_changed: {
+    kind: "error",
+    message:
+      "This move is no longer available. Close and reopen Move to review both parents, planning and task progress.",
+  },
   name_changed: {
     kind: "error",
     message: "This name changed. Close Rename and review the current name before trying again.",

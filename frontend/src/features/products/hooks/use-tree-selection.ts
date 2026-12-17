@@ -32,15 +32,17 @@ export function useTreeSelection(product: Item, tree: TreeSnapshot) {
       grouping === selectedGroup ? selectedRoot : hierarchy(product, tree, grouping === "product"),
     [grouping, selectedGroup, selectedRoot, product, tree],
   );
+  // A move changes the ancestor path without changing the item's bookmark.
+  const trailKey = [hash, ...path.map((item) => item.key)].join("|");
   const [expanded, setExpanded] = useState(() => ({
-    hash,
+    trailKey,
     keys: new Set([root.key, ...path.map((item) => item.key)]),
   }));
   const opened = expanded.keys;
   function setOpened(keys: Set<string>) {
-    setExpanded({ hash, keys });
+    setExpanded({ trailKey, keys });
   }
-  if (expanded.hash !== hash) {
+  if (expanded.trailKey !== trailKey) {
     setGrouping(selectedGroup);
     setOpened(new Set([...opened, selectedRoot.key, ...path.map((item) => item.key)]));
   }

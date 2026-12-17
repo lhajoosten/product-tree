@@ -6,6 +6,14 @@ from app.platform.exceptions import ConflictException
 
 
 @final
+class MoveChanged(ConflictException):
+    """The preview is obsolete or the task is protected."""
+
+    code = "move_changed"
+    message = "Check both parents, planning, and task progress before moving."
+
+
+@final
 class AssignmentChanged(ConflictException):
     """The reviewed release is no longer current."""
 

@@ -1,5 +1,6 @@
 import { requireSuccess } from "./failure";
 import {
+  moveItemApiWorkspacesWorkspaceIdProductsProductIdTreeMovePut,
   renameItemApiWorkspacesWorkspaceIdProductsProductIdTreeNamePut,
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
   estimatePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdEstimatePut,
@@ -11,6 +12,9 @@ import {
   reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
 import type {
+  MoveFeature,
+  MovePbi,
+  MoveTask,
   RenameItem,
   RenameTask,
   ReleaseAssignment,
@@ -120,6 +124,15 @@ export async function estimatePbi(
       body: { expected_minutes: item.estimate_minutes ?? null, estimate_minutes },
     },
   );
+  requireSuccess(result);
+}
+
+export type Move = MoveFeature | MovePbi | MoveTask;
+export async function moveItem(workspace_id: string, product_id: string, body: Move) {
+  const result = await moveItemApiWorkspacesWorkspaceIdProductsProductIdTreeMovePut({
+    path: { workspace_id, product_id },
+    body,
+  });
   requireSuccess(result);
 }
 
