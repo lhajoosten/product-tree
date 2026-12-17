@@ -311,20 +311,25 @@ class TreeWriter(TreeReader, Writer):
         self._add(record)
         await self._flush()
         root.retirement_id = record.id
-        if not isinstance(root, Feature):
-            return record
-        ids = await self._session.scalars(
-            update(Pbi)
-            .where(
-                Pbi.product_id == self.product.id,
-                Pbi.feature_id == root.id,
-                Pbi.retirement_id.is_(None),
+        if isinstance(root, Pbi):
+            ids = [root.id]
+        elif isinstance(root, Feature):
+            ids = list(
+                await self._session.scalars(
+                    update(Pbi)
+                    .where(
+                        Pbi.product_id == self.product.id,
+                        Pbi.feature_id == root.id,
+                        Pbi.retirement_id.is_(None),
+                    )
+                    .values(retirement_id=record.id)
+                    .returning(Pbi.id)
+                )
             )
-            .values(retirement_id=record.id)
-            .returning(Pbi.id)
-        )
+        else:
+            return record
         specs = select(PbiSpecification.id).where(
-            PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id.in_(list(ids))
+            PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id.in_(ids)
         )
         await self._session.execute(
             update(Task)

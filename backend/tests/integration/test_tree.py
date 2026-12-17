@@ -245,6 +245,29 @@ async def _trash(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str)
     spec = (await owner.get(f"{tree}/pbis/{task['pbi_id']}/specification")).json()
     assert spec["tasks"] == []
     assert spec["criteria"]
+    # A PBI retirement must hide active tasks without adopting the earlier deletion.
+    parent = task["pbi_id"]
+    new_task = {
+        "kind": "task",
+        "id": None,
+        "revision": spec["revision"],
+        "name": "Further work",
+        "change": "Verify",
+        "limits": "",
+        "criterion_ids": [],
+    }
+    assert (
+        await owner.put(f"{tree}/pbis/{parent}/specification", json=new_task)
+    ).status_code == 200
+    target = {"kind": "pbi", "id": parent}
+    impact = (await owner.post(tree + "/impact", json=target)).json()
+    assert [c["name"] for c in impact["children"]] == ["Further work"]
+    assert (
+        await owner.put(
+            url, json={"target": target, "version": impact["version"], "state": "archived"}
+        )
+    ).status_code == 200
+    assert all(t["pbi_id"] != parent for t in (await viewer.get(tree)).json()["tasks"])
 
 
 async def _archive(
