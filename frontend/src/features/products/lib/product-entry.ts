@@ -42,7 +42,7 @@ export function savedEntry(account: string, product: string): Destination | unde
   return undefined;
 }
 
-export const firstEntry: Destination = { search: { view: "backlog" }, hash: "" };
+export const firstEntry: Destination = { search: {}, hash: "" };
 
 export function productEntry(account: string, product: string): Destination {
   return savedEntry(account, product) ?? firstEntry;
@@ -54,7 +54,7 @@ export function resumeLabel(entry: Destination) {
   if (view) return view;
   const kind = entry.hash.split("/")[1];
   if (kind) return kind === "pbi" ? "PBI" : kind;
-  return entry.hash === "releases" ? "releases" : "structure";
+  return entry.hash === "releases" ? "releases" : "overview";
 }
 
 export function rememberEntry(account: string, product: string, entry: Destination) {

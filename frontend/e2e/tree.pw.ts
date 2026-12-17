@@ -505,7 +505,7 @@ test("swaps visible priorities, keeping hidden slots, selection and release memb
   await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(0);
   await nav.getByRole("button", { name: "Unscheduled", exact: true }).click();
   await expect(titles(page)).toHaveText(["Refund"]);
-  await page.getByRole("button", { name: "Structure" }).click();
+  await page.getByRole("button", { name: "Overview" }).click();
   await expect(page.getByRole("heading", { name: "Unscheduled" })).toBeVisible();
 });
 
@@ -553,6 +553,35 @@ test("rejected priority changes refresh the saved order without widening the sco
   await expect(page.getByText("Backlog priority updated.")).toHaveCount(0);
   await expect(titles(page)).toHaveText(["Invoice", "Card"]);
   expect(writes).toBe(1);
+});
+
+test("Overview and parent breadcrumbs keep the selected branch and backlog search on Back", async ({
+  page,
+}) => {
+  const hash = "#product/feature/" + checkout.id;
+  await open(page, backlog(), hash);
+  const tabs = page.getByRole("navigation", { name: "Product views" });
+  await expect(tabs.getByRole("button", { name: "Overview" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await tabs.getByRole("button", { name: "Backlog" }).press("Enter");
+  const search = page.getByRole("searchbox", { name: "Search backlog" });
+  await search.fill("Invoice");
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+  await crumbs.getByRole("button", { name: "Ordering" }).press("Enter");
+  await expect(crumbs.getByRole("button", { name: "Ordering" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await page.goBack();
+  await expect(page).toHaveURL(url + "?view=backlog" + hash);
+  await expect(crumbs.getByRole("button", { name: "Checkout" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(search).toHaveValue("Invoice");
+  await expect(titles(page)).toHaveText(["Invoice"]);
 });
 
 test("inspect a PBI below the fold and return to the same filtered row", async ({ page }) => {
@@ -895,7 +924,7 @@ test("plan a sprint across releases and keep the selected feature across views",
   await expect(planned).toHaveText(["Card"]);
   await click("Backlog");
   await expect(titles(page)).toHaveText(["Card", "Invoice"]);
-  await click("Structure");
+  await click("Overview");
   await expect(page.getByRole("heading", { level: 1, name: "Checkout" })).toBeVisible();
   await click("Sprint");
   await page.reload();
@@ -1576,7 +1605,7 @@ test("full item leads with the reviewed goal, followed by task links and mobile 
   await expect(page.getByText(task.change)).toBeVisible();
 });
 
-test("Structure starts with an epic without a release and keeps settings separate", async ({
+test("Overview starts with an epic without a release and keeps settings separate", async ({
   page,
 }) => {
   const tree: TreeSnapshot = {
@@ -1607,7 +1636,7 @@ test("Structure starts with an epic without a release and keeps settings separat
   await expect(page.getByRole("button", { name: "chef" })).toHaveCount(0);
 });
 
-test("Structure counts shared features once and scopes missing estimates", async ({ page }) => {
+test("Overview counts shared features once and scopes missing estimates", async ({ page }) => {
   const { tree, item } = plan();
   item.release_id = null;
   tree.pbis[1].release_id = second.id;
