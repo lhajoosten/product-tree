@@ -688,11 +688,14 @@ Choose the product to include every release and unscheduled work. Switch
 between Structure, Backlog and Sprint without losing the branch or selected
 sprint. Viewers can inspect the plan.
 
-Owners and Editors can create a named sprint and choose **Plan from backlog**.
-Use **Add** or **Remove** on a row, then **View sprint** to see planned work
-only. A PBI already planned elsewhere shows that sprint's name. Open that
-sprint and remove the PBI before adding it to another one. Removal preserves
-the PBI, its tasks, specification, release and priority.
+Use **List** for included work and **Board** for execution. The estimate total
+and missing count apply to the current selection. The sprint also reports
+how many included PBIs are outside that selection.
+
+Owners and Editors can create a named sprint and choose **Planning** to
+see included work, backlog candidates and items in other sprints. Confirm
+**Add** or **Remove** to change membership. Removal preserves the PBI, its
+tasks, specification, release and priority.
 
 ## Generate the API client
 

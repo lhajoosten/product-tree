@@ -149,6 +149,7 @@ function Membership({
   const blocked = !current && needsPlanningEstimate(item);
   return (
     <div className="col-start-3 row-start-1 row-span-2 max-w-32 space-y-1 text-right text-xs text-muted sm:max-w-52">
+      {current && <p className="font-semibold text-link">Included</p>}
       <p>{estimateLabel(item)}</p>
       {blocked && <p className="font-medium text-warning">Open the PBI to add an estimate.</p>}
       {item.estimate_minutes && <p>{item.estimate_minutes} min</p>}
@@ -159,7 +160,12 @@ function Membership({
           (current ? "Remove " : "Add ") + item.name + (current ? " from " : " to ") + plan.name
         }
         disabled={busy || blocked}
-        onClick={() => change(item.id, !current)}
+        onClick={() => {
+          const prompt = current
+            ? "Remove " + item.name + " from " + plan.name + "?"
+            : "Add " + item.name + " to " + plan.name + "?";
+          if (window.confirm(prompt)) change(item.id, !current);
+        }}
       >
         {current ? "Remove" : "Add"}
       </Button>
@@ -173,20 +179,44 @@ function sprintMemberships(plans: TreeSnapshot["sprints"]) {
   return members;
 }
 
-function BoardToggle({
-  visible,
-  board,
-  toggle,
+type Mode = "List" | "Planning" | "Board";
+function SprintModes({
+  editable,
+  current,
+  choose,
+  busy,
 }: {
-  visible: boolean;
-  board: boolean;
-  toggle: () => void;
+  editable: boolean;
+  current: Mode;
+  choose: (mode: Mode) => void;
+  busy: boolean;
 }) {
-  if (!visible) return null;
   return (
-    <button className={actionButton({ tone: "secondary" })} aria-pressed={board} onClick={toggle}>
-      {board ? "Sprint list" : "Work board"}
-    </button>
+    <nav aria-label="Sprint mode" className="flex flex-wrap gap-1 rounded-lg bg-subtle p-1">
+      {(["List", "Planning", "Board"] as const).map((mode) =>
+        mode === "Planning" && !editable ? null : (
+          <button
+            key={mode}
+            disabled={busy}
+            aria-pressed={mode === current}
+            className="rounded-md px-3 py-2 text-sm font-medium hover:bg-hover aria-pressed:bg-raised aria-pressed:text-link aria-pressed:shadow-sm"
+            onClick={() => choose(mode)}
+          >
+            {mode}
+          </button>
+        ),
+      )}
+    </nav>
+  );
+}
+
+function Effort({ planned }: { planned: Draft[] }) {
+  const minutes = planned.reduce((sum, item) => sum + (item.estimate_minutes ?? 0), 0);
+  const missing = planned.filter((item) => item.estimate_minutes == null).length;
+  return (
+    <p className="mt-2 text-sm text-muted" aria-live="polite">
+      In selection · {minutes} min estimated · {missing} missing
+    </p>
   );
 }
 
@@ -224,7 +254,17 @@ function SprintList({
       tree={tree}
       scope={scope}
       busy={busy}
-      items={showBacklog ? backlog : planned}
+      items={
+        showBacklog
+          ? [
+              ...planned,
+              ...backlog.filter((item) => !members.has(item.id)),
+              ...backlog.filter(
+                (item) => members.has(item.id) && members.get(item.id)?.id !== plan.id,
+              ),
+            ]
+          : planned
+      }
       label={showBacklog ? "Sprint backlog candidates" : "Sprint PBIs"}
       empty={showBacklog ? "No PBIs in this selection." : "No sprint PBIs in this selection."}
       renderActions={(item) =>
@@ -248,13 +288,11 @@ function SprintScope({
   planned,
   available,
   total,
-  planning,
 }: {
   name: string;
   planned: number;
   available: number;
   total: number;
-  planning: boolean;
 }) {
   return (
     <div>
@@ -262,9 +300,9 @@ function SprintScope({
       <p className="text-sm text-muted">
         {planned} of {available} {available === 1 ? "PBI" : "PBIs"} in this sprint
       </p>
-      {!planning && !planned && total > 0 && (
+      {total > planned && (
         <p className="mt-1 text-sm text-muted">
-          {total} sprint {total === 1 ? "PBI" : "PBIs"} outside this selection.
+          {total - planned} sprint {total - planned === 1 ? "PBI" : "PBIs"} outside this selection.
         </p>
       )}
     </div>
@@ -285,7 +323,11 @@ function SprintItems({
     from: "/workspaces/$workspaceId_/products/$productId",
   });
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
-  function mode(settings: { board?: boolean; planning?: boolean }) {
+  function mode(value: Mode) {
+    const settings = {
+      board: value === "Board" || undefined,
+      planning: value === "Planning" || undefined,
+    };
     void navigate({
       search: (previous) => ({ ...previous, ...settings }),
       hash: true,
@@ -315,23 +357,20 @@ function SprintItems({
           planned={planned.length}
           available={backlog.length}
           total={plan.pbi_ids.length}
-          planning={showBacklog}
         />
-        <BoardToggle
-          visible={!showBacklog}
-          board={board}
-          toggle={() => mode({ board: !board || undefined })}
+        <SprintModes
+          editable={editable}
+          current={showBacklog ? "Planning" : board ? "Board" : "List"}
+          choose={mode}
+          busy={busy}
         />
-        {editable && (
-          <button
-            className={actionButton()}
-            disabled={busy}
-            onClick={() => mode({ planning: !planning || undefined })}
-          >
-            {showBacklog ? "View sprint" : "Plan from backlog"}
-          </button>
-        )}
       </div>
+      <Effort planned={planned} />
+      {showBacklog && (
+        <p className="mt-3 text-sm text-muted">
+          Included work first, followed by backlog candidates and work in other sprints.
+        </p>
+      )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
       {board && !showBacklog ? (
         <SprintBoard
@@ -394,7 +433,11 @@ export function Sprint(props: Props) {
   const editable = workspace.role !== "viewer";
   const creating = editable && (adding || !plans.length);
   async function choose(id: string) {
-    await navigate({ search: { view: "sprint", sprint: id }, hash: true, resetScroll: false });
+    await navigate({
+      search: (previous) => ({ ...previous, view: "sprint", sprint: id }),
+      hash: true,
+      resetScroll: false,
+    });
     setAdding(false);
   }
   return (

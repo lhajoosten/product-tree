@@ -89,7 +89,7 @@ export function ProductViews({
           onClick={() => {
             if (view === value) return;
             void navigate({
-              search: ({ sprint }) => ({ view: value, sprint }),
+              search: ({ sprint, planning, board }) => ({ view: value, sprint, planning, board }),
               hash: true,
               resetScroll: false,
             });
