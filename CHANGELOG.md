@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.0
+
+### ✨ Features
+
+- separate settings and align work controls ([#427](https://github.com/lhajoosten/product-tree/pull/427)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.8.0...v0.9.0](https://github.com/lhajoosten/product-tree/compare/v0.8.0...v0.9.0)
+
 ## v0.8.0
 
 ### ✨ Features
