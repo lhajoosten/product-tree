@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.8.0
+
+### ✨ Features
+
+- share secure setup for invited users and first owners ([#359](https://github.com/lhajoosten/product-tree/pull/359)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- update dynamic page title rendering ([#358](https://github.com/lhajoosten/product-tree/pull/358)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.7.1...v0.8.0](https://github.com/lhajoosten/product-tree/compare/v0.7.1...v0.8.0)
+
 ## v0.7.1
 
 ### 🐛 Fixes
