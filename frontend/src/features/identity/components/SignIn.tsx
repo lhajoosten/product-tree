@@ -74,7 +74,7 @@ export function SignInAction({
   onDiscard,
 }: {
   saved?: boolean;
-  onSignedIn?: () => void;
+  onSignedIn?: () => Promise<void>;
   onDiscard?: () => void;
 }) {
   const router = useRouter();
@@ -82,7 +82,7 @@ export function SignInAction({
   const { busy, feedback, run } = useIdentityAction();
   async function resume() {
     if (onSignedIn) {
-      onSignedIn();
+      await onSignedIn();
       return;
     }
     if (saved) await router.navigate({ to: "/", replace: true });

@@ -28,12 +28,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class SetupStatus:
     """Safe projection for a single browser, including the authorized destination."""
 
-    phase: Literal["legacy", "email", "code", "method", "existing"]
+    phase: Literal["legacy", "email", "code", "method", "existing", "name"]
     workspace: str
     role: Role
     id: UUID | None = None
     email: str | None = None
     password_enabled: bool = False
+    workspace_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -82,39 +83,65 @@ class Setup:
         if row.existing_id is None:
             row.existing_id = await self.db.scalar(account_for_email(row.email))
         if row.existing_id is not None:
-            return SetupStatus("existing", name, role, row.id, row.email)
-        return SetupStatus("method", name, role, row.id, row.email, await available())
+            return SetupStatus(
+                "existing", name, role, row.id, row.email, workspace_id=grant.workspace_id
+            )
+        if not row.name:
+            return SetupStatus(
+                "name", name, role, row.id, row.email, workspace_id=grant.workspace_id
+            )
+        return SetupStatus(
+            "method", name, role, row.id, row.email, await available(), grant.workspace_id
+        )
 
-    async def start(self, token: str, name: str) -> tuple[SetupStatus, str | None, int]:
+    async def start(self, token: str, name: str | None) -> tuple[SetupStatus, str | None, int]:
         """Re-entering the code from another browser requires a new proof."""
         async with transaction(self.db):
             grant = await current_grant(self.db, digest(token), self.workspaces)
-            if grant.kind == "recovery":
+            if grant.kind == "recovery" or (not grant.recipient and not name):
                 raise AuthenticationFailed()
             if not grant.requires_email:
                 return await self.status(grant, None), None, 0
             row = await self.db.get(Enrollment, grant.digest)
             if row and row.browser_digest == digest(self.binding):
-                row.name = name
+                if name:
+                    row.name = name
                 return await self.status(grant, row), None, 0
-            binding, key = issue_secret()
-            pending = Enrollment(
-                grant_digest=grant.digest,
-                browser_digest=key,
-                id=uuid4(),
-                name=name,
-                bound_email=row.bound_email if row else None,
-                existing_id=row.existing_id if row else None,
-            )
-            if row:
-                await self.db.delete(row)
-                await self.db.flush()
-            self.db.add(pending)
-            return (
-                await self.status(grant, pending),
-                binding,
-                int((grant.expires_at - now()).total_seconds()),
-            )
+            return await self._bind_browser(grant, name, row)
+
+    async def _bind_browser(
+        self, grant: Grant, name: str | None, previous: Enrollment | None
+    ) -> tuple[SetupStatus, str, int]:
+        """Replace the old browser's authority while retaining any recipient restriction."""
+        binding, key = issue_secret()
+        pending = Enrollment(
+            grant_digest=grant.digest,
+            browser_digest=key,
+            id=uuid4(),
+            name=name or "",
+            # Only a successfully delivered, mailbox-specific link supplies proof.
+            email=grant.recipient,
+            verified_at=now() if grant.recipient else None,
+            bound_email=grant.recipient or (previous.bound_email if previous else None),
+            existing_id=previous.existing_id if previous else None,
+        )
+        if previous:
+            await self.db.delete(previous)
+            await self.db.flush()
+        self.db.add(pending)
+        return (
+            await self.status(grant, pending),
+            binding,
+            int((grant.expires_at - now()).total_seconds()),
+        )
+
+    async def set_name(self, identifier: UUID, name: str) -> None:
+        """Collect a name only for a new account after opening an addressed invitation."""
+        async with transaction(self.db):
+            grant, row = await self.lock(identifier)
+            if not grant.recipient or row.existing_id or not row.verified_at:
+                raise AuthenticationFailed()
+            row.name = name
 
     async def resume(self) -> SetupStatus | None:
         """An absent, expired or superseded cookie has no authority."""
@@ -194,11 +221,10 @@ class Setup:
             ):
                 raise AuthenticationFailed()
             memberships = await self.workspaces.visible(self.db, owner.id)
-            if any(item.id == grant.workspace_id for item in memberships):
-                raise IdentityConflict()
-            await self.workspaces.enroll(
-                self.db, owner.id, Invitation(grant.workspace_id, grant.role)
-            )
+            if not any(item.id == grant.workspace_id for item in memberships):
+                await self.workspaces.enroll(
+                    self.db, owner.id, Invitation(grant.workspace_id, grant.role)
+                )
             await self.db.delete(grant)
 
 

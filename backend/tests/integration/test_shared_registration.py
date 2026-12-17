@@ -7,10 +7,13 @@ from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
+from uuid import UUID
 
 import pytest
+from app.modules.authn.entities import Grant
 from app.modules.authn.proofs.grants import bootstrap
-from app.modules.authn.secrets import now
+from app.modules.authn.secrets import issue_secret, now
+from app.modules.authz.public import Role
 from app.modules.workspaces.entities import Membership
 from app.platform.config import settings
 from app.platform.database import transaction
@@ -96,6 +99,25 @@ async def _prove(browser: AsyncClient, send: AsyncMock, grant: dict[str, str]) -
     return ref
 
 
+async def _outstanding(owner: AsyncClient, workspace: str, role: Role) -> dict[str, str]:
+    """Reproduce an unaddressed, mail-required grant issued before migration 0022."""
+    account = (await owner.get("/api/auth/session")).json()["account"]["id"]
+    token, key = issue_secret()
+    async with AsyncSession(engine) as db, transaction(db):
+        db.add(
+            Grant(
+                digest=key,
+                kind="invite",
+                role=role,
+                workspace_id=UUID(workspace),
+                issuer_id=UUID(account),
+                requires_email=True,
+                expires_at=now() + timedelta(days=1),
+            )
+        )
+    return {"token": token}
+
+
 async def _invite(send: AsyncMock) -> None:
     async with _client() as owner, _client() as browser, _client() as other:
         with patch.object(settings, "email_backend", "smtp"):
@@ -106,9 +128,7 @@ async def _invite(send: AsyncMock) -> None:
                 )
             ).json()
         await _enroll(other, legacy["token"], "Legacy", Authenticator())
-        grant = (
-            await owner.post(f"/api/workspaces/{workspace}/invitations", json={"role": "editor"})
-        ).json()
+        grant = await _outstanding(owner, workspace, "editor")
         ref = await _prove(browser, send, grant)
         assert (await browser.get(f"/api/workspaces/{workspace}")).status_code == 401
         setup = (await browser.post(PATH + "/authenticator", json=ref)).json()
@@ -140,9 +160,7 @@ async def _invite(send: AsyncMock) -> None:
             assert len((await browser.post(PATH + "/password", json=finish)).json()["codes"]) == 10
         assert (await browser.get("/api/auth/session")).status_code == 401
         second = (await owner.post("/api/workspaces/", json={"name": "Shared"})).json()["id"]
-        invitation = (
-            await owner.post(f"/api/workspaces/{second}/invitations", json={"role": "viewer"})
-        ).json()
+        invitation = await _outstanding(owner, second, "viewer")
         ref = await _prove(browser, send, invitation)
         assert (await browser.post(PATH + "/status")).json()["phase"] == "existing"
         assert (await browser.post(PATH + "/authenticator", json=ref)).status_code == 409
@@ -175,9 +193,7 @@ async def _interrupted(send: AsyncMock) -> None:
     async with _client() as owner, _client() as browser, _client() as other:
         with patch.object(settings, "email_backend", "smtp"):
             _, _, workspace, _ = await _bootstrap(owner)
-        invitation = (
-            await owner.post(f"/api/workspaces/{workspace}/invitations", json={"role": "viewer"})
-        ).json()
+        invitation = await _outstanding(owner, workspace, "viewer")
         grant = {**invitation, "name": "Viewer"}
         with patch.object(settings, "email_backend", "smtp"):
             assert (

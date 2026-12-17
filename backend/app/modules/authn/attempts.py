@@ -18,18 +18,23 @@ async def limit_attempts(db: AsyncSession, kind: str, peer: str, *, limit: int) 
     The `peer` parameter identifies the client connection source (e.g., IP address).
     The `limit` parameter sets the maximum allowed attempts within the time window.
     """
+    async with transaction(db):
+        await count_attempt(db, kind, peer, limit=limit)
+
+
+async def count_attempt(db: AsyncSession, kind: str, peer: str, *, limit: int) -> None:
+    """Count a queued delivery within its existing transaction."""
     window = now().replace(second=0, microsecond=0)
     window -= timedelta(minutes=window.minute % 5)
     statement = insert(AttemptWindow).values(
         kind=kind, peer=digest(peer), window_start=window, count=1
     )
-    async with transaction(db):
-        count = await db.scalar(
-            statement.on_conflict_do_update(
-                index_elements=[AttemptWindow.kind, AttemptWindow.peer, AttemptWindow.window_start],
-                set_={"count": AttemptWindow.count + 1},
-                where=AttemptWindow.count < limit,
-            ).returning(AttemptWindow.count)
-        )
+    count = await db.scalar(
+        statement.on_conflict_do_update(
+            index_elements=[AttemptWindow.kind, AttemptWindow.peer, AttemptWindow.window_start],
+            set_={"count": AttemptWindow.count + 1},
+            where=AttemptWindow.count < limit,
+        ).returning(AttemptWindow.count)
+    )
     if count is None:
         raise AuthenticationRateLimited()

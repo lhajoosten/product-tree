@@ -31,6 +31,10 @@ from app.modules.authn.proofs.email_verification import request_email as request
 from app.modules.authn.proofs.grants import consume_invitation as consume_invitation
 from app.modules.authn.proofs.grants import invite as invite
 from app.modules.authn.proofs.grants import revoke_invitations as revoke_invitations
+from app.modules.authn.proofs.invitations import InvitationDirectory as InvitationDirectory
+from app.modules.authn.proofs.invitations import pending_invitations as pending_invitations
+from app.modules.authn.proofs.invitations import queue_invitation as queue_invitation
+from app.modules.authn.proofs.invitations import remove_invitation as remove_invitation
 from app.modules.authn.proofs.recovery_codes import CodeStatus as CodeStatus
 from app.modules.authn.proofs.recovery_codes import IssuedCodes as IssuedCodes
 from app.modules.authn.proofs.recovery_codes import code_status as code_status

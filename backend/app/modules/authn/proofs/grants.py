@@ -46,12 +46,16 @@ async def require_empty_installation(db: AsyncSession) -> None:
         raise IdentityConflict()
 
 
+def mail_enabled() -> bool:
+    """Select the enrollment policy at issuance, independent of delivery success."""
+    return settings.email_backend == "console" or settings.smtp_host is not None
+
+
 def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: object) -> str:
     token, key = issue_secret()
     AuthenticationWriter(db).stage(
         Grant(
-            requires_email=kind != "recovery"
-            and (settings.email_backend == "console" or settings.smtp_host is not None),
+            requires_email=kind != "recovery" and mail_enabled(),
             digest=key,
             kind=kind,
             expires_at=now() + lifetime,
@@ -70,6 +74,8 @@ async def bootstrap(db: AsyncSession) -> str:
 
 def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) -> str:
     """Issue a workspace-scoped invitation under the owner's grant."""
+    if mail_enabled():
+        raise IdentityConflict()
     return _grant(
         db,
         "invite",
@@ -96,6 +102,18 @@ async def issue_recovery(db: AsyncSession, account_id: UUID, notification_addres
     )
 
 
+async def _lock_scope(db: AsyncSession, grant: Grant, workspaces: WorkspaceOperations) -> None:
+    """Lock the source of authority before reloading the grant."""
+    if grant.kind == "bootstrap":
+        await require_empty_installation(db)
+    elif grant.kind == "recovery" and grant.account_id is not None:
+        await active_account(db, grant.account_id)
+    elif grant.kind == "invite":
+        if grant.issuer_id is None or grant.workspace_id is None:
+            raise AuthenticationFailed()
+        await workspaces.check_inviter(db, grant.workspace_id, grant.issuer_id)
+
+
 async def current_grant(
     db: AsyncSession, key: bytes, workspaces: WorkspaceOperations, *, start_ceremony: bool = False
 ) -> Grant:
@@ -110,23 +128,29 @@ async def current_grant(
     grant = await writer.grant(key)
     if grant is None:
         raise AuthenticationFailed()
-    if grant.kind == "bootstrap":
-        await require_empty_installation(db)
-    elif grant.kind == "recovery" and grant.account_id is not None:
-        await active_account(db, grant.account_id)
-    elif grant.kind == "invite":
-        if grant.issuer_id is None or grant.workspace_id is None:
-            raise AuthenticationFailed()
-        await workspaces.check_inviter(db, grant.workspace_id, grant.issuer_id)
-
+    await _lock_scope(db, grant, workspaces)
     grant = await writer.lock_grant(key)
     if grant is None or now() >= grant.expires_at:
+        raise AuthenticationFailed()
+    if grant.invitation_id and grant.delivery != "sent":
         raise AuthenticationFailed()
     if start_ceremony:
         if grant.attempts >= _MAX_CEREMONIES_PER_GRANT:
             raise AuthenticationRateLimited()
         grant.attempts += 1
     return grant
+
+
+async def _check_legacy_recipient(db: AsyncSession, grant: Grant, account_id: UUID) -> None:
+    """Honor mail-required manual codes issued before addressed invitations."""
+    email = await verified_address(db, account_id)
+    pending = await db.get(Enrollment, grant.digest)
+    if email is None:
+        raise AuthenticationFailed()
+    if pending and pending.bound_email and pending.bound_email != email:
+        raise AuthenticationFailed()
+    if pending and pending.existing_id and pending.existing_id != account_id:
+        raise AuthenticationFailed()
 
 
 async def consume_invitation(
@@ -136,15 +160,11 @@ async def consume_invitation(
     grant = await current_grant(db, digest(token), workspaces)
     if grant.kind != "invite" or grant.workspace_id is None or grant.role is None:
         raise AuthenticationFailed()
+    if grant.invitation_id is not None:
+        # Addressed links must pass through explicit setup confirmation.
+        raise AuthenticationFailed()
     if grant.requires_email:
-        email = await verified_address(db, account_id)
-        pending = await db.get(Enrollment, grant.digest)
-        if email is None:
-            raise AuthenticationFailed()
-        if pending and pending.bound_email and pending.bound_email != email:
-            raise AuthenticationFailed()
-        if pending and pending.existing_id and pending.existing_id != account_id:
-            raise AuthenticationFailed()
+        await _check_legacy_recipient(db, grant, account_id)
     await AuthenticationWriter(db).discard(grant)
     return Invitation(grant.workspace_id, grant.role)
 

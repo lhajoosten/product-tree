@@ -1,4 +1,5 @@
 import { useAppForm, useStore } from "@/core/form/use-app-form";
+import { zToken } from "@/api/generated/zod.gen";
 import { beginSetup, resumeSetup } from "@/api/setup";
 import type { SetupStatus } from "@/api/generated/types.gen";
 import { SecureSetup } from "./SecureSetup";
@@ -16,9 +17,47 @@ import { useIdentityAction } from "@/features/identity/hooks/use-identity-action
 import { ActionFeedback } from "./controls";
 
 export function Enrollment() {
-  const [state, update] = useState<SetupStatus | null>();
+  const [link, setLink] = useState(() => window.location.hash.slice(1));
+  const [opened, setOpened] = useState<SetupStatus | null>();
+  const { busy, run, feedback } = useIdentityAction();
+  useEffect(() => {
+    if (link) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [link]);
+  if (opened?.id) return <SecureSetup id={opened.id} state={opened} update={setOpened} />;
+  if (!link || opened === null) return <CodeEntry skipResume={opened === null} />;
+  return (
+    <AccountLayout>
+      <PageHeading>Workspace invitation</PageHeading>
+      <p className="my-5 text-muted">
+        Continue to see the workspace and role. You’ll decide whether to join.
+      </p>
+      {feedback && <ActionFeedback feedback={feedback} />}
+      <Button
+        type="button"
+        className={passkeyButton()}
+        loading={busy}
+        onClick={() =>
+          void run(async () => {
+            const next = await beginSetup({ token: zToken.parse(link) });
+            setLink("");
+            setOpened(next);
+          }, "This invitation may have expired or been replaced. Ask the workspace owner for a new link.")
+        }
+      >
+        Review invitation
+      </Button>
+      <Link to="/" className="mt-5 block text-sm text-link">
+        Back to sign in
+      </Link>
+    </AccountLayout>
+  );
+}
+
+function CodeEntry({ skipResume }: { skipResume: boolean }) {
+  const [state, update] = useState<SetupStatus | null | undefined>(skipResume ? null : undefined);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (skipResume) return undefined;
     const controller = new AbortController();
     void resumeSetup(controller.signal)
       .then((result) => {
@@ -31,7 +70,7 @@ export function Enrollment() {
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [skipResume]);
   const [saved, setSaved] = useState(false);
   const [token, setToken] = useState("");
   const code = useGrantCode(token, setToken);

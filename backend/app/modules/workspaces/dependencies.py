@@ -5,7 +5,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
-from app.modules.authn.dependencies import Database, SessionToken
+from app.modules.authn.dependencies import Browser, Database, SessionToken
 from app.modules.authn.public import (
     AuthenticationRequired,
     FreshAuthenticationRequired,
@@ -22,6 +22,13 @@ from app.platform.database import DatabaseError, DataIntegrityError, transaction
 from app.platform.exceptions import ApplicationException, raises
 from app.platform.http.database import RequestDatabase
 from fastapi import Depends
+
+
+async def _invitation_origin(config: Browser) -> str:
+    return config.origin
+
+
+type InvitationOrigin = Annotated[str, Depends(_invitation_origin)]
 
 
 @raises(AuthenticationRequired)

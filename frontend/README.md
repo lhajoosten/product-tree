@@ -522,14 +522,21 @@ in with the same account restores pending edits in the current page. Review
 and submit them again to save, or choose **Discard draft and leave** to
 return home. Drafts are held in memory and do not survive a reload.
 
-If you already have a passkey, follow **Use an invitation or setup code** →
+With an emailed invitation, open the private link and choose **Review
+invitation** within one hour. Check the workspace and role. If you have an
+account, sign in with the invited address and accept. To switch, select the
+matching login in your passkey or password manager. Existing members can
+open the workspace and keep their current role. New users enter their name,
+secure their account and save recovery codes before signing in.
+
+With a manual code and an existing account, follow **Use an invitation or setup code** →
 **Sign in to join**, or choose **Join with a code** in the workspace picker.
 Confirm the displayed account before accepting. A successful invitation
 returns you to the workspace list so you can choose which workspace to open.
 
-For a new account, paste the full 43-character invitation or operator setup
-code and enter your display name. After saving your passkey, sign in with
-it to open the workspace picker.
+For a new account with a manual code, paste the full 43-character invitation
+or operator setup code and enter your display name. Complete the requested
+verification and setup steps, then sign in.
 
 On `/recover`, try another method or device first. With a verified mailbox
 and a saved recovery code, request a link and open it within 15 minutes.
@@ -559,9 +566,16 @@ for Editors and Products for Viewers.
 
 ### Invite a member
 
-Owners can choose **Members → Invite member**. Review the workspace and role
-before selecting **Issue invitation**. Viewer is the default. If Product Tree
-requests a recent passkey check, verify and then submit the invitation again.
+Choose **Members → Invite member**. Enter the recipient’s email, review the
+role (Viewer by default) and select **Send invitation**. If prompted, verify
+your identity and review the invitation before submitting again.
+
+**Pending invitations** shows the recipient, role, delivery status and expiry.
+Use **Refresh** to check delivery. **Resend** replaces the old link and any
+unfinished setup with a new one-hour invitation. **Revoke** cancels both.
+Any Owner can manage outstanding email invitations.
+
+On installations without mail, choose **Issue invitation** instead.
 
 **Invitation ready** shows the workspace and role used to create the code.
 Choose **Copy code** and share it privately. If the browser blocks clipboard

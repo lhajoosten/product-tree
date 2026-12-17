@@ -32,13 +32,19 @@ class SetupStart(BaseModel, extra="forbid"):
     """An explicit submission of the invitation or first-owner code."""
 
     token: Token = Field(repr=False)
-    name: Name
+    name: Name | None = None
 
 
 class SetupRef(BaseModel, extra="forbid"):
     """Reject stale submissions from another tab."""
 
     id: UUID
+
+
+class SetupName(SetupRef):
+    """Display name for a new invited account."""
+
+    name: Name
 
 
 class SetupEmail(SetupRef):
@@ -95,6 +101,12 @@ def setup_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
                 max_age=age,
             )
         return status
+
+    @router.post("/setup/name", status_code=204, dependencies=[operation("auth.setup.name")])
+    @raises(*errors)
+    async def setup_name(body: SetupName, ctx: Context) -> None:
+        """Add a display name to an addressed setup."""
+        await ctx.set_name(body.id, body.name)
 
     @router.post("/setup/status", dependencies=[operation("auth.setup.status")])
     @raises(PermissionDenied)

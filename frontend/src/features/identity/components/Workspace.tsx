@@ -1,13 +1,16 @@
 import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Button } from "@/core/ui/Button";
-import { skipped, useRouteQuery } from "@/core/query/query";
-import { useRef } from "react";
+import { skipped, useRouteQuery, defineQuery, useAppQuery } from "@/core/query/query";
+import { useRef, useCallback } from "react";
 import { PageHeading } from "@/core/components/PageHeading";
-import { membersQuery } from "@/features/identity/lib/workspace-query";
+import { membersQuery, workspaceKey } from "@/features/identity/lib/workspace-query";
 import { useWorkspaceRename } from "@/features/identity/hooks/use-workspace-rename";
 import type { WorkspaceSummary } from "@/api/generated/types.gen";
 import { InvitationDialog } from "./InvitationDialog";
+import { PendingInvitations } from "./PendingInvitations";
+
+import { listInvitations } from "@/api/invitations";
 import { Roster } from "./Roster";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "./controls";
@@ -25,6 +28,18 @@ export function MemberManagement({
   setInviting: (open: boolean) => void;
 }) {
   const members = useRouteQuery(membersQuery(accountId, workspace.id));
+  const {
+    data: directory,
+    refetch,
+    isError,
+  } = useAppQuery(
+    defineQuery([...workspaceKey(accountId, workspace.id), "invitations"], (signal) =>
+      listInvitations(workspace.id, signal),
+    ),
+  );
+  const refresh = useCallback(() => {
+    void refetch();
+  }, [refetch]);
   const invite = useRef<HTMLButtonElement>(null);
   return (
     <section aria-label="Workspace membership" className="space-y-6">
@@ -33,6 +48,7 @@ export function MemberManagement({
         <button
           type="button"
           ref={invite}
+          disabled={!directory || isError}
           className={actionButton()}
           aria-haspopup="dialog"
           onClick={() => setInviting(true)}
@@ -41,14 +57,32 @@ export function MemberManagement({
         </button>
       </div>
       <AccessFeedback />
-      {inviting && (
+      {isError && (
+        <p role="alert">
+          Couldn’t load invitations.{" "}
+          <button className="text-link hover:underline" type="button" onClick={refresh}>
+            Try again
+          </button>
+        </p>
+      )}
+      {inviting && directory && !isError && (
         <InvitationDialog
+          emailEnabled={directory.enabled}
+          refresh={refresh}
           workspace={workspace}
           accountId={accountId}
           onClose={() => {
             setInviting(false);
             invite.current?.focus();
           }}
+        />
+      )}
+      {directory && !isError && (directory.enabled || directory.pending.length > 0) && (
+        <PendingInvitations
+          directory={directory}
+          refresh={refresh}
+          accountId={accountId}
+          workspaceId={workspace.id}
         />
       )}
       <Roster workspace={workspace} members={members} accountId={accountId} fallback={invite} />

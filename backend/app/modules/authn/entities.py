@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import get_args
 from uuid import UUID, uuid4
 
-from app.modules.authn.contracts import CeremonyKind, GrantKind
+from app.modules.authn.contracts import CeremonyKind, Delivery, GrantKind
 from app.modules.authz.public import ROLES, Role
 from app.platform.database import Base
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, String, text
@@ -49,6 +49,9 @@ class Grant(Base):
 
     __tablename__ = "identity_grants"
     digest: Mapped[bytes] = mapped_column(primary_key=True)
+    invitation_id: Mapped[UUID | None] = mapped_column(unique=True)
+    recipient: Mapped[str | None] = mapped_column(String(254))
+    delivery: Mapped[Delivery | None] = mapped_column(String(12))
     requires_email: Mapped[bool] = mapped_column(server_default="false")
     kind: Mapped[GrantKind] = mapped_column(String(24))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
@@ -60,6 +63,13 @@ class Grant(Base):
     attempts: Mapped[int] = mapped_column(default=0)
 
     __table_args__ = (
+        CheckConstraint(
+            "(invitation_id IS NULL AND recipient IS NULL AND delivery IS NULL) "
+            "OR (kind='invite' AND requires_email AND invitation_id IS NOT NULL "
+            "AND recipient IS NOT NULL AND delivery IS NOT NULL AND delivery IN "
+            "('pending','sent','failed'))",
+            name="ck_addressed_invitation",
+        ),
         CheckConstraint(role.in_(ROLES), name="ck_identity_grants_role"),
         CheckConstraint(kind.in_(get_args(GrantKind.__value__)), name="ck_identity_grants_kind"),
         CheckConstraint(

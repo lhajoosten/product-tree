@@ -8,6 +8,8 @@ import type { Role, WorkspaceSummary } from "@/api/generated/types.gen";
 import { Select } from "@/core/ui/Select";
 import { roles, roleOptions } from "@/features/identity/lib/roles";
 import { zRole } from "@/api/generated/zod.gen";
+import { sendInvitation } from "@/api/invitations";
+import { accountInput } from "./GrantCode";
 import { issueInvitation } from "@/api/identity";
 import { InvitationResult } from "./InvitationResult";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
@@ -15,7 +17,13 @@ import { ActionFeedback, RequestReference } from "./controls";
 import { useIdentityDraft } from "@/features/identity/hooks/use-identity-draft";
 import { useInvitationOwnerCheck } from "@/features/identity/hooks/use-invitation-owner-check";
 
-type InvitationProps = { workspace: WorkspaceSummary; accountId: string; onClose: () => void };
+type InvitationProps = {
+  emailEnabled: boolean;
+  refresh: () => void;
+  workspace: WorkspaceSummary;
+  accountId: string;
+  onClose: () => void;
+};
 
 const permissions = {
   viewer: "Can read products and their trees.",
@@ -26,6 +34,8 @@ const permissions = {
 function InvitationReview({
   workspace,
   role,
+  email,
+  setEmail,
   change,
   action,
   submit,
@@ -33,6 +43,8 @@ function InvitationReview({
 }: {
   workspace: string;
   role: Role;
+  email: string | undefined;
+  setEmail: (value: string) => void;
   change: (role: Role) => void;
   action: ReturnType<typeof useIdentityAction>;
   submit: () => void;
@@ -47,7 +59,8 @@ function InvitationReview({
           <strong>{roles[role]}</strong> invitation for <strong>{workspace}</strong>.
         </p>
         <p className="rounded-lg bg-subtle p-3">
-          You’ll review the invitation before creating the code.
+          You’ll review the invitation before{" "}
+          {email === undefined ? "creating the code" : "sending it"}.
         </p>
         <RequestReference requestId={feedback.requestId} />
         <div className="flex flex-wrap justify-end gap-2">
@@ -77,11 +90,35 @@ function InvitationReview({
       </>
     );
   return (
-    <>
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
       <p>
         Invite someone to <strong>{workspace}</strong> as {role === "viewer" ? "a" : "an"}{" "}
         <strong>{roles[role]}</strong>.
       </p>
+      {email !== undefined && (
+        <label className="block font-medium">
+          Email address
+          <input
+            required
+            type="email"
+            autoComplete="off"
+            maxLength={254}
+            className={accountInput()}
+            disabled={busy}
+            value={email}
+            onChange={(event) => setEmail(event.currentTarget.value)}
+          />
+          <span className="mt-1 block text-xs font-normal text-muted">
+            The private invitation link expires in one hour.
+          </span>
+        </label>
+      )}
       <Select
         label="Invitation role"
         options={roleOptions}
@@ -102,11 +139,11 @@ function InvitationReview({
         >
           Cancel
         </button>
-        <Button loading={busy} type="button" className={actionButton()} onClick={submit}>
-          Issue invitation
+        <Button loading={busy} type="submit" className={actionButton()}>
+          {email === undefined ? "Issue invitation" : "Send invitation"}
         </Button>
       </div>
-    </>
+    </form>
   );
 }
 
@@ -119,6 +156,7 @@ export function InvitationDialog(props: InvitationProps) {
   const role = zRole.parse(draft.value);
   const action = useIdentityAction();
   const check = useInvitationOwnerCheck(workspace.id, props.accountId, action.busy);
+  const [email, setEmail] = useState("");
   const [issued, setIssued] = useState<{ workspace: string; role: string; token: string }>();
   const title = issued
     ? "Invitation ready"
@@ -159,6 +197,12 @@ export function InvitationDialog(props: InvitationProps) {
     if (action.busy || issued) return;
     void action.run(async () => {
       if (!(await check()) || !dialog.current?.open) return;
+      if (props.emailEnabled) {
+        await sendInvitation(workspace.id, email.trim(), role);
+        props.refresh();
+        dismiss();
+        return;
+      }
       const token = await issueInvitation(workspace.id, role);
       draft.clear();
       setIssued({ token, role: roles[role], workspace: workspace.name });
@@ -199,6 +243,8 @@ export function InvitationDialog(props: InvitationProps) {
         <InvitationReview
           workspace={workspace.name}
           role={role}
+          email={props.emailEnabled ? email : undefined}
+          setEmail={setEmail}
           change={draft.set}
           action={action}
           submit={submit}
