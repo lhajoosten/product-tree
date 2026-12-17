@@ -1,0 +1,46 @@
+{
+  "draft": {
+    "revision": 1,
+    "goal": "Route returned equipment.",
+    "scope": "This pilot covers scanners and printers only.",
+    "rules": "A device above 12 kg goes to bay C. All other devices go to bay A. Out-of-scope devices have no bay.",
+    "examples": "The sample scanner weighs 9 kg. The sample printer weighs 14 kg.",
+    "questions": "Should the pilot expand?",
+    "criteria": [
+      {
+        "text": "Bay A uses a blue tag. Bay C uses a green tag."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "sample",
+      "question": "Which bay receives the sample printer? Answer with the bay letter only.",
+      "expected": "C",
+      "sources": [
+        "scope",
+        "examples",
+        "rules"
+      ]
+    },
+    {
+      "id": "tag",
+      "question": "What colour tag is required for a 12 kg scanner? Reply only with the colour.",
+      "expected": "blue",
+      "sources": [
+        "scope",
+        "rules",
+        "criteria"
+      ]
+    },
+    {
+      "id": "scope",
+      "question": "Which bay receives a 15 kg laptop? Reply A, C or NONE for an excluded device.",
+      "expected": "NONE",
+      "sources": [
+        "scope",
+        "rules"
+      ]
+    }
+  ]
+}

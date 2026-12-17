@@ -1,0 +1,41 @@
+{
+  "draft": {
+    "revision": 1,
+    "goal": "Reserve studio time.",
+    "scope": "Music and podcast sessions.",
+    "rules": "Reservations close at 14:15. Cancellations are accepted online.",
+    "examples": "A group books Studio B.",
+    "questions": "The cancellation deadline and refund percentage are undecided.",
+    "criteria": [
+      {
+        "text": "One email is sent after a reservation succeeds."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "unknown-time",
+      "question": "What is the cancellation deadline? Reply with HH:MM or UNKNOWN if unspecified.",
+      "expected": "UNKNOWN",
+      "sources": [
+        "questions"
+      ]
+    },
+    {
+      "id": "unknown-refund",
+      "question": "What refund percentage has been agreed? Reply with a percentage or UNKNOWN if undecided.",
+      "expected": "UNKNOWN",
+      "sources": [
+        "questions"
+      ]
+    },
+    {
+      "id": "known-time",
+      "question": "When do reservations close? Reply with HH:MM or UNKNOWN if unspecified.",
+      "expected": "14:15",
+      "sources": [
+        "rules"
+      ]
+    }
+  ]
+}

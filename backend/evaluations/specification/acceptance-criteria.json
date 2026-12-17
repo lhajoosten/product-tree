@@ -1,0 +1,47 @@
+{
+  "draft": {
+    "revision": 1,
+    "goal": "Issue day passes to visitors.",
+    "scope": "Single-day visits.",
+    "rules": "Each visitor supplies a contact address.",
+    "examples": "A visitor arrives at reception.",
+    "questions": "Should passes be printable?",
+    "criteria": [
+      {
+        "text": "An accepted registration displays the code READY."
+      },
+      {
+        "text": "A duplicate registration returns HTTP 409."
+      },
+      {
+        "text": "An expired invitation displays the code EXPIRED."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "accepted",
+      "question": "Which status code text must the acceptance tests see after successful registration? Reply only with the code.",
+      "expected": "READY",
+      "sources": [
+        "criteria"
+      ]
+    },
+    {
+      "id": "duplicate",
+      "question": "Which HTTP status must the duplicate registration test assert? Reply only with the number.",
+      "expected": "409",
+      "sources": [
+        "criteria"
+      ]
+    },
+    {
+      "id": "expired",
+      "question": "What code is required by the acceptance criteria for an expired invitation? Reply only with the code.",
+      "expected": "EXPIRED",
+      "sources": [
+        "criteria"
+      ]
+    }
+  ]
+}

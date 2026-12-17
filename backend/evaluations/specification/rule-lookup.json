@@ -1,0 +1,41 @@
+{
+  "draft": {
+    "revision": 1,
+    "goal": "Book a shared cargo bike.",
+    "scope": "City depots only.",
+    "rules": "Bookings close at 16:40. Pickup is at Birch. A rider can reserve up to 3 bikes.",
+    "examples": "A rider collects two bikes at 17:20.",
+    "questions": "Should weekend bookings open earlier?",
+    "criteria": [
+      {
+        "text": "A confirmation includes a pickup time."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "deadline",
+      "question": "When do bookings close? Reply only with HH:MM.",
+      "expected": "16:40",
+      "sources": [
+        "rules"
+      ]
+    },
+    {
+      "id": "location",
+      "question": "What is the pickup depot? Reply only with its name.",
+      "expected": "Birch",
+      "sources": [
+        "rules"
+      ]
+    },
+    {
+      "id": "limit",
+      "question": "What is the maximum bikes per rider? Reply only with a digit.",
+      "expected": "3",
+      "sources": [
+        "rules"
+      ]
+    }
+  ]
+}
