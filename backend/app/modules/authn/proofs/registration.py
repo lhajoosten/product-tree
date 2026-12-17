@@ -10,6 +10,7 @@ from app.modules.authn.contracts import (
     WorkspaceOperations,
 )
 from app.modules.authn.entities import (
+    BootstrapState,
     Ceremony,
     Grant,
     Passkey,
@@ -171,11 +172,22 @@ async def _finish_registration(
 
 
 async def enroll_for_grant(
-    db: AsyncSession, grant: Grant, account_id: UUID, name: str, workspaces: WorkspaceOperations
+    db: AsyncSession,
+    grant: Grant,
+    account_id: UUID,
+    name: str,
+    workspaces: WorkspaceOperations,
+    workspace_name: str | None = None,
 ) -> None:
     """Apply the grant within the same credential transaction."""
     await enroll_account(db, account_id, name)
     if grant.kind == "bootstrap":
+        db.add(BootstrapState(singleton=True))
+        if grant.owner_link:
+            if not workspace_name:
+                raise AuthenticationFailed()
+            await workspaces.create_first(db, account_id, workspace_name)
+            return
         invitation = None
     elif grant.kind == "invite" and grant.workspace_id is not None and grant.role is not None:
         invitation = Invitation(grant.workspace_id, grant.role)

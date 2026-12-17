@@ -45,6 +45,10 @@ class WorkspaceOperations(Protocol):
         """Lock the workspace and check the issuer before the grant lock."""
         ...
 
+    async def create_first(self, db: AsyncSession, account_id: UUID, name: str) -> None:
+        """Create a named workspace for the first owner."""
+        ...
+
     async def enroll(
         self, db: AsyncSession, account_id: UUID, invitation: Invitation | None
     ) -> None:

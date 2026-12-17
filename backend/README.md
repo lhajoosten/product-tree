@@ -635,8 +635,11 @@ limits use the resolved client address.
 
 ### First account
 
-Start the local app and let the API apply migrations. From a trusted deployment
-shell with access to the application database, issue the first enrollment code.
+Apply migration `0023_owner_bootstrap` and upgrade all API workers, the
+operator CLI and the frontend before issuing a link. Use the same database,
+`AUTH_ORIGIN` and mail settings for the API and CLI. For staging and
+production configure the [email verification key](#email-verification-key-and-rollout).
+From a trusted deployment shell run
 
 ```sh
 cd backend
@@ -644,12 +647,34 @@ uv run python -m app.operator bootstrap
 ```
 
 With Compose, use `docker compose exec backend python -m app.operator bootstrap`
-from the repository root. Deliver the code privately to the initial Owner. In
-the browser, choose **Use an invitation or setup code**, enter the code and
-display name, complete setup, then sign in. The code expires after 15 minutes. Issuing it
-again replaces the outstanding code. The command stops working after creating
-the first account. Do not copy enrollment or recovery codes into logs or issue
-trackers.
+from the repository root. For local console mail, run both the API and the
+command with `ENVIRONMENT=development EMAIL_BACKEND=console`.
+
+**With mail enabled**, stdout contains a private one-hour link. Scripts that
+expect a bare code must handle the URL. Give it only to the intended first
+Owner. Anyone holding an unused link can choose the owner mailbox. Keep the
+link out of logs, issue trackers and shared terminal recordings.
+
+1. Open the link and choose **Start setup**. This binds setup to that browser.
+2. Enter the owner email and verify the eight-digit code. During an outage,
+   restore mail and retry in the same browser. Resume at `/enroll` if needed.
+3. Enter a display name and workspace name. Create a passkey or, when
+   configured, a password with an authenticator. Save recovery codes and
+   sign in separately.
+
+The hour starts at issuance. Run the command again to replace an expired,
+lost or exposed link or switch browsers. Reissue immediately invalidates
+the previous grant and unfinished setup. Restarts neither issue nor rotate
+links. Creating the first account closes bootstrap permanently, including
+after account suspension. Existing installations and outstanding manual
+codes retain their previous access rules.
+
+**Without mail**, the same command prints a private 15-minute code. Choose
+**Use an invitation or setup code**, enter the code and display name, create
+a passkey and sign in to the default Personal workspace. Until mail is
+configured, new users cannot verify email, set up password and authenticator
+sign-in or use mailbox recovery. Use private invitation codes and independently
+verified operator recovery.
 
 ### Workspace invitations
 

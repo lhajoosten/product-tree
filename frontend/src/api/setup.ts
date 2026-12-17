@@ -60,6 +60,8 @@ export async function acceptSetup(id: string) {
   requireSuccess(await acceptSetupApiAuthSetupAcceptPost({ body: { id } }));
 }
 
-export async function saveSetupName(id: string, name: string) {
-  requireSuccess(await setupNameApiAuthSetupNamePost({ body: { id, name } }));
+export async function saveSetupName(id: string, name: string, workspaceName?: string) {
+  requireSuccess(
+    await setupNameApiAuthSetupNamePost({ body: { id, name, workspace_name: workspaceName } }),
+  );
 }

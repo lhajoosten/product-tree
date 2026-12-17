@@ -361,3 +361,75 @@ test("wrong account can switch privately before opening the authorized workspace
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect(page).toHaveURL("/workspaces/" + workspaceId);
 });
+
+test("one-time owner link verifies email and names the first workspace before sign-in", async ({
+  page,
+}) => {
+  const { state, prompts } = await registration(page, {
+    token: code,
+    name: "Maya",
+    purpose: "enrollment",
+  });
+  state.account = requestId;
+  state.role = "owner";
+  state.name = "Cedar";
+  const owner = {
+    ...destination,
+    first_owner: true,
+    role: "owner",
+    workspace: "Personal workspace",
+  };
+  let phase = "email";
+  await page.route("**/api/auth/setup/start", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ token: code });
+    return route.fulfill({ json: { ...owner, phase } });
+  });
+  await page.route("**/api/auth/setup/status", (route) =>
+    route.fulfill({
+      json: { ...owner, phase, email, workspace: phase === "method" ? "Cedar" : owner.workspace },
+    }),
+  );
+  await page.route("**/api/auth/setup/email", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: requestId, email });
+    phase = "code";
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/auth/setup/confirm", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: requestId, code: "01234567" });
+    phase = "name";
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/auth/setup/name", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      id: requestId,
+      name: "Maya",
+      workspace_name: "Cedar",
+    });
+    phase = "method";
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/auth/setup/passkey/verify", (route) =>
+    route.fulfill({ json: { generation: requestId, codes: ["SAVE-THIS-ONCE"] } }),
+  );
+  await page.goto("/enroll#setup=" + code);
+  await expect(page).toHaveURL("/enroll");
+  await page.getByRole("button", { name: "Start setup" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send verification code" }).click();
+  await page.getByLabel("Verification code", { exact: true }).fill("01234567");
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await expect(page.getByRole("heading", { name: "Name your workspace" })).toBeVisible();
+  await page.reload();
+  await page.getByLabel("Display name").fill("Maya");
+  await expect(page.getByLabel("Workspace name")).toHaveAttribute("required", "");
+  await page.getByLabel("Workspace name").fill("Cedar");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Cedar")).toBeVisible();
+  await page.getByRole("button", { name: "Create passkey" }).click();
+  await expect(page.getByText("SAVE-THIS-ONCE")).toBeVisible();
+  await page.getByRole("checkbox").click();
+  await page.getByRole("button", { name: "Finish" }).click();
+  expect(prompts()).toBe(0);
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page).toHaveURL("/workspaces/" + workspaceId);
+});

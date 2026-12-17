@@ -45,11 +45,15 @@ async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -
     require_permission(membership.role, "manage_members")
 
 
+async def create_first(db: AsyncSession, account_id: UUID, name: str) -> None:
+    """Bind the initial owner within the credential transaction."""
+    workspace_id = await repositories.create(db, name)
+    repositories.add_member(db, workspace_id, account_id, "owner")
+
+
 async def enroll(db: AsyncSession, account_id: UUID, invitation: Invitation | None) -> None:
     """Bootstrap a personal workspace or join the one selected by the locked grant."""
     if invitation is None:
-        workspace_id = await repositories.create(db, PERSONAL_WORKSPACE)
-        role = "owner"
-    else:
-        workspace_id, role = invitation.workspace_id, invitation.role
-    repositories.add_member(db, workspace_id, account_id, role)
+        await create_first(db, account_id, PERSONAL_WORKSPACE)
+        return
+    repositories.add_member(db, invitation.workspace_id, account_id, invitation.role)

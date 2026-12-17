@@ -22,7 +22,13 @@ from app.modules.authn.entities import (
     Session,
 )
 from app.modules.authn.mail import send_change_notice, send_password_notice
-from app.modules.authn.proofs.grants import bootstrap, deactivate, issue_recovery, restore
+from app.modules.authn.proofs.grants import (
+    bootstrap,
+    deactivate,
+    issue_recovery,
+    mail_enabled,
+    restore,
+)
 from app.modules.authn.secrets import IDLE_LIMIT, SESSION_LIMIT, now
 from app.platform.config import settings
 from app.platform.database import database_engine, session_factory, transaction
@@ -49,7 +55,9 @@ def _parser(prog: str | None = None) -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("bootstrap", help="Issue a one-time first-account token.")
+    commands.add_parser(
+        "bootstrap", help="Replace the first-owner link (or private code without mail)."
+    )
     recovery = commands.add_parser("recover", help="Issue a token after out-of-band verification.")
     recovery.add_argument("account_id", type=UUID)
     recovery.add_argument("--verified-address", type=_mailbox, required=True)
@@ -166,6 +174,10 @@ async def _apply(db: AsyncSession, args: argparse.Namespace) -> str | None:
     async with transaction(db):
         match args.action:
             case "bootstrap":
+                browser = configured_browser_identity(settings)
+                if browser and mail_enabled():
+                    token = await bootstrap(db, link=True)
+                    return f"{browser.origin}/enroll#setup={token}"
                 return await bootstrap(db)
             case "recover":
                 return await issue_recovery(db, args.account_id, args.verified_address)

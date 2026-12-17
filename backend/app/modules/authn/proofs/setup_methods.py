@@ -29,6 +29,8 @@ async def _candidate(
     ctx: Setup, identifier: UUID, *, prompt: bool = False
 ) -> tuple[Grant, Enrollment, str]:
     grant, row = await ctx.lock(identifier, prompt=prompt)
+    if grant.owner_link and not row.workspace_name:
+        raise AuthenticationFailed()
     if not row.name or row.verified_at is None or row.email is None:
         raise AuthenticationFailed()
     if row.existing_id or await ctx.db.scalar(account_for_email(row.email)):
@@ -41,7 +43,7 @@ async def _finish(
 ) -> IssuedCodes:
     if row.verified_at is None or row.email is None or grant.expires_at <= now():
         raise AuthenticationFailed()
-    await enroll_for_grant(ctx.db, grant, row.id, row.name, ctx.workspaces)
+    await enroll_for_grant(ctx.db, grant, row.id, row.name, ctx.workspaces, row.workspace_name)
     await assign_address(ctx.db, row.id, row.email, row.verified_at)
     ctx.db.add(method)
     await ctx.db.delete(grant)

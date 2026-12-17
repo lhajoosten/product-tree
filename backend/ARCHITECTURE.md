@@ -128,6 +128,11 @@ The binding transaction rechecks the grant and workspace authority, then
 commits the account and membership or replaces credentials. Neither path
 issues a browser session. Keep session issuance with sign-in.
 
+The first-owner CLI link authorizes one browser binding under the bootstrap
+lock. The mailbox is selected in that browser and verified separately. The
+first account, workspace, Owner membership and permanent bootstrap marker
+commit together. Reissuing the grant invalidates unfinished setup.
+
 For protected grants, `authn.proofs.setup` stores a browser digest and
 prospective account ID under the grant. Grant locking serializes every setup
 transition. Grant deletion cascades to unfinished setup. Only a scoped email

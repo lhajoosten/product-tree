@@ -45,6 +45,7 @@ class SetupName(SetupRef):
     """Display name for a new invited account."""
 
     name: Name
+    workspace_name: Name | None = None
 
 
 class SetupEmail(SetupRef):
@@ -106,7 +107,7 @@ def setup_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
     @raises(*errors)
     async def setup_name(body: SetupName, ctx: Context) -> None:
         """Add a display name to an addressed setup."""
-        await ctx.set_name(body.id, body.name)
+        await ctx.set_name(body.id, body.name, body.workspace_name)
 
     @router.post("/setup/status", dependencies=[operation("auth.setup.status")])
     @raises(PermissionDenied)

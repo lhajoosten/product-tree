@@ -35,6 +35,7 @@ class SetupStatus:
     email: str | None = None
     password_enabled: bool = False
     workspace_id: UUID | None = None
+    first_owner: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,7 @@ class Setup:
                 role,
                 row.id,
                 row.email,
+                first_owner=grant.owner_link,
             )
         if row.existing_id is None:
             row.existing_id = await self.db.scalar(account_for_email(row.email))
@@ -86,23 +88,21 @@ class Setup:
             return SetupStatus(
                 "existing", name, role, row.id, row.email, workspace_id=grant.workspace_id
             )
-        if not row.name:
-            return SetupStatus(
-                "name", name, role, row.id, row.email, workspace_id=grant.workspace_id
-            )
-        return SetupStatus(
-            "method", name, role, row.id, row.email, await available(), grant.workspace_id
-        )
+        return await _new_account_status(grant, row, name, role)
 
     async def start(self, token: str, name: str | None) -> tuple[SetupStatus, str | None, int]:
-        """Re-entering the code from another browser requires a new proof."""
+        """A first-run link can bind exactly one browser. Resume with its restricted cookie."""
         async with transaction(self.db):
             grant = await current_grant(self.db, digest(token), self.workspaces)
-            if grant.kind == "recovery" or (not grant.recipient and not name):
+            if grant.kind == "recovery" or (
+                not grant.recipient and not grant.owner_link and not name
+            ):
                 raise AuthenticationFailed()
             if not grant.requires_email:
                 return await self.status(grant, None), None, 0
             row = await self.db.get(Enrollment, grant.digest)
+            if grant.owner_link and row:
+                raise AuthenticationFailed()
             if row and row.browser_digest == digest(self.binding):
                 if name:
                     row.name = name
@@ -135,12 +135,15 @@ class Setup:
             int((grant.expires_at - now()).total_seconds()),
         )
 
-    async def set_name(self, identifier: UUID, name: str) -> None:
-        """Collect a name only for a new account after opening an addressed invitation."""
+    async def set_name(self, identifier: UUID, name: str, workspace_name: str | None) -> None:
+        """Collect a name only for a new account after verifying the mailbox."""
         async with transaction(self.db):
             grant, row = await self.lock(identifier)
-            if not grant.recipient or row.existing_id or not row.verified_at:
+            if not (grant.recipient or grant.owner_link) or row.existing_id or not row.verified_at:
                 raise AuthenticationFailed()
+            if grant.owner_link != (workspace_name is not None):
+                raise AuthenticationFailed()
+            row.workspace_name = workspace_name
             row.name = name
 
     async def resume(self) -> SetupStatus | None:
@@ -226,6 +229,21 @@ class Setup:
                     self.db, owner.id, Invitation(grant.workspace_id, grant.role)
                 )
             await self.db.delete(grant)
+
+
+async def _new_account_status(grant: Grant, row: Enrollment, name: str, role: Role) -> SetupStatus:
+    """Only first-run links let the recipient name a new workspace."""
+    needs_name = not row.name or (grant.owner_link and not row.workspace_name)
+    return SetupStatus(
+        "name" if needs_name else "method",
+        row.workspace_name or name,
+        role,
+        row.id,
+        row.email,
+        False if needs_name else await available(),
+        grant.workspace_id,
+        first_owner=grant.owner_link,
+    )
 
 
 def _proof(identifier: UUID, address: str, code: str) -> bytes:

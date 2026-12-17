@@ -52,6 +52,7 @@ class Grant(Base):
     invitation_id: Mapped[UUID | None] = mapped_column(unique=True)
     recipient: Mapped[str | None] = mapped_column(String(254))
     delivery: Mapped[Delivery | None] = mapped_column(String(12))
+    owner_link: Mapped[bool] = mapped_column(server_default="false")
     requires_email: Mapped[bool] = mapped_column(server_default="false")
     kind: Mapped[GrantKind] = mapped_column(String(24))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
@@ -63,6 +64,9 @@ class Grant(Base):
     attempts: Mapped[int] = mapped_column(default=0)
 
     __table_args__ = (
+        CheckConstraint(
+            "NOT owner_link OR (kind='bootstrap' AND requires_email)", name="ck_owner_link"
+        ),
         CheckConstraint(
             "(invitation_id IS NULL AND recipient IS NULL AND delivery IS NULL) "
             "OR (kind='invite' AND requires_email AND invitation_id IS NOT NULL "
@@ -216,6 +220,7 @@ class Enrollment(Base):
     grant_digest: Mapped[bytes] = mapped_column(
         ForeignKey("identity_grants.digest", ondelete="CASCADE"), primary_key=True
     )
+    workspace_name: Mapped[str | None] = mapped_column(String(120))
     browser_digest: Mapped[bytes] = mapped_column(unique=True)
     id: Mapped[UUID]
     name: Mapped[str] = mapped_column(String(120))
@@ -228,3 +233,11 @@ class Enrollment(Base):
     encrypted_seed: Mapped[bytes | None]
     challenge_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(default=0)
+
+
+class BootstrapState(Base):
+    """One installation-wide record survives grant pruning and account suspension."""
+
+    __tablename__ = "bootstrap_state"
+    singleton: Mapped[bool] = mapped_column(primary_key=True)
+    __table_args__ = (CheckConstraint("singleton", name="ck_bootstrap_singleton"),)

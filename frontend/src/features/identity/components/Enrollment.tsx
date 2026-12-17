@@ -18,6 +18,7 @@ import { ActionFeedback } from "./controls";
 
 export function Enrollment() {
   const [link, setLink] = useState(() => window.location.hash.slice(1));
+  const setup = link.startsWith("setup=");
   const [opened, setOpened] = useState<SetupStatus | null>();
   const { busy, run, feedback } = useIdentityAction();
   useEffect(() => {
@@ -27,9 +28,11 @@ export function Enrollment() {
   if (!link || opened === null) return <CodeEntry skipResume={opened === null} />;
   return (
     <AccountLayout>
-      <PageHeading>Workspace invitation</PageHeading>
+      <PageHeading>{setup ? "Set up Product Tree" : "Workspace invitation"}</PageHeading>
       <p className="my-5 text-muted">
-        Continue to see the workspace and role. You’ll decide whether to join.
+        {setup
+          ? "You’ll be the first workspace owner. Start here to verify your email, name your workspace and secure your account. Finish in this browser within one hour of link creation."
+          : "Continue to see the workspace and role. You’ll decide whether to join."}
       </p>
       {feedback && <ActionFeedback feedback={feedback} />}
       <Button
@@ -37,14 +40,21 @@ export function Enrollment() {
         className={passkeyButton()}
         loading={busy}
         onClick={() =>
-          void run(async () => {
-            const next = await beginSetup({ token: zToken.parse(link) });
-            setLink("");
-            setOpened(next);
-          }, "This invitation may have expired or been replaced. Ask the workspace owner for a new link.")
+          void run(
+            async () => {
+              const next = await beginSetup({
+                token: zToken.parse(setup ? link.slice("setup=".length) : link),
+              });
+              setLink("");
+              setOpened(next);
+            },
+            setup
+              ? "This setup link may be used or expired. Resume in the original browser at /enroll or ask the operator for a new link."
+              : "This invitation may have expired or been replaced. Ask the workspace owner for a new link.",
+          )
         }
       >
-        Review invitation
+        {setup ? "Start setup" : "Review invitation"}
       </Button>
       <Link to="/" className="mt-5 block text-sm text-link">
         Back to sign in

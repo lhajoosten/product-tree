@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.modules.authn.contracts import GrantKind, Invitation, WorkspaceOperations
 from app.modules.authn.entities import (
+    BootstrapState,
     Enrollment,
     Grant,
     PasswordChallenge,
@@ -42,7 +43,8 @@ _MAX_CEREMONIES_PER_GRANT = 8
 async def require_empty_installation(db: AsyncSession) -> None:
     """Serialize first-account issuance and redemption across application workers."""
     await db.execute(text(f"SELECT pg_advisory_xact_lock({_BOOTSTRAP_LOCK})"))
-    if await has_accounts(db):
+    state = await db.get(BootstrapState, True, populate_existing=True)
+    if state or await has_accounts(db):
         raise IdentityConflict()
 
 
@@ -65,11 +67,13 @@ def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: obje
     return token
 
 
-async def bootstrap(db: AsyncSession) -> str:
+async def bootstrap(db: AsyncSession, *, link: bool = False) -> str:
     """Replace any pending first-owner grant for an empty installation."""
+    if link and not mail_enabled():
+        raise IdentityConflict()
     await require_empty_installation(db)
     await db.execute(delete(Grant).where(Grant.kind == "bootstrap"))
-    return _grant(db, "bootstrap", BOOTSTRAP_LIMIT)
+    return _grant(db, "bootstrap", timedelta(hours=1) if link else BOOTSTRAP_LIMIT, owner_link=link)
 
 
 def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) -> str:
