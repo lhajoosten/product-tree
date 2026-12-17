@@ -153,14 +153,13 @@ function DraftBody({
         />
       ) : (
         <>
-          {!selected && draft.can_ask && (
-            <SpecificationQuestion
-              accountId={accountId}
-              path={path}
-              revision={draft.revision}
-              reload={reload}
-            />
-          )}
+          <SpecificationQuestion
+            accountId={accountId}
+            path={path}
+            draft={draft}
+            taskId={taskId}
+            reload={reload}
+          />
           <Overview
             draft={draft}
             task={selected}

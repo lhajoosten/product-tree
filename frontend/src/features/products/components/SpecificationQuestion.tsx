@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Specification } from "@/api/generated/types.gen";
 import { ApiRequestError } from "@/api/failure";
 import { askSpecification, type DraftPath } from "@/api/specification";
 import { ChevronDown, MessageCircleQuestion } from "@/core/icons";
@@ -119,12 +120,23 @@ function Disclosure(props: Props) {
   );
 }
 
-export function SpecificationQuestion({ accountId, ...props }: Props & { accountId: string }) {
-  const { workspace_id, product_id, pbi_id } = props.path;
+type QuestionProps = {
+  accountId: string;
+  path: DraftPath;
+  draft: Pick<Specification, "can_ask" | "revision">;
+  taskId?: string;
+  reload: () => void;
+};
+
+export function SpecificationQuestion({ accountId, path, draft, taskId, reload }: QuestionProps) {
+  if (taskId || !draft.can_ask) return null;
+  const { workspace_id, product_id, pbi_id } = path;
   return (
     <Disclosure
-      key={[accountId, workspace_id, product_id, pbi_id, props.revision].join("/")}
-      {...props}
+      key={[accountId, workspace_id, product_id, pbi_id, draft.revision].join("/")}
+      path={path}
+      revision={draft.revision}
+      reload={reload}
     />
   );
 }

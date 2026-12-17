@@ -47,14 +47,12 @@ function Inspection({ accountId, workspaceId, productId, item, tree }: Props) {
     );
   return (
     <>
-      {result.data.can_ask && (
-        <SpecificationQuestion
-          accountId={accountId}
-          path={path}
-          revision={result.data.revision}
-          reload={() => void result.refetch()}
-        />
-      )}
+      <SpecificationQuestion
+        accountId={accountId}
+        path={path}
+        draft={result.data}
+        reload={() => void result.refetch()}
+      />
       <SpecificationSummary draft={result.data} compact />
       <TaskSummary draft={result.data} tree={tree} />
       <p className="mt-4 metadata">Revision {result.data.revision}</p>
