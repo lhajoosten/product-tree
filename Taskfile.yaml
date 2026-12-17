@@ -21,7 +21,10 @@ tasks:
 
   app-up:
     vars: &agent-vars
-      AGENT_FILE: '{{if eq (default "false" .AGENTS) "true"}}-f compose.lmstudio.yaml{{end}}'
+      # Task resolves file selection before task-level dotenv values are loaded.
+      AGENT_DEFAULT:
+        sh: docker compose -f compose.yaml config --environment | grep -Fx 'AGENTS=true' >/dev/null && echo true || echo false
+      AGENT_FILE: '{{if eq (default .AGENT_DEFAULT .AGENTS) "true"}}-f compose.lmstudio.yaml{{end}}'
     aliases: [app-start]
     desc: Build and start the application stack
     cmds:

@@ -404,8 +404,9 @@ Start LM Studio as above, then choose one of these startup options.
 
 **Docker Compose on Linux or WSL**
 
-Run `task app-up AGENTS=true`. The same flag works with
-`task app-up-telemetry` and `task app-up-ai-telemetry`. For direct Compose use,
+Set `AGENTS=true` in the repository root `.env` and run `task app-up` or
+`task restart`. Both telemetry variants honor the same setting. For a single
+run, use `task app-up AGENTS=true`. For direct Compose use,
 run `docker compose -f compose.yaml -f compose.lmstudio.yaml up --build -d frontend`.
 Compose reads the optional LM Studio settings above from the repository root
 `.env`. Keep tokens private.
@@ -416,7 +417,7 @@ socket to the local model port. The backend mounts that socket read-only and
 stays on its Compose networks. No extra TCP listener or LAN access is needed.
 Relay health checks the socket only. If the model is offline, questions fail
 and the rest of the app stays available. To disable questions and stop the
-relay, run `task app-stop` followed by `task app-up`.
+relay, set `AGENTS=false` in `.env` and run `task restart`.
 
 **Host development without the relay**
 
