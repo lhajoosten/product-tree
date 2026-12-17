@@ -184,3 +184,12 @@ class PasswordChallenge(Base):
     purpose: Mapped[str] = mapped_column(String(20))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int]
+
+
+class RecoveryCode(Base):
+    """High-entropy backup values are stored only as digests."""
+
+    __tablename__ = "recovery_codes"
+    digest: Mapped[bytes] = mapped_column(primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
+    generation: Mapped[UUID]

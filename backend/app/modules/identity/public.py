@@ -41,6 +41,10 @@ from app.modules.identity.passkeys import list_passkeys as list_passkeys
 from app.modules.identity.passkeys import rename_passkey as rename_passkey
 from app.modules.identity.passkeys import revoke_passkey as revoke_passkey
 from app.modules.identity.passkeys import start_passkey as start_passkey
+from app.modules.identity.recovery_codes import CodeStatus as CodeStatus
+from app.modules.identity.recovery_codes import IssuedCodes as IssuedCodes
+from app.modules.identity.recovery_codes import code_status as code_status
+from app.modules.identity.recovery_codes import issue_codes as issue_codes
 from app.modules.identity.repositories import account_directory as account_directory
 from app.modules.identity.repositories import check_issuer as check_issuer
 from app.modules.identity.repositories import rename_current_account as rename_current_account

@@ -1,10 +1,16 @@
+import { RecoveryCodes } from "./RecoveryCodes";
 import { PasswordMethod } from "./PasswordMethod";
 import { Sessions } from "./Sessions";
 import type { Devices } from "@/api/accounts";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { addPasskey, renamePasskey, revokePasskey } from "@/api/accounts";
-import type { PasswordStatus, PasskeyList, PasskeySummary } from "@/api/generated/types.gen";
+import type {
+  CodeStatus,
+  PasswordStatus,
+  PasskeyList,
+  PasskeySummary,
+} from "@/api/generated/types.gen";
 import { PageHeading } from "@/core/components/PageHeading";
 import { PasskeyIcon, Plus } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
@@ -152,11 +158,13 @@ function staleEdit(edit: Edit, keys: PasskeyList, last: boolean) {
 export function Security({
   keys,
   devices,
+  codes,
   password,
   onClose,
 }: {
   keys: PasskeyList;
   devices: Devices;
+  codes: CodeStatus;
   password: PasswordStatus;
   onClose: () => void;
 }) {
@@ -262,6 +270,7 @@ export function Security({
           hasPasskey={keys.passkeys.length > 0}
         />
       )}
+      <RecoveryCodes status={codes} />
       <Sessions devices={devices} />
     </div>
   );

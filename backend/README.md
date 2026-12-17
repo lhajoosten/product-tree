@@ -658,6 +658,16 @@ Independent decisions exclude the responsible implementers or baseline proposer.
 Dependency override approval always excludes both requester and implementers.
 Product approval requires a human and grants no release authority.
 
+### Account recovery codes
+
+Apply migration `0018_recovery_codes`. Security returns only a count and
+generation on reads. A freshly verified account can replace that generation.
+Ten independent 160-bit codes are returned once in the response. Persist only
+their domain-separated SHA-256 digests. A lost response requires refreshing
+Security and confirming a new replacement. Redemption consumes a code inside
+the restricted recovery transaction. No recovery code is a sign-in method
+or a substitute for recent authentication. Full recovery clears the set.
+
 ### Password and authenticator setup
 
 Apply migration `0017_password_challenges` before enabling password sign-in.
