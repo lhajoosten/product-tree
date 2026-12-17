@@ -106,21 +106,32 @@ test("creates a planned path and reopens its feature for an unscheduled draft", 
     pbis: [],
   };
   await open(page, tree);
-  await page.getByText("Product settings", { exact: true }).click();
+  await page.getByRole("link", { name: "Product settings" }).click();
   await page.getByRole("button", { name: "chef" }).click();
   await expect(page.getByRole("button", { name: "chef" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
   for (const [label, name] of [
     ["New release name", "v1.0.0"],
     ["New epic name", "Ordering"],
     ["New feature name", "Checkout"],
   ]) {
-    await page
-      .locator("summary")
-      .filter({ hasText: /Create epic or release|Add to / })
-      .click();
+    if (label === "New feature name")
+      await page.getByText("Add to Ordering", { exact: true }).click();
+    else if (label === "New epic name")
+      await page.getByText("Add to v1.0.0", { exact: true }).click();
+    else await page.getByRole("button", { name: "New release", exact: true }).click();
     const input = page.getByLabel(label);
     await input.fill(name);
     await input.press("Enter");
+    if (label === "New release name") {
+      await page.getByRole("button", { name: "Open release" }).click();
+      await page.getByRole("button", { name: "Overview", exact: true }).click();
+      await page
+        .getByLabel("Product hierarchy")
+        .getByRole("button", { name, exact: true })
+        .first()
+        .click();
+    }
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
   await page.reload();
@@ -209,12 +220,12 @@ test("changes and clears the shared card without changing its icon", async ({ pa
     features: [],
     pbis: [],
   });
-  await page.getByText("Product settings", { exact: true }).click();
+  await page.getByRole("link", { name: "Product settings" }).click();
   await page.getByText("Coast", { exact: true }).click();
   await expect(page.locator("[data-slot=product-banner] [data-artwork=coast]")).toBeVisible();
   await expect(page.getByText("Product tree updated.")).toBeVisible();
   await page.reload();
-  await page.getByText("Product settings", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Product settings", exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: /coast/i })).toBeChecked();
   await page.getByText("Blank", { exact: true }).click();
   await expect(page.getByRole("radio", { name: /blank/i })).toBeChecked();
@@ -530,6 +541,8 @@ test("priority retry and subsequent saves share one confirmation", async ({ page
   const notice = page.getByText("Backlog priority updated.");
   await expect(notice).toBeVisible();
   await expect(page.getByText(/backlog changed/)).toBeHidden();
+  // Keyboard activation must wait for the refreshed order to unlock both arrows.
+  await expect(page.getByRole("button", { name: "Move Card up" })).toBeEnabled();
   await move("up");
   await expect(titles(page)).toHaveText(["Card", "Cash", "Invoice"]);
   await expect(page.getByRole("button", { name: "Move Card down" })).toBeEnabled();
@@ -1041,7 +1054,11 @@ test("plan a sprint across releases and keep the selected feature across views",
   await click("Sprints");
   await page.getByLabel("Sprint name").fill(sprint.name);
   await click("Create sprint");
-  await expect(page.getByRole("combobox", { name: "Selected sprint" })).toHaveValue(sprint.id);
+  const picker = page.getByRole("combobox", { name: "Selected sprint" });
+  await expect(picker).toHaveValue(sprint.id);
+  await picker.focus();
+  await expect(picker).toHaveCSS("outline-offset", "0px");
+  await expect(picker).toHaveCSS("border-width", "1px");
   await click("Planning");
   for (const name of ["Card", "Address"]) {
     page.once("dialog", (dialog) => dialog.accept());
@@ -1147,7 +1164,7 @@ test("previews changes, discards stale previews and shows saved rules to Editors
   });
   const state = await open(page, tree);
   const panel = page.getByRole("button", { name: "Product policy" });
-  await page.getByText("Product settings", { exact: true }).click();
+  await page.getByRole("link", { name: "Product settings" }).click();
   await panel.click();
   await expect(page.getByLabel("Apply changes to")).toHaveValue("new");
   await page.getByLabel("Separation of duties").selectOption("independent");
@@ -1163,7 +1180,7 @@ test("previews changes, discards stale previews and shows saved rules to Editors
   await expect(page.getByText("Policy saved.")).toBeVisible();
   state.role = "editor";
   await page.reload();
-  await page.getByText("Product settings", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Product settings", exact: true })).toBeVisible();
   await panel.click();
   await expect(page.getByLabel("Technical review")).toHaveValue("optional");
   await expect(page.getByLabel("Separation of duties")).toBeDisabled();
@@ -1222,7 +1239,7 @@ test("a confirmed move with a failed reload retries only the read", async ({ pag
 for (const appearance of ["icon", "background"]) {
   test("previews and rolls back a rejected " + appearance, async ({ page }) => {
     await open(page, plan().tree);
-    await page.getByText("Product settings", { exact: true }).click();
+    await page.getByRole("link", { name: "Product settings" }).click();
     const icon = page.getByRole("button", { name: "star", exact: true });
     const background = page.getByRole("radio", { name: /dunes/i });
     await expect(icon).toBeVisible();
@@ -1262,7 +1279,7 @@ for (const appearance of ["icon", "background"]) {
 
 test("a rejected release preserves the form and current selection", async ({ page }) => {
   await open(page, plan().tree);
-  await page.getByText("Create epic or release", { exact: true }).click();
+  await page.getByRole("button", { name: "New release", exact: true }).click();
   const name = page.getByLabel("New release name");
   await name.fill("New work");
   await page.route("**/api" + url + "/tree", (route) => route.abort(), { times: 1 });
@@ -1270,6 +1287,7 @@ test("a rejected release preserves the form and current selection", async ({ pag
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(name).toHaveValue("New work");
   await expect(name).toBeEnabled();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: product.name })).toBeVisible();
 });
 
@@ -1341,7 +1359,7 @@ test("a reopened editor keeps the reviewed revision when a prior save finishes",
 
 test("an expired tree write runs a single access check without replay", async ({ page }) => {
   await open(page, plan().tree);
-  await page.getByText("Product settings", { exact: true }).click();
+  await page.getByRole("link", { name: "Product settings" }).click();
   const star = page.getByRole("button", { name: "star", exact: true });
   await expect(star).toBeVisible();
   let checks = 0;
@@ -1665,7 +1683,6 @@ test("inspector isolates delayed specifications, retries locally and shows linke
 }) => {
   const tree = backlog();
   const [card, , invoice] = tree.pbis;
-  const state = await open(page, tree, "?view=backlog");
   const criterion = { id: crypto.randomUUID(), text: "Check inventory" };
   const task = {
     id: crypto.randomUUID(),
@@ -1681,6 +1698,8 @@ test("inspector isolates delayed specifications, retries locally and shows linke
     criteria: [criterion],
     tasks: [task],
   };
+  tree.tasks = [{ id: task.id, name: task.name, pbi_id: invoice.id, stage: "in_progress" }];
+  const state = await open(page, tree, "?view=backlog");
   const pending = delaySave();
   await page.route("**/pbis/" + card.id + "/specification", async (route) => {
     await pending.promise;
@@ -1699,6 +1718,13 @@ test("inspector isolates delayed specifications, retries locally and shows linke
   pending.resolve();
   await expect(panel).toContainText("Check inventory");
   await expect(panel).toContainText("Count orders");
+  const row = panel.getByRole("listitem").filter({ hasText: "Count orders" });
+  await expect(row).toContainText("AC1");
+  await expect(row).toContainText(/T-[A-F0-9]{5}/);
+  await expect(row).toContainText("In progress");
+  await row.getByRole("button", { name: "Actions for Count orders" }).click();
+  await expect(panel.getByRole("button", { name: "Open task" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(panel).toContainText("Reserve stock");
   await expect(panel).toContainText("No sprint");
   await expect(panel).not.toContainText("Card goal");
@@ -1761,9 +1787,10 @@ test("Overview starts with an epic without a release and keeps settings separate
   const state = await open(page, tree, "#product");
   await expect(page.getByText("0 epics · 0 features · 0 PBIs")).toBeVisible();
   await expect(page.getByRole("button", { name: "chef" })).toHaveCount(0);
-  await page.getByText("Create epic or release", { exact: true }).click();
+  await page.getByRole("button", { name: "New epic", exact: true }).click();
   await page.getByLabel("New epic name").fill("Ordering");
   await page.getByRole("button", { name: "Create epic" }).click();
+  await page.getByRole("button", { name: "Open epic" }).click();
   await page.getByText("Add to Ordering", { exact: true }).click();
   await expect(page.getByLabel("New feature name")).toBeVisible();
   expect(tree.epics[0].release_ids).toEqual([]);
@@ -1772,7 +1799,7 @@ test("Overview starts with an epic without a release and keeps settings separate
   await page.goto(url + "#product");
   await page.reload();
   await expect(page.getByText("1 epic · 0 features · 0 PBIs")).toBeVisible();
-  await page.getByText("Product settings", { exact: true }).click();
+  await page.getByRole("link", { name: "Product settings" }).click();
   await expect(page.getByRole("button", { name: "Product policy" })).toBeVisible();
   await expect(page.getByLabel("New epic name")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "chef" })).toHaveCount(0);
@@ -3690,4 +3717,75 @@ test("undo a deleted draft from the open inspector and preserve later edits", as
   const other = page.getByRole("dialog", { name: "Card", exact: true });
   await other.getByRole("button", { name: "Undo", exact: true }).press("Enter");
   await expect(titles(page)).toHaveText(["Edited Card", "Edited Cash", "Invoice"]);
+});
+
+test("product controls keep the backlog toolbar stable and actions last", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await open(page, backlog(), "?view=backlog#product");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const search = page.getByLabel("Search backlog");
+  const controls = [
+    search,
+    button("Plan sprint"),
+    button("Progress"),
+    page.getByRole("group", { name: "Backlog filters" }),
+  ];
+  const positions = () =>
+    Promise.all(
+      controls.map((el) =>
+        el.evaluate((node) => {
+          const { x, y, height } = node.getBoundingClientRect();
+          return { x, y, height };
+        }),
+      ),
+    );
+  const before = await positions();
+  for (const name of ["Open", "Unplanned", "Open", "Clear filters"]) {
+    await button(name).click();
+    expect(await positions()).toEqual(before);
+  }
+  expect(new Set(before.map(({ y, height }) => [y, height].join("/"))).size).toBe(1);
+  await page.goto(url + "?view=backlog" + epicLink);
+  const scope = page.getByRole("group", { name: "Current scope" });
+  await expect(scope).toBeVisible();
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const scoped = await positions();
+    await button("Open").click();
+    expect(await positions()).toEqual(scoped);
+    expect(scoped[0].y).toBe(scoped[1].y);
+    expect(scoped[2].y).toBe(scoped[3].y);
+    await button("Clear filters").click();
+  }
+  await page.setViewportSize({ width: 1440, height: 940 });
+  const row = page.getByRole("list", { name: "Prioritized PBIs" }).getByRole("listitem").first();
+  const dots = row.getByRole("button", { name: /^Actions for/ });
+  const right = await row.evaluate((el) => el.getBoundingClientRect().right);
+  expect(right - (await dots.evaluate((el) => el.getBoundingClientRect().right))).toBeLessThan(12);
+});
+test("product controls separate settings and creation on desktop and phone", async ({ page }) => {
+  await open(page, backlog(), "#product");
+  await expect(page.getByText("Create epic or release")).toHaveCount(0);
+  for (const kind of ["epic", "release"]) {
+    const trigger = page.getByRole("button", { name: "New " + kind, exact: true });
+    await trigger.press("Enter");
+    await expect(page.getByLabel("New " + kind + " name")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const explorer = page.getByRole("button", { name: "Explorer", exact: true });
+  await explorer.click();
+  await page.getByRole("link", { name: "Product settings" }).press("Enter");
+  await expect(page).toHaveURL(/view=settings/);
+  await expect(explorer).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Product settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Product policy" })).toBeVisible();
+  await page.getByRole("button", { name: "Manage access" }).click();
+  const access = page.getByRole("dialog", { name: "Access to Meal Picker" });
+  await expect(access).toBeVisible();
+  await access.getByRole("button", { name: "Close", exact: true }).click();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "New epic", exact: true })).toBeVisible();
 });

@@ -8,12 +8,18 @@ function TreeRoute() {
   return <WorkspacePage key={productId} result={Route.useLoaderData()} />;
 }
 
+function productView(value: unknown) {
+  return value === "settings" || value === "backlog" || value === "releases" || value === "sprint"
+    ? value
+    : undefined;
+}
+
 export const Route = createFileRoute("/workspaces/$workspaceId_/products/$productId")({
   validateSearch: (
     search,
   ): {
     create?: "epic" | "release" | "feature" | "pbi" | "task";
-    view?: "backlog" | "sprint" | "releases";
+    view?: "settings" | "backlog" | "sprint" | "releases";
     sprint?: string;
     board?: boolean;
     planning?: boolean;
@@ -28,10 +34,7 @@ export const Route = createFileRoute("/workspaces/$workspaceId_/products/$produc
         : undefined,
     board: typeof search.board === "boolean" ? search.board : undefined,
     planning: search.planning === true || undefined,
-    view:
-      search.view === "releases" || search.view === "backlog" || search.view === "sprint"
-        ? search.view
-        : undefined,
+    view: productView(search.view),
     sprint: typeof search.sprint === "string" ? search.sprint : undefined,
   }),
   // Allow three sequential access checks to finish on a warm return before replacing the page.

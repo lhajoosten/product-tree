@@ -1,5 +1,8 @@
 import type { Specification, TaskDetail, TreeSnapshot } from "@/api/generated/types.gen";
-import { stages } from "@/features/products/lib/execution";
+import { Glyph, Plus } from "@/core/icons";
+import { workReferences } from "../lib/work-reference";
+import { ItemActions } from "./ItemActions";
+import { WorkStatus } from "./WorkStatus";
 import { useState, type ReactNode } from "react";
 import { Goal, type GoalContext } from "./Goal";
 import { sections } from "./DraftForms";
@@ -75,31 +78,77 @@ export function SpecificationSummary({
   );
 }
 
-export function TaskSummary({ draft, tree }: { draft: Specification; tree: TreeSnapshot }) {
-  const statuses = new Map(tree.tasks?.map((task) => [task.id, task.stage]));
+type Tasks = {
+  draft: Specification;
+  tree: TreeSnapshot;
+  scope: string;
+  add?: () => void;
+  dismiss: () => boolean;
+};
+
+export function TaskSummary({ draft, tree, scope, add, dismiss }: Tasks) {
+  const tasks = new Map(tree.tasks?.map((task) => [task.id, task]));
+  const reference = workReferences(tree.tasks ?? draft.tasks, "T");
   return (
-    <section className="mt-5 border-t border-divider pt-4 text-sm">
-      <h3 className="font-semibold">Tasks · {draft.tasks.length}</h3>
+    <section className="mt-4 border-t border-divider pt-2 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-base font-semibold">Tasks · {draft.tasks.length}</h3>
+        {add && (
+          <button
+            className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold text-link hover:bg-hover"
+            onClick={add}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Add task
+          </button>
+        )}
+      </div>
       {draft.tasks.length === 0 && <p className="mt-2 text-muted">No tasks yet.</p>}
-      <ul className="mt-2 space-y-3">
+      <ul className="@container divide-y divide-divider">
         {draft.tasks.map((task) => {
-          const stage = statuses.get(task.id);
+          const item = tasks.get(task.id);
           return (
-            <li key={task.id}>
-              <div className="flex items-start justify-between gap-2">
-                <span>{task.name}</span>
-                {stage && <span className="metadata">{stages[stage]}</span>}
+            <li
+              key={task.id}
+              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-3 @min-[19rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+            >
+              <span className="text-muted">
+                <Glyph icon="task" />
+              </span>
+              <div>
+                <span className="font-semibold wrap-anywhere">{task.name}</span>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span className="identifier text-muted" title={task.id}>
+                    {reference(task.id)}
+                  </span>
+                  {draft.criteria.map(
+                    (criterion, index) =>
+                      task.criterion_ids.includes(criterion.id) && (
+                        <span
+                          key={criterion.id}
+                          title={criterion.text}
+                          className="rounded bg-badge px-1 text-xs text-link"
+                        >
+                          AC{index + 1}
+                        </span>
+                      ),
+                  )}
+                </div>
               </div>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {draft.criteria.map(
-                  (criterion, index) =>
-                    task.criterion_ids.includes(criterion.id) && (
-                      <span key={criterion.id} className="rounded bg-badge px-1 text-xs text-link">
-                        AC{index + 1}
-                      </span>
-                    ),
-                )}
+              <div className="col-start-2 row-start-2 @min-[19rem]:col-start-3 @min-[19rem]:row-start-1">
+                {item?.stage && <WorkStatus stage={item.stage} />}
               </div>
+              {item && (
+                <div className="col-start-3 row-start-1 @min-[19rem]:col-start-4">
+                  <ItemActions
+                    kind="task"
+                    name={task.name}
+                    id={task.id}
+                    itemKey={scope + "/task/" + task.id}
+                    leave={dismiss}
+                  />
+                </div>
+              )}
             </li>
           );
         })}

@@ -1,3 +1,4 @@
+import { NewWorkButton } from "./NewWorkButton";
 import { ItemTitle } from "./Rename";
 import { BranchActions } from "./ItemActions";
 import { ProgressSummary } from "./SprintProgress";
@@ -81,14 +82,7 @@ function ReleaseOverview({ tree, select, editor }: Props) {
     <div data-product-body data-release-view className={productBody()}>
       <div className={productHeading()}>
         <PageHeading focus>Releases</PageHeading>
-        {editor && (
-          <button
-            className="rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
-            onClick={() => open("release")}
-          >
-            New release
-          </button>
-        )}
+        {editor && <NewWorkButton label="New release" onClick={() => open("release")} />}
       </div>
       <AccessFeedback />
       {!tree.releases.length && (

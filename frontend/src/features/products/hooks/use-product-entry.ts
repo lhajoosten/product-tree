@@ -16,7 +16,7 @@ export function useProductEntry(
   const hash = useRouterState({ select: (state) => state.location.hash });
   const pending = useRouterState({ select: (state) => state.isLoading });
   useEffect(() => {
-    if (pending || !validPath) return;
+    if (pending || !validPath || view === "settings") return;
     const plans = tree.sprints ?? [];
     const selected = plans.find((plan) => plan.id === sprint);
     if (view === "sprint" && !selected && (sprint || plans.length)) return;

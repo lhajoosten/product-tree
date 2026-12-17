@@ -1,3 +1,4 @@
+import { itemScope } from "../lib/hierarchy";
 import { ItemActions } from "./ItemActions";
 import { useListOrigin } from "../hooks/use-list-origin";
 import { workReferences } from "../lib/work-reference";
@@ -44,9 +45,10 @@ const layout = tv({
   variants: {
     table: {
       true: {
-        line: "grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)] @min-[41rem]:grid-cols-[1.25rem_minmax(0,1fr)_8rem_5.75rem_5.75rem_4.5rem] @min-[53rem]:grid-cols-[1.25rem_minmax(0,1fr)_9rem_7rem_7rem_5rem]",
+        line: "grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)] @min-[41rem]:grid-cols-[1.25rem_minmax(0,1fr)_8rem_5.75rem_5.75rem_4.5rem_2.25rem] @min-[53rem]:grid-cols-[1.25rem_minmax(0,1fr)_9rem_7rem_7rem_5rem_2.25rem]",
         rank: "row-start-1 @min-[41rem]:row-auto",
-        title: "col-span-2 @min-[41rem]:col-span-1",
+        title:
+          "col-start-2 col-span-2 row-start-1 pr-10 @min-[41rem]:col-auto @min-[41rem]:row-auto @min-[41rem]:pr-0",
       },
       false: { line: "grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2 sm:flex", rank: "row-span-2" },
     },
@@ -162,79 +164,87 @@ export function PbiList({
               aria-busy={busy}
               className="divide-y divide-divider border-y border-divider"
             >
-              {group.map((item, index) => (
-                <li
-                  key={item.id}
-                  className={line({
-                    className: "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover",
-                  })}
-                >
-                  <span className={rank()}>
-                    {ranked ? (
-                      <>
-                        <span className="sr-only">Product rank </span>
-                        {ranks.get(item.id)}
-                      </>
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  <div className={title()}>
-                    <div className="flex items-center justify-between gap-1">
-                      <h2 className="min-w-0 font-semibold">
-                        <button
-                          {...(ranked && !busy
-                            ? order?.drag({ ...item, kind: "pbi" }, visible)
-                            : undefined)}
-                          title={item.name}
-                          className="data-[drop]:outline-2 data-[drop]:outline-focus min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
-                          data-row-id={item.id}
-                          aria-haspopup="dialog"
-                          aria-expanded={inspection?.item.id === item.id}
-                          onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
-                        >
-                          {item.name}
-                        </button>
-                      </h2>
-                      <ItemActions
-                        id={item.id}
-                        kind="pbi"
-                        visibleIds={visible}
-                        name={item.name}
-                        itemKey={
-                          (byProduct ? "product" : (item.release_id ?? "unscheduled")) +
-                          "/pbi/" +
-                          item.id
-                        }
-                        rememberRow={() =>
-                          remember(
-                            item.id,
-                            list.current?.closest("[data-product-content]")?.scrollTop ?? 0,
-                          )
-                        }
+              {group.map((item, index) => {
+                const actions = (
+                  <ItemActions
+                    id={item.id}
+                    kind="pbi"
+                    visibleIds={visible}
+                    name={item.name}
+                    itemKey={itemScope(byProduct, item.release_id) + "/pbi/" + item.id}
+                    rememberRow={() =>
+                      remember(
+                        item.id,
+                        list.current?.closest("[data-product-content]")?.scrollTop ?? 0,
+                      )
+                    }
+                  />
+                );
+                return (
+                  <li
+                    key={item.id}
+                    className={line({
+                      className: "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover",
+                    })}
+                  >
+                    <span className={rank()}>
+                      {ranked ? (
+                        <>
+                          <span className="sr-only">Product rank </span>
+                          {ranks.get(item.id)}
+                        </>
+                      ) : (
+                        index + 1
+                      )}
+                    </span>
+                    <div className={title()}>
+                      <div className="flex items-center justify-between gap-1">
+                        <h2 className="min-w-0 font-semibold">
+                          <button
+                            {...(ranked && !busy
+                              ? order?.drag({ ...item, kind: "pbi" }, visible)
+                              : undefined)}
+                            title={item.name}
+                            className="data-[drop]:outline-2 data-[drop]:outline-focus min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
+                            data-row-id={item.id}
+                            aria-haspopup="dialog"
+                            aria-expanded={inspection?.item.id === item.id}
+                            onClick={(event) =>
+                              select({ id: item.id, opener: event.currentTarget })
+                            }
+                          >
+                            {item.name}
+                          </button>
+                        </h2>
+                        {!renderAssignments && actions}
+                      </div>
+                      <RowDescription
+                        item={item}
+                        details={details}
+                        table={Boolean(renderAssignments)}
+                        ranked={ranked}
                       />
                     </div>
-                    <RowDescription
-                      item={item}
-                      details={details}
-                      table={Boolean(renderAssignments)}
-                      ranked={ranked}
-                    />
-                  </div>
-                  {renderAssignments ? (
-                    renderAssignments(item, sprints.get(item.id))
-                  ) : (
-                    <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-badge px-2 py-1 text-xs font-medium text-link">
-                      {item.release_id
-                        ? releases.get(item.release_id)
-                        : ranked
-                          ? "No release"
-                          : "Unscheduled"}
-                    </span>
-                  )}
-                  {renderActions(item, index)}
-                </li>
-              ))}
+                    {renderAssignments ? (
+                      renderAssignments(item, sprints.get(item.id))
+                    ) : (
+                      <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-badge px-2 py-1 text-xs font-medium text-link">
+                        {item.release_id
+                          ? releases.get(item.release_id)
+                          : ranked
+                            ? "No release"
+                            : "Unscheduled"}
+                      </span>
+                    )}
+                    {renderActions(item, index)}
+                    {renderAssignments && (
+                      <div className="col-start-3 row-start-1 justify-self-end @min-[41rem]:col-start-7 @min-[41rem]:row-auto">
+                        {actions}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           </div>
         )}

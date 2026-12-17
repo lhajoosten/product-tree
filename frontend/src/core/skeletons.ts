@@ -107,13 +107,15 @@ const registry = {
     defaultView: {
       name: "tree",
       ready: "[data-structure-counts]",
-      panel: {
-        name: "policy",
-        beforeOpen: "[data-settings-trigger]",
-        open: "button[data-policy-trigger]",
-      },
     },
     variants: [
+      {
+        name: "productSettings",
+        example: "?view=settings#product",
+        matches: (search) => search.get("view") === "settings",
+        ready: "[data-product-settings]",
+        panel: { name: "policy", open: "button[data-policy-trigger]" },
+      },
       {
         name: "releases",
         example: "?view=releases#product",

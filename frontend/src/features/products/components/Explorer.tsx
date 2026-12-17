@@ -75,7 +75,7 @@ type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) 
 type Shortcut = Pick<ExplorerNode, "id" | "key" | "name" | "count">;
 export type ExplorerProps = {
   connectDrag?: (item: ExplorerNode) => TreeViewDrag | undefined;
-  footer?: React.ReactNode;
+  renderFooter?: (close?: () => void) => React.ReactNode;
   mobileContext?: React.ReactNode;
   renderProductChoices: (close: () => void) => React.ReactNode;
   renderActions?: (
@@ -242,7 +242,7 @@ export function Explorer({
   onCollapse,
   releases,
   onCreate,
-  footer,
+  renderFooter,
   mobileContext,
   renderProductChoices,
   renderActions,
@@ -301,7 +301,7 @@ export function Explorer({
       <div
         id={id}
         data-visible={visible}
-        className="max-[740px]:data-[visible=false]:hidden max-[740px]:pb-4"
+        className="min-[740px]:flex min-[740px]:min-h-full min-[740px]:flex-col max-[740px]:data-[visible=false]:hidden max-[740px]:pb-4"
       >
         <div className="mb-[9px] flex items-center gap-2 text-muted">
           <h2 className="mr-auto text-[11px] font-[750] tracking-[0.1em] uppercase">Explorer</h2>
@@ -324,8 +324,8 @@ export function Explorer({
             <Glyph icon="collapse" />
           </button>
         </div>
-        <nav aria-label="Product hierarchy">
-          <div data-slot="product-banner" className={banner()}>
+        <nav aria-label="Product hierarchy" className="flex flex-1 flex-col">
+          <div data-slot="product-banner" className={banner({ className: "shrink-0" })}>
             <div
               aria-hidden="true"
               className="absolute inset-0 -z-10 overflow-hidden [&>img]:aspect-[5/2] [&>img]:min-w-[270px] [&>img]:h-auto [&>img]:left-2/3 [&>img]:-translate-x-2/3 [&>img]:top-1/4 [&>img]:-translate-y-1/4 after:absolute after:inset-0 after:-z-10 after:bg-linear-to-t after:from-black/70 after:to-transparent after:to-70%"
@@ -374,7 +374,7 @@ export function Explorer({
               {...nav}
             />
           )}
-          {footer}
+          <div className="mt-auto">{renderFooter?.(visible ? dismiss : undefined)}</div>
         </nav>
       </div>
     </aside>
