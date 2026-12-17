@@ -12,6 +12,46 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
+class CopyName(BaseModel, extra="forbid"):
+    """Match the source label shown when the copy was opened."""
+
+    id: UUID
+    expected_name: Name
+    name: Name
+
+
+class CopyPlan(CopyName):
+    """Start an empty product-level item."""
+
+    kind: Literal["release", "sprint", "epic"]
+
+
+class CopyFeature(CopyName):
+    """Choose the new feature's epic without assigning releases."""
+
+    kind: Literal["feature"]
+    epic_id: UUID
+
+
+class CopyPbi(CopyName):
+    """Copy draft context and criterion text from one revision."""
+
+    kind: Literal["pbi"]
+    feature_id: UUID
+    revision: int = Field(ge=0)
+
+
+class CopyTask(CopyName):
+    """Add an unlinked task to the same editable specification."""
+
+    kind: Literal["task"]
+    pbi_id: UUID
+    revision: int = Field(ge=1)
+
+
+type Duplicate = CopyPlan | CopyFeature | CopyPbi | CopyTask
+
+
 class MoveFeature(BaseModel, extra="forbid"):
     """Keep the feature in every reviewed release, including empty scope."""
 

@@ -807,6 +807,12 @@ PBI priority unchanged. You can also drag a label onto another position
 or onto a new parent to preview the move. Use **Move to…** for the same
 parent change by keyboard or touch. Review the destination before saving.
 
+Choose **Duplicate…** to review a copy and edit its name. Features and PBIs
+can go under a different parent. A PBI starts at the top of the backlog with
+fresh criteria and no tasks or assignments. A task copies its change and
+limits within the same editable PBI. Epics, features and plans start empty.
+History, approvals and evidence always stay with the original.
+
 ## Releases
 
 Choose **Releases** for separate progress, estimate and sprint summaries.

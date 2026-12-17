@@ -602,6 +602,7 @@ test("item actions preserve the list origin and only dismiss the innermost popov
     "Rename",
     "Move to…",
     "Change priority…",
+    "Duplicate…",
   ]);
   await expect(actions.getByRole("button").first()).toBeFocused();
   await page.keyboard.press("Escape");
@@ -616,6 +617,7 @@ test("item actions preserve the list origin and only dismiss the innermost popov
     "Rename",
     "Move to…",
     "Change priority…",
+    "Duplicate…",
   ]);
   await page.keyboard.press("Escape");
   await expect(inside).toBeFocused();
@@ -3057,7 +3059,7 @@ test("completed tasks keep their reviewed title and do not offer rename or editi
   await content.getByRole("button", { name: "Actions for Check receipt" }).click();
   await expect(
     content.getByRole("group", { name: "Actions for Check receipt" }).getByRole("button"),
-  ).toHaveText(["View backlog", "Move to…", "Reorder…"]);
+  ).toHaveText(["View backlog", "Move to…", "Reorder…", "Duplicate…"]);
   await page.getByRole("button", { name: "Move to…", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Move Check receipt" })).toContainText(
     "Started or reviewed tasks",
@@ -3361,4 +3363,80 @@ test("sprint board and list priority keep hidden product slots fixed", async ({ 
     if (await page.getByRole("region", { name: "Sprint work" }).isVisible())
       await page.getByRole("button", { name: "List", exact: true }).click();
   }
+});
+
+test("duplicate a PBI once with a new parent and no scheduling or children", async ({ page }) => {
+  const tree = backlog();
+  const source = tree.pbis[0];
+  const initial = { ...source };
+  await open(page, tree, "?view=backlog#product", {
+    ...emptySpecification(),
+    revision: 2,
+    goal: "Reduce waste",
+  });
+  const row = page.getByRole("list", { name: "Prioritized PBIs" });
+  const launch = async () => {
+    await row.getByRole("button", { name: "Actions for " + source.name }).press("Enter");
+    await page.getByRole("button", { name: "Duplicate…" }).press("Enter");
+  };
+  let requests = 0;
+  const name = "Collect on Friday";
+  await page.route("**/tree/duplicate", (route) => {
+    requests++;
+    expect(route.request().postDataJSON()).toEqual({
+      kind: "pbi",
+      id: source.id,
+      expected_name: source.name,
+      name,
+      feature_id: tree.features[1].id,
+      revision: 2,
+    });
+    const item = { id: crypto.randomUUID(), name };
+    tree.pbis.push({ ...item, feature_id: tree.features[1].id, priority: 5, release_id: null });
+    return route.fulfill({ json: item });
+  });
+  await launch();
+  const modal = page.getByRole("dialog", { name: "Duplicate PBI" });
+  await expect(modal.getByLabel("Name", { exact: true })).toHaveValue("Copy of " + source.name);
+  await modal.locator("summary").click();
+  await expect(modal.getByText("Reduce waste")).toBeVisible();
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  expect(requests).toBe(0);
+  await launch();
+  await modal.getByLabel("Feature").selectOption(tree.features[1].id);
+  await modal.getByLabel("Name", { exact: true }).fill(name);
+  await modal.locator("form").evaluate((form) => {
+    if (!(form instanceof HTMLFormElement)) throw new Error("Missing copy form");
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await expect(modal).toHaveCount(0);
+  await page.reload();
+  await expect(titles(page).first()).toHaveText(name);
+  expect(requests).toBe(1);
+  expect(source).toEqual(initial);
+});
+
+test.describe("touch duplicate", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("feature preview keeps the chosen name on rejection", async ({ page }) => {
+    const tree = backlog();
+    await open(page, tree, "#product/feature/" + checkout.id);
+    await page.route("**/tree/duplicate", (route) =>
+      route.fulfill({ status: 409, json: { code: "name_changed" } }),
+    );
+    await page
+      .locator("[data-product-body]")
+      .getByRole("button", { name: "Actions for Checkout" })
+      .tap();
+    await page.getByRole("button", { name: "Duplicate…" }).tap();
+    const modal = page.getByRole("dialog", { name: "Duplicate feature" });
+    await expect(modal).toContainText("empty feature");
+    await modal.getByLabel("Name", { exact: true }).fill("Quick checkout");
+    await modal.getByRole("button", { name: "Duplicate" }).tap();
+    await expect(modal.getByRole("alert")).toBeVisible();
+    await expect(modal.getByLabel("Name", { exact: true })).toHaveValue("Quick checkout");
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+  });
 });

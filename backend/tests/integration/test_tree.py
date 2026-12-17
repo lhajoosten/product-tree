@@ -215,6 +215,76 @@ async def _specification_flow(
     assert [row["id"] for row in (await viewer.get(url)).json()["tasks"]] == expected[::-1]
     await _move_task(owner, viewer, tree, pbi, sibling)
     await _move_branches(owner, viewer, tree, other)
+    await _duplicate(owner, viewer, tree, other, sibling)
+
+
+async def _duplicate(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, other: str, pbi: str
+) -> None:
+    url = f"{tree}/duplicate"
+    original = (await viewer.get(tree)).json()
+    feature = original["features"][0]
+    command = {
+        "id": feature["id"],
+        "expected_name": feature["name"],
+        "name": "New feature",
+        "kind": "feature",
+        "epic_id": feature["epic_id"],
+    }
+    assert (await viewer.post(url, json=command)).status_code == 403
+    assert (await owner.post(f"{other}/duplicate", json=command)).status_code == 404
+    assert (await owner.post(url, json={**command, "epic_id": pbi})).status_code == 404
+    assert (await owner.post(url, json={**command, "expected_name": "Older"})).status_code == 409
+    assert (await viewer.get(tree)).json() == original
+    target = (await owner.post(url, json=command)).json()["id"]
+    saved = (await viewer.get(tree)).json()
+    assert {**feature, "id": target, "name": "New feature", "release_ids": []} in saved["features"]
+    assert saved["pbis"] == original["pbis"]
+    source = f"{tree}/pbis/{pbi}/specification"
+    spec = (await viewer.get(source)).json()
+    name = next(row["name"] for row in original["pbis"] if row["id"] == pbi)
+    request = {
+        "kind": "pbi",
+        "id": pbi,
+        "expected_name": name,
+        "name": "Collect",
+        "feature_id": target,
+        "revision": spec["revision"],
+    }
+    assert (await owner.post(url, json={**request, "revision": 0})).status_code == 409
+    assert (await viewer.get(tree)).json() == saved
+    new = (await owner.post(url, json=request)).json()["id"]
+    result = (await viewer.get(tree)).json()
+    row = next(row for row in result["pbis"] if row["id"] == new)
+    assert row["name"] == "Collect"
+    assert row["feature_id"] == target
+    assert row["stage"] == "draft"
+    assert row["release_id"] is None
+    assert row["estimate_minutes"] is None
+    assert result["sprints"] == original["sprints"]
+    copied = (await viewer.get(f"{tree}/pbis/{new}/specification")).json()
+    assert copied["goal"] == spec["goal"]
+    assert copied["tasks"] == []
+    assert [c["text"] for c in copied["criteria"]] == [c["text"] for c in spec["criteria"]]
+    assert copied["criteria"][0]["id"] != spec["criteria"][0]["id"]
+    assert (await viewer.get(f"{tree}/pbis/{new}/execution")).json()["history"] == []
+    assert (await viewer.get(source)).json() == spec
+    task = spec["tasks"][0]
+    copy_task = {
+        "kind": "task",
+        "id": task["id"],
+        "pbi_id": pbi,
+        "revision": spec["revision"],
+        "name": "New step",
+        "expected_name": task["name"],
+    }
+    step = (await owner.post(url, json=copy_task)).json()
+    assert step["id"] != task["id"]
+    assert (await owner.post(url, json=copy_task)).status_code == 409
+    steps = (await viewer.get(source)).json()["tasks"]
+    assert len(steps) == 2
+    assert task in steps
+    assert {**task, **step, "criterion_ids": []} in steps
 
 
 async def _move_task(

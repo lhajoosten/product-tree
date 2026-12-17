@@ -6,7 +6,15 @@ from uuid import UUID
 from app.modules.authn.dependencies import IdentityRoute
 from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
-from app.modules.products.tree import execution, mapping, moving, ordering, renaming, services
+from app.modules.products.tree import (
+    duplicating,
+    execution,
+    mapping,
+    moving,
+    ordering,
+    renaming,
+    services,
+)
 from app.modules.products.tree.dependencies import EditTree, ReadTree
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
@@ -22,6 +30,7 @@ from app.modules.products.tree.exceptions import (
 )
 from app.modules.products.tree.schemas import (
     BacklogSwap,
+    Duplicate,
     EstimateEdit,
     Execution,
     ExecutionEdit,
@@ -104,6 +113,12 @@ def tree_router() -> APIRouter:
             case _:
                 assert_never(body)
         return Item.model_validate(row)
+
+    @router.post("/duplicate", dependencies=[operation("tree.duplicate")])
+    @raises(WorkspaceResourceNotFound, NameChanged, SpecificationChanged, SprintNameTaken)
+    async def duplicate_item(body: Duplicate, tree: EditTree) -> Item:
+        """Create an independent item with descriptive details only."""
+        return Item.model_validate(await duplicating.duplicate(tree, body))
 
     @router.put("/order", status_code=204, dependencies=[operation("tree.order")])
     @raises(WorkspaceResourceNotFound, BacklogChanged)
