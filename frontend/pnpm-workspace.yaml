@@ -1,11 +1,11 @@
 allowBuilds:
   esbuild: false
 permissions:
-  '@tanstack/react-router':
+  "@tanstack/react-router":
     skills: [react-router]
-  '@tanstack/react-table':
+  "@tanstack/react-table":
     skills: [table-state]
-  '@tanstack/router-plugin':
+  "@tanstack/router-plugin":
     skills: true
 skills:
   dirs:
