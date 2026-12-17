@@ -1,3 +1,5 @@
 docs/
 development.sql
 dev-ops.md
+
+/.env
