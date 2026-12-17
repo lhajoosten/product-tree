@@ -87,6 +87,29 @@ Use `task openlit-status` or `task openlit-logs` to diagnose startup.
 Run `task app-up-telemetry` followed by `task openlit-stop` to return to
 Grafana alone and retain OpenLIT data.
 
+#### Bootstrap a local OpenLIT login
+
+Start `task openlit-up`. In the repository root, add `OPENLIT_EMAIL` and
+`OPENLIT_PASSWORD` to the Git-ignored `.env` file using [.env.example](.env.example).
+Use a private file (`chmod 600 .env`) and single quotes around literal values,
+especially passwords containing `$` or `#`. Use a unique, single-line password
+with at least eight characters including uppercase, lowercase and a digit.
+The task limits bcrypt input to 72 bytes. Shell variables with these names
+take precedence over the file.
+
+Run `task openlit-bootstrap` and [sign in](http://127.0.0.1:3001/login).
+This explicit task uses OpenLIT's registration flow. A new email creates
+a separate account with normal onboarding and invitation handling.
+For existing traces, invite the email to the existing organization and
+project using OpenLIT's access settings. Registration grants no extra roles.
+
+Existing accounts, including the seeded login, keep their credentials.
+Changing the password in `.env` and rerunning the task does not rotate it.
+Use [Settings → Profile](http://127.0.0.1:3001/settings/profile) to change
+a password. Store it in your password manager and remove the bootstrap
+values after registration. Accounts persist in the `openlit-data` volume
+across restarts and container replacements.
+
 ### Local PostgreSQL monitoring
 
 Run `task app-up-telemetry` first. Use a dedicated, single-line password

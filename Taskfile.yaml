@@ -43,6 +43,13 @@ tasks:
     cmds:
       - '{{.OPENLIT_COMPOSE}} up --build -d --wait --wait-timeout 240'
 
+  openlit-bootstrap:
+    desc: Register a local OpenLIT login from .env without changing existing accounts
+    cmds:
+      - >-
+        {{.OPENLIT_COMPOSE}} exec -T -e OPENLIT_EMAIL -e OPENLIT_PASSWORD
+        openlit node --input-type=module < observability/openlit-bootstrap.mjs
+
   openlit-stop:
     desc: Stop OpenLIT and retain its data
     cmds:
