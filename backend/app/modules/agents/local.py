@@ -2,8 +2,12 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from functools import partial
 
 import httpx
+from app.modules.agents.client import SpecificationTarget, read_specification
+from app.modules.agents.contracts import Answer
+from app.modules.agents.workflows.specification import ask
 from app.platform.config import Settings
 from app.platform.lmstudio import LMStudio
 from app.platform.observability.agents import AgentTracer
@@ -38,3 +42,11 @@ async def run_local[T](
                     local.chat(client), [AgentTracer(telemetry, lmstudio_model=local.model)]
                 )
             return format_trace_id(root.get_span_context().trace_id), result
+
+
+async def query(
+    api: httpx.AsyncClient, target: SpecificationTarget, question: str
+) -> tuple[str, Answer]:
+    """Bind the authenticated reader separately from the model's HTTP client."""
+    read = partial(read_specification, api, target)
+    return await run_local("specification-question", partial(ask, read, question=question))

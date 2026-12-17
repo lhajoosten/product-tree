@@ -167,6 +167,21 @@ preserves the original branch and records only actual assignment changes.
 Sprint membership refers to the same PBI independently of its release.
 Exercise these invariants in `tests/integration/test_tree.py`.
 
+## Agents
+
+`app/modules/agents/workflows/specification.py` runs the same workflow for
+saved drafts and the synthetic smoke check. It accepts a model and a reader
+bound to one PBI. It checks the current revision before inference, on every
+tool call and before returning an answer. The tools in
+`agents/tools/specifications.py` expose only section text and criteria.
+
+`agents/client.py` reads the existing authenticated explorer endpoint. The
+API retains ownership of session, workspace, product and PBI checks. The
+reader projects the response onto the fields in `agents/contracts.py`,
+excluding tasks and identifiers. Keep the model client and authenticated
+API client separate. `agents/local.py` owns the LM Studio and tracing
+lifetime. Scripts handle terminal input, sample data and trace verification.
+
 ## Workspaces
 
 `app/modules/workspaces/dependencies.py` provides function-scoped FastAPI

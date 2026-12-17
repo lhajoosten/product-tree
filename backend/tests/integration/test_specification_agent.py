@@ -6,8 +6,8 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from app.modules.agents.client import SpecificationTarget, read_specification
 from app.platform.config import settings
-from scripts.specification_agent import SpecificationTarget, read_specification
 
 from .browser import ORIGIN, Authenticator, _bootstrap, _clear_identity, _client, _enroll, _sign_in
 from .database import engine

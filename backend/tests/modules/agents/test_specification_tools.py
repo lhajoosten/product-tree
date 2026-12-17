@@ -2,22 +2,27 @@
 
 import asyncio
 import json
+from functools import partial
 from uuid import uuid4
 
 import httpx
 import pytest
+from app.modules.agents.client import SpecificationTarget, read_specification
+from app.modules.agents.contracts import Answer
+from app.modules.agents.workflows.specification import ask
 from app.platform.lmstudio import LMStudio
-from scripts.specification_agent import Answer, SpecificationTarget, ask
 
 
 async def _run(statuses: list[int], tool: str = "read_section") -> Answer:
     target = SpecificationTarget(uuid4(), uuid4(), uuid4())
     reads = iter(statuses)
+    events: list[str] = []
 
     def api_request(request: httpx.Request) -> httpx.Response:
         assert request.method == "GET"
         assert request.url.path == target.path
         assert request.headers["cookie"] == "pt_session=private-session"
+        events.append("read")
         code = next(reads)
         if code >= 400:
             return httpx.Response(code, json={"error": "private-error"})
@@ -36,13 +41,21 @@ async def _run(statuses: list[int], tool: str = "read_section") -> Answer:
         )
 
     def chat(request: httpx.Request) -> httpx.Response:
+        events.append("chat")
         assert "cookie" not in request.headers
         assert b"private-" not in request.content
         assert str(target.pbi).encode() not in request.content
         body = json.loads(request.content)
-        assert {t["function"]["name"] for t in body["tools"]} == {"read_section", "read_criteria"}
+        parameters = {
+            tool["function"]["name"]: tool["function"]["parameters"]["properties"]
+            for tool in body["tools"]
+        }
+        assert set(parameters) == {"read_section", "read_criteria"}
+        assert set(parameters["read_section"]) == {"section"}
+        assert parameters["read_criteria"] == {}
         last = body["messages"][-1]
         if last["role"] == "user":
+            assert events == ["read", "chat"]
             args = {"section": "rules"} if tool == "read_section" else {}
             call = {
                 "id": "read",
@@ -71,7 +84,14 @@ async def _run(statuses: list[int], tool: str = "read_section") -> Answer:
         ) as api,
         httpx.AsyncClient(transport=httpx.MockTransport(chat)) as client,
     ):
-        return await ask(api, target, LMStudio().chat(client), [], question="When is the deadline?")
+        answer = await ask(
+            partial(read_specification, api, target),
+            LMStudio().chat(client),
+            [],
+            question="When is the deadline?",
+        )
+        assert events == ["read", "chat", "read", "chat", "read"]
+        return answer
 
 
 @pytest.mark.parametrize(

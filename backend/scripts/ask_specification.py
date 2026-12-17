@@ -3,22 +3,15 @@
 import asyncio
 import re
 import warnings
-from functools import partial
 from getpass import GetPassWarning, getpass
 from uuid import UUID
 
 import httpx
+from app.modules.agents.client import SpecificationTarget
+from app.modules.agents.contracts import Answer
+from app.modules.agents.local import query
 from openai import APIError
-from scripts.local_agent import run_local
-from scripts.specification_agent import Answer, SpecificationTarget, ask
 from scripts.verify_agent_trace import verify_trace
-
-
-async def query(
-    api: httpx.AsyncClient, target: SpecificationTarget, question: str
-) -> tuple[str, Answer]:
-    """Run the same scoped agent with the caller's separate Product Tree client."""
-    return await run_local("specification-question", partial(ask, api, target, question=question))
 
 
 def main() -> None:
