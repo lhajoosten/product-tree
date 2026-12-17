@@ -2,6 +2,7 @@
 
 from uuid import UUID, uuid4
 
+from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.config import BrowserIdentity
 from app.modules.authn.contracts import (
     Invitation,
@@ -21,8 +22,14 @@ from app.modules.authn.entities import (
     RecoveryLink,
     RecoveryNotice,
 )
-from app.modules.authn.grants import current_grant
-from app.modules.authn.methods.webauthn import Options, creation_options, verified_passkey
+from app.modules.authn.methods.webauthn import (
+    Options,
+    consume_ceremony,
+    creation_options,
+    verified_passkey,
+)
+from app.modules.authn.proofs.grants import current_grant
+from app.modules.authn.proofs.recovery_codes import IssuedCodes, stage_codes
 from app.modules.authn.repositories import (
     AuthenticationWriter,
 )
@@ -32,6 +39,7 @@ from app.modules.identity.public import (
     active_account,
     enroll_account,
 )
+from app.platform.database import transaction
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn import (
@@ -39,7 +47,56 @@ from webauthn import (
 )
 
 
-async def registration_options(
+async def start_registration(
+    db: AsyncSession,
+    config: BrowserIdentity,
+    peer: str,
+    token: str,
+    name: str | None,
+    purpose: RegistrationPurpose | None,
+    workspaces: WorkspaceOperations,
+) -> Options:
+    """Check grant scope before creating a registration challenge."""
+    await limit_attempts(db, "registration_options", peer, limit=20)
+    async with transaction(db):
+        return await _registration_options(db, config, token, name, purpose, workspaces)
+
+
+async def complete_registration(
+    db: AsyncSession,
+    config: BrowserIdentity,
+    peer: str,
+    identifier: UUID,
+    credential: str,
+    workspaces: WorkspaceOperations,
+) -> None:
+    """Consume the challenge independently of the atomic enrollment transaction."""
+    await limit_attempts(db, "registration_verify", peer, limit=20)
+    ceremony = await consume_ceremony(db, identifier, "register")
+    async with transaction(db):
+        await _finish_registration(db, config, ceremony, credential, workspaces)
+
+
+async def complete_recovery(
+    db: AsyncSession,
+    config: BrowserIdentity,
+    peer: str,
+    identifier: UUID,
+    credential: str,
+    workspaces: WorkspaceOperations,
+) -> IssuedCodes:
+    """Rotate backups in the same transaction as full replacement."""
+    await limit_attempts(db, "registration_verify", peer, limit=20)
+    ceremony = await consume_ceremony(db, identifier, "register")
+    async with transaction(db):
+        account = await _finish_registration(db, config, ceremony, credential, workspaces)
+
+        if account is None:
+            raise AuthenticationFailed()
+        return stage_codes(db, account)
+
+
+async def _registration_options(
     db: AsyncSession,
     config: BrowserIdentity,
     token: str,
@@ -78,7 +135,7 @@ async def registration_options(
     return Options(ceremony_id, options_to_json(options))
 
 
-async def finish_registration(
+async def _finish_registration(
     db: AsyncSession,
     config: BrowserIdentity,
     ceremony: Ceremony,

@@ -1,6 +1,6 @@
 """Browser enrollment, passkey sign-in, and session endpoints."""
 
-from app.modules.authn import guided_recovery, services
+from app.modules.authn import services
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.contracts import WorkspaceOperations
 from app.modules.authn.dependencies import (
@@ -15,7 +15,8 @@ from app.modules.authn.dependencies import (
 from app.modules.authn.exceptions import AuthenticationRateLimited
 from app.modules.authn.methods.webauthn import Options
 from app.modules.authn.password_routes import password_routes
-from app.modules.authn.recovery_codes import IssuedCodes
+from app.modules.authn.proofs import guided_recovery, registration
+from app.modules.authn.proofs.recovery_codes import IssuedCodes
 from app.modules.authn.schemas import (
     AccountSummary,
     CeremonyFinish,
@@ -91,7 +92,7 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         body: RegistrationStart, request: Request, db: Database, config: Browser
     ) -> Options:
         """Start passkey enrollment or replacement using an authorized grant."""
-        return await services.start_registration(
+        return await registration.start_registration(
             db, config, source(request), body.token, body.name, body.purpose, workspaces
         )
 
@@ -105,7 +106,7 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         body: CeremonyFinish, request: Request, db: Database, config: Browser
     ) -> None:
         """Register a passkey without issuing a signed-in session."""
-        await services.complete_registration(
+        await registration.complete_registration(
             db, config, source(request), body.ceremony_id, body.credential_json, workspaces
         )
 
@@ -228,6 +229,6 @@ def recovery_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
         body: CeremonyFinish, request: Request, db: Database, config: Browser
     ) -> IssuedCodes:
         """Return new codes only after a complete replacement."""
-        return await services.complete_recovery(
+        return await registration.complete_recovery(
             db, config, source(request), body.ceremony_id, body.credential_json, workspaces
         )

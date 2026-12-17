@@ -8,9 +8,9 @@ from uuid import uuid4
 import pytest
 from app.main import app
 from app.modules.accounts.schemas import EmailConfirmation
-from app.modules.authn.email_verification import _proof
 from app.modules.authn.exceptions import EmailDeliveryFailed
 from app.modules.authn.mail import send_change_notice, send_verification
+from app.modules.authn.proofs.email_verification import _proof
 from app.platform.config import settings
 from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError

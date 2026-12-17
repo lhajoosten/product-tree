@@ -64,7 +64,8 @@ async def _recover(send: AsyncMock) -> None:
             await browser.post(redeem, json={**proof, "code": "ZZZZZZZZ" * 4})
         ).status_code == 400
         with patch(
-            "app.modules.authn.guided_recovery.now", return_value=now() + timedelta(minutes=16)
+            "app.modules.authn.proofs.guided_recovery.now",
+            return_value=now() + timedelta(minutes=16),
         ):
             assert (await browser.post(redeem, json=proof)).status_code == 400
         results = await asyncio.gather(

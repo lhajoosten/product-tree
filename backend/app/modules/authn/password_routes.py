@@ -23,7 +23,7 @@ from app.modules.authn.methods.password_login import (
     login_enabled,
     start_login,
 )
-from app.modules.authn.password_reset import deliver_reset, reset_password
+from app.modules.authn.proofs.password_reset import deliver_reset, reset_password
 from app.modules.authn.schemas import Token
 from app.modules.authn.sessions import device_label
 from app.modules.identity.public import AuthenticationFailed

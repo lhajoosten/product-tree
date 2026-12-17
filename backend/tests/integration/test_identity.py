@@ -13,7 +13,7 @@ import pytest
 from app.main import app
 from app.modules.authn.contracts import Invitation
 from app.modules.authn.entities import Grant, RecoveryNotice, Session
-from app.modules.authn.grants import deactivate, issue_recovery, restore
+from app.modules.authn.proofs.grants import deactivate, issue_recovery, restore
 from app.modules.authn.secrets import (
     FRESH_LIMIT,
     IDLE_LIMIT,

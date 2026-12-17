@@ -6,11 +6,11 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
-from app.modules.authn.email_verification import issue_proof, redeem_proof
 from app.modules.authn.entities import Grant, PendingEmail, RecoveryNotice, Session
 from app.modules.authn.exceptions import EmailDeliveryFailed
-from app.modules.authn.grants import issue_recovery
 from app.modules.authn.operator import _deliver_notices
+from app.modules.authn.proofs.email_verification import issue_proof, redeem_proof
+from app.modules.authn.proofs.grants import issue_recovery
 from app.modules.authn.secrets import now
 from app.modules.identity.entities import Account, VerifiedEmail
 from app.modules.identity.public import AuthenticationFailed, EmailUnavailable
@@ -128,7 +128,7 @@ async def _flow() -> None:
             path + "/request", json={"expected_account_id": str(uuid4()), "email": original}
         )
         assert wrong.status_code == 409
-        with patch("app.modules.authn.email_verification.send_verification", deliver):
+        with patch("app.modules.authn.proofs.email_verification.send_verification", deliver):
             await send("Me@EXAMPLE.ORG")
             await check(None, original)
             await send("failure@example.org", 503)
@@ -205,8 +205,11 @@ async def _limit_flow() -> None:
 
         before = now()
         with (
-            patch("app.modules.authn.email_verification.send_verification") as deliver,
-            patch("app.modules.authn.email_verification.randbelow", side_effect=[1234, 1234, 5678]),
+            patch("app.modules.authn.proofs.email_verification.send_verification") as deliver,
+            patch(
+                "app.modules.authn.proofs.email_verification.randbelow",
+                side_effect=[1234, 1234, 5678],
+            ),
         ):
             assert (await client.post(path + "/request", json=body)).status_code == 204
             deliver.assert_awaited_once_with(body["email"], "00001234")
