@@ -2,8 +2,9 @@ import { DialogNotifications } from "@/core/components/Feedback";
 import { Avatar } from "@/core/ui/Avatar";
 import { DataTable } from "@/core/table/DataTable";
 import { columnsFor, useAppTable } from "@/core/table/use-app-table";
-import { Users, X } from "@/core/icons";
-import { Button, Spinner } from "@/core/ui/Button";
+import { AccessActions } from "./ItemActions";
+import { X } from "@/core/icons";
+import { Spinner } from "@/core/ui/Button";
 import { LoadingPanel } from "@/core/components/LoadingPage";
 import { useId, useRef, useState } from "react";
 import type { ProductRole, ProductSummary, WorkspaceSummary } from "@/api/generated/types.gen";
@@ -50,11 +51,11 @@ export function ProductRoles({
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const owner = workspace.role === "owner";
-  const label = owner ? "Manage access" : "My access";
   const [expanded, setExpanded] = useState(false);
   const roles = useProductRoles(accountId, workspace.id, product.id, owner);
   const data = expanded && action.pending !== "load" ? roles.data : undefined;
   function open() {
+    if (action.busy) return;
     dialog.current?.showModal();
     setExpanded(true);
     void action.run(roles.load, "Could not load product roles.", { target: "load" });
@@ -70,19 +71,12 @@ export function ProductRoles({
   }
   return (
     <>
-      <Button
-        loading={action.pending === "load"}
-        aria-disabled={action.pending === "load"}
-        type="button"
-        title={label}
-        className="size-11 shrink-0 rounded-lg text-muted hover:bg-hover hover:text-foreground"
-        aria-haspopup="dialog"
-        aria-expanded={expanded}
-        aria-label={label + " for " + product.name}
-        onClick={open}
-      >
-        <Users aria-hidden="true" className="size-5" />
-      </Button>
+      <AccessActions
+        name={product.name}
+        owner={owner}
+        busy={action.pending === "load"}
+        open={open}
+      />
       <dialog
         ref={dialog}
         aria-labelledby={title}

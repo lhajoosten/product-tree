@@ -1,3 +1,5 @@
+import { ItemActions } from "./ItemActions";
+import { useListOrigin } from "../hooks/use-list-origin";
 import { workReferences } from "../lib/work-reference";
 import { tv } from "tailwind-variants";
 import { stages } from "../lib/execution";
@@ -122,6 +124,8 @@ export function PbiList({
   const { line, rank, title } = layout({ table: Boolean(renderAssignments) });
   const ranked = Boolean(planning);
   const list = useRestoreRow();
+  const { remember } = useListOrigin();
+  const byProduct = scope.key.split("/")[0] === "product";
   const details = useMemo(() => locations(tree), [tree]);
   const { releases, sprints, ranks } = details;
   const { select, inspection } = usePbiInspection(items, planning ? tree.pbis : undefined);
@@ -173,18 +177,35 @@ export function PbiList({
                     )}
                   </span>
                   <div className={title()}>
-                    <h2 className="font-semibold">
-                      <button
-                        title={item.name}
-                        className="min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
-                        data-row-id={item.id}
-                        aria-haspopup="dialog"
-                        aria-expanded={inspection?.item.id === item.id}
-                        onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
-                      >
-                        {item.name}
-                      </button>
-                    </h2>
+                    <div className="flex items-center justify-between gap-1">
+                      <h2 className="min-w-0 font-semibold">
+                        <button
+                          title={item.name}
+                          className="min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
+                          data-row-id={item.id}
+                          aria-haspopup="dialog"
+                          aria-expanded={inspection?.item.id === item.id}
+                          onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
+                        >
+                          {item.name}
+                        </button>
+                      </h2>
+                      <ItemActions
+                        kind="pbi"
+                        name={item.name}
+                        itemKey={
+                          (byProduct ? "product" : (item.release_id ?? "unscheduled")) +
+                          "/pbi/" +
+                          item.id
+                        }
+                        rememberRow={() =>
+                          remember(
+                            item.id,
+                            list.current?.closest("[data-product-content]")?.scrollTop ?? 0,
+                          )
+                        }
+                      />
+                    </div>
                     <RowDescription
                       item={item}
                       details={details}
@@ -243,7 +264,7 @@ export function PbiList({
           planning={planning}
           {...context}
           tree={tree}
-          byProduct={scope.key.split("/")[0] === "product"}
+          byProduct={byProduct}
           count={items.length}
         />
       )}

@@ -589,8 +589,9 @@ test("the directory shows the configured icon and a single owner summary on dema
     page.getByRole("link", { name, exact: true }).locator('[data-icon="chef"]'),
   ).toBeVisible();
   await expect(page.getByText(/Resume backlog/)).toHaveCount(0);
-  const trigger = page.getByRole("button", { name: "Manage access for " + name });
+  const trigger = page.getByRole("button", { name: "Actions for " + name });
   await trigger.press("Enter");
+  await page.getByRole("button", { name: "Manage access", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Access to " + name });
   await expect(dialog.getByText(/All product responsibilities inherited/)).toHaveCount(1);
   await expect(dialog.getByRole("table")).toHaveCount(0);
@@ -618,7 +619,8 @@ async function roleDirectory(page: Page) {
     return route.fulfill({ status: 204 });
   });
   await open(page);
-  await page.getByRole("button", { name: "Manage access for " + name }).click();
+  await page.getByRole("button", { name: "Actions for " + name }).click();
+  await page.getByRole("button", { name: "Manage access", exact: true }).click();
   return { state, attempts };
 }
 
@@ -626,7 +628,7 @@ test("loads roles inside the selected product without replacing the page", async
   await products(page, [{ id: requestId, name }]);
   await open(page);
   const toggle = page.getByRole("button", {
-    name: "Manage access for " + name,
+    name: "Actions for " + name,
     includeHidden: true,
   });
   const placeholder = page.locator('[data-boneyard="roles"]');
@@ -643,6 +645,7 @@ test("loads roles inside the selected product without replacing the page", async
   });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Manage access", exact: true }).click();
   await expect(skeleton).toHaveCount(0);
   expect(
     await page.locator('[data-layout="roles"]').evaluate((el) => el.getBoundingClientRect().top),
@@ -696,7 +699,8 @@ test("Editors can see their combined roles without administration controls", asy
     route.fulfill({ json: ["technical_reviewer", "product_approver"] }),
   );
   await open(page);
-  await page.getByRole("button", { name: "My access for " + name }).click();
+  await page.getByRole("button", { name: "Actions for " + name }).click();
+  await page.getByRole("button", { name: "My access", exact: true }).click();
   await expect(page.getByText("Technical reviewer")).toBeVisible();
   await expect(page.getByText("Product approver")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -746,7 +750,8 @@ test("a denied grant removes the directory after downgrade", async ({ page }) =>
   await page.route(`**/api${detail}/roles/me`, (route) => route.fulfill({ json: [] }));
   await developer.click();
   await expect(developer).toHaveCount(0);
-  await page.getByRole("button", { name: "My access for " + name }).click();
+  await page.getByRole("button", { name: "Actions for " + name }).click();
+  await page.getByRole("button", { name: "My access", exact: true }).click();
   await expect(page.getByText("No additional responsibilities.")).toBeVisible();
   await expect(page.getByText("Leo Park")).toHaveCount(0);
   expect(attempts).toEqual([]);
@@ -769,12 +774,13 @@ test("opens product roles lazily and shares one recent member list", async ({ pa
     return route.fulfill({ json: [] });
   });
   await open(page);
-  const toggles = page.getByRole("button", { name: /Manage access for/, includeHidden: true });
+  const toggles = page.getByRole("button", { name: /Actions for/, includeHidden: true });
   await expect(toggles).toHaveCount(2);
   expect([members, grants]).toEqual([0, 0]);
   for (const toggle of await toggles.all()) {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("button", { name: "Manage access", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(toggle).toBeFocused();

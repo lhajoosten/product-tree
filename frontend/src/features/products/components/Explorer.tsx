@@ -68,6 +68,10 @@ type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) 
 type Shortcut = Pick<ExplorerNode, "key" | "name" | "count">;
 export type ExplorerProps = {
   mobileContext?: React.ReactNode;
+  renderActions?: (
+    item: Pick<ExplorerNode, "kind" | "key" | "name">,
+    leave?: () => void,
+  ) => React.ReactNode;
   releases: readonly Shortcut[];
   onCreate?: Create;
   root: ExplorerNode;
@@ -118,22 +122,6 @@ function Count({ value }: { value: number }) {
   );
 }
 
-function RowActions({ item, create }: { item: ExplorerNode; create?: Create }) {
-  if (item.kind === "pbi" || item.kind === "task") return null;
-  const child = item.kind === "epic" ? "feature" : item.kind === "feature" ? "pbi" : "epic";
-  return (
-    <>
-      <Count value={item.count} />
-      {create && (
-        <Add
-          label={"Add " + (child === "pbi" ? "PBI" : child) + " to " + item.name}
-          run={() => create(child, item.key)}
-        />
-      )}
-    </>
-  );
-}
-
 function ScopeButton({
   item,
   active,
@@ -167,6 +155,7 @@ function Scopes({
   root,
   releases,
   grouping,
+  renderActions,
   onCreate,
   ...nav
 }: Pick<
@@ -174,6 +163,7 @@ function Scopes({
   | "root"
   | "releases"
   | "grouping"
+  | "renderActions"
   | "onCreate"
   | "onSelect"
   | "onToggle"
@@ -187,7 +177,12 @@ function Scopes({
     icon: <Glyph icon={marks[item.kind]} />,
     emphasized: item.kind === "release" || item.kind === "unscheduled",
     labelClassName: iconTone({ kind: item.kind }),
-    trailing: <RowActions item={item} create={onCreate} />,
+    trailing: (
+      <>
+        {item.kind !== "pbi" && item.kind !== "task" && <Count value={item.count} />}
+        {renderActions?.(item)}
+      </>
+    ),
   });
   return (
     <div className="mt-2">
@@ -214,7 +209,10 @@ function Scopes({
         <TreeView items={root.children} connectItem={connectItem} {...nav} />
       ) : (
         releases.map((item) => (
-          <ScopeButton key={item.key} item={item} active={nav.activeKey} onSelect={nav.onSelect} />
+          <div className="flex items-center" key={item.key}>
+            <ScopeButton item={item} active={nav.activeKey} onSelect={nav.onSelect} />
+            {renderActions?.({ ...item, kind: "release" })}
+          </div>
         ))
       )}
     </div>
@@ -232,6 +230,7 @@ export function Explorer({
   releases,
   onCreate,
   mobileContext,
+  renderActions,
   ...navigation
 }: ExplorerProps) {
   const { explorer: pane, collapse: collapseButton, banner, title, toggle } = explorerStyles();
@@ -258,9 +257,14 @@ export function Explorer({
       className={pane()}
       ref={(paneElement) => {
         if (!visible || !paneElement) return undefined;
-        function escape(event: KeyboardEvent) {
-          if (event.key === "Escape" && !event.defaultPrevented) dismiss();
-        }
+        const escape = (event: KeyboardEvent) => {
+          if (
+            event.key === "Escape" &&
+            !event.defaultPrevented &&
+            !paneElement.querySelector(":popover-open")
+          )
+            dismiss();
+        };
         paneElement.addEventListener("keydown", escape);
         return () => paneElement.removeEventListener("keydown", escape);
       }}
@@ -334,6 +338,7 @@ export function Explorer({
               releases={releases}
               grouping={grouping}
               onCreate={onCreate && create}
+              renderActions={(item) => renderActions?.(item, visible ? dismiss : undefined)}
               {...nav}
             />
           )}

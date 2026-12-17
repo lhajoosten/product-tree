@@ -1,3 +1,4 @@
+import { ItemActions } from "./ItemActions";
 import { lanes, laneFor } from "../lib/sprint-lanes";
 import { workReferences } from "../lib/work-reference";
 import { Link } from "@tanstack/react-router";
@@ -134,6 +135,7 @@ function WorkCard({
 }) {
   const { item, task } = card;
   const work = task ?? item;
+  const itemKey = (task ? "product/task/" : "product/pbi/") + work.id;
   return (
     <article
       aria-label={work.name}
@@ -142,7 +144,7 @@ function WorkCard({
       <div className="flex items-start justify-between gap-2 text-sm text-muted">
         <Link
           from="/workspaces/$workspaceId/products/$productId"
-          hash={(task ? "product/task/" : "product/pbi/") + work.id}
+          hash={itemKey}
           search={({ sprint }) => ({ sprint, board: true })}
           className="identifier inline-flex items-center wrap-anywhere hover:underline"
           aria-label={(task ? "Open task " : "Open full PBI ") + work.name}
@@ -150,7 +152,8 @@ function WorkCard({
         >
           {reference}
         </Link>
-        <span>{release ?? "Unscheduled"}</span>
+        <span className="ml-auto min-w-0 truncate">{release ?? "Unscheduled"}</span>
+        <ItemActions kind={task ? "task" : "pbi"} name={work.name} itemKey={itemKey} />
       </div>
       <h4 className="mt-3 font-semibold">
         <button

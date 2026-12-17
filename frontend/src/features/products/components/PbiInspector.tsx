@@ -1,3 +1,4 @@
+import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
 import { DraftEditor } from "./DraftPanel";
 import { InspectorPlanning } from "./InspectorPlanning";
@@ -150,13 +151,16 @@ export function PbiInspector(props: Props) {
       element.close();
       if (narrow.matches) element.showModal();
       else element.show();
+      element
+        .querySelector<HTMLButtonElement>('button[aria-label="Close details"]')
+        ?.focus({ preventScroll: true });
     };
     function escape(event: KeyboardEvent) {
       if (
         event.key === "Escape" &&
         !event.defaultPrevented &&
         !narrow.matches &&
-        !document.querySelector("dialog:modal")
+        !document.querySelector("dialog:modal, :popover-open")
       )
         dismiss();
     }
@@ -173,12 +177,13 @@ export function PbiInspector(props: Props) {
   const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const release = tree.releases.find((r) => r.id === item.release_id);
   const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
+  const itemKey = (byProduct ? "product" : (item.release_id ?? "unscheduled")) + "/pbi/" + item.id;
   function openFull() {
     remember(item.id, dialog.current?.closest("[data-product-content]")?.scrollTop ?? 0);
-    const prefix = byProduct ? "product" : (item.release_id ?? "unscheduled");
+
     void navigate({
       search: ({ sprint, planning, board }) => ({ sprint, planning, board }),
-      hash: prefix + "/pbi/" + item.id,
+      hash: itemKey,
     });
   }
   return (
@@ -194,9 +199,18 @@ export function PbiInspector(props: Props) {
         <span className="text-sm font-semibold text-link wrap-anywhere">
           PBI details · {props.reference}
         </span>
-        <IconButton label="Close details" onPress={onDismiss}>
-          <X aria-hidden="true" size="18" strokeWidth="1.7" />
-        </IconButton>
+        <div className="flex items-center gap-1">
+          <ItemActions
+            kind="pbi"
+            name={item.name}
+            itemKey={itemKey}
+            openFull={openFull}
+            leave={onDismiss}
+          />
+          <IconButton label="Close details" onPress={onDismiss}>
+            <X aria-hidden="true" size="18" strokeWidth="1.7" />
+          </IconButton>
+        </div>
       </div>
       <div className="p-6 wrap-anywhere">
         <span className="rounded-md bg-badge px-2 py-1 text-xs font-medium text-link">
