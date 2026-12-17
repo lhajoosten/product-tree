@@ -116,6 +116,12 @@ HTTP adapters receive the session cookie through `authn.dependencies`.
 The application supplies `app/modules/workspaces/enrollment.py` through the
 `WorkspaceOperations` protocol so authn never imports workspaces.
 
+`authn.methods` owns passkey and password-plus-authenticator setup, sign-in
+and fresh verification. Registration and passkey management use the same
+WebAuthn verifier. The verifier returns a checked credential to its caller.
+Only the registration flow can consume an enrollment or recovery grant.
+Credential methods cannot import registration, proof delivery or recovery.
+
 Authentication readers resolve credential and session ownership before locking.
 Authentication writers acquire the account lock before credential changes or session
 refresh. Grant consumption rereads the locked grant after the workspace or

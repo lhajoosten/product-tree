@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.entities import PasswordChallenge, PasswordMethod, Session
 from app.modules.authn.exceptions import AuthenticationUnavailable
-from app.modules.authn.passwords import (
+from app.modules.authn.methods.passwords import (
     encryption_key,
     hash_password,
     matches_password,

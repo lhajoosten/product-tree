@@ -4,7 +4,6 @@ from uuid import UUID, uuid4
 
 from app.modules.authn import mail
 from app.modules.authn.attempts import limit_attempts
-from app.modules.authn.enrollment import available
 from app.modules.authn.entities import (
     Grant,
     PasswordChallenge,
@@ -15,7 +14,8 @@ from app.modules.authn.entities import (
     RecoveryNotice,
 )
 from app.modules.authn.exceptions import EmailDeliveryFailed
-from app.modules.authn.passwords import new_password, open_seed, seal_seed, totp_step
+from app.modules.authn.methods.password_setup import available
+from app.modules.authn.methods.passwords import new_password, open_seed, seal_seed, totp_step
 from app.modules.authn.repositories import AuthenticationWriter
 from app.modules.authn.secrets import RECOVERY_LIMIT, digest, issue_secret, now
 from app.modules.identity.public import (

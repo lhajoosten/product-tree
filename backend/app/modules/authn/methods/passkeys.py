@@ -6,9 +6,15 @@ from uuid import UUID, uuid4
 
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.config import BrowserIdentity
-from app.modules.authn.enrollment import usable_password
 from app.modules.authn.entities import Ceremony, Passkey, Session
 from app.modules.authn.exceptions import LastPasskeyRequired
+from app.modules.authn.methods.password_setup import usable_password
+from app.modules.authn.methods.webauthn import (
+    Options,
+    consume_ceremony,
+    creation_options,
+    verified_passkey,
+)
 from app.modules.authn.repositories import (
     AuthenticationReader,
     browser_session,
@@ -16,7 +22,6 @@ from app.modules.authn.repositories import (
     verify_session,
 )
 from app.modules.authn.secrets import CEREMONY_LIMIT, now
-from app.modules.authn.webauthn import Options, consume_ceremony, creation_options, verified_passkey
 from app.modules.identity.public import (
     AccountInfo,
     AuthenticationFailed,

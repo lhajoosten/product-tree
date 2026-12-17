@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.entities import Passkey, PasswordMethod, PendingAuthenticator
 from app.modules.authn.exceptions import AuthenticationRateLimited, AuthenticationUnavailable
-from app.modules.authn.passwords import (
+from app.modules.authn.methods.passwords import (
     blocklist,
     encryption_key,
     new_password,
