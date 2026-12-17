@@ -91,14 +91,11 @@ export function PasswordMethod({
         <h2 className="text-lg font-semibold" id="password-title">
           Password and authenticator
         </h2>
-        <p className="text-sm text-muted">
-          {!email
-            ? "Verify your email in My profile to set up this sign-in method."
-            : version
-              ? "Enabled. You’ll need your password and a code from your authenticator app."
-              : "Use your verified email, a password and a code from your authenticator app to sign in."}
-        </p>
+        <p className="text-sm text-muted">{methodDescription(status)}</p>
       </div>
+      {feedback && !dismissed && (
+        <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />
+      )}
       {edit && email ? (
         <form
           className="space-y-4 rounded-lg border border-divider bg-inset p-4"
@@ -111,9 +108,6 @@ export function PasswordMethod({
             <p>Remove your password and authenticator? You’ll need a passkey to sign in.</p>
           ) : (
             <Setup email={email} secret={edit.secret} />
-          )}
-          {feedback && !dismissed && (
-            <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />
           )}
           <div className="flex flex-wrap justify-end gap-2">
             <Button
@@ -141,49 +135,73 @@ export function PasswordMethod({
         </form>
       ) : (
         email && (
-          <>
-            {feedback && !dismissed && (
-              <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                className={actionButton({ tone: "secondary" })}
-                disabled={busy}
-                onClick={() => {
-                  setDismissed(false);
-                  void run(
-                    async () => setEdit(await startPassword(account_id, version)),
-                    "Could not start setup. Refresh and try again.",
-                  );
-                }}
-              >
-                {version
-                  ? "Replace password and authenticator"
-                  : "Set up password and authenticator"}
-              </Button>
-              {version && hasPasskey && (
-                <Button
-                  type="button"
-                  className={actionButton({ tone: "secondary", className: "text-error" })}
-                  disabled={busy}
-                  onClick={() => {
-                    setDismissed(true);
-                    setEdit("remove");
-                  }}
-                >
-                  Remove
-                </Button>
-              )}
-            </div>
-            {version && !hasPasskey && (
-              <p className="text-sm text-muted">
-                Add a passkey before removing this sign-in method.
-              </p>
-            )}
-          </>
+          <PasswordControls
+            version={version}
+            hasPasskey={hasPasskey}
+            busy={busy}
+            start={() => {
+              setDismissed(false);
+              void run(
+                async () => setEdit(await startPassword(account_id, version)),
+                "Could not start setup. Refresh and try again.",
+              );
+            }}
+            remove={() => {
+              setDismissed(true);
+              setEdit("remove");
+            }}
+          />
         )
       )}
     </section>
+  );
+}
+
+function methodDescription({ email, version }: PasswordStatus) {
+  if (!email) return "Verify your email in My profile to set up this sign-in method.";
+  return version
+    ? "Enabled. You’ll need your password and a code from your authenticator app."
+    : "Use your verified email, a password and a code from your authenticator app to sign in.";
+}
+
+function PasswordControls({
+  version,
+  hasPasskey,
+  busy,
+  start,
+  remove,
+}: {
+  version: string | null;
+  hasPasskey: boolean;
+  busy: boolean;
+  start: () => void;
+  remove: () => void;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className={actionButton({ tone: "secondary" })}
+          disabled={busy}
+          onClick={start}
+        >
+          {version ? "Replace password and authenticator" : "Set up password and authenticator"}
+        </Button>
+        {version && hasPasskey && (
+          <Button
+            type="button"
+            className={actionButton({ tone: "secondary", className: "text-error" })}
+            disabled={busy}
+            onClick={remove}
+          >
+            Remove
+          </Button>
+        )}
+      </div>
+      {version && !hasPasskey && (
+        <p className="text-sm text-muted">Add a passkey before removing this sign-in method.</p>
+      )}
+    </>
   );
 }

@@ -139,6 +139,16 @@ function PasskeyEdit({
   );
 }
 
+function onlyMethod(keys: PasskeyList, password: PasswordStatus) {
+  return keys.passkeys.length === 1 && !(password.available && password.version);
+}
+
+function staleEdit(edit: Edit, keys: PasskeyList, last: boolean) {
+  if (edit.kind === "add") return false;
+  if (edit.kind === "revoke" && last) return true;
+  return !keys.passkeys.some((item) => item.id === edit.key.id && item.label === edit.key.label);
+}
+
 export function Security({
   keys,
   devices,
@@ -163,16 +173,8 @@ export function Security({
       (previous.current?.isConnected ? previous.current : add.current)?.focus(),
     );
   }
-  const last = keys.passkeys.length === 1 && !(password.available && password.version);
-  // A refresh can remove or rename the credential under an open confirmation.
-  if (
-    edit &&
-    edit.kind !== "add" &&
-    (!keys.passkeys.some((item) => item.id === edit.key.id && item.label === edit.key.label) ||
-      (edit.kind === "revoke" && last))
-  ) {
-    setEdit(null);
-  }
+  const last = onlyMethod(keys, password);
+  if (edit && staleEdit(edit, keys, last)) setEdit(null);
   const editor = edit && <PasskeyEdit edit={edit} accountId={keys.account_id} close={close} />;
   return (
     <div data-view="security" className="mx-auto mt-7 max-w-[640px] space-y-6 sm:mt-10">
