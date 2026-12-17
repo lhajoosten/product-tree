@@ -632,7 +632,14 @@ Product approval requires a human and grants no release authority.
 
 ### Password and authenticator setup
 
-Enrollment stays disabled until paired sign-in and re-verification ship.
+Apply migration `0017_password_challenges` before enabling password sign-in.
+With a valid authenticator key, existing pairs can sign in or reverify even
+if the setup blocklist is temporarily unavailable. The password step creates
+a five-minute challenge tied to the browser, purpose, previous session and
+credential version. Five bad authenticator codes exhaust it. Sign-in requires
+the verified address, password and a fresh six-digit app code. Each time step
+can be used once. After setup or verification wait for the next code.
+Changing the verified email invalidates challenges for the old address.
 Apply migration `0016_password_methods` first. Use a separate random
 `AUTHENTICATOR_KEY` (32 bytes, hex encoded, e.g. `openssl rand -hex 32`).
 Provision the same secret to all API workers through the deployment secret
@@ -669,7 +676,7 @@ Its list contains labels, management IDs and available dates. WebAuthn
 registration options exclude credentials already registered to the account.
 Registration requires a one-use challenge bound to the same account and
 session, a discoverable credential and user verification. Adding, renaming
-and revoking passkeys require a recent passkey check. Revocation and the
+and revoking passkeys require recent verification with either full method. Revocation and the
 last-passkey check share the account lock. A verified email alone cannot
 replace a passkey. Revoking a passkey leaves active sessions intact.
 Operator recovery still replaces every passkey and revokes all sessions.
@@ -816,7 +823,7 @@ uv run python -m app.operator prune
 Run notification delivery regularly and prune expired identity records daily.
 Access and recovery expiry are enforced during requests, independent of cleanup.
 Browser sessions expire after 30 minutes idle or 12 hours total. Workspace
-role administration requires passkey verification within the last five
+role administration requires fresh verification within the last five
 minutes. Logout revokes the current session on the server.
 
 `GET /api/accounts/me/sessions` lists active sessions for the current account.

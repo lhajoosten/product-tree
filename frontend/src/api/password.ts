@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { requireSuccess } from "./failure";
-import { zPasswordStatus, zAuthenticatorSetup } from "./generated/zod.gen";
+import { zChallenge, zPasswordStatus, zAuthenticatorSetup } from "./generated/zod.gen";
 import {
+  passwordEnabledApiAuthPasswordGet,
+  passwordStartApiAuthPasswordStartPost,
+  passwordVerifyApiAuthPasswordVerifyPost,
+  passwordCancelApiAuthPasswordCancelPost,
   getPasswordApiAccountsMePasswordGet,
   startPasswordApiAccountsMePasswordSetupPost,
   confirmPasswordApiAccountsMePasswordConfirmPost,
@@ -44,4 +48,27 @@ export async function removePassword(expected_account_id: string, version: strin
   requireSuccess(
     await deletePasswordApiAccountsMePasswordRemovePost({ body: { expected_account_id, version } }),
   );
+}
+
+export async function passwordEnabled(signal: AbortSignal) {
+  const result = await passwordEnabledApiAuthPasswordGet({ signal });
+  requireSuccess(result);
+  return z.boolean().parse(result.data);
+}
+
+export type Purpose = "sign_in" | "reauthenticate";
+export async function passwordStart(purpose: Purpose, email: string, password: string) {
+  const result = await passwordStartApiAuthPasswordStartPost({
+    body: { purpose, email, password },
+  });
+  requireSuccess(result);
+  return zChallenge.parse(result.data).challenge_id;
+}
+export async function passwordVerify(purpose: Purpose, challenge_id: string, code: string) {
+  requireSuccess(
+    await passwordVerifyApiAuthPasswordVerifyPost({ body: { purpose, challenge_id, code } }),
+  );
+}
+export async function passwordCancel(challenge_id: string) {
+  requireSuccess(await passwordCancelApiAuthPasswordCancelPost({ body: { challenge_id } }));
 }

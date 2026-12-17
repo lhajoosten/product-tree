@@ -87,11 +87,7 @@ export function ProductRoles({
         </div>
       )}
       {action.feedback && (
-        <ActionFeedback
-          feedback={action.feedback}
-          busy={action.busy}
-          verify={() => void action.verify()}
-        />
+        <ActionFeedback feedback={action.feedback} busy={action.busy} verify={action.verify} />
       )}
       {data && (
         <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-inset p-3 sm:p-4">

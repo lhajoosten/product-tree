@@ -1,3 +1,4 @@
+import { PasswordAccess } from "./PasswordAccess";
 import { actionButton } from "@/core/ui/controls";
 import { Button } from "@/core/ui/Button";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
@@ -20,7 +21,7 @@ export function ActionFeedback({
 }: {
   feedback: IdentityFeedback;
   busy?: boolean;
-  verify?: () => void;
+  verify?: (method?: "password") => void;
 }) {
   return (
     <div className="space-y-2 rounded-lg border border-divider bg-inset p-3 wrap-anywhere">
@@ -33,14 +34,21 @@ export function ActionFeedback({
       )}
       <RequestReference requestId={feedback.requestId} />
       {feedback.kind === "verify" && verify && (
-        <Button
-          loading={busy}
-          type="button"
-          className={actionButton({ tone: "secondary" })}
-          onClick={verify}
-        >
-          Verify with a passkey
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            loading={busy}
+            type="button"
+            className={actionButton({ tone: "secondary" })}
+            onClick={() => verify()}
+          >
+            Verify with a passkey
+          </Button>
+          <PasswordAccess
+            disabled={busy}
+            purpose="reauthenticate"
+            complete={() => verify("password")}
+          />
+        </div>
       )}
     </div>
   );

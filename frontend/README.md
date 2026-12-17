@@ -260,6 +260,11 @@ passkey and submit the change again. Revocation prevents future sign-ins with
 that passkey. It leaves existing browser sessions active and does not remove
 the saved credential from your device.
 
+Use **Use email and password** on the sign-in page or when asked to
+verify a sensitive change. Enter your verified address and password, then a
+fresh code from the app. After verification, review the change and submit it
+again. A password alone cannot open a workspace.
+
 When **Password and authenticator** is available, verify your address in
 **My profile** first. Enter a new password, scan the QR code in an
 authenticator app or enter the setup key manually, then enter its six-digit

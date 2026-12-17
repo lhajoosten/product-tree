@@ -1,3 +1,4 @@
+import { PasswordAccess } from "./PasswordAccess";
 import { actionButton } from "@/core/ui/controls";
 import { PasskeyIcon } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
@@ -62,11 +63,16 @@ function InvitationReview({
             loading={busy}
             type="button"
             className={actionButton({ className: "flex items-center gap-2" })}
-            onClick={() => void verify()}
+            onClick={() => verify()}
           >
             <PasskeyIcon />
             Verify with a passkey
           </Button>
+          <PasswordAccess
+            disabled={busy}
+            purpose="reauthenticate"
+            complete={() => verify("password")}
+          />
         </div>
       </>
     );

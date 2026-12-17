@@ -93,9 +93,7 @@ export function PasswordMethod({
         </h2>
         <p className="text-sm text-muted">{methodDescription(status)}</p>
       </div>
-      {feedback && !dismissed && (
-        <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />
-      )}
+      {feedback && !dismissed && <ActionFeedback feedback={feedback} busy={busy} verify={verify} />}
       {edit && email ? (
         <form
           className="space-y-4 rounded-lg border border-divider bg-inset p-4"

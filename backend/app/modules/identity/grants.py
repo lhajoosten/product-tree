@@ -4,7 +4,13 @@ from datetime import timedelta
 from uuid import UUID
 
 from app.modules.identity.contracts import GrantKind, Invitation, Role, WorkspaceOperations
-from app.modules.identity.entities import Grant, PendingAuthenticator, PendingEmail, VerifiedEmail
+from app.modules.identity.entities import (
+    Grant,
+    PasswordChallenge,
+    PendingAuthenticator,
+    PendingEmail,
+    VerifiedEmail,
+)
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRateLimited,
@@ -129,6 +135,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
     """Disable the account without removing workspace ownership or work."""
     account = await active_account(db, account_id)
     account.disabled_at = now()
+    await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account_id))
     await db.execute(
         delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)
     )

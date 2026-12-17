@@ -44,12 +44,18 @@ export function useIdentityAction() {
     }
   }
 
-  function verify() {
-    return run(
+  function verify(method?: "password") {
+    void run(
       async () => {
-        await signInWithPasskey(true);
+        if (method !== "password") await signInWithPasskey(true);
         await router.invalidate({ sync: true });
-        setFeedback({ kind: "notice", message: "Passkey verified. Submit your change again." });
+        setFeedback({
+          kind: "notice",
+          message:
+            method === "password"
+              ? "Identity verified. Submit your change again."
+              : "Passkey verified. Submit your change again.",
+        });
       },
       "Could not verify your passkey. Try again.",
       { target: "verify" },

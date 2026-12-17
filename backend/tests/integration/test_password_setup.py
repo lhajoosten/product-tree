@@ -7,7 +7,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from app.modules.identity import enrollment
 from app.modules.identity.entities import PasswordMethod, PendingAuthenticator, VerifiedEmail
 from app.modules.identity.secrets import now
 from app.platform.config import settings
@@ -112,12 +111,12 @@ def test_password_setup(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     async def scenario() -> None:
         await _clear_identity()
         try:
-            await _unavailable()
+            with patch.object(settings, "authenticator_key", None):
+                await _unavailable()
             await _clear_identity()
             path = tmp_path / "blocked"
             path.write_text(sha256(BLOCKED.encode()).hexdigest())
             with (
-                patch.object(enrollment, "PASSWORD_LOGIN_READY", True),
                 patch.object(settings, "authenticator_key", SecretStr("ab" * 32)),
                 patch.object(settings, "password_blocklist", str(path)),
             ):

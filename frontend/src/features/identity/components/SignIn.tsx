@@ -1,3 +1,4 @@
+import { PasswordAccess } from "./PasswordAccess";
 import { tv } from "tailwind-variants";
 import { ChevronRight, CircleHelp, Clock, PasskeyIcon, Ticket } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
@@ -76,6 +77,11 @@ export function SignInAction({
   const router = useRouter();
   const recovery = useIdentityRecovery();
   const { busy, feedback, run } = useIdentityAction();
+  async function resume() {
+    if (saved) await router.navigate({ to: "/", replace: true });
+    else await router.invalidate({ sync: true });
+    recovery?.resume();
+  }
   return (
     <>
       <Button
@@ -85,9 +91,7 @@ export function SignInAction({
         onClick={() =>
           void run(async () => {
             await signInWithPasskey();
-            if (saved) await router.navigate({ to: "/", replace: true });
-            else await router.invalidate({ sync: true });
-            recovery?.resume();
+            await resume();
           }, "Could not use a passkey. Open Product Tree over HTTPS in a browser that supports passkeys and try again.")
         }
       >
@@ -98,6 +102,11 @@ export function SignInAction({
         {busy && "Follow the prompt on your device to confirm your passkey."}
       </output>
       {feedback && <ActionFeedback feedback={feedback} />}
+      <PasswordAccess
+        purpose="sign_in"
+        disabled={busy}
+        complete={() => void run(resume, "Could not refresh the account. Reload this page.")}
+      />
       {onDiscard && (
         <button
           type="button"

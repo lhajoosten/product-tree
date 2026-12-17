@@ -148,6 +148,14 @@ def require_fresh(session: Principal) -> None:
         raise FreshAuthenticationRequired()
 
 
+def rotate_session(session: Session) -> str:
+    """Keep the management ID and absolute lifetime while rotating the cookie."""
+    token, session.digest = issue_secret()
+    session.verified_at = now()
+    session.last_seen_at = session.verified_at
+    return token
+
+
 def create_session(db: AsyncSession, account_id: UUID, device: str) -> str:
     """Issue a new browser session after a valid assertion."""
     token, key = issue_secret()

@@ -18,6 +18,7 @@ from app.modules.identity.exceptions import (
     IdentityConflict,
     PermissionDenied,
 )
+from app.modules.identity.password_routes import password_routes
 from app.modules.identity.schemas import (
     AccountSummary,
     CeremonyFinish,
@@ -169,4 +170,5 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         )
         set_session(response, config, token)
 
+    password_routes(router)
     return router
