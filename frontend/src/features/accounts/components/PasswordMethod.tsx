@@ -101,6 +101,7 @@ export function PasswordMethod({
         email && (
           <PasswordControls
             version={version}
+            available={status.available}
             hasPasskey={hasPasskey}
             busy={busy}
             start={() => {
@@ -121,7 +122,8 @@ export function PasswordMethod({
   );
 }
 
-function methodDescription({ email, version }: PasswordStatus) {
+function methodDescription({ email, version, available }: PasswordStatus) {
+  if (version && !available) return "Configured. Replacement is temporarily unavailable.";
   if (!email) return "Verify your email in My profile to set up this sign-in method.";
   return version
     ? "Enabled. You’ll need your password and a code from your authenticator app."
@@ -130,12 +132,14 @@ function methodDescription({ email, version }: PasswordStatus) {
 
 function PasswordControls({
   version,
+  available,
   hasPasskey,
   busy,
   start,
   remove,
 }: {
   version: string | null;
+  available: boolean;
   hasPasskey: boolean;
   busy: boolean;
   start: () => void;
@@ -147,7 +151,7 @@ function PasswordControls({
         <Button
           type="button"
           className={actionButton({ tone: "secondary" })}
-          disabled={busy}
+          disabled={busy || !available}
           onClick={start}
         >
           {version ? "Replace password and authenticator" : "Set up password and authenticator"}

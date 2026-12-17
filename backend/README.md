@@ -858,7 +858,10 @@ or a substitute for recent authentication. Full recovery invalidates this set.
 
 Apply migration `0017_password_challenges` before enabling password sign-in.
 With a valid authenticator key, existing pairs can sign in or reverify even
-if the setup blocklist is temporarily unavailable. The password step creates
+if the setup blocklist is temporarily unavailable. A missing encryption key
+prevents password sign-in and setup. Users with a passkey can still verify
+their identity and remove the configured pair during either outage.
+The password step creates
 a five-minute challenge tied to the browser, purpose, previous session and
 credential version. Five bad authenticator codes exhaust it. Sign-in requires
 the verified address, password and a fresh six-digit app code. Each time step

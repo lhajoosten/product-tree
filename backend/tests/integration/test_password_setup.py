@@ -41,7 +41,7 @@ BLOCKED = "this password is compromised"
 PASSWORD = "private test phrase 9417!"
 
 
-async def _enroll() -> str:
+async def _enroll(*, lose_key: bool = False) -> str:
     async with _client() as client, _client() as other:
         key, account, _, _ = await _bootstrap(client)
         owner = {"expected_account_id": str(account)}
@@ -94,6 +94,19 @@ async def _enroll() -> str:
         assert set(status) == {"account_id", "version", "available", "email"}
         keys = "/api/accounts/me/passkeys"
         identifier = (await client.get(keys)).json()["passkeys"][0]["id"]
+        if lose_key:
+            with patch.object(settings, "authenticator_key", None):
+                unavailable = (await client.get(PATH)).json()
+                assert not unavailable["available"]
+                assert unavailable["version"] == active["version"]
+                assert (await client.post(PATH + "/setup", json=active)).status_code == 503
+                assert (
+                    await other.post(f"{keys}/{identifier}/revoke", json=owner)
+                ).status_code == 409
+                assert (await client.post(PATH + "/remove", json=active)).status_code == 204
+                assert (await client.get(PATH)).json()["version"] is None
+                assert (await client.get(keys)).json()["passkeys"]
+            return setup["secret"]
         first, second = await asyncio.gather(
             client.post(PATH + "/remove", json=active),
             other.post(f"{keys}/{identifier}/revoke", json=owner),
@@ -106,7 +119,8 @@ async def _enroll() -> str:
 
 
 @pytest.mark.integration
-def test_password_setup(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("lose_key", [False, True], ids=["concurrent-removal", "key-outage"])
+def test_password_setup(tmp_path: Path, capsys: pytest.CaptureFixture[str], lose_key: bool) -> None:
     """Passkey accounts remain usable when password enrollment is unavailable."""
 
     async def scenario() -> None:
@@ -121,7 +135,7 @@ def test_password_setup(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
                 patch.object(settings, "authenticator_key", SecretStr("ab" * 32)),
                 patch.object(settings, "password_blocklist", str(path)),
             ):
-                secret = await _enroll()
+                secret = await _enroll(lose_key=lose_key)
                 out, err = capsys.readouterr()
                 for value in (PASSWORD, BLOCKED, secret):
                     assert value not in out + err

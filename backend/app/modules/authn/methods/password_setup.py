@@ -89,12 +89,16 @@ async def usable_password(db: AsyncSession, account: UUID) -> bool:
     return True
 
 
-async def _owner(db: AsyncSession, token: str | None, expected: UUID) -> tuple[UUID, str]:
+async def _owner(
+    db: AsyncSession, token: str | None, expected: UUID, *, removing: bool = False
+) -> tuple[UUID, str]:
     owner, session = await browser_session(db, token)
     if owner.id != expected:
         raise IdentityConflict()
     require_fresh(Principal(owner.id, owner.name, session.verified_at))
-    encryption_key()
+    # Removing a pair discards the encrypted seed without opening it.
+    if not removing:
+        encryption_key()
     email = await verified_address(db, expected)
     if email is None:
         raise IdentityConflict()
@@ -204,7 +208,7 @@ async def remove_password(
 ) -> None:
     """Serialize removal with passkey changes and pending replacements."""
     async with transaction(db):
-        await _owner(db, token, account)
+        await _owner(db, token, account, removing=True)
         method = await db.get(PasswordMethod, account)
         if (
             method is None
