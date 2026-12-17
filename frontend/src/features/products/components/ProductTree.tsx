@@ -4,12 +4,13 @@ import { CreationDialog } from "./CreateWork";
 import { Releases } from "./Releases";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
-import { backlogItems } from "../lib/hierarchy";
+import { backlogItems, hierarchy } from "../lib/hierarchy";
 import { ListContext } from "@/features/products/lib/list-origin";
 import { useListNavigation } from "@/features/products/hooks/use-list-navigation";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
 import { useProductEntry } from "@/features/products/hooks/use-product-entry";
-import { productBody } from "@/core/ui/product-layout";
+import { ProgressSummary } from "./SprintProgress";
+import { productBody, productHeading } from "@/core/ui/product-layout";
 import { actionButton, controlInput } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import type { Measure } from "@/features/products/lib/progress";
@@ -417,7 +418,99 @@ function StructureCounts({
     </p>
   );
 }
+function ProductMap({ product, tree, workspace, select }: DetailProps) {
+  const { open } = useContext(Creation);
+  const editable = workspace.role !== "viewer";
+  const epics = hierarchy(product, tree, true).children;
+  return (
+    <section className="mt-6 space-y-4" aria-label="Product map">
+      {epics.map((epic) => (
+        <section key={epic.id} className="rounded-xl border border-divider px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <h2 className="text-lg font-semibold">
+              <button
+                className="text-left wrap-anywhere hover:text-link"
+                onClick={() => select(epic.key)}
+              >
+                {epic.name} <span className="metadata">· {epic.count}</span>
+              </button>
+            </h2>
+            {editable && (
+              <button
+                className="rounded-md px-2 py-1.5 text-sm text-link hover:bg-hover"
+                onClick={() => open("feature", epic.key)}
+              >
+                + New feature
+              </button>
+            )}
+          </div>
+          {epic.children.map((feature) => (
+            <div
+              key={feature.id}
+              className="flex items-center gap-3 border-t border-divider py-1 text-sm"
+            >
+              <button
+                className="flex flex-1 items-center gap-2 py-2 text-left hover:text-link"
+                onClick={() => select(feature.key)}
+              >
+                <Glyph icon="feature" />
+                <span className="flex-1 wrap-anywhere">{feature.name}</span>
+                <span className="metadata">{childrenLabel(feature)}</span>
+              </button>
+              {editable && (
+                <button
+                  className="rounded-md px-2 py-1.5 text-link hover:bg-hover"
+                  onClick={() => open("pbi", feature.key)}
+                >
+                  + New PBI
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+      ))}
+    </section>
+  );
+}
+function BranchCreation(props: DetailProps) {
+  const { current, workspace } = props;
+  const { create } = useSearch({ from: productRoute });
+  if (workspace.role === "viewer") return null;
+  const label =
+    current.kind === "product"
+      ? "Create epic or release"
+      : current.kind === "feature"
+        ? "New PBI"
+        : "Add to " + current.name;
+  return (
+    <details key={current.key} open={create ? true : undefined} className="mt-4">
+      <summary className="cursor-pointer text-sm font-semibold text-link">{label}</summary>
+      <BranchEditor {...props} />
+    </details>
+  );
+}
 type OverviewProps = DetailProps & { choice: MeasureChoice };
+function BranchProgress({
+  items,
+  choice,
+  root,
+}: {
+  items: TreeSnapshot["pbis"];
+  choice: MeasureChoice;
+  root: boolean;
+}) {
+  if (!items.length) return null;
+  if (!root) return <ProgressBreakdown items={items} {...choice} />;
+  return (
+    <>
+      <ProgressSummary planned={items} />
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm text-link">Progress details</summary>
+        <ProgressBreakdown items={items} {...choice} />
+      </details>
+    </>
+  );
+}
 function BranchDetails(props: OverviewProps) {
   const { workspace, tree, current, select } = props;
   const items = backlogItems(tree, current);
@@ -425,14 +518,15 @@ function BranchDetails(props: OverviewProps) {
   return (
     <>
       <StructureCounts root={root} tree={tree} count={items.length} />
-      {items.length > 0 && <ProgressBreakdown items={items} {...props.choice} />}
+      <BranchProgress items={items} choice={props.choice} root={root} />
       {current.kind === "unscheduled" && (
         <p className="mt-3 text-sm text-muted">
           All epics and features are available here. Only PBIs without a release are shown.
         </p>
       )}
 
-      {current.children.length > 0 && (
+      {root && <ProductMap {...props} />}
+      {!root && current.children.length > 0 && (
         <ul className="mt-8 divide-y divide-divider border-y border-divider">
           {current.children.map((c) => (
             <li key={c.key}>
@@ -453,7 +547,7 @@ function BranchDetails(props: OverviewProps) {
       {root && !tree.epics.length && workspace.role !== "viewer" && (
         <p className="mt-5 text-muted">Start with an epic. You can plan a release later.</p>
       )}
-      {workspace.role !== "viewer" && <BranchEditor {...props} />}
+      <BranchCreation {...props} />
       {root && !tree.releases.length && (
         <p className="mt-5 text-sm text-muted">This product has no releases yet</p>
       )}
@@ -473,6 +567,7 @@ function StructureOrRelease({ releases, ...props }: OverviewProps & { releases: 
 }
 
 function Details(props: OverviewProps) {
+  const { open } = useContext(Creation);
   const { tree, current } = props;
   const work = current.kind === "pbi" || current.kind === "task";
   return (
@@ -483,7 +578,17 @@ function Details(props: OverviewProps) {
           {workLabel(current, tree)}
         </p>
       )}
-      <PageHeading focus>{current.name}</PageHeading>
+      <div className={productHeading()}>
+        <PageHeading focus>{current.name}</PageHeading>
+        {current.kind === "product" && props.workspace.role !== "viewer" && (
+          <button
+            className="rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
+            onClick={() => open("epic")}
+          >
+            + New epic
+          </button>
+        )}
+      </div>
       <AccessFeedback />
       {work ? <WorkDetails {...props} /> : <BranchDetails {...props} />}
     </div>

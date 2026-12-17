@@ -652,7 +652,8 @@ Choose Mountains (the default), Coast, Dunes or Blank for a plain card.
 Use **Product settings** in Structure to change the icon or background for everyone.
 Changes save immediately. Changing the background leaves the icon unchanged.
 
-Structure shows unique work counts and progress for the selected branch.
+Structure groups features under each epic. Use the adjacent actions to add work.
+Open **Progress details** to switch between counts and estimated effort.
 Choose **Create work** for a new PBI, epic, feature, release, sprint or product.
 **New PBI** focuses the title and uses the selected feature when available.
 Otherwise choose a feature or create one inline. New parents save separately
@@ -746,7 +747,8 @@ retrying.
 
 ## Releases
 
-Choose **Releases** to see how work is distributed across draft releases and
+Choose **Releases** for separate progress, estimate and sprint summaries.
+Use **View scope** to drill down and **All releases** to return. Compare draft releases and
 Unscheduled. Selecting a release keeps the current epic or feature when
 planned there. Clear the branch to see the whole release. Include an existing
 epic, then select it to include a feature. Planned branches stay visible

@@ -113,6 +113,10 @@ test("creates a planned path and reopens its feature for an unscheduled draft", 
     ["New epic name", "Ordering"],
     ["New feature name", "Checkout"],
   ]) {
+    await page
+      .locator("summary")
+      .filter({ hasText: /Create epic or release|Add to / })
+      .click();
     const input = page.getByLabel(label);
     await input.fill(name);
     await input.press("Enter");
@@ -125,6 +129,7 @@ test("creates a planned path and reopens its feature for an unscheduled draft", 
   await nav.getByRole("button", { name: "Unscheduled", exact: true }).press("Enter");
   await nav.getByRole("button", { name: "Expand Ordering" }).press("Space");
   await nav.getByRole("button", { name: "Checkout", exact: true }).last().press("Enter");
+  await page.locator("summary").filter({ hasText: "New PBI" }).click();
   await page.getByLabel("PBI title").fill("Pay");
   await page.getByRole("button", { name: "Create draft PBI" }).click();
   await expect(page.getByRole("heading", { name: "Pay" })).toBeVisible();
@@ -388,8 +393,13 @@ test("moves one PBI, preserves old bookmarks and keeps both release counts accur
   await expect(page).toHaveURL(url + link(second.id));
   await expect(page.getByRole("heading", { name: item.name })).toBeVisible();
   await crumbs.getByRole("button", { name: product.name }).click();
-  await expect(page.getByRole("button", { name: "v1.0.0 2 PBIs" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "v1.1.0 1 PBI" })).toBeVisible();
+  await page.getByRole("button", { name: "Releases", exact: true }).click();
+  await expect(page.getByRole("region", { name: first.name, exact: true })).toContainText(
+    "0 of 2 done",
+  );
+  await expect(page.getByRole("region", { name: second.name, exact: true })).toContainText(
+    "0 of 1 done",
+  );
   await page.goto(url + link(second.id));
   await picker.selectOption("");
   await save.click();
@@ -1056,6 +1066,7 @@ for (const appearance of ["icon", "background"]) {
 
 test("a rejected release preserves the form and current selection", async ({ page }) => {
   await open(page, plan().tree);
+  await page.getByText("Create epic or release", { exact: true }).click();
   const name = page.getByLabel("New release name");
   await name.fill("New work");
   await page.route("**/api" + url + "/tree", (route) => route.abort(), { times: 1 });
@@ -1544,8 +1555,10 @@ test("Structure starts with an epic without a release and keeps settings separat
   const state = await open(page, tree, "#product");
   await expect(page.getByText("0 epics · 0 features · 0 PBIs")).toBeVisible();
   await expect(page.getByRole("button", { name: "chef" })).toHaveCount(0);
+  await page.getByText("Create epic or release", { exact: true }).click();
   await page.getByLabel("New epic name").fill("Ordering");
   await page.getByRole("button", { name: "Create epic" }).click();
+  await page.getByText("Add to Ordering", { exact: true }).click();
   await expect(page.getByLabel("New feature name")).toBeVisible();
   expect(tree.epics[0].release_ids).toEqual([]);
   expect(tree.releases).toHaveLength(0);
@@ -1566,6 +1579,15 @@ test("Structure counts shared features once and scopes missing estimates", async
   tree.pbis[0].estimate_minutes = 30;
   await open(page, tree, "#releases");
   await expect(page.getByText("1 epic · 1 feature · 3 PBIs")).toBeVisible();
+  const map = page.getByRole("region", { name: "Product map" });
+  await expect(map.getByRole("heading", { name: "Ordering · 3" })).toHaveCount(1);
+  await expect(map.getByRole("button", { name: "Checkout 3 PBIs" })).toHaveCount(1);
+  await map.getByRole("button", { name: "+ New PBI" }).click();
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Feature" })).toHaveValue(
+    checkout.id,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByText("Progress details", { exact: true }).click();
   await page.getByRole("button", { name: "Estimated effort" }).click();
   await expect(page.getByText(/1 of 3 PBIs estimated · 2 missing/)).toBeVisible();
   await page
@@ -1771,15 +1793,21 @@ test("Releases preserves shared scope and includes existing empty branches", asy
   tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] }];
   await open(page, tree, "?view=backlog#product");
   await page.getByRole("button", { name: "Releases", exact: true }).click();
+  const card = page.getByRole("region", { name: first.name, exact: true });
+  await expect(card).toContainText("Delivery · 1");
+  await expect(card).toContainText("0 of 3 done");
+  await expect(page.getByRole("region", { name: second.name, exact: true })).toContainText(
+    "0 of 0 done",
+  );
+  await card.getByRole("button", { name: "View scope" }).click();
   await expect(page.getByRole("list", { name: "Release PBIs" }).getByRole("heading")).toHaveCount(
     3,
   );
-  await expect(page.getByRole("list", { name: "Sprint distribution" })).toContainText(
-    "Delivery · 1",
-  );
+  await page.getByRole("button", { name: "All releases" }).click();
   await page.getByText("New release", { exact: true }).click();
   await page.getByLabel("New release name").fill("Autumn");
   await page.getByRole("button", { name: "Create release" }).click();
+  await page.getByRole("button", { name: "Open release" }).click();
   await page.getByText("Add epic", { exact: true }).click();
   await page.getByLabel("Existing epic").selectOption(ordering.id);
   await page.getByRole("button", { name: "Include epic" }).click();
@@ -1835,6 +1863,14 @@ test("Releases keeps a moved PBI visible for review without changing its sprint"
   await save.click();
   await expect(page.getByText("Release assignment saved.")).toBeVisible();
   await expect(panel).toContainText("Outside current filters");
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await page.getByRole("button", { name: "All releases" }).click();
+  await expect(page.getByRole("region", { name: first.name, exact: true })).toContainText(
+    "0 of 2 done",
+  );
+  const unscheduled = page.getByRole("region", { name: "Unscheduled", exact: true });
+  await expect(unscheduled).toContainText("0 of 1 done");
+  await expect(unscheduled).toContainText("Delivery · 1");
   expect(writes).toBe(2);
   expect(item.release_id).toBeNull();
   expect(tree.sprints[0].pbi_ids).toEqual([item.id]);
