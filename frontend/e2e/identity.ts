@@ -121,6 +121,9 @@ export async function fixture(page: Page, existing = true) {
       json: { account_id: state.account, available: false, email: null, version: null },
     }),
   );
+  await page.route("**/api/accounts/me/recovery-codes", (route) =>
+    route.fulfill({ json: { account_id: state.account, generation: null, remaining: 0 } }),
+  );
   await page.route("**/api/accounts/me/sessions", (route) =>
     route.fulfill({
       json: {

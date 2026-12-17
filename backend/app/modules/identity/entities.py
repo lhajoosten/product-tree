@@ -111,6 +111,7 @@ class RecoveryNotice(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
     recipient: Mapped[str] = mapped_column(String(254))
+    password_changed: Mapped[bool] = mapped_column(server_default="false")
     email_changed: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -182,5 +183,25 @@ class PasswordChallenge(Base):
     browser_digest: Mapped[bytes]
     session_digest: Mapped[bytes | None]
     purpose: Mapped[str] = mapped_column(String(20))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int]
+
+
+class RecoveryCode(Base):
+    """High-entropy backup values are stored only as digests."""
+
+    __tablename__ = "recovery_codes"
+    digest: Mapped[bytes] = mapped_column(primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
+    generation: Mapped[UUID]
+
+
+class PasswordReset(Base):
+    """Expiring link bound to the exact password method that requested it."""
+
+    __tablename__ = "password_resets"
+    digest: Mapped[bytes] = mapped_column(primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
+    version: Mapped[UUID]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int]

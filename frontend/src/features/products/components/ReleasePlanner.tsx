@@ -30,7 +30,7 @@ function AssignmentForm({
   const destination = useStore(form.store, (state) => state.values.destination);
   return (
     <form
-      className="mt-4 flex flex-wrap items-end gap-3"
+      className="mt-2 flex flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
@@ -48,7 +48,7 @@ function AssignmentForm({
       />
       <Button
         loading={loading}
-        className={actionButton()}
+        className={actionButton({ tone: "secondary" })}
         disabled={busy || destination === current}
       >
         Save assignment
@@ -84,7 +84,7 @@ export function ReleasePlanner({
     }, "Could not save this assignment. Review the current release before retrying.");
   }
   return (
-    <section className="mt-6 max-w-lg space-y-3 rounded-xl border border-divider p-5">
+    <section className="mt-3 max-w-lg space-y-1 border-y border-divider py-3">
       <h2 className="text-sm font-semibold">Planned release</h2>
       <p aria-live="polite" className="font-medium text-link">
         {release?.name ?? "Unscheduled"}

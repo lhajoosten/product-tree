@@ -258,6 +258,7 @@ function SprintList({
 }) {
   return (
     <PbiList
+      canEditDraft={editable}
       context={context}
       key={showBacklog ? "planning" : "planned"}
       tree={tree}

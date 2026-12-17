@@ -1,4 +1,5 @@
 import { SpecificationQuestion } from "./SpecificationQuestion";
+import { DraftEditor } from "./DraftPanel";
 import { InspectorPlanning } from "./InspectorPlanning";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
 import { useSpecification } from "@/features/products/hooks/use-specification";
@@ -9,11 +10,17 @@ import { IconButton } from "@/core/ui/IconButton";
 import { stages } from "@/features/products/lib/execution";
 import { X } from "@/core/icons";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffectEvent, useLayoutEffect, useRef } from "react";
-import type { Draft, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import type {
+  Specification,
+  Draft,
+  TreeSnapshot,
+  WorkspaceSummary,
+} from "@/api/generated/types.gen";
 
 type Props = {
   planning?: WorkspaceSummary;
+  editable: boolean;
   accountId: string;
   workspaceId: string;
   productId: string;
@@ -25,7 +32,55 @@ type Props = {
   onDismiss: () => void;
 };
 
-function Inspection({ accountId, workspaceId, productId, item, tree }: Props) {
+type Edit = { mode: "specification" | "task"; draft: Specification };
+
+function InspectorEditor({
+  edit,
+  finish,
+  props,
+}: {
+  edit: Edit;
+  finish: () => void;
+  props: Props;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  const title = edit.mode === "task" ? "Add task" : "Edit specification";
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      className="m-auto w-[calc(100%-24px)] max-w-[42rem] rounded-xl border border-divider bg-raised p-5 text-foreground backdrop:bg-scrim sm:p-7"
+      onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (ref.current?.querySelector("fieldset:disabled")) return;
+        if (window.confirm("Discard edits and return to the PBI?")) finish();
+      }}
+    >
+      <h2 className="mb-5 text-xl font-semibold">{title}</h2>
+      <DraftEditor
+        accountId={props.accountId}
+        path={{
+          workspace_id: props.workspaceId,
+          product_id: props.productId,
+          pbi_id: props.item.id,
+        }}
+        mode={edit.mode}
+        draft={edit.draft}
+        finish={finish}
+      />
+    </dialog>
+  );
+}
+
+function Inspection(props: Props) {
+  const { accountId, workspaceId, productId, item, tree, editable } = props;
+  const [edit, setEdit] = useState<Edit>();
   const path = {
     workspace_id: workspaceId,
     product_id: productId,
@@ -54,6 +109,25 @@ function Inspection({ accountId, workspaceId, productId, item, tree }: Props) {
         reload={() => void result.refetch()}
       />
       <SpecificationSummary draft={result.data} compact />
+      {editable && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+          <button
+            className="rounded-md bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
+            onClick={() => setEdit({ mode: "specification", draft: result.data })}
+          >
+            Edit specification
+          </button>
+          <button
+            className="rounded-md border border-divider px-3 py-2 font-semibold hover:bg-hover"
+            onClick={() => setEdit({ mode: "task", draft: result.data })}
+          >
+            Add task
+          </button>
+        </div>
+      )}
+      {editable && edit && (
+        <InspectorEditor edit={edit} finish={() => setEdit(undefined)} props={props} />
+      )}
       <TaskSummary draft={result.data} tree={tree} />
       <p className="mt-4 metadata">Revision {result.data.revision}</p>
     </>
@@ -77,7 +151,13 @@ export function PbiInspector(props: Props) {
       else element.show();
     };
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented && !narrow.matches) dismiss();
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !narrow.matches &&
+        !document.querySelector("dialog:modal")
+      )
+        dismiss();
     }
     present();
     narrow.addEventListener("change", present);
@@ -104,8 +184,10 @@ export function PbiInspector(props: Props) {
     <dialog
       ref={dialog}
       aria-labelledby="inspected-title"
-      onCancel={onDismiss}
-      className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(24rem,40vw)]"
+      onCancel={(event) => {
+        if (event.target === event.currentTarget) onDismiss();
+      }}
+      className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(36rem,48vw)]"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
         <span className="text-sm font-semibold text-link">PBI details</span>
@@ -123,7 +205,7 @@ export function PbiInspector(props: Props) {
         <div className="mt-5">
           <Inspection {...props} />
         </div>
-        <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-4 border-y border-divider py-5 text-sm [&_dt]:text-muted [&_dd]:font-medium">
+        <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-y border-divider py-3 text-sm [&_dt]:text-muted [&_dd]:font-medium">
           <dt>Epic</dt>
           <dd>{epic?.name}</dd>
           <dt>Feature</dt>

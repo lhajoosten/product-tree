@@ -648,7 +648,7 @@ function emptySpecification(): Specification {
   };
 }
 
-async function specificationFixture(page: Page) {
+async function specificationFixture(page: Page, fromBacklog = false) {
   const { tree, item, link } = plan();
   const endpoint = "**/api" + url + "/tree/pbis/" + item.id + "/specification";
   const draft = emptySpecification();
@@ -674,7 +674,12 @@ async function specificationFixture(page: Page) {
     draft.revision++;
     return route.fulfill({ json: draft });
   });
-  const state = await open(page, tree, link(first.id), draft);
+  const state = await open(
+    page,
+    tree,
+    fromBacklog ? "?view=backlog#product" : link(first.id),
+    draft,
+  );
   return { draft, state };
 }
 
@@ -2373,4 +2378,30 @@ test("Escape dismisses only the innermost parent dialog and preserves the draft"
   await expect(page.getByLabel("PBI title")).toHaveValue("Keep this draft");
   await page.keyboard.press("Escape");
   await expect(button("New PBI")).toBeFocused();
+});
+
+test("edit the inspected specification and add a task without losing the filtered list", async ({
+  page,
+}) => {
+  const { draft } = await specificationFixture(page, true);
+  await page.getByLabel("Search backlog").fill("Invoice");
+  const row = titles(page).getByRole("button", { name: "Invoice" });
+  await row.click();
+  const panel = page.getByRole("dialog", { name: "Invoice" });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Edit specification").click();
+  await page.getByLabel("Goal").fill("Keep this goal");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Goal")).toHaveValue("Keep this goal");
+  await button("Save specification").click();
+  await expect(panel).toContainText("Keep this goal");
+  await button("Add task").click();
+  await page.getByLabel("Task name").fill("Count orders");
+  await button("Save task").click();
+  await expect(panel).toContainText("Count orders");
+  expect(draft.revision).toBe(2);
+  await button("Close details").click();
+  await expect(row).toBeFocused();
+  await expect(page.getByLabel("Search backlog")).toHaveValue("Invoice");
 });

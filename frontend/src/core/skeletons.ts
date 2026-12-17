@@ -23,6 +23,7 @@ export type SkeletonRoute = {
 const registry = {
   "/enroll": null,
   "/recover": null,
+  "/reset-password": null,
   "/security": {
     message: "Loading security…",
     defaultView: {
@@ -30,6 +31,7 @@ const registry = {
       ready: '[data-view="security"]',
       sources: [
         "features/accounts/components/Security.tsx",
+        "features/accounts/components/RecoveryCodes.tsx",
         "features/accounts/components/Sessions.tsx",
       ],
     },

@@ -7,6 +7,7 @@ from app.modules.identity.contracts import GrantKind, Invitation, Role, Workspac
 from app.modules.identity.entities import (
     Grant,
     PasswordChallenge,
+    PasswordReset,
     PendingAuthenticator,
     PendingEmail,
     VerifiedEmail,
@@ -135,6 +136,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
     """Disable the account without removing workspace ownership or work."""
     account = await active_account(db, account_id)
     account.disabled_at = now()
+    await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account_id))
     await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account_id))
     await db.execute(
         delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)
