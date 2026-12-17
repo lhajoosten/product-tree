@@ -1,7 +1,7 @@
 import { ItemTitle } from "./Rename";
 import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
-import { canEditGoal } from "./Goal";
+import { canEditGoal, type GoalContext } from "./Goal";
 import { DraftEditor } from "./DraftPanel";
 import { InspectorPlanning } from "./InspectorPlanning";
 import { useInspectorNavigation } from "../hooks/use-inspector-navigation";
@@ -33,7 +33,8 @@ type Props = {
   byProduct: boolean;
   position: number;
   count: number;
-  onDismiss: () => void;
+  onDismiss: () => boolean;
+  goalState: GoalContext["goalState"];
 };
 
 type Edit = { mode: "specification" | "task"; draft: Specification };
@@ -116,7 +117,11 @@ function Inspection(props: Props) {
         key={item.id}
         draft={result.data}
         compact
-        goal={editable && canEditGoal(tree, item.id) ? { accountId, path } : undefined}
+        goal={
+          editable && canEditGoal(tree, item.id)
+            ? { accountId, path, goalState: props.goalState }
+            : undefined
+        }
       >
         {editable && (
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
@@ -152,7 +157,10 @@ export function PbiInspector(props: Props) {
       ref={dialog}
       aria-labelledby="inspected-title"
       onCancel={(event) => {
-        if (event.target === event.currentTarget) onDismiss();
+        if (event.target === event.currentTarget) {
+          event.preventDefault();
+          onDismiss();
+        }
       }}
       className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(36rem,48vw)]"
     >

@@ -946,24 +946,44 @@ test("dirty editors guard navigation and allow deliberate cancellation", async (
   await expect(page.getByRole("heading", { name: "Card", level: 1 })).toBeVisible();
 });
 
-test("same-PBI task shortcut respects the unsaved specification decision", async ({ page }) => {
-  await specificationFixture(page);
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Edit specification").click();
-  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Unsaved specification");
-  async function shortcut(discard: boolean) {
-    await button("Create work").click();
-    page.once("dialog", (dialog) => (discard ? dialog.accept() : dialog.dismiss()));
-    await button("Continue to Task").click();
-  }
-  await shortcut(false);
-  await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue(
-    "Unsaved specification",
-  );
-  await shortcut(true);
-  await expect(button("Add task")).toBeFocused();
-  await button("Add task").click();
-  await expect(page.getByLabel("Task name")).toBeFocused();
+for (const edit of ["Edit specification", "Edit goal"]) {
+  test("same-PBI task shortcut respects the discard decision for " + edit, async ({ page }) => {
+    await specificationFixture(page);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button(edit).click();
+    await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Unsaved specification");
+    async function shortcut(discard: boolean) {
+      await button("Create work").click();
+      page.once("dialog", (dialog) => (discard ? dialog.accept() : dialog.dismiss()));
+      await button("Continue to Task").click();
+    }
+    await shortcut(false);
+    await expect(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue(
+      "Unsaved specification",
+    );
+    await shortcut(true);
+    await expect(button("Add task")).toBeFocused();
+    await button("Add task").click();
+    await expect(page.getByLabel("Task name")).toBeFocused();
+  });
+}
+test("inspector checks unsaved goal edits when closing or switching rows", async ({ page }) => {
+  await specificationFixture(page, true);
+  const rows = titles(page).getByRole("button", { name: "Invoice" });
+  await rows.click();
+  const panel = page.getByRole("dialog", { name: "Invoice" });
+  await panel.getByRole("button", { name: "Edit goal" }).click();
+  const input = panel.getByRole("textbox", { name: "Goal", exact: true });
+  await input.fill("Keep me");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await expect(input).toHaveValue("Keep me");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await titles(page).locator("[data-row-id][aria-expanded=false]").first().click();
+  await expect(input).toHaveValue("Keep me");
+  page.once("dialog", (dialog) => dialog.accept());
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await expect(rows).toBeFocused();
 });
 
 function sprintTree() {

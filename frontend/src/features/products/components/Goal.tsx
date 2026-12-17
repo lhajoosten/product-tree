@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { Pencil } from "@/core/icons";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { skipped } from "@/core/query/query";
@@ -12,7 +12,11 @@ import { useSavedVersion } from "../hooks/use-saved-version";
 import type { Specification, TreeSnapshot } from "@/api/generated/types.gen";
 import type { DraftPath } from "@/api/specification";
 
-export type GoalContext = { accountId: string; path: DraftPath };
+export type GoalContext = {
+  accountId: string;
+  path: DraftPath;
+  goalState?: RefObject<"dirty" | "busy" | undefined>;
+};
 type Props = GoalContext & { draft: Specification };
 
 export function canEditGoal(tree: TreeSnapshot, id: string) {
@@ -78,7 +82,7 @@ export function Goal({
   );
 }
 
-function GoalEditor({ accountId, path, draft, finish }: Props & { finish: () => void }) {
+function GoalEditor({ accountId, path, draft, finish, goalState }: Props & { finish: () => void }) {
   const mutation = useDraftSave(accountId, path, false);
   const action = useIdentityAction();
   const { review, accept } = useSavedVersion(accountId, path);
@@ -97,7 +101,8 @@ function GoalEditor({ accountId, path, draft, finish }: Props & { finish: () => 
       }, "Could not save this goal."),
   });
   const goal = useStore(form.store, (state) => state.values.goal);
-  const editor = useEditorFocus(goal !== draft.goal && !action.busy);
+  const dirty = goal !== draft.goal;
+  const editor = useEditorFocus(dirty && !action.busy, goalState, busy);
   function cancel() {
     if (saved) accept();
     finish();

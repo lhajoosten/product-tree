@@ -121,17 +121,21 @@ function DraftBody({
   path,
   editable,
   reload,
-  goalEditable,
-}: { draft: Specification; reload: () => void } & Props) {
+  goal,
+}: { goal?: GoalContext; draft: Specification; reload: () => void } & Props) {
   // An earlier save can settle after this editor opens. Keep field values and
   // their concurrency precondition bound to the same reviewed snapshot.
   const [editing, setEditing] = useState<{ mode: Mode; draft: Specification }>();
   const { create } = useSearch({ from: "/workspaces/$workspaceId_/products/$productId" });
+  const [shortcut, resetOverview] = useState(0);
   const [previous, setPrevious] = useState(create);
   // Navigation reaches this point only after any dirty editor has allowed it.
   if (previous !== create) {
     setPrevious(create);
-    if (create === "task") setEditing(undefined);
+    if (create === "task") {
+      setEditing(undefined);
+      resetOverview(shortcut + 1);
+    }
   }
   const draft = editing?.draft ?? latest;
 
@@ -170,7 +174,8 @@ function DraftBody({
             reload={reload}
           />
           <Overview
-            goal={goalEditable && editable && !selected ? { accountId, path } : undefined}
+            key={shortcut}
+            goal={goal}
             draft={draft}
             task={selected}
             editable={editable}
@@ -207,6 +212,11 @@ export function DraftPanel(props: Props) {
   return (
     <DraftBody
       key={props.taskId}
+      goal={
+        props.editable && props.goalEditable && !props.taskId
+          ? { accountId: props.accountId, path: props.path }
+          : undefined
+      }
       draft={result.data}
       reload={() => void result.refetch()}
       {...props}
