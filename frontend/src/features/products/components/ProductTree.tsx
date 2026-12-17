@@ -700,6 +700,15 @@ export function ProductTree({
     useTreeSelection(product, tree);
   useProductEntry(accountId, product.id, tree, path.length > 0, workspace.role !== "viewer");
   const release = tree.releases.find((item) => item.id === current.release);
+  const allProducts = (
+    <Link
+      to="/workspaces/$workspaceId"
+      params={{ workspaceId: workspace.id }}
+      className="inline-flex min-h-11 shrink-0 items-center text-muted hover:text-link hover:underline min-[740px]:min-h-6"
+    >
+      ← All products
+    </Link>
+  );
   // A new content pane starts at the top. Keep the same PBI mounted across release changes.
   const detailKey = current.kind === "pbi" ? current.id : current.key;
   return (
@@ -715,6 +724,18 @@ export function ProductTree({
         contentKey={view ? view + "/" + current.key : detailKey}
         explorer={
           <Explorer
+            mobileContext={
+              <>
+                <nav
+                  aria-label="Breadcrumb"
+                  className="min-w-0 flex-1 truncate"
+                  title={path.map((item) => item.name).join(" / ")}
+                >
+                  {current.name}
+                </nav>
+                {allProducts}
+              </>
+            }
             root={root}
             releases={explorerReleases(tree)}
             onCreate={workspace.role === "viewer" ? undefined : open}
@@ -732,15 +753,9 @@ export function ProductTree({
         }
       >
         <div data-product-navigation>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-divider pb-2 text-sm">
+          <div className="hidden flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-divider pb-2 text-sm min-[740px]:flex">
             <Breadcrumb path={path} select={select} />
-            <Link
-              to="/workspaces/$workspaceId"
-              params={{ workspaceId: workspace.id }}
-              className="inline-flex min-h-6 items-center text-muted hover:text-link hover:underline"
-            >
-              ← All products
-            </Link>
+            {allProducts}
           </div>
           {scopeAboveHeading(view, path) && <Scope path={path} select={select} />}
         </div>

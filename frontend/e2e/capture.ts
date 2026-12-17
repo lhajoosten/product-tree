@@ -41,7 +41,7 @@ async function capture(
 }
 
 const widths = [
-  320, 360, 375, 390, 414, 640, 740, 750, 768, 820, 900, 1024, 1152, 1280, 1440, 1536, 1920,
+  320, 360, 375, 390, 414, 640, 739, 740, 750, 768, 820, 900, 1024, 1152, 1280, 1440, 1536, 1920,
 ];
 async function captureWidths(page: Page, name: string, selector: string) {
   const target: ResponsiveBones = { breakpoints: {} };
@@ -66,6 +66,8 @@ async function captureProduct(page: Page, name: string) {
     // Capture the natural stacked explorer height. CSS applies the 40% cap at runtime.
     await page.setViewportSize({ width, height: width < 740 ? 1600 : 900 });
     for (const region of ["header", "explorer", "navigation", "body"] as const) {
+      // The folded Explorer includes mobile navigation.
+      if (region === "navigation" && width < 740) continue;
       await capture(page, name, regions[region], parts[region], width);
     }
   }

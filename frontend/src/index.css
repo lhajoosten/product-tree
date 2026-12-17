@@ -170,3 +170,12 @@
     left: 2rem !important;
   }
 }
+
+/* A routine save confirmation can overlap the next planning action on phones. */
+[data-sonner-toast][data-type="success"] {
+  pointer-events: none;
+}
+
+[data-sonner-toast][data-type="success"] [data-close-button] {
+  pointer-events: auto;
+}

@@ -67,6 +67,7 @@ export type ExplorerNode = {
 type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) => void;
 type Shortcut = Pick<ExplorerNode, "key" | "name" | "count">;
 export type ExplorerProps = {
+  mobileContext?: React.ReactNode;
   releases: readonly Shortcut[];
   onCreate?: Create;
   root: ExplorerNode;
@@ -230,6 +231,7 @@ export function Explorer({
   onCollapse,
   releases,
   onCreate,
+  mobileContext,
   ...navigation
 }: ExplorerProps) {
   const { explorer: pane, collapse: collapseButton, banner, title, toggle } = explorerStyles();
@@ -263,16 +265,19 @@ export function Explorer({
         return () => paneElement.removeEventListener("keydown", escape);
       }}
     >
-      <button
-        id={trigger}
-        aria-expanded={visible}
-        aria-controls={id}
-        onClick={() => setVisible(!visible)}
-        className="flex min-h-11 w-full items-center gap-2 text-sm font-semibold min-[740px]:hidden [&[aria-expanded=true]>svg]:rotate-90"
-      >
-        <Glyph icon="right" />
-        Explorer
-      </button>
+      <div className="flex items-center gap-2 text-sm min-[740px]:hidden">
+        <button
+          id={trigger}
+          aria-expanded={visible}
+          aria-controls={id}
+          onClick={() => setVisible(!visible)}
+          className="flex min-h-11 shrink-0 items-center gap-1 font-semibold [&[aria-expanded=true]>svg]:rotate-90"
+        >
+          <Glyph icon="right" />
+          Explorer
+        </button>
+        {mobileContext}
+      </div>
       <div
         id={id}
         data-visible={visible}
