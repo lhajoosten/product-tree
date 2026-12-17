@@ -77,10 +77,11 @@ async def _current(db: AsyncSession, key: bytes) -> tuple[PasswordReset, Passwor
     account = await db.scalar(select(PasswordReset.account_id).where(PasswordReset.digest == key))
     if account is None:
         raise AuthenticationFailed()
-    owner = await db.get(Account, account, with_for_update=True)
-    link = await db.get(PasswordReset, key, with_for_update=True)
-    email = await db.get(VerifiedEmail, account)
-    method = await db.get(PasswordMethod, account)
+    # The session retains objects across commits. Reload under the lock after hashing.
+    owner = await db.get(Account, account, with_for_update=True, populate_existing=True)
+    link = await db.get(PasswordReset, key, with_for_update=True, populate_existing=True)
+    email = await db.get(VerifiedEmail, account, populate_existing=True)
+    method = await db.get(PasswordMethod, account, populate_existing=True)
     if (
         owner is None
         or owner.disabled_at

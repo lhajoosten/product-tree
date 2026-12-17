@@ -23,7 +23,7 @@ from app.platform.database import transaction
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from pydantic import SecretStr
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .browser import COOKIE, ORIGIN, _bootstrap, _clear_identity, _client, _sign_in
@@ -70,7 +70,32 @@ async def _reset(send: AsyncMock) -> None:
             await browser.post(RESET, json={"token": token, "password": NEW})
         ).status_code == 422
         assert (await owner.get("/api/auth/session")).status_code == 200
-        code = TOTP(seed, 6, hashes.SHA1(), 30).generate(int(now().timestamp())).decode()
+        timestamp = now()
+        previous = int(timestamp.timestamp()) // 30 - 1
+        app = TOTP(seed, 6, hashes.SHA1(), 30)
+        used = app.generate(previous * 30).decode()
+
+        async def consume_during_hash(password: str, address: str) -> str:
+            # A concurrent sign-in commits between the two account locks.
+            async with engine.begin() as conn:
+                await conn.execute(
+                    update(PasswordMethod)
+                    .where(PasswordMethod.account_id == account)
+                    .values(last_step=previous)
+                )
+            return await hash_password(password)
+
+        with (
+            patch("app.modules.identity.password_reset.now", return_value=timestamp),
+            patch(
+                "app.modules.identity.password_reset.new_password", side_effect=consume_during_hash
+            ),
+        ):
+            assert (
+                await browser.post(RESET, json={"token": token, "password": NEW, "code": used})
+            ).status_code == 400
+        assert (await owner.get("/api/auth/session")).status_code == 200
+        code = app.generate(int(now().timestamp())).decode()
         proof = {"token": token, "password": NEW, "code": code}
         results = await asyncio.gather(
             browser.post(RESET, json=proof), browser.post(RESET, json=proof)
