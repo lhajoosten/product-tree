@@ -708,6 +708,10 @@ Select a PBI title to inspect its details without leaving the list. Press
 Escape or use **Close details** to return focus to that title. **Open full
 PBI** switches to the item in Structure.
 
+Owners and Editors can edit the specification or add a task directly in the inspector.
+Escape asks before discarding an edit and returns to the selected PBI. Empty
+optional fields remain available in the editor and are hidden while reading.
+
 Owners and Editors can expand **Edit planning** in the backlog inspector.
 Save the release and estimate independently. Choose a sprint and confirm
 the addition, or confirm removal from the current sprint. If the change

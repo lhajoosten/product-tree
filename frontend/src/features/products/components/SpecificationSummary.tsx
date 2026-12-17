@@ -6,20 +6,21 @@ function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) 
   const entries = draft.criteria
     .map((criterion, index) => ({ ...criterion, number: index + 1 }))
     .filter((c) => !task || links.has(c.id));
+  if (!entries.length) return null;
   return (
     <div className="mt-5">
       <h3 className="text-sm font-semibold">
         {task ? "Relevant criteria" : "Acceptance criteria"}
       </h3>
-      {entries.length === 0 && (
-        <p className="mt-2 text-sm text-muted">
-          {task ? "No criteria linked." : "No criteria yet."}
-        </p>
-      )}
       <ul className="mt-2 space-y-2">
         {entries.map((c) => (
-          <li className="flex items-start gap-3 text-sm" key={c.id}>
-            <span className="rounded bg-badge px-2 py-0.5 font-medium text-link">AC{c.number}</span>
+          <li
+            className="flex items-start gap-3 rounded-lg bg-inset p-3 text-sm leading-relaxed"
+            key={c.id}
+          >
+            <span className="shrink-0 rounded bg-badge px-2 py-0.5 font-medium text-link">
+              AC{c.number}
+            </span>
             <span className="whitespace-pre-wrap">{c.text}</span>
           </li>
         ))}
@@ -49,14 +50,16 @@ export function SpecificationSummary({
   return (
     <>
       <dl className="grid gap-4 text-sm">
-        {fields.map(([label, value]) => (
-          <div key={label}>
-            <dt className="font-semibold">{label}</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-muted">
-              {value || (label === "Goal" ? "No goal yet." : "—")}
-            </dd>
-          </div>
-        ))}
+        {fields
+          .filter(([label, value]) => label === "Goal" || value.trim())
+          .map(([label, value]) => (
+            <div key={label}>
+              <dt className="font-semibold">{label}</dt>
+              <dd className="mt-1 whitespace-pre-wrap leading-relaxed text-foreground">
+                {value || (label === "Goal" ? "No goal yet." : "—")}
+              </dd>
+            </div>
+          ))}
       </dl>
       <Criteria draft={draft} task={task} />
     </>
