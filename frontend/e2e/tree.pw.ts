@@ -919,7 +919,9 @@ test("refresh sprint conflicts without moving a PBI out of another plan", async 
   gate.resolve();
   await expect(page.getByRole("alert")).toContainText("another sprint");
   await expect(page.getByText("0 of 4 PBIs in this sprint")).toBeVisible();
-  await expect(page.getByText("In Second")).toBeVisible();
+  const transfer = page.getByRole("button", { name: "Move Card from Second to First" });
+  await expect(transfer).toBeVisible();
+  await expect(transfer).toHaveText("Move from Second");
   await expect(page.getByRole("button", { name: "Add Card to First" })).toHaveCount(0);
   await page.getByRole("combobox", { name: "Selected sprint" }).selectOption(two.id);
   await page.reload();
@@ -1938,7 +1940,10 @@ test("planning transfers with one confirmed request and respects estimate policy
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await expect(button("Move " + blocked.name + " from Earlier to Later")).toBeDisabled();
   await expect(page.getByText("Add an estimate before moving.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Included · 0" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog · 4" })).toBeVisible();
   const move = button("Move Card from Earlier to Later");
+  await expect(move).toHaveText("Move from Earlier");
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toBe("Move Card from Earlier to Later?");
     await dialog.dismiss();
@@ -1948,6 +1953,9 @@ test("planning transfers with one confirmed request and respects estimate policy
   page.once("dialog", (dialog) => dialog.accept());
   await move.press("Enter");
   await expect(button("Remove Card from Later")).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Included · 1" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog · 3" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Included", exact: true })).toContainText("Card");
   expect(writes).toEqual(["PUT /api" + url + "/tree/pbis/" + item.id + "/sprint/transfer"]);
   expect(tree.pbis).toEqual(original);
 });
@@ -2460,4 +2468,31 @@ test("reference search uses the whole product after filters and reload", async (
   await expect(titles(page)).toHaveText(["Invoice"]);
   await titles(page).getByRole("button").click();
   await expect(page.getByRole("dialog")).toContainText("P-AB124");
+});
+
+test("the sprint board follows available width at desktop, tablet and phone sizes", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  tree.sprints = [
+    { id: crypto.randomUUID(), name: "Delivery", pbi_ids: tree.pbis.map((p) => p.id) },
+  ];
+  await open(page, tree, "?view=sprint#product");
+  const lanes = page
+    .getByRole("region", { name: "Sprint work" })
+    .getByRole("heading", { level: 3 });
+  for (const [width, columns] of [
+    [1440, 4],
+    [1024, 2],
+    [390, 1],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() =>
+        lanes.evaluateAll(
+          (nodes) => new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().left))).size,
+        ),
+      )
+      .toBe(columns);
+  }
 });

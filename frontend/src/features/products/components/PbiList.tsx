@@ -58,6 +58,7 @@ type Props = {
   busy: boolean;
   planning?: WorkspaceSummary;
   canEditDraft?: boolean;
+  includedCount?: number;
   label: string;
   empty: string;
   renderAssignments?: (item: Draft, current?: SprintPlan) => ReactNode;
@@ -107,6 +108,7 @@ function RowDescription({
 export function PbiList({
   planning,
   canEditDraft,
+  includedCount,
   context,
   tree,
   scope,
@@ -123,90 +125,115 @@ export function PbiList({
   const details = useMemo(() => locations(tree), [tree]);
   const { releases, sprints, ranks } = details;
   const { select, inspection } = usePbiInspection(items, planning ? tree.pbis : undefined);
-  return (
-    <>
-      {!items.length ? (
-        <p className="mt-6 rounded-xl border border-dashed border-divider p-6 text-center text-sm text-muted">
-          {empty}
-        </p>
-      ) : (
-        <div className="@container relative mt-4">
-          {renderAssignments && (
-            <div
-              aria-hidden="true"
-              className={line({
-                className:
-                  "hidden rounded-t-lg bg-inset px-1 py-2.5 text-xs text-muted @min-[41rem]:grid",
-              })}
-            >
-              <span className="text-center">#</span>
-              <span>Backlog item</span>
-              <span>Status</span>
-              <span>Release</span>
-              <span>Sprint</span>
-              <span className="text-center">Priority</span>
-            </div>
-          )}
-          <ol
-            ref={list}
-            aria-label={label}
-            aria-busy={busy}
-            className="divide-y divide-divider border-y border-divider"
-          >
-            {items.map((item, index) => (
-              <li
-                key={item.id}
+  function rows(group: Draft[], name: string, placeholder: string) {
+    return (
+      <>
+        {!group.length ? (
+          <p className="mt-6 rounded-xl border border-dashed border-divider p-6 text-center text-sm text-muted">
+            {placeholder}
+          </p>
+        ) : (
+          <div className="@container relative mt-4">
+            {renderAssignments && (
+              <div
+                aria-hidden="true"
                 className={line({
-                  className: "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover",
+                  className:
+                    "hidden rounded-t-lg bg-inset px-1 py-2.5 text-xs text-muted @min-[41rem]:grid",
                 })}
               >
-                <span className={rank()}>
-                  {ranked ? (
-                    <>
-                      <span className="sr-only">Product rank </span>
-                      {ranks.get(item.id)}
-                    </>
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-                <div className={title()}>
-                  <h2 className="font-semibold">
-                    <button
-                      title={item.name}
-                      className="min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
-                      data-row-id={item.id}
-                      aria-haspopup="dialog"
-                      aria-expanded={inspection?.item.id === item.id}
-                      onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
-                    >
-                      {item.name}
-                    </button>
-                  </h2>
-                  <RowDescription
-                    item={item}
-                    details={details}
-                    table={Boolean(renderAssignments)}
-                    ranked={ranked}
-                  />
-                </div>
-                {renderAssignments ? (
-                  renderAssignments(item, sprints.get(item.id))
-                ) : (
-                  <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-badge px-2 py-1 text-xs font-medium text-link">
-                    {item.release_id
-                      ? releases.get(item.release_id)
-                      : ranked
-                        ? "No release"
-                        : "Unscheduled"}
+                <span className="text-center">#</span>
+                <span>Backlog item</span>
+                <span>Status</span>
+                <span>Release</span>
+                <span>Sprint</span>
+                <span className="text-center">Priority</span>
+              </div>
+            )}
+            <ol
+              aria-label={name}
+              aria-busy={busy}
+              className="divide-y divide-divider border-y border-divider"
+            >
+              {group.map((item, index) => (
+                <li
+                  key={item.id}
+                  className={line({
+                    className: "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover",
+                  })}
+                >
+                  <span className={rank()}>
+                    {ranked ? (
+                      <>
+                        <span className="sr-only">Product rank </span>
+                        {ranks.get(item.id)}
+                      </>
+                    ) : (
+                      index + 1
+                    )}
                   </span>
-                )}
-                {renderActions(item, index)}
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+                  <div className={title()}>
+                    <h2 className="font-semibold">
+                      <button
+                        title={item.name}
+                        className="min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
+                        data-row-id={item.id}
+                        aria-haspopup="dialog"
+                        aria-expanded={inspection?.item.id === item.id}
+                        onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
+                      >
+                        {item.name}
+                      </button>
+                    </h2>
+                    <RowDescription
+                      item={item}
+                      details={details}
+                      table={Boolean(renderAssignments)}
+                      ranked={ranked}
+                    />
+                  </div>
+                  {renderAssignments ? (
+                    renderAssignments(item, sprints.get(item.id))
+                  ) : (
+                    <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-badge px-2 py-1 text-xs font-medium text-link">
+                      {item.release_id
+                        ? releases.get(item.release_id)
+                        : ranked
+                          ? "No release"
+                          : "Unscheduled"}
+                    </span>
+                  )}
+                  {renderActions(item, index)}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <div ref={list}>
+        {includedCount === undefined ? (
+          rows(items, label, empty)
+        ) : (
+          <>
+            <section className="mt-6">
+              <h3 className="section-title">Included · {includedCount}</h3>
+              {rows(
+                items.slice(0, includedCount),
+                "Included",
+                "No work included in this selection.",
+              )}
+            </section>
+            <section className="mt-7">
+              <h3 className="section-title">Product backlog · {items.length - includedCount}</h3>
+              {rows(items.slice(includedCount), label, "No more candidates in this selection.")}
+            </section>
+          </>
+        )}
+      </div>
       {inspection && (
         <PbiInspector
           key={inspection.item.id}

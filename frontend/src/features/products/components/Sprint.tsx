@@ -127,6 +127,9 @@ function PlanPicker({ plans, selected, choose }: PickerProps) {
   );
 }
 
+function PlanningEstimate({ item }: { item: Draft }) {
+  return <p>{item.estimate_minutes ? item.estimate_minutes + " min" : estimateLabel(item)}</p>;
+}
 function Membership({
   item,
   plan,
@@ -145,21 +148,25 @@ function Membership({
   if (current && current.id !== plan.id)
     return (
       <div className="col-start-3 row-span-2 row-start-1 max-w-32 space-y-1 text-right text-xs text-muted sm:max-w-52">
-        <p>In {current.name}</p>
-        <p>{estimateLabel(item)}</p>
+        <PlanningEstimate item={item} />
         {needsPlanningEstimate(item) && (
           <p className="text-warning">Add an estimate before moving.</p>
         )}
-        <SprintMove item={item} source={current} destination={plan} busy={busy} change={change} />
+        <SprintMove
+          showSource
+          item={item}
+          source={current}
+          destination={plan}
+          busy={busy}
+          change={change}
+        />
       </div>
     );
   const blocked = !current && needsPlanningEstimate(item);
   return (
     <div className="col-start-3 row-start-1 row-span-2 max-w-32 space-y-1 text-right text-xs text-muted sm:max-w-52">
-      {current && <p className="font-semibold text-link">Included</p>}
-      <p>{estimateLabel(item)}</p>
+      <PlanningEstimate item={item} />
       {blocked && <p className="font-medium text-warning">Open the PBI to add an estimate.</p>}
-      {item.estimate_minutes && <p>{item.estimate_minutes} min</p>}
       <Button
         loading={loading}
         className={actionButton({ tone: "secondary" })}
@@ -266,15 +273,10 @@ function SprintList({
       busy={busy}
       items={
         showBacklog
-          ? [
-              ...planned,
-              ...backlog.filter((item) => !members.has(item.id)),
-              ...backlog.filter(
-                (item) => members.has(item.id) && members.get(item.id)?.id !== plan.id,
-              ),
-            ]
+          ? [...planned, ...backlog.filter((item) => members.get(item.id)?.id !== plan.id)]
           : planned
       }
+      includedCount={showBacklog ? planned.length : undefined}
       label={showBacklog ? "Sprint backlog candidates" : "Sprint PBIs"}
       empty={showBacklog ? "No PBIs in this selection." : "No sprint PBIs in this selection."}
       renderActions={(item) =>
@@ -355,11 +357,6 @@ function SprintItems({
         <p className="mt-3 text-sm text-muted">
           {planned.length} of {backlog.length} {backlog.length === 1 ? "PBI" : "PBIs"} in this
           sprint
-        </p>
-      )}
-      {showBacklog && (
-        <p className="mt-3 text-sm text-muted">
-          Included work first, followed by backlog candidates and work in other sprints.
         </p>
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}

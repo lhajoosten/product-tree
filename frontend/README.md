@@ -765,6 +765,10 @@ Structure view. Clear the field and save to remove the estimate. A planning
 requirement blocks adding an unestimated PBI to a sprint. An execution
 requirement permits planning. Neither rule prevents saving an incomplete draft.
 
+**Planning** separates **Included** and **Product backlog** with scoped counts.
+**Move from** identifies the current sprint before you confirm a transfer.
+The board adapts to one, two or four columns as the available width changes.
+
 Open **Sprint** to see planned PBIs in backlog order for the selected branch.
 Choose the product to include every release and unscheduled work. Switch
 between Structure, Backlog and Sprint without losing the branch or selected
