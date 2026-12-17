@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     service_revision: NonBlank | None = None
     environment: Literal["development", "test", "staging", "production"] = "development"
     debug: bool = False
+    enable_local_agents: bool = False
     telemetry_endpoint: HttpUrl | None = Field(default=None, repr=False)
     openlit_endpoint: HttpUrl | None = Field(default=None, repr=False)
     database_url: str = Field(
@@ -59,6 +60,11 @@ class Settings(BaseSettings):
         extra="ignore",
         hide_input_in_errors=True,
     )
+
+    @property
+    def local_agents(self) -> bool:
+        """Only a local backend can send specification text to LM Studio."""
+        return self.enable_local_agents and self.environment in ("development", "test")
 
     @field_validator("telemetry_endpoint", "openlit_endpoint")
     @classmethod

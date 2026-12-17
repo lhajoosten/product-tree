@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from app.modules.agents.contracts import ReadDraft
+from app.modules.agents.contracts import ModelFailure, ReadDraft
 from langchain_core.tools import BaseTool, tool
 
 
@@ -35,5 +35,5 @@ def specification_tools(current: ReadDraft) -> list[BaseTool]:
 
 def _bounded(text: str) -> str:
     if len(text) > 4000:
-        raise RuntimeError("The requested section exceeds the local agent's 4000 character limit.")
+        raise ModelFailure("The requested section exceeds the local agent's 4000 character limit.")
     return text or "(empty)"

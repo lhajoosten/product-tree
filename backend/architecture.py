@@ -9,6 +9,7 @@ MODULES = "app.modules"
 _ALLOWED_IMPORTS = {
     "app.main": {
         "accounts.routers",
+        "agents.routers",
         "identity.config",
         "identity.dependencies",
         "identity.routers",
@@ -26,6 +27,7 @@ _ALLOWED_IMPORTS = {
         "products.tree.entities",
     },
     "app.operator": {"identity.operator", "workspaces.entities"},
+    "app.modules.agents.routers": {"identity.dependencies", "products.tree.dependencies"},
     "app.modules.accounts.routers": {"identity.dependencies"},
     "app.modules.accounts.schemas": {"identity.schemas"},
     "app.modules.workspaces.dependencies": {"identity.dependencies"},

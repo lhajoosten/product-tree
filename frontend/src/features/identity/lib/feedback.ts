@@ -16,6 +16,10 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     message:
       "Choose a different password of at least 15 characters. Avoid common or compromised passwords.",
   },
+  agent_unavailable: {
+    kind: "error",
+    message: "The local agent could not answer. Check that LM Studio is running and try again.",
+  },
   email_unavailable: { kind: "error", message: "Choose a different email address." },
   email_delivery_failed: {
     kind: "error",

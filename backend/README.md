@@ -398,6 +398,32 @@ Use `task openlit-smoke` for the offline model alternative.
 
 ### Ask about a saved specification
 
+#### In the browser
+
+Run the API on the same host as LM Studio. The model listens on loopback,
+which is private to each container. The standard Docker stack leaves this
+feature off. With host dependencies installed, start LM Studio as above
+and run these commands from the repository root.
+
+1. If the Docker app is running, run `task app-stop` to free the API and UI ports.
+2. Run `task postgres-up` and then `task agents:serve`. For tracing, start
+   `task grafana-up` and `task openlit-up` first and launch the API with
+   `TELEMETRY_ENDPOINT=http://127.0.0.1:4318 OPENLIT_ENDPOINT=http://127.0.0.1:5318 task agents:serve`.
+3. Once the API is ready, run `task frontend:generate:api` and
+   `task frontend:start` in a second terminal.
+4. Open [Product Tree](http://localhost:5173) with your existing browser
+   session. Open a PBI in Structure or its inspector and expand **Ask about
+   this specification**. Try “When do reservations close?”
+
+The task sets `ENABLE_LOCAL_AGENTS=true`, which is honored only in development
+and test. Viewers can ask about the saved revision. The API checks access
+before inference, for each tool read and before returning the answer.
+Only the question and requested specification text go to the local model.
+Each question stands alone. Changing PBI or revision clears the answer.
+Review the source before acting on a response.
+
+#### In the terminal
+
 Run `task app-up-ai-telemetry`, start LM Studio as above and sign in to
 the local application. Run `task agents:ask` from the repository root in
 a private interactive terminal. The command asks for the workspace,

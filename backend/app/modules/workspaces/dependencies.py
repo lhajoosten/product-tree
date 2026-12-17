@@ -1,6 +1,7 @@
 """Function-scoped providers finalize database work before FastAPI sends a response."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
@@ -21,8 +22,9 @@ from app.modules.workspaces.contracts import WorkspacePermission
 from app.modules.workspaces.events import record_workspace
 from app.modules.workspaces.public import WorkspaceOperation
 from app.modules.workspaces.services import JoinOperation
-from app.platform.database import transaction
+from app.platform.database import DatabaseError, DataIntegrityError, transaction
 from app.platform.exceptions import ApplicationException, raises
+from app.platform.http.database import RequestDatabase
 from fastapi import Depends
 
 
@@ -59,6 +61,29 @@ def _authorized(
 
 
 type Joining = Annotated[JoinOperation, Depends(_joining, scope="function")]
+type OpenRead = Callable[[], AbstractAsyncContextManager[WorkspaceOperation]]
+
+
+@raises(AuthenticationRequired, WorkspaceResourceNotFound, DatabaseError, DataIntegrityError)
+async def _open_read(
+    workspace_id: UUID, database: RequestDatabase, token: SessionToken
+) -> OpenRead:
+    """Give each read a fresh authorized transaction, even for concurrent tools."""
+
+    @asynccontextmanager
+    async def open_read() -> AsyncGenerator[WorkspaceOperation]:
+        async with (
+            database.sessions() as db,
+            workspace_operation(db, token, workspace_id, "read_content") as access,
+        ):
+            yield WorkspaceOperation(db, access)
+
+    return open_read
+
+
+type OpenContentRead = Annotated[OpenRead, Depends(_open_read)]
+
+
 type ReadContent = Annotated[
     WorkspaceOperation, Depends(_authorized("read_content"), scope="function")
 ]

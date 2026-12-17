@@ -65,6 +65,14 @@ tasks:
     cmds:
       - '{{.OPENLIT_COMPOSE}} ps'
 
+  agents:serve:
+    desc: Serve the local API with specification questions enabled on the LM Studio host
+    dir: backend
+    env:
+      ENABLE_LOCAL_AGENTS: "true"
+    cmds:
+      - uv run --no-sync python -m app serve --host 127.0.0.1 --port 8000
+
   agents:ask:
     desc: Ask the local model about a saved PBI specification with a development session
     dir: backend

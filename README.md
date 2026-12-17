@@ -42,6 +42,11 @@ If the backend exited during startup, inspect the logs and resolve the database
 or [migration failure](backend/README.md#recover-from-a-failed-upgrade) before
 running `task app-up` again.
 
+## Local specification questions
+
+[Run the API alongside LM Studio](backend/README.md#in-the-browser) to ask
+about a saved PBI directly from the product tree with your current session.
+
 ## Local Grafana
 
 Run `task grafana-up` from the repository root and open

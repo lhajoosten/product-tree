@@ -1,3 +1,4 @@
+import { SpecificationQuestion } from "./SpecificationQuestion";
 import { InspectorPlanning } from "./InspectorPlanning";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
 import { useSpecification } from "@/features/products/hooks/use-specification";
@@ -25,11 +26,12 @@ type Props = {
 };
 
 function Inspection({ accountId, workspaceId, productId, item, tree }: Props) {
-  const result = useSpecification(accountId, {
+  const path = {
     workspace_id: workspaceId,
     product_id: productId,
     pbi_id: item.id,
-  });
+  };
+  const result = useSpecification(accountId, path);
   if (result.isPending) return <output>Loading specification…</output>;
   if (result.isError)
     return (
@@ -45,6 +47,14 @@ function Inspection({ accountId, workspaceId, productId, item, tree }: Props) {
     );
   return (
     <>
+      {result.data.can_ask && (
+        <SpecificationQuestion
+          accountId={accountId}
+          path={path}
+          revision={result.data.revision}
+          reload={() => void result.refetch()}
+        />
+      )}
       <SpecificationSummary draft={result.data} compact />
       <TaskSummary draft={result.data} tree={tree} />
       <p className="mt-4 metadata">Revision {result.data.revision}</p>

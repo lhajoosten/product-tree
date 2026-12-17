@@ -1,3 +1,4 @@
+import { SpecificationQuestion } from "./SpecificationQuestion";
 import { useSearch } from "@tanstack/react-router";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { SavedVersion } from "./SavedVersion";
@@ -111,7 +112,8 @@ function DraftBody({
   taskId,
   path,
   editable,
-}: { draft: Specification } & Props) {
+  reload,
+}: { draft: Specification; reload: () => void } & Props) {
   // An earlier save can settle after this editor opens. Keep field values and
   // their concurrency precondition bound to the same reviewed snapshot.
   const [editing, setEditing] = useState<{ mode: Mode; draft: Specification }>();
@@ -150,12 +152,22 @@ function DraftBody({
           finish={finish}
         />
       ) : (
-        <Overview
-          draft={draft}
-          task={selected}
-          editable={editable}
-          edit={(mode) => setEditing({ mode, draft: latest })}
-        />
+        <>
+          {!selected && draft.can_ask && (
+            <SpecificationQuestion
+              accountId={accountId}
+              path={path}
+              revision={draft.revision}
+              reload={reload}
+            />
+          )}
+          <Overview
+            draft={draft}
+            task={selected}
+            editable={editable}
+            edit={(mode) => setEditing({ mode, draft: latest })}
+          />
+        </>
       )}
     </section>
   );
@@ -183,5 +195,12 @@ export function DraftPanel(props: Props) {
         </button>
       </div>
     );
-  return <DraftBody key={props.taskId} draft={result.data} {...props} />;
+  return (
+    <DraftBody
+      key={props.taskId}
+      draft={result.data}
+      reload={() => void result.refetch()}
+      {...props}
+    />
+  );
 }
