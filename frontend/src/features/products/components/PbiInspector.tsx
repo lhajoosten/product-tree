@@ -87,7 +87,10 @@ export function PbiInspector(props: Props) {
   function openFull() {
     remember(item.id, dialog.current?.closest("[data-product-content]")?.scrollTop ?? 0);
     const prefix = byProduct ? "product" : (item.release_id ?? "unscheduled");
-    void navigate({ search: ({ sprint }) => ({ sprint }), hash: prefix + "/pbi/" + item.id });
+    void navigate({
+      search: ({ sprint, planning, board }) => ({ sprint, planning, board }),
+      hash: prefix + "/pbi/" + item.id,
+    });
   }
   return (
     <dialog
