@@ -2,7 +2,7 @@ import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
 import { DraftEditor } from "./DraftPanel";
 import { InspectorPlanning } from "./InspectorPlanning";
-import { useListOrigin } from "@/features/products/hooks/use-list-origin";
+import { useInspectorNavigation } from "../hooks/use-inspector-navigation";
 import { useSpecification } from "@/features/products/hooks/use-specification";
 import { SpecificationSummary, TaskSummary } from "./SpecificationSummary";
 import { estimateLabel } from "./Estimate";
@@ -10,8 +10,7 @@ import { actionButton } from "@/core/ui/controls";
 import { IconButton } from "@/core/ui/IconButton";
 import { stages } from "@/features/products/lib/execution";
 import { X } from "@/core/icons";
-import { useNavigate } from "@tanstack/react-router";
-import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type {
   Specification,
   Draft,
@@ -137,55 +136,12 @@ function Inspection(props: Props) {
 }
 
 export function PbiInspector(props: Props) {
-  const { item, tree, byProduct, position, count, onDismiss } = props;
-  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
-  const { remember } = useListOrigin();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const dismiss = useEffectEvent(onDismiss);
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    if (!element) return undefined;
-    // Keep the list interactive beside the panel, but trap focus when it covers the list.
-    const narrow = window.matchMedia("(width < 48rem)");
-    const present = () => {
-      element.close();
-      if (narrow.matches) element.showModal();
-      else element.show();
-      element
-        .querySelector<HTMLButtonElement>('button[aria-label="Close details"]')
-        ?.focus({ preventScroll: true });
-    };
-    function escape(event: KeyboardEvent) {
-      if (
-        event.key === "Escape" &&
-        !event.defaultPrevented &&
-        !narrow.matches &&
-        !document.querySelector("dialog:modal, :popover-open")
-      )
-        dismiss();
-    }
-    present();
-    narrow.addEventListener("change", present);
-    window.addEventListener("keydown", escape);
-    return () => {
-      window.removeEventListener("keydown", escape);
-      narrow.removeEventListener("change", present);
-      element.close();
-    };
-  }, []);
+  const { item, tree, position, count, onDismiss } = props;
+  const { dialog, itemKey, openFull } = useInspectorNavigation(props);
   const feature = tree.features.find((f) => f.id === item.feature_id);
   const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const release = tree.releases.find((r) => r.id === item.release_id);
   const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
-  const itemKey = (byProduct ? "product" : (item.release_id ?? "unscheduled")) + "/pbi/" + item.id;
-  function openFull() {
-    remember(item.id, dialog.current?.closest("[data-product-content]")?.scrollTop ?? 0);
-
-    void navigate({
-      search: ({ sprint, planning, board }) => ({ sprint, planning, board }),
-      hash: itemKey,
-    });
-  }
   return (
     <dialog
       ref={dialog}
