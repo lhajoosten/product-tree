@@ -68,7 +68,7 @@ export function ReleasePlanner({
   accountId: string;
   workspaceId: string;
   productId: string;
-  current: Branch;
+  current: Pick<Branch, "id" | "release">;
   releases: Item[];
   editable: boolean;
 }) {

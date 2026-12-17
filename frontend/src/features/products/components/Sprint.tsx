@@ -4,7 +4,7 @@ import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
 import { Button } from "@/core/ui/Button";
 import { SprintBoard } from "./SprintBoard";
-import { estimateLabel } from "./Estimate";
+import { estimateLabel, needsPlanningEstimate } from "./Estimate";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeading } from "@/core/components/PageHeading";
@@ -146,7 +146,7 @@ function Membership({
         In {current.name}
       </span>
     );
-  const blocked = !current && item.estimate_rule === "before_planning" && !item.estimate_minutes;
+  const blocked = !current && needsPlanningEstimate(item);
   return (
     <div className="col-start-3 row-start-1 row-span-2 max-w-32 space-y-1 text-right text-xs text-muted sm:max-w-52">
       <p>{estimateLabel(item)}</p>

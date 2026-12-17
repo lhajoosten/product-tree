@@ -324,7 +324,7 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
           {item && current.kind === "pbi" && (
             <Estimate
               accountId={accountId}
-              key={item.id + "/" + item.estimate_minutes}
+              key={item.id}
               workspace={workspace}
               productId={product.id}
               item={item}

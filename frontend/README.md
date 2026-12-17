@@ -647,6 +647,12 @@ Select a PBI title to inspect its details without leaving the list. Press
 Escape or use **Close details** to return focus to that title. **Open full
 PBI** switches to the item in Structure.
 
+Owners and Editors can expand **Edit planning** in the backlog inspector.
+Save the release and estimate independently. Choose a sprint and confirm
+the addition, or confirm removal from the current sprint. If the change
+places the item outside the filter, its inspector stays open for review.
+An item already in a sprint cannot be assigned directly to another one here.
+
 Owners and Editors can move an item up or down by one visible row. Hidden
 items keep their positions in the product order. A move never assigns a
 release. The list and inspector show the new order immediately. Further moves
