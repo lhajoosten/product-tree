@@ -2,7 +2,7 @@
 
 See [Backend architecture](ARCHITECTURE.md) for capability boundaries, import checks and guidance on adding a use case.
 
-Start in `app/modules/identity`, `workspaces` or `products` for business changes.
+Start in `app/modules/identity`, `authn`, `authz`, `accounts`, `workspaces` or `products` for business changes.
 The explorer lives under `products/tree`. Health routes and shared HTTP plumbing
 live in `app/platform/http`. Run `task backend:architecture` from the repository
 root to check imports and `task backend:check` to include the boundary fixtures.
@@ -810,7 +810,7 @@ invitation, setup and recovery tokens are unaffected.
 
 Edit the typed React Email components in `frontend/emails/account.tsx`.
 From `frontend/`, run `pnpm generate:emails` and commit the HTML and text
-files in `backend/app/modules/identity/templates/` with the source change.
+files in `backend/app/modules/authn/templates/` with the source change.
 Run `pnpm check:emails` to check for stale output, as CI does. Open a generated
 HTML file in a browser to preview its layout.
 

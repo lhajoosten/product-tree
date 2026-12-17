@@ -1,9 +1,9 @@
 """Browser enrollment, passkey sign-in, and session endpoints."""
 
-from app.modules.identity import guided_recovery, services
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.contracts import WorkspaceOperations
-from app.modules.identity.dependencies import (
+from app.modules.authn import guided_recovery, services
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.contracts import WorkspaceOperations
+from app.modules.authn.dependencies import (
     Browser,
     Database,
     IdentityRoute,
@@ -12,16 +12,10 @@ from app.modules.identity.dependencies import (
     set_session,
     source,
 )
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    AuthenticationRateLimited,
-    AuthenticationRequired,
-    IdentityConflict,
-    PermissionDenied,
-)
-from app.modules.identity.password_routes import password_routes
-from app.modules.identity.recovery_codes import IssuedCodes
-from app.modules.identity.schemas import (
+from app.modules.authn.exceptions import AuthenticationRateLimited
+from app.modules.authn.password_routes import password_routes
+from app.modules.authn.recovery_codes import IssuedCodes
+from app.modules.authn.schemas import (
     AccountSummary,
     CeremonyFinish,
     GrantToken,
@@ -29,8 +23,14 @@ from app.modules.identity.schemas import (
     SessionSummary,
     WorkspaceSummary,
 )
-from app.modules.identity.sessions import device_label
-from app.modules.identity.webauthn import Options
+from app.modules.authn.sessions import device_label
+from app.modules.authn.webauthn import Options
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    AuthenticationRequired,
+    IdentityConflict,
+    PermissionDenied,
+)
 from app.platform.exceptions import raises
 from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation

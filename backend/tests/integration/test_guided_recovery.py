@@ -5,8 +5,9 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from app.modules.identity.entities import Grant, RecoveryCode, RecoveryNotice, VerifiedEmail
-from app.modules.identity.secrets import now
+from app.modules.authn.entities import Grant, RecoveryCode, RecoveryNotice
+from app.modules.authn.secrets import now
+from app.modules.identity.entities import VerifiedEmail
 from app.platform.config import settings
 from sqlalchemy import func, insert, select
 
@@ -63,7 +64,7 @@ async def _recover(send: AsyncMock) -> None:
             await browser.post(redeem, json={**proof, "code": "ZZZZZZZZ" * 4})
         ).status_code == 400
         with patch(
-            "app.modules.identity.guided_recovery.now", return_value=now() + timedelta(minutes=16)
+            "app.modules.authn.guided_recovery.now", return_value=now() + timedelta(minutes=16)
         ):
             assert (await browser.post(redeem, json=proof)).status_code == 400
         results = await asyncio.gather(
@@ -111,9 +112,7 @@ def test_guided_recovery() -> None:
     async def scenario() -> None:
         await _clear_identity()
         try:
-            with patch(
-                "app.modules.identity.mail.send_recovery_link", new_callable=AsyncMock
-            ) as send:
+            with patch("app.modules.authn.mail.send_recovery_link", new_callable=AsyncMock) as send:
                 await _recover(send)
         finally:
             await _clear_identity()

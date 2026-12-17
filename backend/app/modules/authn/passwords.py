@@ -9,7 +9,7 @@ from unicodedata import normalize
 from uuid import UUID
 
 from anyio import CapacityLimiter, to_thread
-from app.modules.identity.exceptions import AuthenticationUnavailable, PasswordRejected
+from app.modules.authn.exceptions import AuthenticationUnavailable, PasswordRejected
 from app.platform.config import settings
 from cryptography.exceptions import InvalidKey, InvalidTag
 from cryptography.hazmat.primitives import hashes

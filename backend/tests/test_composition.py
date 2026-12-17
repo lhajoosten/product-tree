@@ -10,7 +10,7 @@ def test_authentication_import_is_independent() -> None:
         [
             sys.executable,
             "-c",
-            "import sys; import app.modules.identity.routers; "
+            "import sys; import app.modules.authn.routers; "
             "assert not {'app.main', 'app.hooks', 'app.modules.products', 'app.modules.products.tree', 'app.modules.workspaces'} & sys.modules.keys()",
         ],
         check=True,

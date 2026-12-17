@@ -6,23 +6,14 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
-from app.modules.identity.email_verification import issue_proof, redeem_proof
-from app.modules.identity.entities import (
-    Account,
-    Grant,
-    PendingEmail,
-    RecoveryNotice,
-    Session,
-    VerifiedEmail,
-)
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    EmailDeliveryFailed,
-    EmailUnavailable,
-)
-from app.modules.identity.grants import issue_recovery
-from app.modules.identity.operator import _deliver_notices
-from app.modules.identity.secrets import now
+from app.modules.authn.email_verification import issue_proof, redeem_proof
+from app.modules.authn.entities import Grant, PendingEmail, RecoveryNotice, Session
+from app.modules.authn.exceptions import EmailDeliveryFailed
+from app.modules.authn.grants import issue_recovery
+from app.modules.authn.operator import _deliver_notices
+from app.modules.authn.secrets import now
+from app.modules.identity.entities import Account, VerifiedEmail
+from app.modules.identity.public import AuthenticationFailed, EmailUnavailable
 from app.platform.config import settings
 from app.platform.database import transaction
 from sqlalchemy import select, update
@@ -137,7 +128,7 @@ async def _flow() -> None:
             path + "/request", json={"expected_account_id": str(uuid4()), "email": original}
         )
         assert wrong.status_code == 409
-        with patch("app.modules.identity.email_verification.send_verification", deliver):
+        with patch("app.modules.authn.email_verification.send_verification", deliver):
             await send("Me@EXAMPLE.ORG")
             await check(None, original)
             await send("failure@example.org", 503)
@@ -167,7 +158,7 @@ async def _flow() -> None:
                 await issue_recovery(db, account, replacement)
                 await db.execute(update(Session).values(verified_at=now() - timedelta(minutes=6)))
             async with AsyncSession(engine) as db:
-                with patch("app.modules.identity.operator.send_change_notice") as notify:
+                with patch("app.modules.authn.operator.send_change_notice") as notify:
                     notify.side_effect = EmailDeliveryFailed()
                     with pytest.raises(EmailDeliveryFailed):
                         await _deliver_notices(db)
@@ -214,10 +205,8 @@ async def _limit_flow() -> None:
 
         before = now()
         with (
-            patch("app.modules.identity.email_verification.send_verification") as deliver,
-            patch(
-                "app.modules.identity.email_verification.randbelow", side_effect=[1234, 1234, 5678]
-            ),
+            patch("app.modules.authn.email_verification.send_verification") as deliver,
+            patch("app.modules.authn.email_verification.randbelow", side_effect=[1234, 1234, 5678]),
         ):
             assert (await client.post(path + "/request", json=body)).status_code == 204
             deliver.assert_awaited_once_with(body["email"], "00001234")

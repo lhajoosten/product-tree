@@ -8,9 +8,9 @@ from uuid import UUID
 
 import httpx
 import pytest
-from app.modules.identity.entities import Session
+from app.modules.authn.entities import Session
+from app.modules.authn.secrets import FRESH_LIMIT, digest, now
 from app.modules.identity.public import PermissionDenied
-from app.modules.identity.secrets import FRESH_LIMIT, digest, now
 from app.modules.products.access import (
     AssessWork,
     Decision,

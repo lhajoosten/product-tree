@@ -6,10 +6,10 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
-from app.modules.identity.entities import Session
-from app.modules.identity.exceptions import AuthenticationFailed
-from app.modules.identity.recovery_codes import redeem_code
-from app.modules.identity.secrets import now
+from app.modules.authn.entities import Session
+from app.modules.authn.recovery_codes import redeem_code
+from app.modules.authn.secrets import now
+from app.modules.identity.public import AuthenticationFailed
 from app.platform.config import settings
 from app.platform.database import transaction
 from sqlalchemy import update

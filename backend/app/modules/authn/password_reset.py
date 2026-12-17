@@ -2,11 +2,10 @@
 
 from uuid import UUID, uuid4
 
-from app.modules.identity import mail
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.directory import account_for_email, lock_account, verified_address
-from app.modules.identity.enrollment import available
-from app.modules.identity.entities import (
+from app.modules.authn import mail
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.enrollment import available
+from app.modules.authn.entities import (
     Grant,
     PasswordChallenge,
     PasswordMethod,
@@ -15,10 +14,16 @@ from app.modules.identity.entities import (
     RecoveryLink,
     RecoveryNotice,
 )
-from app.modules.identity.exceptions import AuthenticationFailed, EmailDeliveryFailed
-from app.modules.identity.passwords import new_password, open_seed, seal_seed, totp_step
-from app.modules.identity.repositories import IdentityWriter
-from app.modules.identity.secrets import RECOVERY_LIMIT, digest, issue_secret, now
+from app.modules.authn.exceptions import EmailDeliveryFailed
+from app.modules.authn.passwords import new_password, open_seed, seal_seed, totp_step
+from app.modules.authn.repositories import AuthenticationWriter
+from app.modules.authn.secrets import RECOVERY_LIMIT, digest, issue_secret, now
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    account_for_email,
+    lock_account,
+    verified_address,
+)
 from app.platform.database import transaction
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -88,7 +93,7 @@ async def _current(db: AsyncSession, key: bytes) -> tuple[PasswordReset, Passwor
 
 
 async def _invalidate(db: AsyncSession, account: UUID, email: str) -> None:
-    await IdentityWriter(db).revoke_sessions(account)
+    await AuthenticationWriter(db).revoke_sessions(account)
     await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account))
     await db.execute(delete(RecoveryLink).where(RecoveryLink.account_id == account))
     await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account))

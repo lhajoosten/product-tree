@@ -2,9 +2,9 @@
 
 from datetime import timedelta
 
-from app.modules.identity.entities import AttemptWindow
-from app.modules.identity.exceptions import AuthenticationRateLimited
-from app.modules.identity.secrets import digest, now
+from app.modules.authn.entities import AttemptWindow
+from app.modules.authn.exceptions import AuthenticationRateLimited
+from app.modules.authn.secrets import digest, now
 from app.platform.database import transaction
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession

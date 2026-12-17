@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.modules.authn.public import consume_invitation
 from app.modules.authz.public import Role
 from app.modules.identity.public import (
     IdentityConflict,
     LastOwnerRequired,
     WorkspaceResourceNotFound,
-    consume_invitation,
 )
 from app.modules.workspaces import enrollment, repositories
 from app.modules.workspaces.events import MembershipContext

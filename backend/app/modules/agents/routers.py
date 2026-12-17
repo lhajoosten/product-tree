@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from app.modules.agents.contracts import Answer, Draft, ModelFailure
-from app.modules.identity.dependencies import IdentityRoute
+from app.modules.authn.dependencies import IdentityRoute
 from app.modules.products.tree.dependencies import ReadSpecification
 from app.platform.config import settings
 from app.platform.exceptions import DependencyException, raises

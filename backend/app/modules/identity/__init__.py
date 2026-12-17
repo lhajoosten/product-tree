@@ -1,1 +1,1 @@
-"""Account identity, browser sessions and credentials."""
+"""Account records, verified attributes and principal values."""

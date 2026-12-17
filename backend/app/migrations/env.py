@@ -5,7 +5,7 @@ import asyncio
 from alembic import context
 from app.migrations.metadata import metadata
 from app.migrations.runner import migration_connection
-from app.modules.identity.config import configured_browser_identity
+from app.modules.authn.config import configured_browser_identity
 from app.platform.config import settings
 from app.platform.database import database_engine
 from sqlalchemy import Connection

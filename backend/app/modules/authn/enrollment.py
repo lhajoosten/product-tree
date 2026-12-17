@@ -5,21 +5,10 @@ from dataclasses import dataclass, field
 from secrets import token_bytes
 from uuid import UUID, uuid4
 
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.contracts import Principal
-from app.modules.identity.directory import verified_address
-from app.modules.identity.entities import (
-    Passkey,
-    PasswordMethod,
-    PendingAuthenticator,
-)
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    AuthenticationRateLimited,
-    AuthenticationUnavailable,
-    IdentityConflict,
-)
-from app.modules.identity.passwords import (
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.entities import Passkey, PasswordMethod, PendingAuthenticator
+from app.modules.authn.exceptions import AuthenticationRateLimited, AuthenticationUnavailable
+from app.modules.authn.passwords import (
     blocklist,
     encryption_key,
     new_password,
@@ -27,8 +16,14 @@ from app.modules.identity.passwords import (
     seal_seed,
     totp_step,
 )
-from app.modules.identity.repositories import browser_session, require_fresh, verify_session
-from app.modules.identity.secrets import CEREMONY_LIMIT, now
+from app.modules.authn.repositories import browser_session, require_fresh, verify_session
+from app.modules.authn.secrets import CEREMONY_LIMIT, now
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    IdentityConflict,
+    Principal,
+    verified_address,
+)
 from app.platform.database import transaction
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession

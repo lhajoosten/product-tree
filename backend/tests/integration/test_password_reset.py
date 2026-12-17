@@ -7,17 +7,13 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
-from app.modules.identity.email_verification import issue_proof, redeem_proof
-from app.modules.identity.entities import (
-    PasswordMethod,
-    PasswordReset,
-    RecoveryNotice,
-    VerifiedEmail,
-)
-from app.modules.identity.operator import _deliver_notices
-from app.modules.identity.password_reset import _issue
-from app.modules.identity.passwords import hash_password, matches_password, open_seed, seal_seed
-from app.modules.identity.secrets import now
+from app.modules.authn.email_verification import issue_proof, redeem_proof
+from app.modules.authn.entities import PasswordMethod, PasswordReset, RecoveryNotice
+from app.modules.authn.operator import _deliver_notices
+from app.modules.authn.password_reset import _issue
+from app.modules.authn.passwords import hash_password, matches_password, open_seed, seal_seed
+from app.modules.authn.secrets import now
+from app.modules.identity.entities import VerifiedEmail
 from app.platform.config import settings
 from app.platform.database import transaction
 from cryptography.hazmat.primitives import hashes
@@ -86,10 +82,8 @@ async def _reset(send: AsyncMock) -> None:
             return await hash_password(password)
 
         with (
-            patch("app.modules.identity.password_reset.now", return_value=timestamp),
-            patch(
-                "app.modules.identity.password_reset.new_password", side_effect=consume_during_hash
-            ),
+            patch("app.modules.authn.password_reset.now", return_value=timestamp),
+            patch("app.modules.authn.password_reset.new_password", side_effect=consume_during_hash),
         ):
             assert (
                 await browser.post(RESET, json={"token": token, "password": NEW, "code": used})
@@ -113,7 +107,7 @@ async def _reset(send: AsyncMock) -> None:
         assert (await _sign_in(owner, key)).status_code == 204
         async with AsyncSession(engine) as db:
             with patch(
-                "app.modules.identity.operator.send_password_notice", new_callable=AsyncMock
+                "app.modules.authn.operator.send_password_notice", new_callable=AsyncMock
             ) as notify:
                 await _deliver_notices(db)
                 notify.assert_awaited_once_with(ADDRESS)
@@ -134,7 +128,7 @@ def test_password_reset(tmp_path: Path) -> None:
     async def scenario() -> None:
         await _clear_identity()
         try:
-            with patch("app.modules.identity.mail.send_reset_link", new_callable=AsyncMock) as send:
+            with patch("app.modules.authn.mail.send_reset_link", new_callable=AsyncMock) as send:
                 await _reset(send)
         finally:
             await _clear_identity()

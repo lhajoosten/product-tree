@@ -3,16 +3,8 @@
 from datetime import timedelta
 from uuid import UUID
 
-from app.modules.authz.public import Role
-from app.modules.identity.contracts import GrantKind, Invitation, WorkspaceOperations
-from app.modules.identity.directory import (
-    active_account,
-    has_accounts,
-    lock_account,
-    set_disabled_at,
-    verified_address,
-)
-from app.modules.identity.entities import (
+from app.modules.authn.contracts import GrantKind, Invitation, WorkspaceOperations
+from app.modules.authn.entities import (
     Grant,
     PasswordChallenge,
     PasswordReset,
@@ -20,19 +12,25 @@ from app.modules.identity.entities import (
     PendingEmail,
     RecoveryLink,
 )
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    AuthenticationRateLimited,
-    IdentityConflict,
-)
-from app.modules.identity.repositories import IdentityWriter
-from app.modules.identity.secrets import (
+from app.modules.authn.exceptions import AuthenticationRateLimited
+from app.modules.authn.repositories import AuthenticationWriter
+from app.modules.authn.secrets import (
     BOOTSTRAP_LIMIT,
     INVITE_LIMIT,
     RECOVERY_LIMIT,
     digest,
     issue_secret,
     now,
+)
+from app.modules.authz.public import Role
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    IdentityConflict,
+    active_account,
+    has_accounts,
+    lock_account,
+    set_disabled_at,
+    verified_address,
 )
 from sqlalchemy import delete, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,7 +48,9 @@ async def require_empty_installation(db: AsyncSession) -> None:
 
 def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: object) -> str:
     token, key = issue_secret()
-    IdentityWriter(db).stage(Grant(digest=key, kind=kind, expires_at=now() + lifetime, **scope))
+    AuthenticationWriter(db).stage(
+        Grant(digest=key, kind=kind, expires_at=now() + lifetime, **scope)
+    )
     return token
 
 
@@ -99,7 +99,7 @@ async def current_grant(
     The `key` parameter specifies the grant key.
     The `start_ceremony` parameter indicates whether to increment the ceremony attempt count.
     """
-    writer = IdentityWriter(db)
+    writer = AuthenticationWriter(db)
     grant = await writer.grant(key)
     if grant is None:
         raise AuthenticationFailed()
@@ -129,7 +129,7 @@ async def consume_invitation(
     grant = await current_grant(db, digest(token), workspaces)
     if grant.kind != "invite" or grant.workspace_id is None or grant.role is None:
         raise AuthenticationFailed()
-    await IdentityWriter(db).discard(grant)
+    await AuthenticationWriter(db).discard(grant)
     return Invitation(grant.workspace_id, grant.role)
 
 
@@ -151,7 +151,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
         delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)
     )
     await db.execute(delete(PendingEmail).where(PendingEmail.account_id == account_id))
-    await IdentityWriter(db).revoke_sessions(account_id)
+    await AuthenticationWriter(db).revoke_sessions(account_id)
     await db.execute(
         delete(Grant).where(or_(Grant.account_id == account_id, Grant.issuer_id == account_id))
     )
