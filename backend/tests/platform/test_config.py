@@ -28,6 +28,7 @@ def test_local_defaults(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("ENVIRONMENT", mode)
     settings = Settings()
     assert settings.environment == mode
+    assert settings.email_backend == "smtp"
     assert settings.debug is False
     assert settings.service_name == "product-tree-api"
     assert settings.service_revision is None
@@ -161,4 +162,14 @@ def test_deployment_rejects_local_telemetry(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("DATABASE_URL", DATABASE)
     monkeypatch.setenv("TELEMETRY_ENDPOINT", "http://grafana:4318")
     with pytest.raises(ValidationError, match="TELEMETRY_ENDPOINT"):
+        Settings()
+
+
+@pytest.mark.parametrize("mode", ["test", "staging", "production"])
+def test_console_mail_requires_development(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never expose mail contents through a deployed or automated process."""
+    monkeypatch.setenv("ENVIRONMENT", mode)
+    monkeypatch.setenv("DATABASE_URL", DATABASE)
+    monkeypatch.setenv("EMAIL_BACKEND", "console")
+    with pytest.raises(ValidationError, match="EMAIL_BACKEND"):
         Settings()

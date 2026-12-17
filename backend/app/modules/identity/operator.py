@@ -55,7 +55,10 @@ def _parser(prog: str | None = None) -> argparse.ArgumentParser:
     deliver = commands.add_parser("deliver-notices", help="Send queued recovery notifications.")
     deliver.add_argument("--from-address", type=_mailbox, required=True)
     deliver.add_argument("--sendmail", default="/usr/sbin/sendmail")
-    commands.add_parser("deliver-email-changes", help="Send queued address changes via SMTP.")
+    commands.add_parser(
+        "deliver-email-changes",
+        help="Send queued address changes using the configured email backend.",
+    )
     commands.add_parser("prune", help="Remove expired identity records.")
     return parser
 

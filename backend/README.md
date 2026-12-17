@@ -602,7 +602,31 @@ without email and during mail outages. Keep verification optional until every
 owner has a working mailbox or an independently verified recovery path. Check
 delivery, outstanding accounts and support procedures before any enforcement.
 
-Set `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD`
+#### Local terminal delivery
+
+From `backend/`, run the API in a private interactive terminal on Linux, WSL
+or macOS. No SMTP settings are needed.
+
+```sh
+ENVIRONMENT=development EMAIL_BACKEND=console uv run fastapi dev
+```
+
+Sign in, open **My profile → Add email**, enter a test address such as
+`tester@example.org` and paste the code from the API terminal. No email
+leaves the process. To inspect an address change notice, run
+`ENVIRONMENT=development EMAIL_BACKEND=console uv run python -m app.operator deliver-email-changes`
+against the same local database. This consumes queued notices, so use a
+development database only.
+
+You can also set both variables in `backend/.env` and restart the API.
+Console delivery writes to `/dev/tty` directly. Avoid recorded or shared
+terminals. Without a controlling terminal, delivery fails without printing
+to logs or falling back to SMTP. Test, staging and production configurations
+reject console delivery.
+
+#### SMTP delivery
+
+`EMAIL_BACKEND=smtp` is the default. Set `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD`
 and an authorized `SMTP_SENDER` on the API and notification worker. Supply
 credentials through the deployment secret store. The relay must support
 authenticated SMTP after STARTTLS with a trusted certificate. Missing settings

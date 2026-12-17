@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from app.main import app
 from app.modules.identity.exceptions import EmailDeliveryFailed
-from app.modules.identity.mail import send_verification
+from app.modules.identity.mail import send_change_notice, send_verification
 from app.platform.config import settings
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -56,11 +56,12 @@ def test_private_email_requires_session() -> None:
 def test_smtp_requires_tls_and_redacts_provider_errors() -> None:
     """Never authenticate on plaintext connections or return a raw relay response."""
     with (
+        patch.object(settings, "email_backend", "smtp"),
         patch.object(settings, "smtp_host", "mail.example.org"),
         patch.object(settings, "smtp_username", "user"),
         patch.object(settings, "smtp_password", SecretStr("private")),
         patch.object(settings, "smtp_sender", "from@example.org"),
-        patch("app.modules.identity.mail.SMTP") as smtp,
+        patch("app.platform.mail.SMTP") as smtp,
     ):
         client = smtp.return_value.__enter__.return_value
         client.starttls.side_effect = SMTPNotSupportedError("private")
@@ -74,3 +75,43 @@ def test_smtp_requires_tls_and_redacts_provider_errors() -> None:
         message = client.send_message.call_args.args[0]
         assert message["To"] == "me@example.org"
         assert "\ncode\n" in message.get_content()
+
+
+def test_console_mail_is_private(
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    """Both messages go only to the controlling terminal, without SMTP settings."""
+    with (
+        patch.object(settings, "email_backend", "console"),
+        patch("app.platform.mail.SMTP") as smtp,
+        patch("app.platform.mail.open") as opener,
+    ):
+        terminal = opener.return_value.__enter__.return_value
+        terminal.isatty.return_value = True
+        asyncio.run(send_verification("new@example.org", "secret-marker"))
+        asyncio.run(send_change_notice("old@example.org"))
+        smtp.assert_not_called()
+        opener.assert_called_with("/dev/tty", "w", encoding="utf-8")
+        verification, notice = terminal.write.call_args_list
+        assert "new@example.org" in verification.args[0]
+        assert "secret-marker" in verification.args[0]
+        assert "15 minutes" in verification.args[0]
+        assert "old@example.org" in notice.args[0]
+        assert "new@example.org" not in notice.args[0]
+        assert "secret-marker" not in notice.args[0]
+    output = "".join(capsys.readouterr()) + caplog.text
+    assert "secret-marker" not in output
+    assert "@example.org" not in output
+
+
+def test_console_requires_terminal(capsys: pytest.CaptureFixture[str]) -> None:
+    """A detached worker must leave a notice retryable and never fall back to SMTP."""
+    with (
+        patch.object(settings, "email_backend", "console"),
+        patch("app.platform.mail.SMTP") as smtp,
+        patch("app.platform.mail.open", side_effect=OSError("no controlling terminal")),
+        pytest.raises(EmailDeliveryFailed),
+    ):
+        asyncio.run(send_verification("new@example.org", "secret-marker"))
+    smtp.assert_not_called()
+    assert "secret-marker" not in "".join(capsys.readouterr())
