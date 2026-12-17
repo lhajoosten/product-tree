@@ -170,3 +170,17 @@ class PendingAuthenticator(Base):
     encrypted_seed: Mapped[bytes]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int]
+
+
+class PasswordChallenge(Base):
+    """Short-lived proof of password, separate from browser sessions."""
+
+    __tablename__ = "password_challenges"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
+    version: Mapped[UUID]
+    browser_digest: Mapped[bytes]
+    session_digest: Mapped[bytes | None]
+    purpose: Mapped[str] = mapped_column(String(20))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int]

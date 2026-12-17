@@ -116,7 +116,7 @@ function PasskeyEdit({
           )}
         </entry.Field>
       )}
-      {feedback && <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />}
+      {feedback && <ActionFeedback feedback={feedback} busy={busy} verify={verify} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"

@@ -149,11 +149,7 @@ function PolicyForm({
         )}
       </fieldset>
       {action.feedback && (
-        <ActionFeedback
-          feedback={action.feedback}
-          busy={action.busy}
-          verify={() => void action.verify()}
-        />
+        <ActionFeedback feedback={action.feedback} busy={action.busy} verify={action.verify} />
       )}
     </form>
   );

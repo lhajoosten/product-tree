@@ -162,7 +162,9 @@ def current_recorder() -> EventRecorder | None:
     return state.recorder if state and not state.closed else None
 
 
-def record_authenticated_user(account_id: UUID, method: Literal["session", "passkey"]) -> None:
+def record_authenticated_user(
+    account_id: UUID, method: Literal["session", "passkey", "password_totp"]
+) -> None:
     """Bind the first verified human principal for a direct browser request."""
     state = _current.get()
     if state and not state.closed and state.principal is None:

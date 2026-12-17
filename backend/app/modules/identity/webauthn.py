@@ -32,8 +32,9 @@ from app.modules.identity.repositories import (
     IdentityWriter,
     active_account,
     create_session,
+    rotate_session,
 )
-from app.modules.identity.secrets import CEREMONY_LIMIT, digest, issue_secret, now
+from app.modules.identity.secrets import CEREMONY_LIMIT, digest, now
 from app.platform.database import transaction
 from app.platform.observability.recorder import record_authenticated_user
 from sqlalchemy import delete
@@ -298,9 +299,7 @@ async def finish_assertion(
     passkey.last_used_at = now()
     if session is not None:
         # Keep the original absolute lifetime when renewing proof of presence.
-        token, session.digest = issue_secret()
-        session.verified_at = now()
-        session.last_seen_at = session.verified_at
+        token = rotate_session(session)
     else:
         token = create_session(db, account_id, device)
     return token

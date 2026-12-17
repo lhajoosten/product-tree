@@ -86,6 +86,7 @@ export async function fixture(page: Page, existing = true) {
   }
 
   await enablePasskey(page, existing);
+  await page.route("**/api/auth/password", (route) => route.fulfill({ json: false }));
 
   await page.route(/\/api\/auth\/(sign-in|reauthentication)\/options$/, (route) =>
     route.fulfill({

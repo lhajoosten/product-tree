@@ -33,9 +33,6 @@ from app.platform.database import transaction
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# Do not expose a credential until both login and step-up can use it (#272).
-PASSWORD_LOGIN_READY = False
-
 
 @dataclass(frozen=True)
 class PasswordStatus:
@@ -57,8 +54,6 @@ class AuthenticatorSetup:
 
 async def available() -> bool:
     """A missing setup dependency must never disable passkey sign-in."""
-    if not PASSWORD_LOGIN_READY:
-        return False
     try:
         encryption_key()
         await blocklist()
@@ -81,7 +76,7 @@ async def password_status(db: AsyncSession, token: str | None) -> PasswordStatus
 
 async def usable_password(db: AsyncSession, account: UUID) -> bool:
     """Only a confirmed pair with a decryptable seed can replace the last passkey."""
-    if not PASSWORD_LOGIN_READY or not await db.get(VerifiedEmail, account):
+    if not await db.get(VerifiedEmail, account):
         return False
     method = await db.get(PasswordMethod, account)
     if method is None:
@@ -98,8 +93,7 @@ async def _owner(db: AsyncSession, token: str | None, expected: UUID) -> tuple[U
     if owner.id != expected:
         raise IdentityConflict()
     require_fresh(Principal(owner.id, owner.name, session.verified_at))
-    if not PASSWORD_LOGIN_READY:
-        raise AuthenticationUnavailable()
+    encryption_key()
     email = await db.get(VerifiedEmail, expected)
     if email is None:
         raise IdentityConflict()

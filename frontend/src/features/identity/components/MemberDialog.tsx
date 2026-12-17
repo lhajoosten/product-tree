@@ -53,7 +53,7 @@ function Review({
               : action.feedback
           }
           busy={action.busy}
-          verify={() => void action.verify()}
+          verify={action.verify}
         />
       )}
     </>

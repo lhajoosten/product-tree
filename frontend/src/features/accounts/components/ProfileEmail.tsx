@@ -132,7 +132,7 @@ export function ProfileEmail({ status }: { status: EmailStatus }) {
           {verified ? "Change email" : "Add email"}
         </Button>
       )}
-      {feedback && <ActionFeedback feedback={feedback} busy={busy} verify={() => void verify()} />}
+      {feedback && <ActionFeedback feedback={feedback} busy={busy} verify={verify} />}
     </section>
   );
 }
