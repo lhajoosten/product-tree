@@ -1,6 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useAppearance } from "./Appearance";
+import { createPortal } from "react-dom";
 import { Toaster } from "sonner";
 import { notifySuccess } from "@/core/notifications";
 
@@ -15,7 +16,15 @@ export function useActionFeedback() {
   return track;
 }
 
+// Native modal dialogs make the rest of the document inert, including Retry actions.
+const ToastTarget = createContext<(node: HTMLDivElement | null) => void>(() => {});
+export function DialogNotifications() {
+  const target = useContext(ToastTarget);
+  return <div ref={target} />;
+}
+
 export function Feedback({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const { theme } = useAppearance();
   const loading = useRouterState({ select: (state) => state.isLoading });
   const [pending, setPending] = useState(0);
@@ -29,23 +38,26 @@ export function Feedback({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const notifications = (
+    <Toaster
+      theme={theme}
+      position="bottom-center"
+      duration={5000}
+      richColors
+      closeButton
+      toastOptions={{ closeButtonAriaLabel: "Dismiss notification" }}
+    />
+  );
   return (
     <ActionContext value={track}>
-      {children}
+      <ToastTarget value={setTarget}>{children}</ToastTarget>
       {(loading || pending > 0) && (
         <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-1 overflow-hidden bg-track">
           <progress className="sr-only" aria-label={pending ? "Working" : "Loading"} />
           <div className="h-full bg-focus motion-safe:w-1/3 motion-safe:animate-[progress_1.2s_ease-in-out_infinite]" />
         </div>
       )}
-      <Toaster
-        theme={theme}
-        position="bottom-center"
-        duration={5000}
-        richColors
-        closeButton
-        toastOptions={{ closeButtonAriaLabel: "Dismiss notification" }}
-      />
+      {target ? createPortal(notifications, target) : notifications}
     </ActionContext>
   );
 }

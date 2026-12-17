@@ -1,5 +1,5 @@
-import { productEntry } from "@/features/products/lib/product-entry";
-import { Box, ChevronRight, Eye, Lock } from "@/core/icons";
+import { firstEntry, savedEntry, resumeLabel } from "@/features/products/lib/product-entry";
+import { Box, ChevronRight, Eye, Lock, Glyph } from "@/core/icons";
 import { useProductSnapshot } from "@/features/products/hooks/use-product-snapshot";
 import { productsQuery } from "@/features/products/lib/product-query";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
@@ -49,33 +49,43 @@ function ProductList({
   workspace: WorkspaceSummary;
 }) {
   return (
-    <ul className="divide-y divide-divider rounded-xl border border-divider bg-raised">
-      {products.map((product) => (
-        <li key={product.id}>
-          <Link
-            to="/workspaces/$workspaceId/products/$productId"
-            {...productEntry(accountId, product.id)}
-            params={{ workspaceId: workspace.id, productId: product.id }}
-            className="flex min-h-[60px] items-center gap-3 rounded-lg px-4 py-3 font-semibold hover:bg-hover"
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-badge">
-              <ProductIcon />
-            </span>
-            <span className="wrap-anywhere">{product.name}</span>
-            <span aria-hidden="true" className="ml-auto">
+    <ul className="divide-y divide-divider border-y border-divider">
+      {products.map((product) => {
+        const saved = savedEntry(accountId, product.id);
+        return (
+          <li key={product.id} className="flex items-center gap-1 py-2">
+            <Link
+              to="/workspaces/$workspaceId/products/$productId"
+              {...(saved ?? firstEntry)}
+              params={{ workspaceId: workspace.id, productId: product.id }}
+              aria-label={product.name}
+              aria-description={saved ? "Resume " + resumeLabel(saved) : undefined}
+              className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 hover:bg-hover"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-badge text-link [&>svg]:size-5">
+                <Glyph icon={product.icon ?? "box"} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <span className="font-semibold wrap-anywhere">{product.name}</span>
+                {saved && (
+                  <span className="shrink-0 text-sm font-medium text-link">
+                    Resume {resumeLabel(saved)}
+                  </span>
+                )}
+              </span>
               <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />
-            </span>
-          </Link>
-          {workspace.role !== "viewer" && (
-            <ProductRoles
-              accountId={accountId}
-              key={workspace.role}
-              product={product}
-              workspace={workspace}
-            />
-          )}
-        </li>
-      ))}
+            </Link>
+            {workspace.role !== "viewer" && (
+              <ProductRoles
+                accountId={accountId}
+                key={workspace.role}
+                product={product}
+                workspace={workspace}
+              />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -157,6 +167,11 @@ export function ProductHome({
         <PageHeading focus>Products</PageHeading>
         {!empty && create}
       </div>
+      {!empty && (
+        <p className="mb-4 text-sm text-muted wrap-anywhere">
+          {workspace.name} · {items.length} {items.length === 1 ? "product" : "products"}
+        </p>
+      )}
       <ProductAccess viewer={viewer} empty={empty} invitationDenied={invitationDenied} />
       {empty ? (
         <EmptyState viewer={viewer}>{create}</EmptyState>

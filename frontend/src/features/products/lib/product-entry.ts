@@ -29,7 +29,7 @@ function storageKey(account: string, product: string) {
   return "product-tree.entry." + account + "." + product;
 }
 
-export function productEntry(account: string, product: string): Destination {
+export function savedEntry(account: string, product: string): Destination | undefined {
   try {
     const raw = localStorage.getItem(storageKey(account, product));
     if (raw) {
@@ -39,7 +39,22 @@ export function productEntry(account: string, product: string): Destination {
   } catch (error) {
     if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error;
   }
-  return { search: { view: "backlog" }, hash: "" };
+  return undefined;
+}
+
+export const firstEntry: Destination = { search: { view: "backlog" }, hash: "" };
+
+export function productEntry(account: string, product: string): Destination {
+  return savedEntry(account, product) ?? firstEntry;
+}
+
+export function resumeLabel(entry: Destination) {
+  const { view, planning, board } = entry.search;
+  if (view === "sprint") return planning ? "planning" : board ? "board" : "sprint";
+  if (view) return view;
+  const kind = entry.hash.split("/")[1];
+  if (kind) return kind === "pbi" ? "PBI" : kind;
+  return entry.hash === "releases" ? "releases" : "structure";
 }
 
 export function rememberEntry(account: string, product: string, entry: Destination) {

@@ -1,8 +1,11 @@
+import { DialogNotifications } from "@/core/components/Feedback";
+import { Avatar } from "@/core/ui/Avatar";
 import { DataTable } from "@/core/table/DataTable";
 import { columnsFor, useAppTable } from "@/core/table/use-app-table";
+import { Users, X } from "@/core/icons";
 import { Button, Spinner } from "@/core/ui/Button";
 import { LoadingPanel } from "@/core/components/LoadingPage";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { ProductRole, ProductSummary, WorkspaceSummary } from "@/api/generated/types.gen";
 import { zProductRole } from "@/api/generated/zod.gen";
 import { useProductRoles } from "@/features/products/hooks/use-product-roles";
@@ -44,20 +47,17 @@ export function ProductRoles({
   workspace: WorkspaceSummary;
 }) {
   const action = useIdentityAction();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const owner = workspace.role === "owner";
+  const label = owner ? "Manage access" : "My access";
   const [expanded, setExpanded] = useState(false);
-  const roles = useProductRoles(accountId, workspace.id, product.id, workspace.role === "owner");
-  const data = expanded ? roles.data : undefined;
-  function toggle() {
-    if (data) setExpanded(false);
-    else
-      void action.run(
-        async () => {
-          await roles.load();
-          setExpanded(true);
-        },
-        "Could not load product roles.",
-        { target: "load" },
-      );
+  const roles = useProductRoles(accountId, workspace.id, product.id, owner);
+  const data = expanded && action.pending !== "load" ? roles.data : undefined;
+  function open() {
+    dialog.current?.showModal();
+    setExpanded(true);
+    void action.run(roles.load, "Could not load product roles.", { target: "load" });
   }
   function change(member: string, role: ProductRole, grant: boolean) {
     void action.run(
@@ -69,40 +69,67 @@ export function ProductRoles({
     );
   }
   return (
-    <div className="px-4 pb-3 text-sm text-muted">
+    <>
       <Button
         loading={action.pending === "load"}
+        aria-disabled={action.pending === "load"}
         type="button"
-        className="ml-12 font-medium text-link hover:underline"
-        disabled={roles.mutation.busy || action.busy}
-        aria-expanded={!!data}
-        aria-label={`Product roles for ${product.name}`}
-        onClick={toggle}
+        title={label}
+        className="size-11 shrink-0 rounded-lg text-muted hover:bg-hover hover:text-foreground"
+        aria-haspopup="dialog"
+        aria-expanded={expanded}
+        aria-label={label + " for " + product.name}
+        onClick={open}
       >
-        Product roles {data ? "−" : "+"}
+        <Users aria-hidden="true" className="size-5" />
       </Button>
-      {action.pending === "load" && (
-        <div className="mt-2">
-          <LoadingPanel name="roles" message="Loading product roles…" />
+      <dialog
+        ref={dialog}
+        aria-labelledby={title}
+        onClose={() => setExpanded(false)}
+        onCancel={(event) => {
+          if (roles.mutation.busy) event.preventDefault();
+        }}
+        className="mx-auto mt-[18dvh] max-h-[74dvh] w-[calc(100%-24px)] max-w-2xl rounded-xl border border-divider bg-raised p-4 text-sm text-foreground shadow-xl backdrop:bg-scrim sm:p-6"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 id={title} className="text-lg font-semibold wrap-anywhere">
+            Access to {product.name}
+          </h2>
+          <button
+            type="button"
+            className="grid size-10 shrink-0 place-items-center rounded-md hover:bg-hover"
+            aria-label="Close"
+            disabled={roles.mutation.busy}
+            onClick={() => dialog.current?.close()}
+          >
+            <X aria-hidden="true" className="size-5" />
+          </button>
         </div>
-      )}
-      {action.feedback && (
-        <ActionFeedback feedback={action.feedback} busy={action.busy} verify={action.verify} />
-      )}
-      {data && (
-        <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-inset p-3 sm:p-4">
-          {data.kind === "personal" && <Summary roles={data.roles} />}
-          {data.kind === "directory" && (
-            <RoleDirectory
-              members={data.members}
-              pending={action.pending}
-              change={change}
-              disabled={roles.mutation.busy || action.busy || action.feedback?.kind === "verify"}
-            />
-          )}
-        </div>
-      )}
-    </div>
+        {action.pending === "load" && (
+          <div className="mt-2">
+            <LoadingPanel name="roles" message="Loading product roles…" />
+          </div>
+        )}
+        {action.feedback && (
+          <ActionFeedback feedback={action.feedback} busy={action.busy} verify={action.verify} />
+        )}
+        {data && (
+          <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-inset p-3 sm:p-4">
+            {data.kind === "personal" && <Summary roles={data.roles} />}
+            {data.kind === "directory" && (
+              <RoleDirectory
+                members={data.members}
+                pending={action.pending}
+                change={change}
+                disabled={roles.mutation.busy || action.busy || action.feedback?.kind === "verify"}
+              />
+            )}
+          </div>
+        )}
+        {expanded && <DialogNotifications />}
+      </dialog>
+    </>
   );
 }
 
@@ -151,6 +178,23 @@ function RoleDirectory({
     getRowId: (row) => row.member.id,
     sorting: true,
   });
+  const [only] = members;
+  if (members.length === 1 && only.role === "owner" && !only.assigned.length)
+    return (
+      <p>
+        <span className="flex items-center gap-3">
+          <Avatar name={only.name} />
+          <span className="min-w-0 wrap-anywhere">
+            <strong>{only.name} · Owner</strong>
+            <br />
+            All product responsibilities inherited.
+          </span>
+        </span>
+        <span className="mt-4 block border-t border-divider pt-4 text-muted">
+          No other workspace members.
+        </span>
+      </p>
+    );
   return <DataTable label="Product role assignments" table={table} />;
 }
 
