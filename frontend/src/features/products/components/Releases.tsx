@@ -1,7 +1,10 @@
+import { ProgressSummary } from "./SprintProgress";
+import { Creation } from "../lib/creation";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 import type { Draft, Item, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 import { PageHeading } from "@/core/components/PageHeading";
-import { productBody } from "@/core/ui/product-layout";
+import { productBody, productHeading } from "@/core/ui/product-layout";
 import { AccessFeedback } from "@/features/identity/components/controls";
 import { backlogItems, hierarchy, trail, type Branch } from "../lib/hierarchy";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
@@ -63,11 +66,66 @@ function Choices({ current, tree, product, select }: Props) {
   );
 }
 
+function ReleaseOverview({ tree, select, editor }: Props) {
+  const { open } = useContext(Creation);
+  const groups = new Map<string | null, Draft[]>();
+  for (const pbi of tree.pbis) {
+    const key = pbi.release_id;
+    const items = groups.get(key) ?? [];
+    items.push(pbi);
+    groups.set(key, items);
+  }
+  return (
+    <div data-product-body data-release-view className={productBody()}>
+      <div className={productHeading()}>
+        <PageHeading focus>Releases</PageHeading>
+        {editor && (
+          <button
+            className="rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
+            onClick={() => open("release")}
+          >
+            New release
+          </button>
+        )}
+      </div>
+      <AccessFeedback />
+      {!tree.releases.length && (
+        <p className="mt-4 text-muted">No releases yet. Work can stay unscheduled.</p>
+      )}
+      <div className="mt-6 space-y-4">
+        {[...tree.releases, { id: null, name: "Unscheduled" }].map((release) => {
+          const key = release.id ?? "unscheduled";
+          const items = groups.get(release.id) ?? [];
+          return (
+            <section
+              aria-label={release.name}
+              key={key}
+              className="space-y-4 rounded-xl border border-divider p-4 sm:p-5"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold wrap-anywhere">{release.name}</h2>
+                <button
+                  className="shrink-0 rounded-md bg-badge px-3 py-2 text-sm font-semibold text-link hover:bg-hover"
+                  onClick={() => select(key)}
+                >
+                  View scope <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <ProgressSummary planned={items} />
+              <Distribution items={items} tree={tree} />
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function Releases(props: Props) {
   const { tree, current, select, editor, choice, workspace, accountId, product } = props;
   const items = backlogItems(tree, current);
   const branches = current.children.filter((c) => c.kind === "epic" || c.kind === "feature");
-  const overview = current.kind === "product";
+  if (current.kind === "product") return <ReleaseOverview {...props} />;
   const canInclude = current.kind === "release" || (current.kind === "epic" && current.release);
   return (
     <div data-product-body data-release-view className={productBody()}>
@@ -77,12 +135,9 @@ export function Releases(props: Props) {
       {!tree.releases.length && (
         <p className="mt-4 text-muted">No releases yet. Work can stay unscheduled.</p>
       )}
-      {overview && editor && (
-        <details className="mt-4">
-          <summary className="cursor-pointer font-medium text-link">New release</summary>
-          {editor}
-        </details>
-      )}
+      <button className="mt-3 text-sm text-link hover:underline" onClick={() => select("product")}>
+        All releases
+      </button>
       {canInclude && (
         <section aria-label="Planned branches" className="mt-5 border-y border-divider py-3">
           <h2 className="text-sm font-semibold">

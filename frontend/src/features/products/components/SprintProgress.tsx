@@ -25,14 +25,27 @@ export function SprintProgress({
   name: string;
   outside: number;
 }) {
+  return (
+    <section aria-label="Sprint progress" className="mt-5">
+      <h2 className="text-xl font-semibold">{name}</h2>
+      <ProgressSummary planned={planned} />
+      {outside > 0 && (
+        <p className="mt-1 text-sm text-muted">
+          {outside} sprint {outside === 1 ? "PBI" : "PBIs"} outside this selection.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function ProgressSummary({ planned }: { planned: Draft[] }) {
   const minutes = planned.reduce((sum, item) => sum + (item.estimate_minutes ?? 0), 0);
   const { stages, estimated, count } = distribution(planned, "items");
   const underway = planned.filter(
     (item) => item.stage === "in_progress" || item.stage === "in_review",
   ).length;
   return (
-    <section aria-label="Sprint progress" className="mt-5">
-      <h2 className="text-xl font-semibold">{name}</h2>
+    <>
       <div aria-hidden="true" className="my-3 flex h-2 overflow-hidden rounded-full bg-inset">
         {order
           .filter((stage) => stages.has(stage))
@@ -53,11 +66,6 @@ export function SprintProgress({
           {minutes} min estimated · {count - estimated} missing
         </span>
       </div>
-      {outside > 0 && (
-        <p className="mt-1 text-sm text-muted">
-          {outside} sprint {outside === 1 ? "PBI" : "PBIs"} outside this selection.
-        </p>
-      )}
-    </section>
+    </>
   );
 }
