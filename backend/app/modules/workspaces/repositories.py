@@ -2,7 +2,8 @@
 
 from uuid import UUID
 
-from app.modules.identity.public import Role, account_directory, invite, revoke_invitations
+from app.modules.authz.public import Role
+from app.modules.identity.public import account_directory, invite, revoke_invitations
 from app.modules.workspaces.entities import Membership, Workspace
 from app.modules.workspaces.public import WorkspaceOperation
 from app.platform.persistence import Reader, Writer

@@ -3,7 +3,8 @@
 from typing import Annotated
 from uuid import UUID
 
-from app.modules.identity.contracts import RegistrationPurpose, Role
+from app.modules.authz.public import Role
+from app.modules.identity.contracts import RegistrationPurpose
 from pydantic import BaseModel, Field, StringConstraints
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]

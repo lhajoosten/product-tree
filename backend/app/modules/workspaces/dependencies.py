@@ -5,6 +5,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
+from app.modules.authz.public import WorkspacePermission, permission_can_be_denied
 from app.modules.identity.dependencies import Database, SessionToken
 from app.modules.identity.public import (
     AuthenticationRequired,
@@ -14,11 +15,7 @@ from app.modules.identity.public import (
     verify_session,
 )
 from app.modules.workspaces import repositories
-from app.modules.workspaces.access import (
-    permission_can_be_denied,
-    workspace_operation,
-)
-from app.modules.workspaces.contracts import WorkspacePermission
+from app.modules.workspaces.access import workspace_operation
 from app.modules.workspaces.events import record_workspace
 from app.modules.workspaces.public import WorkspaceOperation
 from app.modules.workspaces.services import JoinOperation

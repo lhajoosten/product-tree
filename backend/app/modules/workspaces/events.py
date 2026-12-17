@@ -5,8 +5,8 @@ from contextlib import contextmanager
 from typing import Literal
 from uuid import UUID
 
-from app.modules.identity.public import AccessRejected, Role
-from app.modules.workspaces.contracts import WorkspacePermission
+from app.modules.authz.public import Role, WorkspacePermission
+from app.modules.identity.public import AccessRejected
 from app.platform.observability.recorder import current_recorder
 from app.platform.observability.schema import EventContext
 

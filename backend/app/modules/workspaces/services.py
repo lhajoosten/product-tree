@@ -3,10 +3,10 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.modules.authz.public import Role
 from app.modules.identity.public import (
     IdentityConflict,
     LastOwnerRequired,
-    Role,
     WorkspaceResourceNotFound,
     consume_invitation,
 )

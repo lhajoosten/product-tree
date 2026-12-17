@@ -89,6 +89,14 @@ failure bindings, and Alembic imports the entities for metadata.
   fields and allow only the named reporting repository to import that interface.
   No reporting module or access grant is created by default.
 
+## Workspace authorization
+
+`authz.public` defines workspace roles, permissions and the decision matrix.
+It accepts a current role and a permission. Workspaces reads live membership
+after acquiring any required write lock, translates denials to domain failures
+and records authorization events within the protected operation. Membership
+changes, last-owner safeguards and inviter checks stay in workspaces.
+
 ## Identity
 
 Account facts live in `identity.directory`. An immutable `AccountInfo` describes

@@ -3,9 +3,15 @@
 from typing import get_args
 
 import pytest
-from app.modules.identity.public import PermissionDenied, Role
+from app.modules.authz.public import (
+    ROLES,
+    Role,
+    WorkspacePermission,
+    allows,
+    permission_can_be_denied,
+)
+from app.modules.identity.public import PermissionDenied
 from app.modules.workspaces.access import require_permission
-from app.modules.workspaces.contracts import WorkspacePermission
 
 
 @pytest.mark.parametrize(
@@ -27,3 +33,12 @@ def test_permissions(role: Role, allowed: set[WorkspacePermission]) -> None:
             continue
         granted.add(permission)
     assert granted == allowed
+
+
+def test_conditional_denials() -> None:
+    """The documented denial surface follows the same permission matrix."""
+    permissions: tuple[WorkspacePermission, ...] = get_args(WorkspacePermission.__value__)
+    for permission in permissions:
+        assert permission_can_be_denied(permission) == any(
+            not allows(role, permission) for role in ROLES
+        )

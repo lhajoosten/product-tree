@@ -46,9 +46,10 @@ _ALLOWED_IMPORTS = {
 # New capabilities can use public interfaces. Existing ones cannot depend
 # back on new consumers, even if the resulting graph would still be acyclic.
 _PROVIDERS: dict[str, set[str]] = {
-    "identity": set(),
+    "authz": set(),
+    "identity": {"authz"},
     "accounts": {"identity"},
-    "workspaces": {"identity"},
+    "workspaces": {"identity", "authz"},
     "products": {"identity", "workspaces"},
     "products.tree": {"identity", "workspaces", "products"},
 }
