@@ -1,6 +1,7 @@
+import { Renaming, type Named } from "../lib/renaming";
 import { useNavigate } from "@tanstack/react-router";
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Ellipsis, Plus, List, ChevronRight, Users } from "@/core/icons";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { Pencil, Ellipsis, Plus, List, ChevronRight, Users } from "@/core/icons";
 import type { ExplorerNode, ExplorerProps } from "./Explorer";
 import type { Level } from "../lib/hierarchy";
 
@@ -96,11 +97,13 @@ function Actions({ name, commands, busy }: TriggerProps) {
 export function AccessActions({
   name,
   owner,
+  rename,
   open,
   busy,
 }: {
   name: string;
   owner: boolean;
+  rename: () => void;
   open: () => void;
   busy: boolean;
 }) {
@@ -108,7 +111,10 @@ export function AccessActions({
     <Actions
       name={name}
       busy={busy}
-      commands={[{ label: owner ? "Manage access" : "My access", icon: Users, run: open }]}
+      commands={[
+        { label: owner ? "Manage access" : "My access", icon: Users, run: open },
+        renameCommand(rename),
+      ]}
     />
   );
 }
@@ -117,20 +123,26 @@ type Target =
   | { kind: "epic" | "feature" | "release" | "unscheduled"; add?: () => void }
   | { kind: "pbi"; openFull?: () => void; rememberRow?: () => void }
   | { kind: "task" };
-type Props = Target & { name: string; itemKey: string; leave?: () => void; detail?: boolean };
+type Props = Target & {
+  id: string;
+  name: string;
+  itemKey: string;
+  leave?: () => void;
+  detail?: boolean;
+};
 export function BranchActions({
   item,
   create,
   leave,
   detail,
 }: {
-  item: Pick<ExplorerNode, "kind" | "key" | "name">;
+  item: Pick<ExplorerNode, "id" | "kind" | "key" | "name">;
   create?: ExplorerProps["onCreate"];
   leave?: () => void;
   detail?: boolean;
 }) {
-  if (item.kind === "product") return null;
-  const common = { name: item.name, itemKey: item.key, leave, detail };
+  if (item.kind === "product") return <NameActions item={item} />;
+  const common = { id: item.id, name: item.name, itemKey: item.key, leave, detail };
   if (item.kind === "pbi" || item.kind === "task")
     return <ItemActions kind={item.kind} {...common} />;
   const child = children[item.kind];
@@ -183,9 +195,19 @@ export function ItemActions(props: Props) {
     }
     visit(props.kind === "release" || props.kind === "unscheduled" ? "releases" : undefined);
   }
+  const rename = useContext(Renaming)(props);
   const commands = addCommand(props);
   if (!props.detail)
     commands.push({ label: "Open " + names[props.kind], icon: ChevronRight, run: open });
   commands.push({ label: "View backlog", icon: List, run: () => visit("backlog") });
+  if (rename) commands.push(renameCommand(rename));
   return <Actions name={props.name} commands={commands} />;
+}
+
+function renameCommand(run: () => void): Command {
+  return { label: "Rename", icon: Pencil, run };
+}
+export function NameActions({ item }: { item: Named }) {
+  const rename = useContext(Renaming)(item);
+  return rename ? <Actions name={item.name} commands={[renameCommand(rename)]} /> : null;
 }

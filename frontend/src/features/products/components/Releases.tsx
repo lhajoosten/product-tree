@@ -1,3 +1,4 @@
+import { ItemTitle } from "./Rename";
 import { BranchActions } from "./ItemActions";
 import { ProgressSummary } from "./SprintProgress";
 import { Creation } from "../lib/creation";
@@ -104,7 +105,15 @@ function ReleaseOverview({ tree, select, editor }: Props) {
               className="space-y-4 rounded-xl border border-divider p-4 sm:p-5"
             >
               <div className="flex items-center justify-between gap-3">
-                <h2 className="mr-auto text-xl font-semibold wrap-anywhere">{release.name}</h2>
+                <h2 className="mr-auto text-xl font-semibold wrap-anywhere">
+                  <ItemTitle
+                    item={{
+                      id: key,
+                      name: release.name,
+                      kind: release.id ? "release" : "unscheduled",
+                    }}
+                  />
+                </h2>
                 <button
                   className="shrink-0 rounded-md bg-badge px-3 py-2 text-sm font-semibold text-link hover:bg-hover"
                   onClick={() => select(key)}
@@ -112,7 +121,12 @@ function ReleaseOverview({ tree, select, editor }: Props) {
                   View scope <span aria-hidden="true">→</span>
                 </button>
                 <BranchActions
-                  item={{ key, name: release.name, kind: release.id ? "release" : "unscheduled" }}
+                  item={{
+                    id: key,
+                    key,
+                    name: release.name,
+                    kind: release.id ? "release" : "unscheduled",
+                  }}
                   create={editor ? open : undefined}
                 />
               </div>

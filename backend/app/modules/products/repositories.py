@@ -21,7 +21,7 @@ from app.modules.products.entities import (
 from app.modules.products.exceptions import ProductNameTaken
 from app.modules.products.policy import DEFAULT_POLICY, EstimateRule, PolicyVersion, ProductPolicy
 from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound, member_role
-from app.platform.persistence import Reader, Writer
+from app.platform.persistence import Reader, Writer, translate_unique
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
@@ -89,6 +89,16 @@ class ProductWriter(Writer):
 async def lock_product(op: WorkspaceOperation, product_id: UUID, *, read: bool) -> ProductView:
     """Hold the root lock until the explorer operation completes."""
     return await ProductReader(op).lock(product_id, read=read)
+
+
+async def rename_product(op: WorkspaceOperation, product_id: UUID, name: str) -> None:
+    """Apply the workspace uniqueness rule to the locked product."""
+    with translate_unique("uq_products_workspace_name", ProductNameTaken):
+        await op.db.execute(
+            update(Product)
+            .where(Product.workspace_id == op.access.workspace_id, Product.id == product_id)
+            .values(name=name)
+        )
 
 
 async def set_background(

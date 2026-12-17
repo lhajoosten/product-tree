@@ -2,10 +2,12 @@ import { useEffect, useRef } from "react";
 
 export function PageHeading({
   children,
+  content,
   focus = false,
   title = children,
 }: {
   children: string;
+  content?: React.ReactNode;
   focus?: boolean;
   title?: string;
 }) {
@@ -23,7 +25,7 @@ export function PageHeading({
 
   return (
     <h1 ref={heading} tabIndex={-1} className="w-fit rounded-sm page-title">
-      {children}
+      {content ?? children}
     </h1>
   );
 }

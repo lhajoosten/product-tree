@@ -5,8 +5,8 @@ from uuid import UUID
 
 from app.modules.authn.dependencies import IdentityRoute
 from app.modules.authz.public import PermissionDenied
-from app.modules.products.public import StartRequirementsMissing
-from app.modules.products.tree import execution, mapping, services
+from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
+from app.modules.products.tree import execution, mapping, renaming, services
 from app.modules.products.tree.dependencies import EditTree, ReadTree
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
@@ -14,6 +14,7 @@ from app.modules.products.tree.exceptions import (
     EstimateChanged,
     EstimateRequired,
     ExecutionChanged,
+    NameChanged,
     SpecificationChanged,
     SprintConflict,
     SprintNameTaken,
@@ -32,6 +33,8 @@ from app.modules.products.tree.schemas import (
     PlanEpic,
     PlanFeature,
     ReleaseAssignment,
+    RenameItem,
+    RenameTask,
     SetBackground,
     SetIcon,
     Specification,
@@ -94,6 +97,18 @@ def tree_router() -> APIRouter:
             case _:
                 assert_never(body)
         return Item.model_validate(row)
+
+    @router.put("/name", status_code=204, dependencies=[operation("tree.rename")])
+    @raises(
+        WorkspaceResourceNotFound,
+        NameChanged,
+        ProductNameTaken,
+        SprintNameTaken,
+        SpecificationChanged,
+    )
+    async def rename_item(body: RenameItem | RenameTask, tree: EditTree) -> None:
+        """Rename an editable item in place."""
+        await renaming.rename(tree, body)
 
     @router.put(
         "/pbis/{pbi_id}/release",

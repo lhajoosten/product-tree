@@ -350,7 +350,7 @@ function SprintItems({
       </div>
       <SprintProgress
         planned={planned}
-        name={plan.name}
+        plan={plan}
         outside={plan.pbi_ids.length - planned.length}
       />
       {current !== "Board" && (

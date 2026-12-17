@@ -67,3 +67,11 @@ class ExecutionChanged(ConflictException):
 
     code = "execution_changed"
     message = "Review the latest work, requirements and available actions before trying again."
+
+
+@final
+class NameChanged(ConflictException):
+    """The item no longer has the name the editor saw."""
+
+    code = "name_changed"
+    message = "Review the current name before renaming this item."

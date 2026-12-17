@@ -57,6 +57,7 @@ const explorerStyles = tv({
 });
 
 export type ExplorerNode = {
+  readonly id: string;
   readonly key: string;
   readonly kind: Level;
   readonly name: string;
@@ -65,11 +66,11 @@ export type ExplorerNode = {
 };
 
 type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) => void;
-type Shortcut = Pick<ExplorerNode, "key" | "name" | "count">;
+type Shortcut = Pick<ExplorerNode, "id" | "key" | "name" | "count">;
 export type ExplorerProps = {
   mobileContext?: React.ReactNode;
   renderActions?: (
-    item: Pick<ExplorerNode, "kind" | "key" | "name">,
+    item: Pick<ExplorerNode, "id" | "kind" | "key" | "name">,
     leave?: () => void,
   ) => React.ReactNode;
   releases: readonly Shortcut[];

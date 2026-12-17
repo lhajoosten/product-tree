@@ -369,6 +369,14 @@ async def _execution(r: Roles) -> None:
             view = response.json()
     assert view["parent"]["stage"] == "implemented"
     assert view["version"] == 8
+    rename_url = f"{r.root}/products/{r.first}/tree/name"
+    for target in (
+        {"kind": "pbi", "id": str(pbi), "expected_name": "pbi"},
+        {"kind": "task", "id": task["id"], "pbi_id": str(pbi), "expected_name": task["name"]},
+    ):
+        assert (
+            await r.owner.put(rename_url, json={**target, "name": "Changed"})
+        ).status_code == 409
     board = (await r.editor.get(f"{r.root}/products/{r.first}/tree")).json()
     assert board["pbis"][0]["stage"] == "implemented"
     assert [t["stage"] for t in board["tasks"]] == ["completed", "completed"]

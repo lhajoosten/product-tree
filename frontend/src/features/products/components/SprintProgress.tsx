@@ -1,5 +1,7 @@
+import { ItemTitle } from "./Rename";
+import { NameActions } from "./ItemActions";
 import { laneFor } from "../lib/sprint-lanes";
-import type { Draft, Stage } from "@/api/generated/types.gen";
+import type { Item, Draft, Stage } from "@/api/generated/types.gen";
 import { distribution } from "../lib/progress";
 import { stageMarker } from "./ProgressBreakdown";
 
@@ -19,16 +21,21 @@ const order: Stage[] = [
 
 export function SprintProgress({
   planned,
-  name,
+  plan,
   outside,
 }: {
   planned: Draft[];
-  name: string;
+  plan: Item;
   outside: number;
 }) {
   return (
     <section aria-label="Sprint progress" className="mt-5">
-      <h2 className="text-xl font-semibold">{name}</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="min-w-0 text-xl font-semibold">
+          <ItemTitle item={{ ...plan, kind: "sprint" }} />
+        </h2>
+        <NameActions item={{ ...plan, kind: "sprint" }} />
+      </div>
       <ProgressSummary planned={planned} />
       {outside > 0 && (
         <p className="mt-1 text-sm text-muted">
