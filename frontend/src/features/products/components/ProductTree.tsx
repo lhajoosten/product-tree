@@ -311,10 +311,10 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
         </div>
         <section
           aria-label="Planning and history"
-          className="min-w-0 rounded-xl border border-divider bg-raised p-4 text-sm @min-[54rem]:mt-6"
+          className="min-w-0 rounded-xl border border-divider bg-raised p-4 text-sm @min-[54rem]:mt-6 [&_form_button]:text-sm [&_form_button]:py-1.5"
         >
           <h2 className="section-title">Planning and history</h2>
-          <p className="mt-4 font-semibold">Sprint</p>
+          <p className="mt-3 font-semibold">Sprint</p>
           <p className="mt-1 text-muted">{plan?.name ?? "No sprint"}</p>
           {current.kind === "pbi" && (
             <ReleasePlanner

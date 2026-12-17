@@ -49,6 +49,7 @@ type Props = {
   items: Draft[];
   busy: boolean;
   planning?: WorkspaceSummary;
+  canEditDraft?: boolean;
   label: string;
   empty: string;
   renderAssignments?: (item: Draft, current?: SprintPlan) => ReactNode;
@@ -95,6 +96,7 @@ function RowDescription({
 
 export function PbiList({
   planning,
+  canEditDraft,
   context,
   tree,
   scope,
@@ -198,6 +200,7 @@ export function PbiList({
         <PbiInspector
           key={inspection.item.id}
           {...inspection}
+          editable={planning ? planning.role !== "viewer" : Boolean(canEditDraft)}
           planning={planning}
           {...context}
           tree={tree}

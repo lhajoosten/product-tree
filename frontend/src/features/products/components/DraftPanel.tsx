@@ -65,7 +65,7 @@ function Overview({
   );
 }
 
-function Editor({
+export function DraftEditor({
   accountId,
   path,
   draft,
@@ -141,7 +141,7 @@ function DraftBody({
         <span className="metadata">Draft · Revision {draft.revision}</span>
       </div>
       {editable && editing ? (
-        <Editor
+        <DraftEditor
           accountId={accountId}
           path={path}
           draft={draft}
