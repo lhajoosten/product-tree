@@ -603,6 +603,8 @@ test("item actions preserve the list origin and only dismiss the innermost popov
     "Move to…",
     "Change priority…",
     "Duplicate…",
+    "Archive…",
+    "Delete…",
   ]);
   await expect(actions.getByRole("button").first()).toBeFocused();
   await page.keyboard.press("Escape");
@@ -618,6 +620,8 @@ test("item actions preserve the list origin and only dismiss the innermost popov
     "Move to…",
     "Change priority…",
     "Duplicate…",
+    "Archive…",
+    "Delete…",
   ]);
   await page.keyboard.press("Escape");
   await expect(inside).toBeFocused();
@@ -3059,7 +3063,7 @@ test("completed tasks keep their reviewed title and do not offer rename or editi
   await content.getByRole("button", { name: "Actions for Check receipt" }).click();
   await expect(
     content.getByRole("group", { name: "Actions for Check receipt" }).getByRole("button"),
-  ).toHaveText(["View backlog", "Move to…", "Reorder…", "Duplicate…", "Archive…"]);
+  ).toHaveText(["View backlog", "Move to…", "Reorder…", "Duplicate…", "Archive…", "Delete…"]);
   await page.getByRole("button", { name: "Move to…", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Move Check receipt" })).toContainText(
     "Started or reviewed tasks",
@@ -3521,5 +3525,67 @@ test.describe("touch archive", () => {
     const nav = page.getByRole("navigation", { name: "Product hierarchy" });
     await expect(nav.getByRole("button", { name: "Checkout", exact: true })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Archive & trash" })).toHaveCount(0);
+  });
+});
+
+test("preview a draft deletion, cancel, then confirm the reviewed item only", async ({ page }) => {
+  const { tree, item } = plan();
+  const target = { kind: "pbi", id: item.id };
+  const root = { ...target, name: item.name };
+  await open(page, tree, "?view=backlog#product");
+  const list = page.getByRole("list", { name: "Prioritized PBIs" });
+  await page.route("**/tree/impact", (route) =>
+    route.fulfill({
+      json: { root, version: "draft", children: [], links: [{ ...first, kind: "release" }] },
+    }),
+  );
+  let saves = 0;
+  await page.route("**/tree/retire", (route) => {
+    saves++;
+    expect(route.request().postDataJSON()).toEqual({ target, state: "trashed", version: "draft" });
+    tree.pbis = tree.pbis.filter((p) => p.id !== item.id);
+    return route.fulfill({ json: { root, id: crypto.randomUUID(), state: "trashed", count: 0 } });
+  });
+  const launch = async () => {
+    await list.getByRole("button", { name: "Actions for Invoice" }).press("Enter");
+    await page.getByRole("button", { name: "Delete…" }).press("Enter");
+  };
+  await launch();
+  const modal = page.getByRole("dialog", { name: "Delete PBI" });
+  await expect(modal).toContainText("No nested items");
+  await expect(modal).toContainText(first.name);
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  expect(saves).toBe(0);
+  await launch();
+  await modal.getByRole("button", { name: "Move to trash" }).press("Enter");
+  await expect(modal).toHaveCount(0);
+  await expect(titles(page)).toHaveText(["Card", "Cash"]);
+  expect(saves).toBe(1);
+});
+
+test.describe("touch trash", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("started work offers an archive preview without removing anything", async ({ page }) => {
+    const { tree, item } = plan();
+    await open(page, tree, "#product/pbi/" + item.id);
+    const root = { kind: "pbi", id: item.id, name: item.name };
+    await page.route("**/tree/impact", (route) =>
+      route.fulfill({
+        json: { root, version: "started", children: [], blocked: "This work has started." },
+      }),
+    );
+    await page
+      .locator("[data-product-body]")
+      .getByRole("button", { name: "Actions for Invoice" })
+      .tap();
+    await page.getByRole("button", { name: "Delete…" }).tap();
+    const modal = page.getByRole("dialog", { name: "Delete PBI" });
+    await expect(modal).toContainText("This work has started.");
+    await expect(modal.getByRole("button", { name: "Move to trash" })).toHaveCount(0);
+    await modal.getByRole("button", { name: "Review archive" }).tap();
+    const archive = page.getByRole("dialog", { name: "Archive PBI" });
+    await expect(archive.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
+    await archive.getByRole("button", { name: "Cancel" }).tap();
+    await expect(archive).toHaveCount(0);
   });
 });

@@ -3,6 +3,7 @@ export { PasskeyIcon } from "./PasskeyIcon";
 export { VisibilityIcon } from "./VisibilityIcon";
 export {
   Archive,
+  Trash2,
   Check,
   Compass,
   ListOrdered,

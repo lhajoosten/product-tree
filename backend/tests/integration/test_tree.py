@@ -217,6 +217,34 @@ async def _specification_flow(
     await _move_branches(owner, viewer, tree, other)
     await _duplicate(owner, viewer, tree, other, sibling)
     await _archive(owner, viewer, tree, other, sibling)
+    await _trash(owner, viewer, tree)
+
+
+async def _trash(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str) -> None:
+    before = (await owner.get(tree)).json()
+    draft = next(p for p in before["pbis"] if p["name"] == "Collect")
+    target = {"kind": "pbi", "id": draft["id"]}
+    impact = (await owner.post(tree + "/impact", json=target)).json()
+    assert impact["children"] == []
+    assert impact["blocked"] is None
+    request = {"target": target, "version": impact["version"], "state": "trashed"}
+    url = tree + "/retire"
+    assert (await viewer.put(url, json=request)).status_code == 403
+    result = await owner.put(url, json=request)
+    assert result.status_code == 200, result.text
+    assert result.json()["state"] == "trashed"
+    assert (await owner.put(url, json=request)).status_code == 404
+    assert result.json() in (await owner.get(tree + "/recovery")).json()
+    assert (await owner.get(tree)).json()["pbis"] == [p for p in before["pbis"] if p != draft]
+    task = before["tasks"][0]
+    target = {"kind": "task", "id": task["id"]}
+    impact = (await owner.post(tree + "/impact", json=target)).json()
+    assert impact["links"]
+    request = {"target": target, "version": impact["version"], "state": "trashed"}
+    assert (await owner.put(url, json=request)).status_code == 200
+    spec = (await owner.get(f"{tree}/pbis/{task['pbi_id']}/specification")).json()
+    assert spec["tasks"] == []
+    assert spec["criteria"]
 
 
 async def _archive(

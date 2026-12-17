@@ -311,6 +311,16 @@ async def _policy_draft(r: Roles, product: UUID) -> UUID:
     return UUID(await create("pbi", feature_id=feature))
 
 
+async def _protect_started(r: Roles, tree: str, pbi: str, version: str) -> None:
+    target = {"kind": "pbi", "id": pbi}
+    latest = (await r.owner.post(tree + "/impact", json=target)).json()
+    assert "started" in latest["blocked"]
+    for token in (version, latest["version"]):
+        request = {"target": target, "version": token, "state": "trashed"}
+        assert (await r.owner.put(tree + "/retire", json=request)).status_code == 409
+    assert (await r.owner.get(tree + "/recovery")).json() == []
+
+
 async def _execution(r: Roles) -> None:
     pbi = await _policy_draft(r, r.first)
     path = f"{r.root}/products/{r.first}/tree/pbis/{pbi}"
@@ -337,7 +347,12 @@ async def _execution(r: Roles) -> None:
     }
     saved = (await r.owner.put(spec, json=draft)).json()
     assert (await r.owner.post(url, json=start)).status_code == 409
+    tree = path.split("/pbis/")[0]
+    target = {"kind": "pbi", "id": str(pbi)}
+    preview = (await r.owner.post(tree + "/impact", json=target)).json()
+    assert preview["blocked"] is None
     started = (await r.owner.post(url, json={**start, "spec_revision": 1})).json()
+    await _protect_started(r, tree, str(pbi), preview["version"])
     assert started["history"][1]["policy_revision"] == 0
     for revision in (1, 2):
         edit = {

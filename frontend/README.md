@@ -819,6 +819,11 @@ search results and planning totals together. Its execution status and history
 are preserved. Cancelled work remains in **All** until separately retired.
 Find archived branches in **Archive & trash** in the Explorer.
 
+**Delete…** previews nested items, planning references and protected work.
+Only eligible unused items can move to Trash. A protected preview explains
+why and offers Archive where safe. Confirmation checks the current branch
+and execution history again. No records are permanently deleted.
+
 ## Releases
 
 Choose **Releases** for separate progress, estimate and sprint summaries.
