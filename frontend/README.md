@@ -460,6 +460,10 @@ const increment = useAppMutation({
 
 ## Sign-in and workspace access
 
+If a workspace check fails, **Try again** rechecks the same link. **Back to
+workspaces** returns to the workspace picker. A denied link shows no workspace
+or product details.
+
 Sign in at http://localhost:5173 to choose a workspace, or open a workspace
 link to sign in and continue there. If a session ends during a save, signing
 in with the same account restores pending edits in the current page. Review

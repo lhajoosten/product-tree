@@ -1,6 +1,8 @@
 import { actionButton } from "@/core/ui/controls";
 import { Button } from "@/core/ui/Button";
-import { useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { CircleHelp } from "@/core/icons";
+import { AccountLayout } from "./AccountLayout";
 import { Page } from "@/core/components/App";
 import { PageState } from "@/core/components/PageState";
 import { describeIdentityFailure } from "@/features/identity/lib/feedback";
@@ -21,7 +23,7 @@ export function ActionFeedback({
   verify?: () => void;
 }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 rounded-lg border border-divider bg-inset p-3 wrap-anywhere">
       {feedback.kind === "notice" ? (
         <output className="block text-sm text-muted">{feedback.message}</output>
       ) : (
@@ -57,15 +59,27 @@ export function IdentityLoadError({ error }: { error: unknown }) {
     "Your session or workspace could not be checked.",
   );
   return (
-    <Page>
-      <PageState
-        heading="Unable to load your workspace"
-        kind="error"
-        message={feedback.message}
-        retrying={retrying}
-        onRetry={() => void router.invalidate()}
-      />
-      <RequestReference requestId={feedback.requestId} />
+    <Page layout="account" brandOnly>
+      <AccountLayout illustrated={false}>
+        <CircleHelp
+          aria-hidden="true"
+          className="mb-5 size-11 rounded-full bg-badge p-2.5 text-selection-ink"
+        />
+        <PageState
+          heading="Unable to load your workspace"
+          kind="error"
+          message={feedback.message}
+          retrying={retrying}
+          onRetry={() => void router.invalidate()}
+        />
+        <Link
+          to="/"
+          className="my-2 flex min-h-11 items-center justify-center rounded-lg text-sm font-medium text-link hover:underline"
+        >
+          ← Back to workspaces
+        </Link>
+        <RequestReference requestId={feedback.requestId} />
+      </AccountLayout>
     </Page>
   );
 }

@@ -141,7 +141,10 @@ test("retries a failed workspace read without showing stale content", async ({ p
   await page.route("**/api" + home, (route) => route.abort(), { times: 1 });
   await page.goto(home);
   await expect(page.getByText("Northstar Studio")).toHaveCount(0);
-  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Unable to load your workspace" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeFocused();
 });
 
@@ -245,3 +248,33 @@ test("sign-in keeps the account action in view across the illustration breakpoin
   await expect(signIn).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(920);
 });
+
+for (const colorScheme of ["dark", "light"] as const) {
+  test(
+    "returns safely from an unavailable deep link with the keyboard in " + colorScheme,
+    async ({ page }) => {
+      const { state } = await setup(page);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.route("**/api" + home, (route) => route.abort(), { times: 1 });
+      await page.goto(home + "?tab=members");
+      const error = page.getByRole("heading", { name: "Unable to load your workspace" });
+      await expect(error).toBeFocused();
+      await expect(page.getByText(/Northstar Studio|Private member/)).toHaveCount(0);
+      await expect(page.getByRole("banner")).toContainText("Product Tree");
+      await expect(page.getByRole("link", { name: "Back to workspaces" })).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      state.member = false;
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeFocused();
+      await expect(page.getByText(/Northstar Studio|Private member/)).toHaveCount(0);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Back to workspaces" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL("/");
+      await expect(page.getByRole("heading", { name: "Choose a workspace" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Join with a code" })).toBeVisible();
+    },
+  );
+}
