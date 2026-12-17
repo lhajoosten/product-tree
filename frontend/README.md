@@ -771,7 +771,7 @@ requirement permits planning. Neither rule prevents saving an incomplete draft.
 
 **Planning** separates **Included** and **Product backlog** with scoped counts.
 **Move from** identifies the current sprint before you confirm a transfer.
-The board adapts to one, two or four columns as the available width changes.
+The board stacks on phones and fits up to six columns as space allows.
 
 Open **Sprint** to see planned PBIs in backlog order for the selected branch.
 Choose the product to include every release and unscheduled work. Switch
@@ -852,9 +852,17 @@ their own status. PBIs without tasks stay visible. Lane counts and the work
 total refer to visible cards. Progress and estimates always refer to PBIs.
 
 Expand a title for actions and history. The short identifier opens the full
-item. The board keeps the exact status on each card. Implemented work stays
-in the In review lane. Done includes completed tasks and done PBIs. Cancelled
-work has its own lane. Mark the parent ready before starting its tasks.
+item. The board keeps the exact status on each card. Only work awaiting
+review belongs in **In review**. After review, **Implemented** groups
+Implemented, Ready for test and Approved for release. These PBIs have passed
+implementation review and still await acceptance. Each retains its exact
+progress segment. The summary counts this group separately from underway
+(In progress and In review) and done.
+
+**Done** includes completed tasks in task mode and done PBIs. Completing the
+last required task moves its parent to Implemented. Reopening work follows
+the refreshed parent status. Implemented and Cancelled lanes appear only
+when populated in the current selection. Mark the parent ready before starting its tasks.
 
 The board and full item use the same server decisions. Submit code for
 review or provide versioned evidence for an eligible non-code deliverable.

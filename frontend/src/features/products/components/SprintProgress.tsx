@@ -1,3 +1,4 @@
+import { laneFor } from "../lib/sprint-lanes";
 import type { Draft, Stage } from "@/api/generated/types.gen";
 import { distribution } from "../lib/progress";
 import { stageMarker } from "./ProgressBreakdown";
@@ -41,9 +42,11 @@ export function SprintProgress({
 export function ProgressSummary({ planned }: { planned: Draft[] }) {
   const minutes = planned.reduce((sum, item) => sum + (item.estimate_minutes ?? 0), 0);
   const { stages, estimated, count } = distribution(planned, "items");
-  const underway = planned.filter(
-    (item) => item.stage === "in_progress" || item.stage === "in_review",
-  ).length;
+  const underway = (stages.get("in_progress") ?? 0) + (stages.get("in_review") ?? 0);
+  const implemented = Array.from(stages).reduce(
+    (sum, [stage, total]) => (laneFor[stage] === "implemented" ? sum + total : sum),
+    0,
+  );
   return (
     <>
       <div aria-hidden="true" className="my-3 flex h-2 overflow-hidden rounded-full bg-inset">
@@ -60,6 +63,7 @@ export function ProgressSummary({ planned }: { planned: Draft[] }) {
       <div className="flex flex-wrap justify-between gap-2 text-sm text-muted" aria-live="polite">
         <span>
           {stages.get("done") ?? 0} of {count} done · {underway} underway
+          {implemented > 0 && ` · ${implemented} implemented`}
         </span>
         <span>
           <span className="sr-only">In selection · </span>

@@ -1,3 +1,4 @@
+import { lanes, laneFor } from "../lib/sprint-lanes";
 import { workReferences } from "../lib/work-reference";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -14,21 +15,6 @@ type Props = {
   productId: string;
 };
 
-const lanes = ["todo", "in_progress", "in_review", "done", "cancelled"] as const;
-type Lane = (typeof lanes)[number];
-const laneFor: Record<Stage, Lane> = {
-  draft: "todo",
-  ready: "todo",
-  todo: "todo",
-  in_progress: "in_progress",
-  in_review: "in_review",
-  implemented: "in_review",
-  ready_for_test: "in_review",
-  approved_for_release: "in_review",
-  done: "done",
-  completed: "done",
-  cancelled: "cancelled",
-};
 type Card = { item: Draft; tasks: TaskSummary[]; task?: TaskSummary; stage: Stage };
 function tasksByParent(tree: TreeSnapshot) {
   const groups = new Map<string, TaskSummary[]>();
@@ -182,6 +168,12 @@ function WorkCard({
   );
 }
 
+function visibleLanes(cards: Card[]) {
+  return lanes
+    .map((lane) => ({ lane, group: cards.filter((card) => laneFor[card.stage] === lane) }))
+    .filter(({ lane, group }) => group.length || (lane !== "cancelled" && lane !== "implemented"));
+}
+
 export function SprintBoard(props: Props) {
   const [individual, setIndividual] = useState(false);
   // Lane changes remount a card. Keep its active task available after a transition.
@@ -194,6 +186,7 @@ export function SprintBoard(props: Props) {
   const pbiCode = workReferences(props.tree.pbis, "P");
   const taskCode = workReferences(props.tree.tasks ?? [], "T");
   const cards = boardCards(props.items, props.tree, individual);
+  const columns = visibleLanes(cards);
   const features = new Map(props.tree.features.map((f) => [f.id, f.name]));
   const releases = new Map(props.tree.releases.map((r) => [r.id, r.name]));
   return (
@@ -216,10 +209,11 @@ export function SprintBoard(props: Props) {
       {!cards.length ? (
         <p className="mt-6 text-muted">No sprint work in this selection.</p>
       ) : (
-        <div className="mt-3 grid gap-3 @min-[34rem]:grid-cols-2 @min-[60rem]:grid-cols-4">
-          {lanes.map((lane) => {
-            const group = cards.filter((card) => laneFor[card.stage] === lane);
-            if (lane === "cancelled" && !group.length) return null;
+        <div
+          data-lanes={columns.length}
+          className="mt-3 grid gap-3 @min-[34rem]:grid-cols-2 @min-[60rem]:grid-cols-4 @min-[60rem]:data-[lanes=5]:grid-cols-5 @min-[60rem]:data-[lanes=6]:grid-cols-3 @min-[72rem]:data-[lanes=6]:grid-cols-6"
+        >
+          {columns.map(({ lane, group }) => {
             return (
               <section key={lane} className="min-w-0 space-y-3 rounded-xl bg-inset p-3 pb-5">
                 <h3 className="flex items-center justify-between gap-2 text-sm">
