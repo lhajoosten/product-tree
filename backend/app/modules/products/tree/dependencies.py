@@ -4,13 +4,13 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 from uuid import UUID
 
-from app.modules.identity.public import WorkspaceResourceNotFound
 from app.modules.products.public import lock_product
 from app.modules.products.tree import mapping
 from app.modules.products.tree.exceptions import SpecificationChanged
 from app.modules.products.tree.repositories import TreeReader, TreeWriter
 from app.modules.products.tree.schemas import Specification
 from app.modules.workspaces.dependencies import EditContent, OpenContentRead, ReadContent
+from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from fastapi import Depends
 

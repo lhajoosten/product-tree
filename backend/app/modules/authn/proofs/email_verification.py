@@ -1,7 +1,6 @@
 """Private email ownership proofs, independent of enrollment and operator recovery."""
 
 import hmac
-from dataclasses import dataclass
 from datetime import timedelta
 from secrets import compare_digest, randbelow, token_bytes
 from uuid import UUID
@@ -16,14 +15,18 @@ from app.modules.authn.entities import (
     RecoveryLink,
     RecoveryNotice,
 )
-from app.modules.authn.exceptions import AuthenticationRateLimited, EmailDeliveryFailed
+from app.modules.authn.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRateLimited,
+    EmailDeliveryFailed,
+)
 from app.modules.authn.mail import send_verification
 from app.modules.authn.repositories import require_fresh, verify_session
 from app.modules.authn.secrets import now
 from app.modules.identity.public import (
-    AuthenticationFailed,
     EmailUnavailable,
     IdentityConflict,
+    Principal,
     assign_address,
     verified_address,
 )
@@ -36,26 +39,10 @@ _LOCAL_KEY = token_bytes(32)
 _MAX_FAILURES = 5
 
 
-@dataclass(frozen=True)
-class EmailStatus:
-    """Only the currently signed-in account can read this projection."""
-
-    account_id: UUID
-    verified: str | None
-    pending: str | None
-
-
-async def email_status(db: AsyncSession, token: str | None) -> EmailStatus:
-    """Omit expired claims even before scheduled cleanup."""
-    async with transaction(db):
-        principal = await verify_session(db, token)
-        verified = await verified_address(db, principal.id)
-        pending = await db.get(PendingEmail, principal.id)
-        return EmailStatus(
-            principal.id,
-            verified,
-            pending.address if pending and pending.expires_at > now() else None,
-        )
+async def pending_address(db: AsyncSession, principal: Principal) -> str | None:
+    """Return only the current, unexpired destination within the session transaction."""
+    pending = await db.get(PendingEmail, principal.id)
+    return pending.address if pending and pending.expires_at > now() else None
 
 
 def _key() -> bytes:

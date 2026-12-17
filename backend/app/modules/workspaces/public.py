@@ -5,6 +5,8 @@ from uuid import UUID
 
 from app.modules.authz.public import Role
 from app.modules.workspaces.entities import Membership
+from app.modules.workspaces.exceptions import LastOwnerRequired as LastOwnerRequired
+from app.modules.workspaces.exceptions import WorkspaceResourceNotFound as WorkspaceResourceNotFound
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

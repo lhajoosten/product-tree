@@ -2,6 +2,8 @@
 
 from typing import Literal, get_args
 
+from app.modules.authz.exceptions import PermissionDenied as PermissionDenied
+
 type Role = Literal["owner", "editor", "viewer"]
 ROLES: tuple[Role, ...] = get_args(Role.__value__)
 

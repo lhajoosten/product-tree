@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.modules.identity.public import WorkspaceResourceNotFound
 from app.modules.products.public import (
     CardBackground,
     EstimateRule,
@@ -32,7 +31,7 @@ from app.modules.products.tree.entities import (
 )
 from app.modules.products.tree.exceptions import SprintNameTaken
 from app.modules.products.tree.lifecycle import Stage
-from app.modules.workspaces.public import WorkspaceOperation
+from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound
 from app.platform.persistence import Reader, Writer, translate_unique
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert

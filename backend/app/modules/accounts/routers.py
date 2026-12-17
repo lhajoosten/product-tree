@@ -16,15 +16,17 @@ from app.modules.accounts.schemas import (
     SessionOwner,
     SetupReference,
 )
+from app.modules.accounts.services import EmailStatus, email_status, rename_current_account
 from app.modules.authn.dependencies import Browser, Database, IdentityRoute, SessionToken, source
 from app.modules.authn.public import (
     ActiveSessions,
+    AuthenticationFailed,
     AuthenticationRateLimited,
+    AuthenticationRequired,
     AuthenticationUnavailable,
     AuthenticatorSetup,
     CodeStatus,
     EmailDeliveryFailed,
-    EmailStatus,
     FreshAuthenticationRequired,
     IssuedCodes,
     LastPasskeyRequired,
@@ -37,27 +39,19 @@ from app.modules.authn.public import (
     code_status,
     complete_passkey,
     confirm_email,
-    email_status,
     finish_setup,
     issue_codes,
     list_passkeys,
     list_sessions,
     password_status,
     remove_password,
-    rename_current_account,
     rename_passkey,
     request_email,
     revoke_passkey,
     revoke_sessions,
     start_passkey,
 )
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    AuthenticationRequired,
-    EmailUnavailable,
-    IdentityConflict,
-)
-from app.platform.database import transaction
+from app.modules.identity.public import EmailUnavailable, IdentityConflict
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
 from fastapi import APIRouter, Request
@@ -71,8 +65,7 @@ def account_router() -> APIRouter:
     @raises(AuthenticationRequired, IdentityConflict)
     async def update_profile(body: ProfileUpdate, db: Database, token: SessionToken) -> None:
         """Change the session owner's name across all workspaces."""
-        async with transaction(db):
-            await rename_current_account(db, token, body.expected_account_id, body.name)
+        await rename_current_account(db, token, body.expected_account_id, body.name)
 
     @router.get("/me/email", dependencies=[operation("account.email.read")])
     @raises(AuthenticationRequired)

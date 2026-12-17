@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.modules.identity.public import WorkspaceResourceNotFound
 from app.modules.products.public import (
     AssessWork,
     Develop,
@@ -18,6 +17,7 @@ from app.modules.products.tree.exceptions import ExecutionChanged
 from app.modules.products.tree.lifecycle import Action, Stage
 from app.modules.products.tree.repositories import TreeReader, TreeWriter
 from app.modules.products.tree.services import pin_for_start
+from app.modules.workspaces.public import WorkspaceResourceNotFound
 
 
 def parent_stage(direct: Stage, children: list[Stage]) -> Stage:

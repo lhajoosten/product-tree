@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 from uuid import UUID
 
-from app.modules.identity.public import PermissionDenied
+from app.modules.authz.public import PermissionDenied
 from app.modules.products.contracts import ProductRole
 from app.modules.products.policy import ProductPolicy
 from app.modules.products.repositories import (

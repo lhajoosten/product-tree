@@ -2,8 +2,8 @@
 
 from uuid import UUID
 
-from app.modules.authn.public import Invitation, WorkspaceView
-from app.modules.identity.public import AuthenticationFailed, check_issuer
+from app.modules.authn.public import AuthenticationFailed, Invitation, WorkspaceView
+from app.modules.identity.public import is_active
 from app.modules.workspaces import repositories
 from app.modules.workspaces.access import require_permission
 from app.modules.workspaces.entities import Membership, Workspace
@@ -25,7 +25,8 @@ async def visible(db: AsyncSession, account_id: UUID) -> list[WorkspaceView]:
 async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -> None:
     """Lock the workspace before checking the issuer and their current authority."""
     await db.get(Workspace, workspace_id, with_for_update=True)
-    await check_issuer(db, issuer_id)
+    if not await is_active(db, issuer_id):
+        raise AuthenticationFailed()
     membership = await repositories.MembershipReader(db).membership(workspace_id, issuer_id)
     if membership is None:
         raise AuthenticationFailed()

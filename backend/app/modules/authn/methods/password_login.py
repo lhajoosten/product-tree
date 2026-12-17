@@ -5,7 +5,11 @@ from uuid import UUID, uuid4
 
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.entities import PasswordChallenge, PasswordMethod, Session
-from app.modules.authn.exceptions import AuthenticationUnavailable
+from app.modules.authn.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRequired,
+    AuthenticationUnavailable,
+)
 from app.modules.authn.methods.passwords import (
     encryption_key,
     hash_password,
@@ -20,13 +24,7 @@ from app.modules.authn.repositories import (
     rotate_session,
 )
 from app.modules.authn.secrets import CEREMONY_LIMIT, digest, issue_secret, now
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    AuthenticationRequired,
-    account_for_email,
-    lock_account,
-    verified_address,
-)
+from app.modules.identity.public import account_for_email, lock_account, verified_address
 from app.platform.database import transaction
 from app.platform.observability.recorder import record_authenticated_user
 from sqlalchemy import delete, select

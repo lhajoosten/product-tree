@@ -4,7 +4,7 @@ from typing import get_args
 from uuid import uuid4
 
 import pytest
-from app.modules.identity.public import PermissionDenied
+from app.modules.authz.public import PermissionDenied
 from app.modules.products.access import (
     ApproveOverride,
     AssessWork,

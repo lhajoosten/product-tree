@@ -4,10 +4,7 @@ from typing import assert_never
 from uuid import UUID
 
 from app.modules.authn.dependencies import IdentityRoute
-from app.modules.identity.public import (
-    PermissionDenied,
-    WorkspaceResourceNotFound,
-)
+from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import StartRequirementsMissing
 from app.modules.products.tree import execution, mapping, services
 from app.modules.products.tree.dependencies import EditTree, ReadTree
@@ -45,6 +42,7 @@ from app.modules.products.tree.schemas import (
     TreeChange,
     TreeSnapshot,
 )
+from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
 from fastapi import APIRouter

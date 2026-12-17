@@ -5,12 +5,12 @@ from typing import get_args
 import pytest
 from app.modules.authz.public import (
     ROLES,
+    PermissionDenied,
     Role,
     WorkspacePermission,
     allows,
     permission_can_be_denied,
 )
-from app.modules.identity.public import PermissionDenied
 from app.modules.workspaces.access import require_permission
 
 

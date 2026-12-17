@@ -24,9 +24,9 @@ from app.modules.authn.entities import (
 from app.modules.authn.mail import send_change_notice, send_password_notice
 from app.modules.authn.proofs.grants import bootstrap, deactivate, issue_recovery, restore
 from app.modules.authn.secrets import IDLE_LIMIT, SESSION_LIMIT, now
-from app.modules.identity.public import AccessRejected
 from app.platform.config import settings
 from app.platform.database import database_engine, session_factory, transaction
+from app.platform.exceptions import AccessRejected
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession

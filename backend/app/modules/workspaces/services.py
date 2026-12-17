@@ -5,13 +5,10 @@ from uuid import UUID
 
 from app.modules.authn.public import consume_invitation
 from app.modules.authz.public import Role
-from app.modules.identity.public import (
-    IdentityConflict,
-    LastOwnerRequired,
-    WorkspaceResourceNotFound,
-)
+from app.modules.identity.public import IdentityConflict
 from app.modules.workspaces import enrollment, repositories
 from app.modules.workspaces.events import MembershipContext
+from app.modules.workspaces.exceptions import LastOwnerRequired, WorkspaceResourceNotFound
 from app.platform.observability.recorder import current_recorder
 from sqlalchemy.ext.asyncio import AsyncSession
 

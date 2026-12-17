@@ -8,8 +8,8 @@ from uuid import UUID, uuid4
 import pytest
 from app.modules.authn.entities import Session
 from app.modules.authn.proofs.recovery_codes import redeem_code
+from app.modules.authn.public import AuthenticationFailed
 from app.modules.authn.secrets import now
-from app.modules.identity.public import AuthenticationFailed
 from app.platform.config import settings
 from app.platform.database import transaction
 from sqlalchemy import update

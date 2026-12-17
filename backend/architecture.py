@@ -52,8 +52,8 @@ _PROVIDERS: dict[str, set[str]] = {
     "authn": {"identity", "authz"},
     "accounts": {"identity", "authn"},
     "workspaces": {"identity", "authn", "authz"},
-    "products": {"identity", "authn", "workspaces"},
-    "products.tree": {"identity", "authn", "workspaces", "products"},
+    "products": {"identity", "authz", "workspaces"},
+    "products.tree": {"authz", "workspaces", "products"},
 }
 
 

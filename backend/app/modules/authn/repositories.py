@@ -4,7 +4,11 @@ from uuid import UUID
 
 from app.modules.authn.contracts import CeremonyKind
 from app.modules.authn.entities import Ceremony, Grant, Passkey, Session
-from app.modules.authn.exceptions import FreshAuthenticationRequired
+from app.modules.authn.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRequired,
+    FreshAuthenticationRequired,
+)
 from app.modules.authn.secrets import (
     FRESH_LIMIT,
     IDLE_LIMIT,
@@ -15,12 +19,8 @@ from app.modules.authn.secrets import (
 )
 from app.modules.identity.public import (
     AccountInfo,
-    AuthenticationFailed,
-    AuthenticationRequired,
-    IdentityConflict,
     Principal,
-    active_account,
-    rename_account,
+    lock_account,
 )
 from app.platform.observability.recorder import record_authenticated_user
 from app.platform.persistence import Reader, Writer
@@ -89,6 +89,14 @@ class AuthenticationWriter(AuthenticationReader, Writer):
         await self._session.execute(delete(Session).where(Session.account_id == account_id))
 
 
+async def active_account(db: AsyncSession, account_id: UUID) -> AccountInfo:
+    """Require a live account while retaining the lock."""
+    account = await lock_account(db, account_id)
+    if account is None or account.disabled_at is not None:
+        raise AuthenticationRequired()
+    return account
+
+
 async def browser_session(db: AsyncSession, token: str | None) -> tuple[AccountInfo, Session]:
     """Serialize session use with account-wide revocation and individual logout.
 
@@ -112,16 +120,6 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[AccountI
     record_authenticated_user(account.id, "session")
     session.last_seen_at = timestamp
     return account, session
-
-
-async def rename_current_account(
-    db: AsyncSession, token: str | None, expected_account_id: UUID, name: str
-) -> None:
-    """Use the locked session owner as the sole write target, even across tab switches."""
-    account, _ = await browser_session(db, token)
-    if account.id != expected_account_id:
-        raise IdentityConflict()
-    await rename_account(db, account.id, name)
 
 
 def require_fresh(session: Principal) -> None:

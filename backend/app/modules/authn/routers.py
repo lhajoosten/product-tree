@@ -12,7 +12,11 @@ from app.modules.authn.dependencies import (
     set_session,
     source,
 )
-from app.modules.authn.exceptions import AuthenticationRateLimited
+from app.modules.authn.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRateLimited,
+    AuthenticationRequired,
+)
 from app.modules.authn.methods.webauthn import Options
 from app.modules.authn.password_routes import password_routes
 from app.modules.authn.proofs import guided_recovery, registration
@@ -26,12 +30,8 @@ from app.modules.authn.schemas import (
     WorkspaceSummary,
 )
 from app.modules.authn.sessions import device_label
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    AuthenticationRequired,
-    IdentityConflict,
-    PermissionDenied,
-)
+from app.modules.authz.public import PermissionDenied
+from app.modules.identity.public import IdentityConflict
 from app.platform.exceptions import raises
 from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation

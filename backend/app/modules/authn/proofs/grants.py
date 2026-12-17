@@ -12,8 +12,8 @@ from app.modules.authn.entities import (
     PendingEmail,
     RecoveryLink,
 )
-from app.modules.authn.exceptions import AuthenticationRateLimited
-from app.modules.authn.repositories import AuthenticationWriter
+from app.modules.authn.exceptions import AuthenticationFailed, AuthenticationRateLimited
+from app.modules.authn.repositories import AuthenticationWriter, active_account
 from app.modules.authn.secrets import (
     BOOTSTRAP_LIMIT,
     INVITE_LIMIT,
@@ -24,9 +24,7 @@ from app.modules.authn.secrets import (
 )
 from app.modules.authz.public import Role
 from app.modules.identity.public import (
-    AuthenticationFailed,
     IdentityConflict,
-    active_account,
     has_accounts,
     lock_account,
     set_disabled_at,

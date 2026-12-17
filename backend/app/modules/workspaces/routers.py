@@ -3,15 +3,10 @@
 from uuid import UUID
 
 from app.modules.authn.dependencies import IdentityRoute
+from app.modules.authn.public import AuthenticationFailed
 from app.modules.authn.schemas import GrantToken, WorkspaceSummary
-from app.modules.authz.public import Role
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    IdentityConflict,
-    LastOwnerRequired,
-    PermissionDenied,
-    WorkspaceResourceNotFound,
-)
+from app.modules.authz.public import PermissionDenied, Role
+from app.modules.identity.public import IdentityConflict
 from app.modules.workspaces import services
 from app.modules.workspaces.dependencies import (
     AdministerMembers,
@@ -20,6 +15,7 @@ from app.modules.workspaces.dependencies import (
     ReadDirectory,
     ReadWorkspace,
 )
+from app.modules.workspaces.exceptions import LastOwnerRequired, WorkspaceResourceNotFound
 from app.modules.workspaces.schemas import MemberSummary, WorkspaceName, WorkspaceRole
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation

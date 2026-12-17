@@ -6,16 +6,16 @@ from typing import Annotated
 from uuid import UUID
 
 from app.modules.authn.dependencies import Database, SessionToken
-from app.modules.authn.public import FreshAuthenticationRequired, verify_session
-from app.modules.authz.public import WorkspacePermission, permission_can_be_denied
-from app.modules.identity.public import (
+from app.modules.authn.public import (
     AuthenticationRequired,
-    PermissionDenied,
-    WorkspaceResourceNotFound,
+    FreshAuthenticationRequired,
+    verify_session,
 )
+from app.modules.authz.public import PermissionDenied, WorkspacePermission, permission_can_be_denied
 from app.modules.workspaces import repositories
 from app.modules.workspaces.access import workspace_operation
 from app.modules.workspaces.events import record_workspace
+from app.modules.workspaces.exceptions import WorkspaceResourceNotFound
 from app.modules.workspaces.public import WorkspaceOperation
 from app.modules.workspaces.services import JoinOperation
 from app.platform.database import DatabaseError, DataIntegrityError, transaction
