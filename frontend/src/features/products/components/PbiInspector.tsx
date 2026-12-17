@@ -5,7 +5,8 @@ import { InspectorPlanning } from "./InspectorPlanning";
 import { useInspectorNavigation } from "../hooks/use-inspector-navigation";
 import { useSpecification } from "@/features/products/hooks/use-specification";
 import { SpecificationSummary, TaskSummary } from "./SpecificationSummary";
-import { estimateLabel } from "./Estimate";
+import { DialogNotifications } from "@/core/components/Feedback";
+import { Estimate, estimateLabel } from "./Estimate";
 import { actionButton } from "@/core/ui/controls";
 import { IconButton } from "@/core/ui/IconButton";
 import { stages } from "@/features/products/lib/execution";
@@ -188,7 +189,22 @@ export function PbiInspector(props: Props) {
           <dt>Sprint</dt>
           <dd>{assignedSprint?.name ?? "No sprint"}</dd>
           <dt>Estimate</dt>
-          <dd>{item.estimate_minutes ? item.estimate_minutes + " min" : estimateLabel(item)}</dd>
+          <dd className="min-w-0">
+            {props.planning ? (
+              <Estimate
+                compact
+                key={item.id}
+                accountId={props.accountId}
+                productId={props.productId}
+                item={item}
+                workspace={props.planning}
+              />
+            ) : item.estimate_minutes ? (
+              item.estimate_minutes + " min"
+            ) : (
+              estimateLabel(item)
+            )}
+          </dd>
           <dt>List position</dt>
           <dd>{position ? position + " of " + count : "Outside current filters"}</dd>
         </dl>
@@ -202,6 +218,7 @@ export function PbiInspector(props: Props) {
           />
         )}
       </div>
+      <DialogNotifications />
       <div className="sticky bottom-0 border-t border-divider bg-raised px-6 py-3">
         <button className={actionButton()} onClick={openFull}>
           Open full PBI <span aria-hidden="true">→</span>

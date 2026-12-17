@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { TransferConfirmation } from "./SprintMove";
 import { Select } from "@/core/ui/Select";
 import type { Draft, SprintPlan, TreeSnapshot, ReleaseAssignment } from "@/api/generated/types.gen";
 import type { SprintChange } from "../hooks/use-sprint-membership";
@@ -21,11 +23,11 @@ function changeSprint(
   current: SprintPlan | undefined,
   target: SprintPlan | undefined,
   save: Planning["sprint"],
+  transfer: (destination: SprintPlan) => void,
 ) {
   const id = item.id;
   if (current && target) {
-    if (window.confirm("Move " + item.name + " from " + current.name + " to " + target.name + "?"))
-      save({ id, sprint: target.id, source: current.id });
+    transfer(target);
   } else if (current) {
     if (window.confirm("Remove " + item.name + " from " + current.name + "?"))
       save({ id, sprint: current.id, included: false });
@@ -67,6 +69,7 @@ function ReleaseCell({ item, tree, busy, edit }: Props) {
 }
 
 function SprintCell({ item, tree, current, busy, edit }: Props) {
+  const [target, setTarget] = useState<SprintPlan>();
   const blocked = needsPlanningEstimate(item);
   const plans = tree.sprints ?? [];
   return (
@@ -92,9 +95,19 @@ function SprintCell({ item, tree, current, busy, edit }: Props) {
                 current,
                 plans.find((plan) => plan.id === value),
                 edit.sprint,
+                setTarget,
               )
             }
           />
+          {current && target && (
+            <TransferConfirmation
+              item={item}
+              transfer={{ source: current, destination: target }}
+              change={edit.sprint}
+              close={() => setTarget(undefined)}
+              busy={busy}
+            />
+          )}
           {blocked && <p className="text-xs text-warning">Open PBI to estimate first.</p>}
         </>
       ) : (
@@ -111,7 +124,7 @@ export function BacklogAssignments(props: Props) {
         <WorkStatus stage={props.item.stage ?? "draft"} />
       </div>
       <ReleaseCell {...props} />
-      <SprintCell {...props} />
+      <SprintCell key={props.current?.id ?? "unassigned"} {...props} />
     </>
   );
 }
