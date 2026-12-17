@@ -30,6 +30,7 @@ from app.modules.authn.schemas import (
     WorkspaceSummary,
 )
 from app.modules.authn.sessions import device_label
+from app.modules.authn.setup_routes import setup_routes
 from app.modules.authz.public import PermissionDenied
 from app.modules.identity.public import IdentityConflict
 from app.platform.exceptions import raises
@@ -177,6 +178,7 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
         set_session(response, config, token)
 
     recovery_routes(router, workspaces)
+    setup_routes(router, workspaces)
     password_routes(router)
     return router
 

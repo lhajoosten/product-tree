@@ -86,6 +86,12 @@ export async function fixture(page: Page, existing = true) {
   }
 
   await enablePasskey(page, existing);
+  await page.route("**/api/auth/setup/status", (route) =>
+    route.fulfill({ contentType: "application/json", body: "null" }),
+  );
+  await page.route("**/api/auth/setup/start", (route) =>
+    route.fulfill({ json: { phase: "legacy", workspace: "Personal workspace", role: "owner" } }),
+  );
   await page.route("**/api/auth/password", (route) => route.fulfill({ json: false }));
 
   await page.route(/\/api\/auth\/(sign-in|reauthentication)\/options$/, (route) =>
@@ -222,8 +228,10 @@ export async function registration(
     prompts++;
     return route.fallback();
   });
-  await page.route("**/api/auth/registration/options", (route) => {
-    expect(route.request().postDataJSON()).toEqual(expected);
+  await page.route(/\/api\/auth\/(registration|setup\/passkey)\/options$/, (route) => {
+    expect(route.request().postDataJSON()).toEqual(
+      route.request().url().includes("/setup/") ? { id: requestId } : expected,
+    );
     return route.fulfill({
       json: {
         ceremony_id: requestId,

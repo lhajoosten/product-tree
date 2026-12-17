@@ -70,7 +70,12 @@ export function JoinWorkspace({
           void entry.handleSubmit();
         }}
       >
-        <GrantCode label="Invitation code" code={code} disabled={busy} />
+        <GrantCode
+          label="Invitation code"
+          code={code}
+          disabled={busy}
+          hint="If this invitation requires email verification, verify your address in My profile first."
+        />
         <AccessFeedback />
         {feedback && <ActionFeedback feedback={feedback} />}
         <div className="flex flex-wrap gap-3">

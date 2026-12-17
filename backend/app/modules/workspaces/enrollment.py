@@ -10,6 +10,18 @@ from app.modules.workspaces.entities import Membership, Workspace
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+PERSONAL_WORKSPACE = "Personal workspace"
+
+
+async def destination(db: AsyncSession, workspace_id: UUID | None) -> str:
+    """Describe the destination after the issuer check."""
+    if workspace_id is None:
+        return PERSONAL_WORKSPACE
+    workspace = await db.get(Workspace, workspace_id)
+    if workspace is None:
+        raise AuthenticationFailed()
+    return workspace.name
+
 
 async def visible(db: AsyncSession, account_id: UUID) -> list[WorkspaceView]:
     """List only current memberships in stable display order."""
@@ -36,7 +48,7 @@ async def check_inviter(db: AsyncSession, workspace_id: UUID, issuer_id: UUID) -
 async def enroll(db: AsyncSession, account_id: UUID, invitation: Invitation | None) -> None:
     """Bootstrap a personal workspace or join the one selected by the locked grant."""
     if invitation is None:
-        workspace_id = await repositories.create(db, "Personal workspace")
+        workspace_id = await repositories.create(db, PERSONAL_WORKSPACE)
         role = "owner"
     else:
         workspace_id, role = invitation.workspace_id, invitation.role

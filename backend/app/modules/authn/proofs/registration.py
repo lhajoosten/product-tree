@@ -105,6 +105,8 @@ async def _registration_options(
     """Create registration options only for a valid scoped grant."""
     key = digest(token)
     grant = await current_grant(db, key, workspaces, start_ceremony=True)
+    if grant.requires_email:
+        raise AuthenticationFailed()
     # Older clients omit purpose. An explicit choice must match the grant before any prompt.
     expected: RegistrationPurpose = "recovery" if grant.kind == "recovery" else "enrollment"
     if purpose is not None and purpose != expected:
@@ -117,6 +119,13 @@ async def _registration_options(
     if name is None:
         raise AuthenticationFailed()
 
+    return stage_registration(db, config, grant, account_id, name)
+
+
+def stage_registration(
+    db: AsyncSession, config: BrowserIdentity, grant: Grant, account_id: UUID, name: str
+) -> Options:
+    """Bind the challenge to a checked grant and prospective identity."""
     options = creation_options(config, account_id, name)
     ceremony_id = uuid4()
     AuthenticationWriter(db).stage(
@@ -126,7 +135,7 @@ async def _registration_options(
             account_id=account_id,
             account_name=name,
             challenge=options.challenge,
-            grant_digest=key,
+            grant_digest=grant.digest,
             expires_at=min(now() + CEREMONY_LIMIT, grant.expires_at),
         )
     )
@@ -149,19 +158,22 @@ async def _finish_registration(
         raise AuthenticationFailed()
     passkey = await verified_passkey(db, config, ceremony, credential_json)
     grant = await current_grant(db, ceremony.grant_digest, workspaces)
+    if grant.requires_email:
+        raise AuthenticationFailed()
     if grant.kind == "recovery":
         await _replace_credentials(db, grant, ceremony.account_id)
     else:
-        await _enroll_account(db, grant, ceremony.account_id, ceremony.account_name, workspaces)
+        await enroll_for_grant(db, grant, ceremony.account_id, ceremony.account_name, workspaces)
 
     AuthenticationWriter(db).stage(passkey)
     await AuthenticationWriter(db).discard(grant)
     return ceremony.account_id if grant.kind == "recovery" else None
 
 
-async def _enroll_account(
+async def enroll_for_grant(
     db: AsyncSession, grant: Grant, account_id: UUID, name: str, workspaces: WorkspaceOperations
 ) -> None:
+    """Apply the grant within the same credential transaction."""
     await enroll_account(db, account_id, name)
     if grant.kind == "bootstrap":
         invitation = None

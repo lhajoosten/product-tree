@@ -645,8 +645,8 @@ uv run python -m app.operator bootstrap
 
 With Compose, use `docker compose exec backend python -m app.operator bootstrap`
 from the repository root. Deliver the code privately to the initial Owner. In
-the browser, choose **Use an invitation or setup code**, enter the code,
-register a passkey, then sign in. The code expires after 15 minutes. Issuing it
+the browser, choose **Use an invitation or setup code**, enter the code and
+display name, complete setup, then sign in. The code expires after 15 minutes. Issuing it
 again replaces the outstanding code. The command stops working after creating
 the first account. Do not copy enrollment or recovery codes into logs or issue
 trackers.
@@ -657,7 +657,25 @@ or be accepted from Home by a user who already has an account. It expires
 after 24 hours and can be redeemed once. Downgrading or removing an Owner
 invalidates that Owner's outstanding workspace invitations.
 
-The browser sends `purpose` with `POST /api/auth/registration/options`.
+Migration `0021_shared_registration` preserves outstanding codes. New codes
+issued with `SMTP_HOST` set or the development console backend require a
+verified email. Use the same configuration for the operator and API. Upgrade
+all API workers and the frontend before issuing new codes. Older workers
+cannot enforce the requirement. A mail outage does not relax an issued
+code. Downgrading the migration invalidates protected codes. Without mail,
+new codes retain the original passkey flow.
+
+For protected codes, confirm the destination and role, verify the eight-digit
+email code, then create a passkey or, when configured, a password with a
+confirmed authenticator. Save the recovery codes before signing in. Reload
+`/enroll` in the same browser to resume before the grant expires. Starting in
+another browser requires proving the same mailbox again after verification.
+An existing address requires sign-in and explicit acceptance. Signed-in users
+can also join from Home with an already verified address that matches any
+proven address on the invitation. Codes are bearer secrets until bound to a
+mailbox. Deliver them privately.
+
+For legacy codes and recovery, the browser sends `purpose` with `POST /api/auth/registration/options`.
 Use `enrollment` for setup and invitations and `recovery` for replacement.
 A mismatch returns the same rejection as an invalid grant before the device
 prompt opens. Older clients that omit the field retain grant-based behavior.

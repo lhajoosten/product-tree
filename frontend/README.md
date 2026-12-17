@@ -46,7 +46,7 @@ pages and 350 ms on product views to allow for their sequential access checks.
 Once shown, a route skeleton stays visible for at least 180 ms. Content fades
 in over 120 ms unless reduced motion is enabled. Drafts, product policies and
 product roles announce loading immediately and show an inline skeleton only
-after 150 ms. Pages without a loader, such as passkey enrollment and recovery,
+after 150 ms. Pages without a loader, such as account enrollment and recovery,
 render immediately. Navigation and actions share a progress bar.
 
 ### Automatic skeleton capture
@@ -451,6 +451,12 @@ owner directories use separate keys.
 - The invitation dialog checks access on return to a visible tab and before
   issuance, reveal, selection and copy. Acceptance checks the displayed account.
   There is no polling or automatic retry.
+- `/enroll` resumes a restricted setup with an HttpOnly cookie. The browser
+  submits an invitation or setup code only on explicit action. Reloading after
+  email confirmation returns to method selection, where starting a new
+  authenticator replaces the previous unconfirmed setup. Recovery codes appear
+  once before a separate sign-in. If the receipt is lost, sign in and replace
+  the codes in Security.
 - Sign-in, passkey verification, enrollment and recovery call WebAuthn and the
   identity API directly to preserve user gestures and keep credentials out of
   query and mutation state. Invitation issuance and acceptance also stay direct

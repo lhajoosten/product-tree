@@ -63,8 +63,7 @@ export function VerifyEmail({ code }: { code: string }) {
   return (
     <AccountEmail title="Verify your email" preview="Your verification code expires in 10 minutes.">
       <Text style={paragraph}>
-        Enter this 8-digit code in <strong>My profile</strong> in Product Tree. It expires in 10
-        minutes.
+        Enter this 8-digit code where you requested it in Product Tree. It expires in 10 minutes.
       </Text>
       <Section
         style={{

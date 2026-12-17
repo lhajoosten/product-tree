@@ -128,6 +128,13 @@ The binding transaction rechecks the grant and workspace authority, then
 commits the account and membership or replaces credentials. Neither path
 issues a browser session. Keep session issuance with sign-in.
 
+For protected grants, `authn.proofs.setup` stores a browser digest and
+prospective account ID under the grant. Grant locking serializes every setup
+transition. Grant deletion cascades to unfinished setup. Only a scoped email
+proof can unlock method selection. The final transaction assigns the unique
+address, credentials, membership and recovery codes together. Existing users
+instead prove their session and explicitly accept the invitation.
+
 Authentication readers resolve credential and session ownership before locking.
 Authentication writers acquire the account lock before credential changes or session
 refresh. Grant consumption rereads the locked grant after the workspace or

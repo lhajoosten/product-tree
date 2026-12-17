@@ -32,7 +32,7 @@ async def create_workspace(op: JoinOperation, name: str) -> UUID:
 
 async def accept_invitation(op: JoinOperation, token: str) -> None:
     """Consume the grant atomically with the new membership."""
-    grant = await consume_invitation(op.db, token, enrollment)
+    grant = await consume_invitation(op.db, token, enrollment, op.account_id)
     if (
         await repositories.MembershipReader(op.db).membership(grant.workspace_id, op.account_id)
         is not None
