@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 export function PageHeading({
   children,
   focus = false,
-  title = `${children} · Product Tree`,
+  title = children,
 }: {
   children: string;
   focus?: boolean;

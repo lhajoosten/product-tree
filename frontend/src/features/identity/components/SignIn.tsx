@@ -49,7 +49,7 @@ function SignInIntro({
           className="mb-5 size-11 rounded-full bg-badge p-2.5 text-selection-ink"
         />
       )}
-      <PageHeading focus={expired} title={expired ? undefined : "Sign in to Product Tree"}>
+      <PageHeading focus={expired} title={expired ? undefined : "Sign in"}>
         {expired ? "Sign in to continue" : "Sign in to Product Tree"}
       </PageHeading>
       <p className="mt-3 mb-7 text-[15px] leading-[1.55] text-muted">
