@@ -24,7 +24,7 @@ function EmptyState({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center border-t border-divider pt-20 text-center">
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-divider bg-inset px-5 py-16 text-center">
       <span className="mb-5 grid size-11 place-items-center rounded-xl bg-badge">
         <ProductIcon />
       </span>
@@ -49,16 +49,18 @@ function ProductList({
   workspace: WorkspaceSummary;
 }) {
   return (
-    <ul className="divide-y divide-divider border-y border-divider">
+    <ul className="divide-y divide-divider rounded-xl border border-divider bg-raised">
       {products.map((product) => (
         <li key={product.id}>
           <Link
             to="/workspaces/$workspaceId/products/$productId"
             {...productEntry(accountId, product.id)}
             params={{ workspaceId: workspace.id, productId: product.id }}
-            className="flex min-h-[60px] items-center gap-3 py-3 text-[15px] font-medium hover:bg-hover"
+            className="flex min-h-[60px] items-center gap-3 rounded-lg px-4 py-3 font-semibold hover:bg-hover"
           >
-            <ProductIcon />
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-badge">
+              <ProductIcon />
+            </span>
             <span className="wrap-anywhere">{product.name}</span>
             <span aria-hidden="true" className="ml-auto">
               <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />

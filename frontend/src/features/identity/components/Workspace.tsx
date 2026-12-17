@@ -28,7 +28,7 @@ export function MemberManagement({
   const invite = useRef<HTMLButtonElement>(null);
   return (
     <section aria-label="Workspace membership" className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <PageHeading focus>Members</PageHeading>
         <button
           type="button"
@@ -81,13 +81,13 @@ export function WorkspaceSettings({
     <div className="max-w-2xl space-y-6">
       <PageHeading focus>Settings</PageHeading>
       <form
-        className="flex flex-wrap items-end gap-2"
+        className="flex flex-wrap items-end gap-3 rounded-xl border border-divider bg-raised p-4 sm:p-6"
         onSubmit={(event) => {
           event.preventDefault();
           void form.handleSubmit();
         }}
       >
-        <label className="block min-w-48 text-sm">
+        <label className="grid min-w-0 flex-auto gap-2 text-sm font-medium">
           Workspace name
           <input
             name="name"
@@ -101,12 +101,7 @@ export function WorkspaceSettings({
             maxLength={120}
           />
         </label>
-        <Button
-          loading={busy}
-          disabled={mutation.busy}
-          type="submit"
-          className={actionButton({ tone: "secondary" })}
-        >
+        <Button loading={busy} disabled={mutation.busy} type="submit" className={actionButton()}>
           Rename workspace
         </Button>
       </form>

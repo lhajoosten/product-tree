@@ -57,7 +57,7 @@ the browser once with `pnpm exec playwright install --only-shell chromium`.
 Vite captures the registered views on startup and after a 500 ms pause in edits.
 Shared and unfamiliar files trigger a full capture. Changes to known view-specific
 modules only recapture those views. Captures include the 740px explorer
-breakpoint and 1152px content limit. Product views capture the header,
+breakpoint and the full-width header through 1920px. Product views capture the header,
 explorer, navigation and body separately up to 1920px. Each region uses
 the viewport breakpoint with the same width constraints as its loaded view.
 The browser uses local fixtures and blocks unmatched API calls. It needs no
@@ -484,10 +484,10 @@ identity requests through the existing `/api` proxy.
 
 Choose a workspace by name and role or use **Join with a code** or
 **New workspace**. The account menu includes **Sign out**. The Product Tree
-mark returns to Home. Select the current workspace name to switch directly
-to another workspace’s Products. Escape closes the switcher.
+mark returns to Home. Open the account menu and select another workspace to switch directly
+to its Products. Escape closes the menu and restores focus.
 The pill beside the account name shows your role in the active workspace.
-On narrow screens it appears beside the avatar.
+The active workspace appears below your name.
 
 **Members** is available to Owners. **Settings** lets Owners and Editors
 rename the workspace. The current role determines the available destinations
@@ -575,8 +575,10 @@ are only used to build those links. Bookmarks, refresh, Back and Forward
 use the URL directly. A bare product URL still opens Structure, including
 the link used to set up a newly created product.
 
+The header keeps the brand on the left, navigation centered and the account with the active workspace on the right. Open the account menu to switch workspaces, manage your profile, choose an appearance or sign out. Below 1024px the navigation moves to a second row.
+
 Use the header to switch products or move between Structure, Backlog, Releases and
-Sprint. Open the workspace menu for Products and available administration.
+Sprint. Open the account menu for Products and available administration.
 The explorer starts **By product**. Changing the grouping only changes
 what you browse. Select an item to filter the current view. In Backlog and
 Sprint, clear the branch or release separately, or choose **Show whole

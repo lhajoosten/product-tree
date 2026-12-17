@@ -161,3 +161,12 @@
     animation: none !important;
   }
 }
+
+/* Captured positions scale between breakpoints, but the header logo has a fixed gutter. */
+[data-boneyard$="-header"] [data-boneyard-bone]:first-child {
+  left: 1rem !important;
+  width: 30px !important;
+  @media (width >= 40rem) {
+    left: 2rem !important;
+  }
+}
