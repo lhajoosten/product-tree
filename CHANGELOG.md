@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.8.0
+
+### ✨ Features
+
+- share secure setup for invited users and first owners ([#359](https://github.com/lhajoosten/product-tree/pull/359)) by [@lhajoosten](https://github.com/lhajoosten)
+- invite teammates by email and manage pending invites ([#361](https://github.com/lhajoosten/product-tree/pull/361)) by [@lhajoosten](https://github.com/lhajoosten)
+- streamline the directory and manage access on demand ([#405](https://github.com/lhajoosten/product-tree/pull/405)) by [@lhajoosten](https://github.com/lhajoosten)
+- **Breaking:** guide first-run setup with a one-time installation secret ([#406](https://github.com/lhajoosten/product-tree/pull/406)) by [@lhajoosten](https://github.com/lhajoosten)
+- open Overview first and show the current view ([#407](https://github.com/lhajoosten/product-tree/pull/407)) by [@lhajoosten](https://github.com/lhajoosten)
+- share contextual actions across work items ([#408](https://github.com/lhajoosten/product-tree/pull/408)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- update dynamic page title rendering ([#358](https://github.com/lhajoosten/product-tree/pull/358)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.7.1...v0.8.0](https://github.com/lhajoosten/product-tree/compare/v0.7.1...v0.8.0)
+
 ## v0.7.1
 
 ### 🐛 Fixes
