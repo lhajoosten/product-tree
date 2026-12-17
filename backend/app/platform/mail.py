@@ -12,10 +12,12 @@ class DeliveryError(Exception):
     """The selected transport could not accept the message."""
 
 
-async def send_email(recipient: str, subject: str, body: str) -> None:
+async def send_email(recipient: str, subject: str, body: str, *, html: str | None = None) -> None:
     """Deliver off the event loop without falling back to another transport."""
-    transport = _console if settings.email_backend == "console" else _smtp
-    await asyncio.to_thread(transport, recipient, subject, body)
+    if settings.email_backend == "console":
+        await asyncio.to_thread(_console, recipient, subject, body)
+    else:
+        await asyncio.to_thread(_smtp, recipient, subject, body, html)
 
 
 def _console(recipient: str, subject: str, body: str) -> None:
@@ -31,7 +33,7 @@ def _console(recipient: str, subject: str, body: str) -> None:
         raise DeliveryError() from None
 
 
-def _smtp(recipient: str, subject: str, body: str) -> None:
+def _smtp(recipient: str, subject: str, body: str, html: str | None) -> None:
     host, sender = settings.smtp_host, settings.smtp_sender
     username, password = settings.smtp_username, settings.smtp_password
     if not host or not sender or not username or not password:
@@ -41,6 +43,8 @@ def _smtp(recipient: str, subject: str, body: str) -> None:
     message["To"] = recipient
     message["Subject"] = subject
     message.set_content(body)
+    if html is not None:
+        message.add_alternative(html, subtype="html")
     try:
         with SMTP(host, settings.smtp_port, timeout=5) as client:
             client.starttls(context=ssl.create_default_context())

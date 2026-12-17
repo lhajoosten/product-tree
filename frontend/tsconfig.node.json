@@ -4,6 +4,8 @@
     "target": "es2023",
     "lib": ["ES2023"],
     "types": ["node"],
+    "jsx": "react",
+    "strict": true,
     "skipLibCheck": true,
 
     /* Bundler mode */
@@ -20,6 +22,7 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": [
+    "emails/*.tsx",
     "lint/*.ts",
     "oxlint.config.ts",
     "vite.config.ts",

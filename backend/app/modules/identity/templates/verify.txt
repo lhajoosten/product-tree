@@ -1,0 +1,14 @@
+Product Tree
+
+
+VERIFY YOUR EMAIL
+
+Paste this code into My profile in Product Tree. It expires in 15 minutes.
+
+{{verification_code}}
+
+Keep this code private. If you didn’t request it, you can ignore this email.
+
+----------------------------------------
+
+Product Tree · Account security
