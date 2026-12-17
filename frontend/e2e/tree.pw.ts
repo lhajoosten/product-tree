@@ -2199,3 +2199,42 @@ test("backlog shortcuts keep the selected feature for creation and sprint planni
   await expect(page.getByRole("button", { name: "Add Card to Delivery" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Address to Delivery" })).toHaveCount(0);
 });
+
+test("Explorer counts unique work, switches scope, resets and starts creation on the selected parent", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  const state = await open(page, tree, "?view=backlog#product");
+  const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  const button = (name: string) => nav.getByRole("button", { name, exact: true });
+  await expect(button("All work")).toContainText("3");
+  await expect(button(first.name)).toContainText("3");
+  await expect(button(second.name)).toContainText("0");
+  const heading = page.getByRole("heading", { name: "Product backlog" });
+  const before = await heading.boundingBox();
+  await button("Expand Ordering").press("Enter");
+  await button("Checkout").click();
+  const chip = page.getByRole("button", { name: "Clear branch Checkout" });
+  await expect(chip).toHaveText("Checkout ×");
+  await expect(page.getByRole("button", { name: "Show whole product" })).toHaveCount(0);
+  expect((await heading.boundingBox())?.y).toBe(before?.y);
+  await chip.press("Enter");
+  await expect(button("All work")).toHaveAttribute("aria-current", "true");
+  await button("Checkout").click();
+  await expect(button("Checkout")).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Sprint", exact: true }).click();
+  await expect(button("Checkout")).toHaveAttribute("aria-current", "true");
+  await button("All work").click();
+  await expect(button("All work")).toHaveAttribute("aria-current", "true");
+  await button(first.name).click();
+  await expect(button(first.name)).toHaveAttribute("aria-current", "true");
+  await button("All work").click();
+  await page.getByLabel("Group tree").selectOption("product");
+  await button("Add PBI to Checkout").press("Enter");
+  await expect(page.getByLabel("PBI title")).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Checkout", exact: true })).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await expect(button("Checkout")).toBeVisible();
+  await expect(nav.getByRole("button", { name: /^Add / })).toHaveCount(0);
+});
