@@ -156,8 +156,6 @@ function Effects(props: EffectsProps) {
     preview: { tree, item },
     source,
     destination,
-    save,
-    busy,
   } = props;
   if (item.kind === "task") {
     const from = tree.pbis.find((p) => p.id === source);
@@ -166,6 +164,16 @@ function Effects(props: EffectsProps) {
       return <output>Reopen protected work before moving tasks.</output>;
     return <TaskPreview {...props} from={from} to={to} />;
   }
+  return <BranchPreview {...props} />;
+}
+function BranchPreview(props: EffectsProps) {
+  const {
+    preview: { tree, item },
+    source,
+    destination,
+    save,
+    busy,
+  } = props;
   const ids = { id: item.id, source_id: source, destination_id: destination };
   if (item.kind === "feature") {
     const feature = tree.features.find((f) => f.id === item.id);
@@ -177,7 +185,7 @@ function Effects(props: EffectsProps) {
       <>
         <p>Nested items · {nested}. History, priority, release and sprint stay the same.</p>
         {releases.length > 0 && (
-          <p>Both epics stay in scope for {releases.map((r) => r.name).join(", ")}.</p>
+          <p>Both epics will be in scope for {releases.map((r) => r.name).join(", ")}.</p>
         )}
         <Button
           disabled={busy}
