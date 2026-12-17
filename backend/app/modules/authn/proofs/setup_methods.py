@@ -29,7 +29,7 @@ async def _candidate(
     ctx: Setup, identifier: UUID, *, prompt: bool = False
 ) -> tuple[Grant, Enrollment, str]:
     grant, row = await ctx.lock(identifier, prompt=prompt)
-    if row.verified_at is None or row.email is None:
+    if not row.name or row.verified_at is None or row.email is None:
         raise AuthenticationFailed()
     if row.existing_id or await ctx.db.scalar(account_for_email(row.email)):
         raise EmailUnavailable()

@@ -207,6 +207,9 @@ export async function fixture(page: Page, existing = true) {
     return route.fulfill({ json: [] });
   });
 
+  await page.route("**/api/workspaces/*/email-invitations", (route) =>
+    route.fulfill({ json: { enabled: false, pending: [] } }),
+  );
   await page.route(`**${workspacePath}/invitations`, async (route) => {
     state.invitationAttempts += 1;
     if (!(await signedIn(route))) return problem(route, 401, "authentication_required");

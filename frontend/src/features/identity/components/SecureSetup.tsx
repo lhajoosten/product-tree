@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useRouter } from "@tanstack/react-router";
+import { useDestination } from "../hooks/use-destination";
 import type { AuthenticatorSetup, SetupStatus } from "@/api/generated/types.gen";
 import {
+  saveSetupName,
   acceptSetup,
   enrollPasskey,
   enrollAuthenticator,
@@ -10,6 +11,8 @@ import {
   verifySetupEmail,
   resumeSetup,
 } from "@/api/setup";
+import { getSession } from "@/api/identity";
+import { getProfileEmail } from "@/api/accounts";
 import { PageHeading } from "@/core/components/PageHeading";
 import { PasskeyIcon } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
@@ -206,45 +209,125 @@ function MethodStep({
   );
 }
 
+function NameStep({ id, state, update }: Step & ChangeStep) {
+  const { busy, run, feedback } = useIdentityAction();
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const name = formValue(new FormData(event.currentTarget), "name");
+        void run(async () => {
+          await saveSetupName(id, name);
+          update(await resumeSetup());
+        }, "Check the name or request a new invitation if this link expired.");
+      }}
+    >
+      <p className="text-sm text-muted wrap-anywhere">
+        Set up an account for <strong>{state.email}</strong>. You’ll join when you finish securing
+        your account.
+      </p>
+      <label className="block text-sm font-medium">
+        Display name
+        <input
+          className={accountInput()}
+          required
+          maxLength={120}
+          pattern=".*\S.*"
+          name="name"
+          disabled={busy}
+          autoComplete="name"
+        />
+      </label>
+      {feedback && <ActionFeedback feedback={feedback} />}
+      <Button type="submit" className={passkeyButton()} loading={busy}>
+        Continue
+      </Button>
+      <ChangeCode update={update} busy={busy} />
+    </form>
+  );
+}
+
 function ExistingStep({ id, state, update }: Step & ChangeStep) {
-  const [signedIn, setSignedIn] = useState(false);
+  const [confirmed, setConfirmed] = useState<{ account: string; member: boolean } | "wrong">();
   const { run, busy, feedback } = useIdentityAction();
-  const router = useRouter();
+  const open = useDestination(state);
+  async function checkAccount() {
+    const session = await getSession();
+    if (!session) throw new Error("Missing session");
+    if (state.workspace_id) {
+      const profile = await getProfileEmail(session.account.id, new AbortController().signal);
+      if (profile.verified !== state.email) {
+        setConfirmed("wrong");
+        return;
+      }
+    }
+    setConfirmed({
+      account: session.account.id,
+      member: session.workspaces.some((item) => item.id === state.workspace_id),
+    });
+  }
+  function accept(account: string) {
+    void run(async () => {
+      try {
+        await acceptSetup(id);
+      } catch (error) {
+        setConfirmed(undefined);
+        throw error;
+      }
+      await open(account);
+    }, "Sign in with the invited account and check the invitation.");
+  }
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted wrap-anywhere">
-        An account already uses <strong>{state.email}</strong>. Sign in with that account, then
-        accept the invitation.
-      </p>
       {feedback && <ActionFeedback feedback={feedback} />}
-      {signedIn ? (
-        <Button
-          type="button"
-          loading={busy}
-          className={passkeyButton()}
-          onClick={() =>
-            void run(async () => {
-              try {
-                await acceptSetup(id);
-              } catch (error) {
-                setSignedIn(false);
-                throw error;
-              }
-              await router.navigate({ to: "/", replace: true });
-            }, "Sign in with the invited account and check the invitation.")
-          }
-        >
-          Accept invitation
-        </Button>
+      {confirmed && confirmed !== "wrong" ? (
+        <>
+          <p className="text-sm text-muted wrap-anywhere">
+            {confirmed.member
+              ? "You already belong to this workspace. Your current role will stay the same."
+              : "Accept this invitation as " + state.email + "?"}
+          </p>
+          <Button
+            type="button"
+            loading={busy}
+            className={passkeyButton()}
+            onClick={() => accept(confirmed.account)}
+          >
+            {confirmed.member ? "Open workspace" : "Accept invitation"}
+          </Button>
+        </>
       ) : (
-        <SignInAction onSignedIn={() => setSignedIn(true)} />
+        <>
+          {confirmed === "wrong" && (
+            <p role="alert" className="text-sm text-error">
+              That account doesn’t match. Choose another account in your passkey or password
+              manager.
+            </p>
+          )}
+          <p className="text-sm text-muted wrap-anywhere">
+            Sign in with the account verified for <strong>{state.email}</strong> to review
+            membership.
+          </p>
+          <SignInAction onSignedIn={checkAccount} />
+        </>
       )}
       <ChangeCode update={update} busy={busy} />
     </div>
   );
 }
 
+const headings = {
+  existing: "Sign in to join",
+  name: "Join your workspace",
+  method: "Secure your account",
+  code: "Verify your email",
+  email: "Verify your email",
+  legacy: "Set up your account",
+};
+
 export function SecureSetup({ state, id, update }: Step & ChangeStep) {
+  const open = useDestination(state);
   const [codes, setCodes] = useState<string[]>();
   if (codes)
     return (
@@ -254,23 +337,21 @@ export function SecureSetup({ state, id, update }: Step & ChangeStep) {
         {codes.length > 0 ? (
           <SaveCodes codes={codes} close={() => setCodes([])} />
         ) : (
-          <SignInAction saved />
+          <SignInAction saved onSignedIn={() => open(id)} />
         )}
       </AccountLayout>
     );
   return (
     <AccountLayout>
       <PageHeading focus key={state.phase}>
-        {state.phase === "existing"
-          ? "Sign in to join"
-          : state.phase === "method"
-            ? "Secure your account"
-            : "Verify your email"}
+        {headings[state.phase]}
       </PageHeading>
       <p className="my-5 text-[15px] text-muted wrap-anywhere">
         <strong>{state.workspace}</strong> · <span className="capitalize">{state.role}</span>
       </p>
-      {state.phase === "existing" ? (
+      {state.phase === "name" ? (
+        <NameStep state={state} id={id} update={update} />
+      ) : state.phase === "existing" ? (
         <ExistingStep update={update} state={state} id={id} />
       ) : state.phase === "method" ? (
         <MethodStep update={update} id={id} state={state} finish={setCodes} />

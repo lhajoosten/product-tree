@@ -1,5 +1,6 @@
 import type { SetupStart, SetupPassword } from "./generated/types.gen";
 import {
+  setupNameApiAuthSetupNamePost,
   startSetupApiAuthSetupStartPost,
   setupStatusApiAuthSetupStatusPost,
   setupEmailApiAuthSetupEmailPost,
@@ -57,4 +58,8 @@ export async function enrollPassword(body: SetupPassword) {
 
 export async function acceptSetup(id: string) {
   requireSuccess(await acceptSetupApiAuthSetupAcceptPost({ body: { id } }));
+}
+
+export async function saveSetupName(id: string, name: string) {
+  requireSuccess(await setupNameApiAuthSetupNamePost({ body: { id, name } }));
 }

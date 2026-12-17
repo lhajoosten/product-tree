@@ -164,3 +164,24 @@ export function RecoverAccount({ link }: { link: string }) {
     </AccountEmail>
   );
 }
+
+export function WorkspaceInvitation({ link }: { link: string }) {
+  return (
+    <AccountEmail
+      title="You’re invited to Product Tree"
+      preview="Review your workspace invitation within one hour."
+    >
+      <Text style={paragraph}>
+        Review the workspace and your role before joining. You can sign in or set up an account
+        using this email address.
+      </Text>
+      <Text style={paragraph}>
+        <a href={link}>Review invitation</a>
+      </Text>
+      <Text style={paragraph}>
+        This private link expires in one hour. Don’t forward it. If you weren’t expecting an
+        invitation, you can ignore this email.
+      </Text>
+    </AccountEmail>
+  );
+}

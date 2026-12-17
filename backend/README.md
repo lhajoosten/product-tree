@@ -651,11 +651,31 @@ again replaces the outstanding code. The command stops working after creating
 the first account. Do not copy enrollment or recovery codes into logs or issue
 trackers.
 
-A workspace Owner can issue a role-scoped invitation from the workspace page.
-Deliver it privately to the intended recipient. It can enroll a new account
-or be accepted from Home by a user who already has an account. It expires
-after 24 hours and can be redeemed once. Downgrading or removing an Owner
-invalidates that Owner's outstanding workspace invitations.
+### Workspace invitations
+
+Migration `0022_email_invitations` keeps existing grants intact. Upgrade all
+workers and the UI together before sending links. When `SMTP_HOST` is set
+or the development console backend is enabled, Owners must supply an email
+and role. No new delivery credentials are required. Without mail, Owners can
+still issue private 24-hour codes. Outstanding codes retain their original
+expiry and verification policy.
+
+Email links expire one hour after issuance. The token is in the fragment of
+`/enroll` and is a mailbox proof. Never forward a link. Opening the page
+does not redeem it. After explicit review a new user completes secure setup
+without another email challenge. An existing account must sign in with the
+matching verified address and confirm. Existing memberships keep their role.
+
+Owners can inspect pending invitations in Members. Sending, resending and
+revoking require recent verification. Delivery runs after commit. Sent
+means the transport accepted the message. Failed or interrupted deliveries
+remain listed until expiration and require an explicit resend. Resending
+invalidates the prior link and unfinished setup and starts a fresh hour under
+the acting Owner. Revocation, issuer removal or downgrade, and migration
+rollback invalidate the associated links. Each five-minute window allows
+20 sends per Owner and five per recipient across workspaces.
+
+### Setup codes
 
 Migration `0021_shared_registration` preserves outstanding codes. New codes
 issued with `SMTP_HOST` set or the development console backend require a
@@ -997,7 +1017,7 @@ completion before the response is sent. Never reuse the operation across request
 
 Owners, Editors and Viewers can read content. Owners and Editors can edit
 it. Only Owners can list or manage members. Managing members includes
-invitations and requires recent passkey verification. Writes lock the
+invitation changes and requires recent verification. Writes lock the
 workspace before reading the current role and hold that lock through commit.
 Creating a workspace and redeeming a grant use their own signed-in
 transactions because membership does not yet exist.

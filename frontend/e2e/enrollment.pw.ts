@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { fixture, registration, problem, requestId, secondAccount } from "./identity";
+import { fixture, registration, problem, requestId, secondAccount, workspaceId } from "./identity";
 
 const code = "Ab_-" + "x".repeat(39);
 const accepted = "Invitation accepted. Choose a workspace to open.";
@@ -295,4 +295,69 @@ test("sign-in for an existing address waits for explicit acceptance", async ({ p
   await accept.click();
   await expect(page).toHaveURL("/");
   expect(acceptances).toBe(1);
+});
+
+test("email links require explicit review and a name without repeating email proof", async ({
+  page,
+}) => {
+  await fixture(page, false);
+  let attempts = 0;
+  const name = { ...destination, phase: "name", email, workspace_id: workspaceId };
+  await page.route("**/api/auth/setup/start", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ token: code });
+    attempts++;
+    return route.fulfill({ json: name });
+  });
+  await page.route("**/api/auth/setup/name", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: requestId, name: "Rina" });
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/auth/setup/status", (route) =>
+    route.fulfill({ json: { ...name, phase: "method" } }),
+  );
+  await page.goto("/enroll#" + code);
+  const review = page.getByRole("button", { name: "Review invitation" });
+  await expect(review).toBeVisible();
+  await expect(page).toHaveURL("/enroll");
+  expect(attempts).toBe(0);
+  await review.click();
+  await expect(page.getByText("Cedar Collective")).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByLabel("Display name").fill("Rina");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Create passkey" })).toBeVisible();
+  expect(attempts).toBe(1);
+});
+
+test("wrong account can switch privately before opening the authorized workspace", async ({
+  page,
+}) => {
+  const state = await fixture(page);
+  const status = { ...destination, phase: "existing", email, workspace_id: workspaceId };
+  let matches = false;
+  await page.route("**/api/auth/setup/status", (route) => route.fulfill({ json: status }));
+  await page.route("**/api/accounts/me/email", (route) =>
+    route.fulfill({
+      json: {
+        account_id: state.account,
+        verified: matches ? email : "someone@example.org",
+        pending: null,
+      },
+    }),
+  );
+  await page.route("**/api/auth/setup/accept", (route) => {
+    expect(matches).toBe(true);
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/enroll");
+  const signIn = page.getByRole("button", { name: "Sign in with a passkey" });
+  await signIn.click();
+  await expect(page.getByRole("alert")).toContainText("Choose another account");
+  await expect(page.getByText("someone@example.org")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Accept invitation" })).toHaveCount(0);
+  matches = true;
+  await signIn.click();
+  await expect(page.getByText(/Your current role will stay the same/)).toBeVisible();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect(page).toHaveURL("/workspaces/" + workspaceId);
 });

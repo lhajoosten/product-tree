@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import * as React from "react";
 import { render, toPlainText, pretty } from "react-email";
 import {
+  WorkspaceInvitation,
   RecoverAccount,
   PasswordChanged,
   ResetPassword,
@@ -24,6 +25,7 @@ async function output(filename: string, content: string) {
 }
 
 const templates = {
+  invite: <WorkspaceInvitation link="{{invitation_link}}" />,
   recovery: <RecoverAccount link="{{recovery_link}}" />,
   reset: <ResetPassword link="{{reset_link}}" />,
   password: <PasswordChanged />,

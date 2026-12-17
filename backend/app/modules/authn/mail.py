@@ -66,3 +66,17 @@ async def send_recovery_link(recipient: str, link: str) -> None:
         _RECOVERY_TEXT.replace("{{recovery_link}}", link),
         _RECOVERY_HTML.replace("{{recovery_link}}", escape(link)),
     )
+
+
+_INVITE_TEXT = (_TEMPLATES / "invite.txt").read_text(encoding="utf-8")
+_INVITE_HTML = (_TEMPLATES / "invite.html").read_text(encoding="utf-8")
+
+
+async def send_invitation(recipient: str, link: str) -> None:
+    """Send the same private link template regardless of account existence."""
+    await _send(
+        recipient,
+        "Your Product Tree workspace invitation",
+        _INVITE_TEXT.replace("{{invitation_link}}", link),
+        _INVITE_HTML.replace("{{invitation_link}}", escape(link)),
+    )

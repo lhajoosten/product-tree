@@ -7,6 +7,7 @@ from uuid import UUID
 from app.modules.authz.public import Role
 from sqlalchemy.ext.asyncio import AsyncSession
 
+type Delivery = Literal["pending", "sent", "failed"]
 type GrantKind = Literal["bootstrap", "invite", "recovery"]
 type RegistrationPurpose = Literal["enrollment", "recovery"]
 type CeremonyKind = Literal["register", "sign_in", "reauthenticate", "add_passkey"]

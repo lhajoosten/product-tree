@@ -16,6 +16,7 @@ from app.modules.workspaces.dependencies import (
     ReadWorkspace,
 )
 from app.modules.workspaces.exceptions import LastOwnerRequired, WorkspaceResourceNotFound
+from app.modules.workspaces.invitation_routes import invitation_routes
 from app.modules.workspaces.schemas import MemberSummary, WorkspaceName, WorkspaceRole
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
@@ -86,6 +87,7 @@ def workspace_router() -> APIRouter:
         dependencies=[operation("workspace.invitation.issue")],
         status_code=201,
     )
+    @raises(IdentityConflict)
     async def issue_invitation(body: WorkspaceRole, op: AdministerMembers) -> GrantToken:
         """Issue a role-scoped invitation with recent Owner verification."""
         return GrantToken(token=op.issue_invitation(body.role))
@@ -117,4 +119,5 @@ def workspace_router() -> APIRouter:
         """Remove membership and immediately deny further access to that workspace."""
         await services.change_membership(op, member_id, None, expected_role)
 
+    invitation_routes(router)
     return router

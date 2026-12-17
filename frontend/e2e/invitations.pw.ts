@@ -259,3 +259,53 @@ test("a known downgrade prevents the invitation write", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("only Owners can invite people");
   expect(state.invitationAttempts).toBe(0);
 });
+
+test("owners send, retry failed delivery and revoke an addressed invitation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await fixture(page);
+  await page
+    .context()
+    .addCookies([{ url: "http://localhost:4179", name: "pt_session", value: "browser" }]);
+  const path = "**/api/workspaces/" + workspaceId + "/email-invitations";
+  const email = "invitee@example.org";
+  const pending = {
+    id: requestId,
+    email,
+    role: "viewer",
+    expires_at: new Date(Date.now() + 3600000).toISOString(),
+  };
+  let delivery = "";
+  await page.route(path, (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: { enabled: true, pending: delivery ? [{ ...pending, delivery }] : [] },
+      });
+    expect(route.request().postDataJSON()).toEqual({ email, role: "viewer" });
+    delivery = "failed";
+    return route.fulfill({ status: 202 });
+  });
+  await page.route(path + "/" + requestId + "/resend", (route) => {
+    delivery = "sent";
+    return route.fulfill({ status: 202 });
+  });
+  await page.route(path + "/" + requestId, (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    delivery = "";
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto(home);
+  await page.getByRole("button", { name: "Invite member" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Email address").fill(email);
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText(/Delivery failed/)).toBeVisible();
+  await page.getByRole("button", { name: "Resend" }).click();
+  await page.getByRole("button", { name: "Send new link" }).click();
+  await expect(page.getByText(/Viewer · Sent/)).toBeVisible();
+  await page.getByRole("button", { name: "Revoke" }).click();
+  await page.getByRole("button", { name: "Confirm revoke" }).click();
+  await expect(page.getByText("No pending invitations.")).toBeVisible();
+});
