@@ -597,13 +597,20 @@ function Details(props: OverviewProps) {
 
 function Breadcrumb({ path, select }: { path: Branch[]; select: (key: string) => void }) {
   const current = path.at(-1);
+  const { view } = useSearch({ from: productRoute });
   return (
     <nav
       aria-label="Breadcrumb"
       className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere"
     >
       {path.length === 1 ? (
-        <span className="min-[540px]:sr-only">{path[0].name}</span>
+        <>
+          <span className="text-muted">{path[0].name}</span>
+          <Glyph icon="right" />
+          <span aria-current="page" className="font-semibold capitalize">
+            {view ?? "Overview"}
+          </span>
+        </>
       ) : (
         path.map((item) => (
           <span key={item.key} className="flex min-w-0 items-center gap-1">

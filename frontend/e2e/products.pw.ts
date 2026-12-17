@@ -209,7 +209,7 @@ test("viewers see read-only states and can open long names at 320px", async ({ p
   await expect(page.getByText(/Members|administration/i)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await link.click();
-  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "P".repeat(120), exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("P".repeat(120));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   state.member = false;
@@ -319,7 +319,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
     if (url.pathname.startsWith("/api/")) reads.push(url.pathname.slice(4));
   });
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
   reads.length = 0;
@@ -329,7 +329,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail]);
   state.account = secondAccount;
@@ -339,7 +339,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home, path]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
 });
@@ -351,7 +351,7 @@ for (const outcome of ["success", "offline", "denied", "expired session"] as con
     await products(page, [{ id: requestId, name }]);
     await open(page);
     await page.getByRole("link", { name }).click();
-    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
     await page.clock.setFixedTime(now + 16_000);
     const cached = page.getByRole("link", { name });
@@ -401,12 +401,12 @@ test("active product views and workspace tabs do not start a new load", async ({
   });
   await page.getByRole("link", { name: "Products", exact: true }).click();
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(calls).toHaveLength(4);
   calls.length = 0;
   const tabs = page.getByRole("navigation", { name: "Product views" });
-  for (const tab of ["Structure", "Backlog", "Sprint", "Structure"]) {
+  for (const tab of ["Overview", "Backlog", "Sprint", "Overview"]) {
     const button = tabs.getByRole("button", { name: tab, exact: true });
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -493,7 +493,7 @@ test("waits for current authorization before showing a previously opened tree", 
   const { state } = await products(page, [{ id: requestId, name }]);
   await open(page);
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   const loaded = page.waitForResponse((response) => response.url().endsWith(home));
   await page.getByRole("link", { name: "All products" }).click();
@@ -907,7 +907,10 @@ test("keeps product navigation in the header and switches products with the keyb
   await picker.press("Enter");
   await header.getByRole("link", { name: "Field notes" }).press("Enter");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Field notes");
-  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  await expect(header.getByRole("button", { name: "Overview", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.goBack();
   await expect(backlog).toHaveAttribute("aria-pressed", "true");
   await expect(picker).toContainText(name);
@@ -946,7 +949,9 @@ test("directory remembers sprint mode separately per account and product and hon
   const directory = () => page.getByRole("link", { name: "All products" }).click();
   const button = (label: string) => page.getByRole("button", { name: label, exact: true });
   await enter();
-  await expect(page).toHaveURL(detail + "?view=backlog");
+  await expect(page).toHaveURL(detail);
+  await expect(button("Overview")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Overview");
   await button("Sprint").click();
   const picker = page.getByLabel("Selected sprint");
   await picker.selectOption(sprint.id);
@@ -954,7 +959,7 @@ test("directory remembers sprint mode separately per account and product and hon
   await button("Planning").click();
   await directory();
   await page.getByRole("link", { name: "Field notes" }).click();
-  await expect(page).toHaveURL(path + "/" + secondAccount + "?view=backlog");
+  await expect(page).toHaveURL(path + "/" + secondAccount);
   await directory();
   await enter();
   await expect(picker).toHaveValue(sprint.id);
@@ -964,18 +969,23 @@ test("directory remembers sprint mode separately per account and product and hon
   await page.reload();
   await expect(page.getByRole("region", { name: "Sprint work" })).toBeVisible();
   await page.goto(detail);
-  await expect(button("Structure")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Overview")).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
   await expect(page.getByRole("region", { name: "Sprint work" })).toBeVisible();
   await page.goForward();
-  await expect(button("Structure")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Overview")).toHaveAttribute("aria-pressed", "true");
   await directory();
+  await expect(
+    page.getByRole("link", { name, exact: true }).getByText("Resume overview"),
+  ).toBeVisible();
   await enter();
   await expect(page).toHaveURL(detail);
   state.account = secondAccount;
   await directory();
   await enter();
-  await expect(page).toHaveURL(detail + "?view=backlog");
+  await expect(page).toHaveURL(detail);
+  await expect(button("Overview")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Overview");
   await button("Sprint").click();
   await picker.selectOption(sprint.id);
   await directory();
@@ -986,7 +996,7 @@ test("directory remembers sprint mode separately per account and product and hon
   await expect(page.getByText(/sprint is unavailable/)).toBeVisible();
 });
 
-test("blocked storage still allows first entry and explicit structure links", async ({ page }) => {
+test("blocked storage still allows first entry and explicit overview links", async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(window, "localStorage", {
       get() {
@@ -997,7 +1007,7 @@ test("blocked storage still allows first entry and explicit structure links", as
   await products(page, [{ id: requestId, name }]);
   await open(page);
   await page.getByRole("link", { name }).click();
-  await expect(page).toHaveURL(detail + "?view=backlog");
+  await expect(page).toHaveURL(detail);
   await page.goto(detail + "#product");
   await expect(page.getByRole("heading", { name })).toBeVisible();
 });
@@ -1039,7 +1049,7 @@ test("restores a bookmarked branch, identifies removed scope and recovers from m
   });
   await page.reload();
   await enter();
-  await expect(page).toHaveURL(detail + "?view=backlog");
+  await expect(page).toHaveURL(detail);
 });
 
 test("the product header opens the existing creation dialog and respects cancellation", async ({
@@ -1073,7 +1083,7 @@ test("the directory restores Releases and narrow product controls remain distinc
   await enter();
   await expect(tab).toHaveAttribute("aria-pressed", "true");
   const switcher = page.getByRole("button", { name: /Switch product,/ });
-  const first = page.getByRole("button", { name: "Structure", exact: true });
+  const first = page.getByRole("button", { name: "Overview", exact: true });
   expect(await switcher.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
     await first.evaluate((el) => el.getBoundingClientRect().left),
   );

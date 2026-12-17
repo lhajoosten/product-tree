@@ -76,7 +76,7 @@ export function ProductViews({
       </div>
       {(
         [
-          ["Structure", undefined],
+          ["Overview", undefined],
           ["Backlog", "backlog"],
           ["Releases", "releases"],
           ["Sprint", "sprint"],
