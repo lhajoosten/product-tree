@@ -41,3 +41,10 @@ class PasskeyLabel(PasskeyOwner):
 
 class PasskeyRegistration(PasskeyLabel, CeremonyFinish, extra="forbid"):
     """Attestation for the signed-in account and this particular challenge."""
+
+
+class SessionOwner(BaseModel, extra="forbid"):
+    """Keep a confirmation bound to the browser session that opened it."""
+
+    expected_account_id: UUID
+    expected_session_id: UUID

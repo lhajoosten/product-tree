@@ -139,3 +139,69 @@ test("cancel the platform prompt and discard the draft on account switch", async
   await expect(page.getByRole("textbox", { name: "Passkey name" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add passkey" })).toBeEnabled();
 });
+
+test("confirm individual and bulk sign-out while keeping this browser", async ({ page }) => {
+  const state = await fixture(page);
+  state.freshlyVerified = false;
+  await page
+    .context()
+    .addCookies([{ url: "http://localhost:4179", name: "pt_session", value: "browser" }]);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const path = "**/api/accounts/me/sessions";
+  const current = {
+    id: requestId,
+    device: "Chrome on Linux",
+    current: true,
+    created_at: "2026-01-21T11:00:00Z",
+    last_seen_at: "2026-01-21T12:00:00Z",
+  };
+  const phone = { ...current, id: workspaceId, device: "Safari on iPhone", current: false };
+  const laptop = { ...phone, id: secondAccount, device: "Firefox on Windows" };
+  let sessions = [current, phone, laptop];
+  const body = { expected_account_id: state.account, expected_session_id: requestId };
+  await page.route(path, (route) =>
+    route.fulfill({ json: { account_id: state.account, sessions } }),
+  );
+  await page.route(path + "/" + phone.id + "/revoke", (route) => {
+    expect(route.request().postDataJSON()).toEqual(body);
+    if (!state.freshlyVerified) return problem(route, 403, "fresh_authentication_required");
+    sessions = [current, laptop];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(path + "/revoke-others", (route) => {
+    expect(route.request().postDataJSON()).toEqual(body);
+    sessions = [current];
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/security");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(page.getByText("This session")).toBeVisible();
+  await expect(button("Sign out Chrome on Linux")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const remote = button("Sign out Safari on iPhone");
+  await remote.click();
+  await button("Cancel").click();
+  await expect(remote).toBeFocused();
+  await remote.click();
+  await button("Confirm sign out").click();
+  await button("Verify with a passkey").click();
+  await expect(page.getByText(/Passkey verified/)).toBeVisible();
+  await expect(remote).toBeDisabled();
+  await button("Confirm sign out").click();
+  await expect(remote).toHaveCount(0);
+  await expect(button("Sign out Firefox on Windows")).toBeEnabled();
+  await button("Sign out other devices").click();
+  await button("Confirm sign out").click();
+  await expect(page.getByText("You’re only signed in here.")).toBeVisible();
+  await expect(button("Sign out other devices")).toHaveCount(0);
+  await expect(page.getByText("This session")).toBeVisible();
+  // Another browser can sign out while confirmation is open.
+  sessions = [current, laptop];
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await button("Sign out Firefox on Windows").click();
+  sessions = [current];
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(button("Confirm sign out")).toHaveCount(0);
+  await expect(page.getByText("You’re only signed in here.")).toBeVisible();
+});

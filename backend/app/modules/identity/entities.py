@@ -46,6 +46,10 @@ class Session(Base):
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    management_id: Mapped[UUID] = mapped_column(
+        unique=True, server_default=text("gen_random_uuid()")
+    )
+    device: Mapped[str] = mapped_column(String(64), server_default="Browser")
     verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

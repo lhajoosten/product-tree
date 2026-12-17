@@ -791,6 +791,15 @@ Browser sessions expire after 30 minutes idle or 12 hours total. Workspace
 role administration requires passkey verification within the last five
 minutes. Logout revokes the current session on the server.
 
+`GET /api/accounts/me/sessions` lists active sessions for the current account.
+New sign-ins store only a coarse browser and platform label from the user agent.
+Existing sessions default to `Browser` after migration `0015_sessions`.
+`POST /api/accounts/me/sessions/{identifier}/revoke` and
+`POST /api/accounts/me/sessions/revoke-others` require the expected account
+and current management IDs and verification within five minutes. Both keep
+the current session. A signed-out device loses access on its next protected
+request. Session revocation leaves registered passkeys intact.
+
 ### Identity failures
 
 Private routes use `IdentityRoute` for no-store responses. Browser and database

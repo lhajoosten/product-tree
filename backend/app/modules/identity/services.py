@@ -94,12 +94,13 @@ async def complete_sign_in(
     identifier: UUID,
     credential: str,
     previous: str | None,
+    device: str,
 ) -> str:
     """Release the first account lock before revoking a possibly unrelated session."""
     await limit_attempts(db, "sign_in_verify", peer, limit=60)
     ceremony = await consume_ceremony(db, identifier, "sign_in")
     async with transaction(db):
-        token = await finish_assertion(db, config, ceremony, credential)
+        token = await finish_assertion(db, config, ceremony, credential, device=device)
     if previous is not None:
         async with transaction(db):
             await remove_session(db, previous)
