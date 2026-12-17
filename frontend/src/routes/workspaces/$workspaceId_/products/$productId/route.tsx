@@ -26,7 +26,7 @@ export const Route = createFileRoute("/workspaces/$workspaceId_/products/$produc
       search.create === "task"
         ? search.create
         : undefined,
-    board: search.board === true || undefined,
+    board: typeof search.board === "boolean" ? search.board : undefined,
     planning: search.planning === true || undefined,
     view:
       search.view === "releases" || search.view === "backlog" || search.view === "sprint"

@@ -1206,9 +1206,10 @@ test("the sprint board shares confirmed progress with details and groups tasks u
   await page.getByRole("button", { name: "Board" }).click();
   const board = page.getByRole("region", { name: "Sprint work" });
   await expect(board.getByText("2 work items")).toBeVisible();
+  await board.getByRole("button", { name: split.name, exact: true }).click();
   await expect(board.getByText(task.name)).toBeVisible();
   await expect(board.getByRole("heading", { name: split.name, exact: true })).toBeVisible();
-  await board.getByRole("button", { name: "Actions and history" }).first().press("Enter");
+  await board.getByRole("button", { name: direct.name, exact: true }).press("Enter");
   await board.getByRole("button", { name: "Mark ready" }).press("Enter");
   const confirm = board.getByRole("button", { name: "Confirm · Mark ready" });
   await confirm.click();
@@ -1274,6 +1275,7 @@ test("reopening a required task updates the parent and removing it from the spri
   const click = async (name: string) => page.getByRole("button", { name, exact: true }).click();
   await click("Sprint");
   await click("Board");
+  await click(item.name);
   await click("Actions and history");
   await click("Reopen");
   await page.getByLabel("Reason").fill("Missing example");
@@ -1286,6 +1288,7 @@ test("reopening a required task updates the parent and removing it from the spri
   await click("Remove Card from Delivery");
   await click("Board");
   await expect(board.getByText("0 work items")).toBeVisible();
+  await expect(board.getByText("No sprint work in this selection.")).toBeVisible();
   await expect(board.getByText(task.name)).toHaveCount(0);
   await page.goto(url + "#" + first.id + "/pbi/" + item.id);
   await expect(page.getByText("In progress PBI", { exact: true })).toBeVisible();
@@ -1901,4 +1904,180 @@ test("inspector refreshes a stale transfer and requires fresh intent from the ne
   await submit("Third");
   await expect(panel.getByRole("button", { name: "Remove from Second" })).toBeEnabled();
   expect(writes).toBe(2);
+});
+
+test("task lanes retain direct work, exact status and parent navigation for a restricted user", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const [direct, parent] = tree.pbis;
+  direct.stage = "ready";
+  parent.stage = "in_progress";
+  const review = {
+    id: crypto.randomUUID(),
+    name: "Verify stock",
+    pbi_id: parent.id,
+    stage: "in_review",
+  } as const;
+  const done = {
+    id: crypto.randomUUID(),
+    name: "Inspect receipt",
+    pbi_id: parent.id,
+    stage: "completed",
+  } as const;
+  const active = {
+    ...review,
+    id: crypto.randomUUID(),
+    name: "Check pricing",
+    stage: "in_progress",
+  } as const;
+  tree.tasks = [review, done, active];
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [direct.id, parent.id] };
+  tree.sprints = [sprint];
+  await page.route("**/tree/pbis/" + parent.id + "/execution", (route) => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({
+      json: {
+        version: 4,
+        spec_revision: 1,
+        parent: { stage: parent.stage, task_id: null, actions: [] },
+        tasks: [review, done, active].map((task) => ({
+          stage: task.stage,
+          task_id: task.id,
+          actions: [],
+        })),
+        history: [],
+      },
+    });
+  });
+  const state = await open(page, tree, "?view=sprint&board=true&sprint=" + sprint.id + "#product");
+  state.role = "viewer";
+  await page.reload();
+  const board = page.getByRole("region", { name: "Sprint work" });
+  const card = (name: string) => board.getByRole("article", { name, exact: true });
+  await expect(board.getByText("2 work items")).toBeVisible();
+  await expect(card(parent.name)).toContainText("In progress");
+  await expect(card(parent.name)).toContainText("1/3");
+  await card(parent.name).getByRole("button", { name: parent.name }).click();
+  await expect(card(parent.name)).toContainText(review.name);
+  await board.getByRole("button", { name: "Show individual tasks", exact: true }).press("Enter");
+  await expect(board.getByRole("article")).toHaveCount(4);
+  await expect(board.getByText("4 work items")).toBeVisible();
+  await expect(card(direct.name)).toContainText("PBI without tasks");
+  await expect(card(review.name)).toContainText("In review");
+  await expect(card(done.name)).toContainText("Completed");
+  await expect(
+    card(done.name).getByRole("link", { name: "Open task " + done.name }),
+  ).toHaveAttribute("href", new RegExp("#product/task/" + done.id + "$"));
+  await expect(board.getByRole("heading", { level: 3 })).toHaveText([
+    /To do.*1/,
+    /In progress.*1/,
+    /In review.*1/,
+    /Done.*1/,
+  ]);
+  await card(review.name).getByRole("button", { name: review.name }).click();
+  await expect(card(review.name)).toContainText("No action available");
+  await expect(
+    board.getByRole("button", { name: /Confirm implementation|Reopen|Approve/ }),
+  ).toHaveCount(0);
+  await expect(board.getByText("Approved for release")).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 820 });
+  await expect.poll(() => board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await card(done.name)
+    .getByRole("link", { name: "PBI · " + parent.name })
+    .click();
+  await expect(page.getByText("In progress PBI", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(board).toBeVisible();
+  await expect(page.getByLabel("Selected sprint")).toHaveValue(sprint.id);
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await page.getByRole("button", { name: parent.name, exact: true }).last().click();
+  await expect(page.getByRole("dialog", { name: parent.name })).toContainText("In progress");
+});
+
+test("task submission moves lanes only after confirmation and still needs independent review", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const item = tree.pbis[0];
+  item.stage = "in_progress";
+  const task: NonNullable<TreeSnapshot["tasks"]>[number] = {
+    id: crypto.randomUUID(),
+    name: "Check receipts",
+    pbi_id: item.id,
+    stage: "in_progress",
+  };
+  tree.tasks = [task];
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] }];
+  const evidence = "Audit notes revision 7";
+  let writes = 0;
+  const gate = delaySave();
+  await page.route("**/tree/pbis/" + item.id + "/execution", async (route) => {
+    if (route.request().method() === "POST") {
+      writes++;
+      expect(route.request().postDataJSON()).toEqual({
+        task_id: task.id,
+        spec_revision: 2,
+        version: 3,
+        action: "submit_non_code",
+        reason: evidence,
+      });
+      await gate.promise;
+      task.stage = "in_review";
+      item.stage = "in_review";
+    }
+    const submitted = task.stage === "in_review";
+    return route.fulfill({
+      json: {
+        version: submitted ? 4 : 3,
+        spec_revision: 2,
+        parent: { stage: item.stage, task_id: null, actions: [] },
+        tasks: [
+          {
+            task_id: task.id,
+            stage: task.stage,
+            actions: submitted ? ["reopen"] : ["submit_non_code"],
+          },
+        ],
+        history: submitted
+          ? [
+              {
+                version: 4,
+                task_id: task.id,
+                action: "submit_non_code",
+                actor_id: crypto.randomUUID(),
+                occurred_at: new Date().toISOString(),
+                previous: "in_progress",
+                result: "in_review",
+                parent_before: "in_progress",
+                parent_after: "in_review",
+                reason: evidence,
+                spec_revision: 2,
+                policy_revision: 0,
+              },
+            ]
+          : [],
+      },
+    });
+  });
+  await open(page, tree, "?view=sprint&board=true#product");
+  const board = page.getByRole("region", { name: "Sprint work" });
+  const button = (name: string) => board.getByRole("button", { name, exact: true });
+  await button("Show individual tasks").click();
+  await button(task.name).click();
+  await button("Submit non-code evidence").click();
+  const confirm = button("Confirm · Submit non-code evidence");
+  await expect(confirm).toBeDisabled();
+  await board.getByLabel("Non-code deliverable, revision and evidence").fill(evidence);
+  await confirm.press("Enter");
+  await expect.poll(() => writes).toBe(1);
+  await expect(board.getByRole("heading", { name: /In progress.*1/ })).toBeVisible();
+  gate.resolve();
+  await expect(board.getByRole("heading", { name: /In review.*1/ })).toBeVisible();
+  await expect(board.getByText("Evidence · " + evidence)).toBeVisible();
+  await expect(button("Reopen")).toBeEnabled();
+  await expect(button("Confirm implementation")).toHaveCount(0);
+  await button("Group by PBI").click();
+  await expect(board.getByRole("article", { name: item.name })).toContainText("In review");
+  expect(writes).toBe(1);
 });

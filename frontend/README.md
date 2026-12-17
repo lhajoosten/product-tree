@@ -690,7 +690,7 @@ Choose the product to include every release and unscheduled work. Switch
 between Structure, Backlog and Sprint without losing the branch or selected
 sprint. Viewers can inspect the plan.
 
-Use **List** for included work and **Board** for execution. The estimate total
+The **Board** opens first. Use the **List** icon for included work. The estimate total
 and missing count apply to the current selection. The sprint also reports
 how many included PBIs are outside that selection.
 
@@ -758,10 +758,17 @@ sign-in, session expiry, account changes, and workspace permissions through the 
 
 ### Sprint execution
 
-Select **Sprint → Work board** to see work under the current branch. A PBI
-without tasks counts once. When it has tasks, only those tasks count. Mark
-the parent ready before starting its tasks. **Actions and history** reads the
-same current decisions in the board and full item details. Submit code for
+Select **Sprint → Board** for the selected branch. The default view groups
+cards by PBI status. Choose **Show individual tasks** to group tasks by
+their own status. PBIs without tasks stay visible. Lane counts and the work
+total refer to visible cards. Progress and estimates always refer to PBIs.
+
+Expand a title for actions and history. The short identifier opens the full
+item. The board keeps the exact status on each card. Implemented work stays
+in the In review lane. Done includes completed tasks and done PBIs. Cancelled
+work has its own lane. Mark the parent ready before starting its tasks.
+
+The board and full item use the same server decisions. Submit code for
 review or provide versioned evidence for an eligible non-code deliverable.
 Reviewing work never accepts the PBI or publishes a release.
 

@@ -120,9 +120,11 @@ const registry = {
         name: "sprint",
         example: "?view=sprint#product",
         matches: (search) => search.get("view") === "sprint",
-        ready: '[aria-label="Sprint PBIs"]',
+        ready: '[aria-label="Sprint work"]',
         sources: [
           "features/products/components/Sprint.tsx",
+          "features/products/components/SprintBoard.tsx",
+          "features/products/components/WorkStatus.tsx",
           "features/products/components/PbiList.tsx",
         ],
       },

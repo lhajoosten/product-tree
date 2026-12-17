@@ -4,7 +4,7 @@ import { Button } from "../../../core/ui/Button";
 import { stages } from "../lib/execution";
 import { distribution, type Measure } from "../lib/progress";
 
-const marker = tv({
+export const stageMarker = tv({
   variants: {
     stage: {
       draft: "bg-stage-draft",
@@ -76,7 +76,7 @@ export function ProgressBreakdown({
               {visible.map((stage) => (
                 <span
                   key={stage}
-                  className={marker({ stage })}
+                  className={stageMarker({ stage })}
                   style={{ flexGrow: result.stages.get(stage) }}
                 />
               ))}
@@ -84,7 +84,7 @@ export function ProgressBreakdown({
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm tabular-nums">
               {visible.map((stage) => (
                 <li key={stage} className="flex items-center gap-2">
-                  <span aria-hidden="true" className={marker({ stage, dot: true })} />
+                  <span aria-hidden="true" className={stageMarker({ stage, dot: true })} />
                   {stages[stage]} · {result.stages.get(stage)} / {result.total} {unit}
                 </li>
               ))}
