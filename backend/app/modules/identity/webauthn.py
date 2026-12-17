@@ -15,11 +15,13 @@ from app.modules.identity.entities import (
     Ceremony,
     Grant,
     Passkey,
+    PasswordChallenge,
     PasswordMethod,
     PasswordReset,
     PendingAuthenticator,
     PendingEmail,
     RecoveryCode,
+    RecoveryLink,
     RecoveryNotice,
     Session,
 )
@@ -209,7 +211,7 @@ async def finish_registration(
     ceremony: Ceremony,
     credential_json: str,
     workspaces: WorkspaceOperations,
-) -> None:
+) -> UUID | None:
     """Bind the verified passkey and consume the grant in a single transaction."""
     if (
         ceremony.grant_digest is None
@@ -226,6 +228,7 @@ async def finish_registration(
 
     IdentityWriter(db).stage(passkey)
     await IdentityWriter(db).discard(grant)
+    return ceremony.account_id if grant.kind == "recovery" else None
 
 
 async def _enroll_account(
@@ -245,6 +248,8 @@ async def _replace_credentials(db: AsyncSession, grant: Grant, account_id: UUID)
     if grant.account_id != account_id or grant.notification_address is None:
         raise AuthenticationFailed()
     await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account_id))
+    await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account_id))
+    await db.execute(delete(RecoveryLink).where(RecoveryLink.account_id == account_id))
     await db.execute(delete(RecoveryCode).where(RecoveryCode.account_id == account_id))
     await db.execute(delete(PasswordMethod).where(PasswordMethod.account_id == account_id))
     await db.execute(delete(Passkey).where(Passkey.account_id == account_id))

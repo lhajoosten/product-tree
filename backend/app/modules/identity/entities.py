@@ -205,3 +205,13 @@ class PasswordReset(Base):
     version: Mapped[UUID]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int]
+
+
+class RecoveryLink(Base):
+    """Mailbox proof bound to a single set of backup codes."""
+
+    __tablename__ = "recovery_links"
+    digest: Mapped[bytes] = mapped_column(primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
+    generation: Mapped[UUID]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@/core/components/App";
-import { PasskeyRecovery } from "@/features/identity/components/PasskeyRecovery";
+import { GuidedRecovery } from "@/features/identity/components/GuidedRecovery";
 
 function RecoveryPage() {
   return (
     <Page layout="account" brandOnly>
-      <PasskeyRecovery />
+      <GuidedRecovery />
     </Page>
   );
 }

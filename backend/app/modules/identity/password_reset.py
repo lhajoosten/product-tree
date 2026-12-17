@@ -12,6 +12,7 @@ from app.modules.identity.entities import (
     PasswordMethod,
     PasswordReset,
     PendingAuthenticator,
+    RecoveryLink,
     RecoveryNotice,
     VerifiedEmail,
 )
@@ -98,6 +99,7 @@ async def _current(db: AsyncSession, key: bytes) -> tuple[PasswordReset, Passwor
 async def _invalidate(db: AsyncSession, account: UUID, email: str) -> None:
     await IdentityWriter(db).revoke_sessions(account)
     await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account))
+    await db.execute(delete(RecoveryLink).where(RecoveryLink.account_id == account))
     await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account))
     await db.execute(delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account))
     await db.execute(delete(Grant).where(Grant.account_id == account, Grant.kind == "recovery"))

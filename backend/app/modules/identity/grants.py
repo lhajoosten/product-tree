@@ -10,6 +10,7 @@ from app.modules.identity.entities import (
     PasswordReset,
     PendingAuthenticator,
     PendingEmail,
+    RecoveryLink,
     VerifiedEmail,
 )
 from app.modules.identity.exceptions import (
@@ -66,7 +67,7 @@ def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) ->
 
 
 async def issue_recovery(db: AsyncSession, account_id: UUID, notification_address: str) -> str:
-    """Issue a replacement grant after the operator has verified the account owner."""
+    """Issue a replacement grant after independent operator or mailbox and code proof."""
     await active_account(db, account_id)
     verified = await db.get(VerifiedEmail, account_id)
     if verified and verified.address != notification_address:
@@ -137,6 +138,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
     account = await active_account(db, account_id)
     account.disabled_at = now()
     await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account_id))
+    await db.execute(delete(RecoveryLink).where(RecoveryLink.account_id == account_id))
     await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account_id))
     await db.execute(
         delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)

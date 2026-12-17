@@ -10,7 +10,8 @@ from app.modules.identity.contracts import (
     WorkspaceOperations,
     WorkspaceView,
 )
-from app.modules.identity.exceptions import AuthenticationRequired
+from app.modules.identity.exceptions import AuthenticationFailed, AuthenticationRequired
+from app.modules.identity.recovery_codes import IssuedCodes, stage_codes
 from app.modules.identity.repositories import (
     IdentityWriter,
     browser_session,
@@ -78,6 +79,25 @@ async def complete_registration(
     ceremony = await consume_ceremony(db, identifier, "register")
     async with transaction(db):
         await finish_registration(db, config, ceremony, credential, workspaces)
+
+
+async def complete_recovery(
+    db: AsyncSession,
+    config: BrowserIdentity,
+    peer: str,
+    identifier: UUID,
+    credential: str,
+    workspaces: WorkspaceOperations,
+) -> IssuedCodes:
+    """Rotate backups in the same transaction as full replacement."""
+    await limit_attempts(db, "registration_verify", peer, limit=20)
+    ceremony = await consume_ceremony(db, identifier, "register")
+    async with transaction(db):
+        account = await finish_registration(db, config, ceremony, credential, workspaces)
+
+        if account is None:
+            raise AuthenticationFailed()
+        return stage_codes(db, account)
 
 
 async def start_sign_in(db: AsyncSession, config: BrowserIdentity, peer: str) -> Options:

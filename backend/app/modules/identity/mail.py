@@ -7,6 +7,8 @@ from app.modules.identity.exceptions import EmailDeliveryFailed
 from app.platform.mail import DeliveryError, send_email
 
 _TEMPLATES = Path(__file__).with_name("templates")
+_RECOVERY_TEXT = (_TEMPLATES / "recovery.txt").read_text(encoding="utf-8")
+_RECOVERY_HTML = (_TEMPLATES / "recovery.html").read_text(encoding="utf-8")
 _RESET_TEXT = (_TEMPLATES / "reset.txt").read_text(encoding="utf-8")
 _RESET_HTML = (_TEMPLATES / "reset.html").read_text(encoding="utf-8")
 _PASSWORD_TEXT = (_TEMPLATES / "password.txt").read_text(encoding="utf-8")
@@ -54,3 +56,13 @@ async def send_reset_link(recipient: str, link: str) -> None:
 async def send_password_notice(recipient: str) -> None:
     """Confirm a completed password reset without including credentials."""
     await _send(recipient, "Your Product Tree password changed", _PASSWORD_TEXT, _PASSWORD_HTML)
+
+
+async def send_recovery_link(recipient: str, link: str) -> None:
+    """Send only to the verified address on record."""
+    await _send(
+        recipient,
+        "Recover your Product Tree account",
+        _RECOVERY_TEXT.replace("{{recovery_link}}", link),
+        _RECOVERY_HTML.replace("{{recovery_link}}", escape(link)),
+    )
