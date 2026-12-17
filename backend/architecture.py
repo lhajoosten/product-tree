@@ -8,6 +8,7 @@ MODULES = "app.modules"
 # Exact imports for application assembly, metadata, and HTTP adapters.
 _ALLOWED_IMPORTS = {
     "app.main": {
+        "accounts.routers",
         "identity.config",
         "identity.dependencies",
         "identity.routers",
@@ -25,6 +26,8 @@ _ALLOWED_IMPORTS = {
         "products.tree.entities",
     },
     "app.operator": {"identity.operator", "workspaces.entities"},
+    "app.modules.accounts.routers": {"identity.dependencies"},
+    "app.modules.accounts.schemas": {"identity.schemas"},
     "app.modules.workspaces.dependencies": {"identity.dependencies"},
     "app.modules.workspaces.routers": {
         "identity.dependencies",
@@ -42,6 +45,7 @@ _ALLOWED_IMPORTS = {
 # back on new consumers, even if the resulting graph would still be acyclic.
 _PROVIDERS: dict[str, set[str]] = {
     "identity": set(),
+    "accounts": {"identity"},
     "workspaces": {"identity"},
     "products": {"identity", "workspaces"},
     "products.tree": {"identity", "workspaces", "products"},

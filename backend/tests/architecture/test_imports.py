@@ -13,6 +13,14 @@ BACKEND = Path(__file__).resolve().parents[2]
 @pytest.mark.parametrize(
     ("source", "target", "failure"),
     [
+        ("app.main", "accounts.routers", None),
+        ("app.main", "accounts.schemas", "private import"),
+        ("accounts.routers", "identity.dependencies", None),
+        ("accounts.routers", "identity.repositories", "private import"),
+        ("accounts.schemas", "identity.schemas", None),
+        ("accounts.schemas", "identity.dependencies", "private import"),
+        ("accounts.routers", "identity.public", None),
+        ("accounts.routers", "workspaces.public", "reverse dependency"),
         ("orders.services", "catalog.public", None),
         ("products.repositories", "orders.public", "reverse dependency"),
         ("orders.services", "catalog.reporting", "private import"),

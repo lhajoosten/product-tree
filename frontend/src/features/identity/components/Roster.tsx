@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { MemberSummary, WorkspaceSummary } from "@/api/generated/types.gen";
 import { MemberDialog } from "./MemberDialog";
-import { Avatar } from "./Navigation";
+import { Avatar } from "@/core/ui/Avatar";
 import { ActionFeedback } from "./controls";
 import type { IdentityFeedback } from "@/features/identity/lib/feedback";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";

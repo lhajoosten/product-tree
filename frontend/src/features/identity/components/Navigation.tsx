@@ -1,3 +1,4 @@
+import { Avatar } from "@/core/ui/Avatar";
 import { tv } from "tailwind-variants";
 import type { ReactNode } from "react";
 import { Box, ChevronDown, ChevronRight, SlidersHorizontal, Users } from "@/core/icons";
@@ -39,23 +40,6 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
   );
 }
 
-export function Avatar({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => Array.from(part)[0])
-    .join("")
-    .toUpperCase();
-  return (
-    <span
-      aria-hidden="true"
-      className="grid size-8 place-items-center rounded-full bg-badge text-xs"
-    >
-      {initials}
-    </span>
-  );
-}
-
 function Account({ name, workspace }: { name: string; workspace?: WorkspaceSummary }) {
   const { busy, feedback, run } = useIdentityAction();
   return (
@@ -83,6 +67,13 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
         }
       >
         <p className="mb-2 wrap-anywhere sm:hidden">{name}</p>
+        <Link
+          to="/profile"
+          state={{ fromAccountMenu: true }}
+          className="block rounded-md p-2 hover:bg-hover aria-[current=page]:hidden"
+        >
+          My profile
+        </Link>
         <Button
           loading={busy}
           type="button"
