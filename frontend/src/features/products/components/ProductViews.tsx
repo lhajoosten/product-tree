@@ -54,7 +54,7 @@ export function ProductViews({
   return (
     <nav
       aria-label="Product views"
-      className="flex items-center gap-1 min-w-0 max-lg:row-start-2 max-lg:col-span-full lg:justify-center"
+      className="flex items-center gap-1 min-w-0 max-lg:row-start-2 max-lg:col-span-full lg:max-w-[50vw] lg:justify-center"
     >
       <div className="min-w-0 max-lg:mr-auto lg:max-w-40">
         <Dropdown
@@ -69,7 +69,7 @@ export function ProductViews({
               />
             </>
           }
-          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 left-4 lg:top-16 lg:left-1/3"
+          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 left-4 lg:top-16 lg:left-[calc(50%-18rem)]"
         >
           <ProductChoices accountId={accountId} workspaceId={workspaceId} productId={productId} />
         </Dropdown>
@@ -109,7 +109,7 @@ export function ProductViews({
               <span className="hidden sm:inline">Create</span>
             </>
           }
-          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 right-4 lg:top-16 lg:right-1/4"
+          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 right-4 lg:top-16 lg:right-[calc(50%-18rem)]"
         >
           <CreationMenu accountId={accountId} workspaceId={workspaceId} product={product} />
         </Dropdown>

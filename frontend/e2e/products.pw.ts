@@ -323,7 +323,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
   reads.length = 0;
-  await page.getByRole("button", { name: /Switch workspace/ }).click();
+  await page.getByRole("button", { name: /^Account,/ }).click();
   await page.getByRole("link", { name: "Products", exact: true }).click();
   await expect(page.getByRole("link", { name })).toBeVisible();
   expect(reads).toEqual(["/auth/session", home]);
@@ -842,7 +842,7 @@ test("keeps product navigation in the header and switches products with the keyb
   await backlog.click();
   await expect(backlog).toHaveAttribute("aria-pressed", "true");
   await expect(header.getByRole("link", { name: "Members" })).toHaveCount(0);
-  const workspace = header.getByRole("button", { name: /Switch workspace/ });
+  const workspace = header.getByRole("button", { name: /^Account,/ });
   await workspace.click();
   await expect(header.getByRole("link", { name: "Members" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -1020,4 +1020,62 @@ test("the directory restores Releases and narrow product controls remain distinc
     await first.evaluate((el) => el.getBoundingClientRect().left),
   );
   await expect(page.getByRole("button", { name: "Create work" })).toBeInViewport({ ratio: 1 });
+});
+
+test("keeps product navigation centered between long names", async ({ page, baseURL }) => {
+  const { state } = await products(page, [{ id: requestId, name: "P".repeat(120) }]);
+  state.name = "W".repeat(120);
+  state.displayName = "A".repeat(120);
+  await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+  await page.goto(detail + "?view=backlog");
+  const views = page.getByRole("navigation", { name: "Product views" });
+  await expect(views).toBeVisible();
+  for (const width of [320, 640, 1024, 1200, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    const bounds = await views.evaluate((el) => el.getBoundingClientRect());
+    const brand = await page
+      .getByRole("link", { name: "Home", exact: true })
+      .evaluate((el) => el.getBoundingClientRect());
+    const account = await page
+      .getByRole("button", { name: /^Account,/ })
+      .evaluate((el) => el.getBoundingClientRect());
+    expect(account.width).toBeGreaterThan(180);
+    expect(brand.right).toBeLessThan(account.left);
+    expect(Math.abs(bounds.left + bounds.width / 2 - width / 2)).toBeLessThan(1);
+    if (width >= 1024) {
+      expect(bounds.left).toBeGreaterThan(brand.right);
+      expect(bounds.right).toBeLessThan(account.left);
+    } else {
+      expect(bounds.top).toBeGreaterThanOrEqual(account.bottom);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+test("keeps the explorer card controls usable as the artwork resizes", async ({
+  page,
+  baseURL,
+}) => {
+  await products(page, [{ id: requestId, name: "P".repeat(120) }]);
+  await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+  await page.goto(detail);
+  const divider = page.getByRole("slider", { name: "Explorer width" });
+  const banner = page.locator("[data-slot=product-banner]");
+  for (const key of ["Home", "End"]) {
+    await divider.press(key);
+    const bounds = await banner.evaluate((el) => el.getBoundingClientRect());
+    expect(bounds.right).toBeLessThan(
+      await divider.evaluate((el) => el.getBoundingClientRect().left),
+    );
+    expect(bounds.height).toBeCloseTo(Math.max(108, bounds.width * 0.4), 0);
+    const toggle = await banner
+      .getByRole("button")
+      .last()
+      .evaluate((el) => el.getBoundingClientRect());
+    expect(toggle.right).toBeCloseTo(bounds.right);
+    expect(toggle.width).toBeGreaterThanOrEqual(40);
+    expect(await banner.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
+      Math.ceil(bounds.width),
+    );
+  }
 });

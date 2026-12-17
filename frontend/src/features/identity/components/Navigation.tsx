@@ -1,7 +1,16 @@
 import { Avatar } from "@/core/ui/Avatar";
 import { tv } from "tailwind-variants";
 import type { ReactNode } from "react";
-import { Box, ChevronDown, ChevronRight, SlidersHorizontal, Users } from "@/core/icons";
+import {
+  UserRound,
+  LogOut,
+  Layers,
+  Box,
+  ChevronDown,
+  ChevronRight,
+  SlidersHorizontal,
+  Users,
+} from "@/core/icons";
 import { Button } from "@/core/ui/Button";
 import { Link, useLinkProps } from "@tanstack/react-router";
 import { Dropdown } from "@/core/ui/Dropdown";
@@ -14,13 +23,13 @@ import { ActionFeedback } from "./controls";
 
 export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] }) {
   return (
-    <ul className="divide-y divide-divider border-y border-divider">
+    <ul className="divide-y divide-divider overflow-hidden rounded-xl border border-divider bg-raised">
       {workspaces.map((workspace) => (
         <li key={workspace.id}>
           <Link
             to="/workspaces/$workspaceId"
             params={{ workspaceId: workspace.id }}
-            className="flex items-center gap-3 py-4 text-[15px] font-semibold hover:bg-hover"
+            className="flex items-center gap-3 px-3 py-3 text-[15px] font-semibold hover:bg-hover"
           >
             <span
               aria-hidden="true"
@@ -40,12 +49,22 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
   );
 }
 
-function Account({ name, workspace }: { name: string; workspace?: WorkspaceSummary }) {
+function Account({
+  session,
+  workspace,
+  inProduct,
+}: {
+  session: SessionSummary;
+  workspace?: WorkspaceSummary;
+  inProduct: boolean;
+}) {
+  const { name } = session.account;
+  const alternatives = session.workspaces.filter((item) => item.id !== workspace?.id);
   const { busy, feedback, run } = useIdentityAction();
   return (
-    <div className="ml-auto shrink-0">
+    <div className="ml-auto min-w-0 max-w-full">
       <Dropdown
-        panelClassName="top-15 sm:top-16 right-[max(1rem,50%-34rem)] w-48"
+        panelClassName="top-15 sm:top-16 right-4 sm:right-8 w-[min(22rem,calc(100%-2rem))]"
         label={
           workspace
             ? `Account, ${name}, ${workspace.role} in ${workspace.name}`
@@ -53,31 +72,58 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
         }
         trigger={
           <>
-            <Avatar name={name} />{" "}
-            <span className="hidden max-w-[18vw] truncate sm:block lg:max-w-48">{name}</span>
+            <Avatar name={name} />
+            <span className="min-w-0 text-left">
+              <span className="block truncate font-semibold max-w-48">{name}</span>
+              {workspace && (
+                <span className="block truncate text-xs text-muted max-w-48">{workspace.name}</span>
+              )}
+            </span>
             {workspace && (
-              <span
-                title={`Role in ${workspace.name}`}
-                className="shrink-0 rounded-full bg-selection px-2.5 py-1 text-xs font-medium text-selection-ink capitalize"
-              >
+              <span className="shrink-0 rounded-full bg-selection px-2 py-1 text-xs font-medium text-selection-ink capitalize">
                 {workspace.role}
               </span>
             )}
+            <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
           </>
         }
       >
-        <p className="mb-2 wrap-anywhere sm:hidden">{name}</p>
+        <p className="px-2 pt-1 font-semibold wrap-anywhere">{name}</p>
         <Link
           to="/profile"
           state={{ fromAccountMenu: true }}
-          className="block rounded-md p-2 hover:bg-hover aria-[current=page]:hidden"
+          className="flex items-center gap-2 min-h-11 rounded-lg px-2 hover:bg-hover aria-[current=page]:hidden"
         >
+          <UserRound aria-hidden="true" size={16} />
           My profile
         </Link>
+        {workspace && (
+          <section aria-label="Switch workspace" className="border-y border-divider py-2">
+            <p className="px-2 text-xs text-muted">Current workspace</p>
+            <p className="px-2 py-1 font-semibold wrap-anywhere">{workspace.name}</p>
+            {inProduct && <Destinations workspace={workspace} active="products" />}
+            {alternatives.length > 0 && (
+              <>
+                <p className="px-2 mt-2 mb-1 text-xs text-muted">Switch workspace</p>
+                <WorkspaceLinks workspaces={alternatives} />
+              </>
+            )}
+            <Link
+              className="flex items-center gap-2 min-h-11 rounded-lg px-2 text-link hover:bg-hover"
+              to="/"
+            >
+              <Layers aria-hidden="true" size={16} />
+              All workspaces
+            </Link>
+          </section>
+        )}
+        <div className="px-2 py-3 mb-1 border-b border-divider">
+          <AppearanceSelect />
+        </div>
         <Button
           loading={busy}
           type="button"
-          className="w-full rounded-md p-2 text-left hover:bg-hover"
+          className="flex w-full items-center gap-2 min-h-11 rounded-lg px-2 text-left hover:bg-hover"
           onClick={() =>
             void run(async () => {
               await logout();
@@ -86,9 +132,10 @@ function Account({ name, workspace }: { name: string; workspace?: WorkspaceSumma
             }, "Could not sign out. Try again.")
           }
         >
+          <LogOut aria-hidden="true" size={16} />
           Sign out
         </Button>
-        <AppearanceSelect />
+
         {feedback && <ActionFeedback feedback={feedback} />}
       </Dropdown>
     </div>
@@ -131,8 +178,11 @@ function Destinations({ workspace, active }: Selection) {
   if (workspace.role === "owner") tabs.push("members");
   if (workspace.role !== "viewer") tabs.push("settings");
   return (
-    <nav aria-label="Workspace" className="border-t border-divider">
-      <div className="mx-auto flex max-w-6xl flex-wrap gap-x-4 px-4 sm:gap-6 sm:px-8">
+    <nav
+      aria-label="Workspace"
+      className="flex justify-center max-lg:col-span-full max-lg:row-start-2"
+    >
+      <div className="flex flex-wrap justify-center gap-x-4 sm:gap-6">
         {tabs.map((tab) => (
           <DestinationLink key={tab} tab={tab} active={active} workspace={workspace} />
         ))}
@@ -142,11 +192,11 @@ function Destinations({ workspace, active }: Selection) {
 }
 
 const headerBar = tv({
-  base: "relative mx-auto min-h-15 max-w-6xl items-center gap-1 px-4 sm:min-h-16 sm:gap-2 sm:px-8",
+  base: "relative min-h-15 w-full items-center gap-x-1 px-4 sm:min-h-16 sm:gap-x-2 sm:px-8",
   variants: {
-    product: {
-      false: "flex",
-      true: "grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,2.5fr)_auto]",
+    workspace: {
+      false: "flex justify-between",
+      true: "grid grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
     },
   },
 });
@@ -163,47 +213,21 @@ export function Navigation({
   const workspace = selection?.workspace;
   return (
     <header className="border-b border-divider bg-header text-sm font-medium">
-      <div className={headerBar({ product: !!productViews })}>
-        <Link
-          to="/"
-          onClick={skipCurrentDestination}
-          aria-label="Home"
-          className="shrink-0"
-          activeOptions={{ exact: true }}
-        >
-          <Brand compact={!!workspace} />
-        </Link>
-        {workspace && (
-          <>
-            <span aria-hidden="true" className="hidden pl-2 text-lg text-muted sm:inline">
-              /
-            </span>
-            <div className="min-w-0">
-              <Dropdown
-                panelClassName="top-15 sm:top-16 inset-x-3 w-auto sm:left-[max(11rem,50%-25rem)] sm:w-96"
-                label={`Switch workspace, ${workspace.name}`}
-                trigger={
-                  <>
-                    <span className="truncate font-semibold">{workspace.name}</span>
-                    <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
-                  </>
-                }
-              >
-                {productViews && <Destinations workspace={workspace} active="products" />}
-                <WorkspaceLinks
-                  workspaces={session.workspaces.filter((item) => item.id !== workspace.id)}
-                />
-                <Link className="mt-2 block p-2 text-link hover:underline" to="/">
-                  All workspaces
-                </Link>
-              </Dropdown>
-            </div>
-          </>
-        )}
-        {productViews}
-        <Account name={session.account.name} workspace={workspace} />
+      <div className={headerBar({ workspace: !!workspace })}>
+        <div className="flex items-center">
+          <Link
+            to="/"
+            onClick={skipCurrentDestination}
+            aria-label="Home"
+            className="shrink-0"
+            activeOptions={{ exact: true }}
+          >
+            <Brand compact />
+          </Link>
+        </div>
+        {productViews ?? (selection && <Destinations {...selection} />)}
+        <Account session={session} workspace={workspace} inProduct={!!productViews} />
       </div>
-      {selection && !productViews && <Destinations {...selection} />}
     </header>
   );
 }

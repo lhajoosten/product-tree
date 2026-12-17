@@ -40,13 +40,15 @@ async function capture(
   target.breakpoints[width] = result;
 }
 
-const widths = [320, 360, 375, 390, 414, 640, 740, 750, 768, 820, 900, 1024, 1152, 1280];
+const widths = [
+  320, 360, 375, 390, 414, 640, 740, 750, 768, 820, 900, 1024, 1152, 1280, 1440, 1536, 1920,
+];
 async function captureWidths(page: Page, name: string, selector: string) {
   const target: ResponsiveBones = { breakpoints: {} };
   layouts[name] = target;
   for (const width of widths) {
-    // The centered page skeleton and header are capped at the same width as the app.
-    if (selector === "[data-app]" && width > 1152) continue;
+    // Only inline panels have a bounded container.
+    if (selector !== "[data-app]" && width > 1280) continue;
     await page.setViewportSize({ width, height: 900 });
     await capture(page, name, selector, target, width);
   }
@@ -60,11 +62,10 @@ async function captureProduct(page: Page, name: string) {
     body: { breakpoints: {} },
   };
   layouts[name] = parts;
-  for (const width of [...widths, 1440, 1536, 1920]) {
+  for (const width of widths) {
     // Capture the natural stacked explorer height. CSS applies the 40% cap at runtime.
     await page.setViewportSize({ width, height: width < 740 ? 1600 : 900 });
     for (const region of ["header", "explorer", "navigation", "body"] as const) {
-      if (region === "header" && width > 1152) continue;
       await capture(page, name, regions[region], parts[region], width);
     }
   }

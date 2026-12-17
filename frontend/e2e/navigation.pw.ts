@@ -38,9 +38,11 @@ test("switches from Members and rechecks access on Back", async ({ page }) => {
     .locator('[aria-current="page"]');
   await expect(current).toHaveCount(1);
   await expect(current).toHaveAccessibleName("Members");
-  const trigger = page.getByRole("button", { name: /Switch workspace/ });
+  const trigger = page.getByRole("button", { name: /^Account,/ });
   await trigger.press("Enter");
   const link = page.getByRole("link", { name: /Cedar Collective/ });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
   await page.keyboard.press("Escape");
@@ -73,7 +75,7 @@ test("keeps an Editor's settings separate from another workspace at 320px", asyn
   await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Members" })).toHaveCount(0);
   await expect(page.getByText("editor", { exact: true })).toBeInViewport();
-  const trigger = page.getByRole("button", { name: /Switch workspace/ });
+  const trigger = page.getByRole("button", { name: /^Account,/ });
   await expect(trigger).toHaveAccessibleName(new RegExp(state.name));
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(
@@ -124,6 +126,10 @@ test("offers both paths with no memberships and signs out from a new workspace",
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "All workspaces" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Appearance")).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
@@ -165,10 +171,10 @@ test("aligns workspace controls and keeps the current role with the account", as
   );
   await page.goto(home);
   const account = page.getByRole("button", { name: /^Account,/ });
-  const workspace = page.getByRole("button", { name: /^Switch workspace/ });
+
   await expect(account.getByText("owner", { exact: true })).toBeVisible();
   await expect(account).not.toContainText("⌄");
-  await expect(workspace).not.toContainText("⌄");
+
   await account.hover();
   const padding = await account.evaluate((button) => {
     const style = getComputedStyle(button);
@@ -177,7 +183,7 @@ test("aligns workspace controls and keeps the current role with the account", as
   expect(Math.min(...padding)).toBeGreaterThanOrEqual(8);
   const title = page.getByRole("heading", { name: "Products", exact: true });
   const create = page.getByRole("button", { name: "New product" });
-  const tab = page.getByRole("link", { name: "Products", exact: true });
+  const tabs = page.getByRole("navigation", { name: "Workspace" });
   const row = page.getByRole("link", { name: "Field Notes" });
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 800 });
@@ -189,21 +195,35 @@ test("aligns workspace controls and keeps the current role with the account", as
       (await row.evaluate((el) => el.closest("ul")?.getBoundingClientRect().top ?? 0)) -
       headingRow.bottom;
     expect(gapBelow).toBe(gapAbove);
-    const left = await tab.evaluate((el) => el.getBoundingClientRect().left);
-    const right = await account.evaluate((el) => el.getBoundingClientRect().right);
-    expect(await title.evaluate((el) => el.getBoundingClientRect().left)).toBe(left);
-    expect(await row.evaluate((el) => el.getBoundingClientRect().left)).toBe(left);
-    expect(await create.evaluate((el) => el.getBoundingClientRect().right)).toBe(right);
+    const bounds = await tabs.evaluate((el) => el.getBoundingClientRect());
+    expect(Math.abs(bounds.left + bounds.width / 2 - width / 2)).toBeLessThan(1);
+    const gutter = width < 640 ? 16 : 32;
+    expect(
+      await page
+        .getByRole("link", { name: "Home", exact: true })
+        .evaluate((el) => el.getBoundingClientRect().left),
+    ).toBe(gutter);
+    expect(await account.evaluate((el) => el.getBoundingClientRect().right)).toBe(width - gutter);
+    const left = await title.evaluate((el) => el.getBoundingClientRect().left);
+    expect(await row.evaluate((el) => el.getBoundingClientRect().left)).toBe(left + 1);
+    expect(headingRow.right).toBe(width - left);
+    expect(bounds.bottom).toBeLessThanOrEqual(headingRow.top);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   await account.press("Enter");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: /Cedar Collective/ })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "All workspaces" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Appearance")).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(account).toBeFocused();
-  await workspace.click();
+  await account.click();
   await page.getByRole("link", { name: /Cedar Collective/ }).click();
   await expect(account.getByText("viewer", { exact: true })).toBeVisible();
 });
