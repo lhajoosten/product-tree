@@ -137,12 +137,8 @@ function Inspection(props: Props) {
 }
 
 export function PbiInspector(props: Props) {
-  const { item, tree, position, count, onDismiss } = props;
+  const { item, tree, onDismiss } = props;
   const { dialog, itemKey, openFull } = useInspectorNavigation(props);
-  const feature = tree.features.find((f) => f.id === item.feature_id);
-  const epic = tree.epics.find((e) => e.id === feature?.epic_id);
-  const release = tree.releases.find((r) => r.id === item.release_id);
-  const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
   return (
     <dialog
       ref={dialog}
@@ -179,35 +175,7 @@ export function PbiInspector(props: Props) {
         <div className="mt-5">
           <Inspection {...props} />
         </div>
-        <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-y border-divider py-3 text-sm [&_dt]:text-muted [&_dd]:font-medium">
-          <dt>Epic</dt>
-          <dd>{epic?.name}</dd>
-          <dt>Feature</dt>
-          <dd>{feature?.name}</dd>
-          <dt>Release</dt>
-          <dd>{release?.name ?? "Unscheduled"}</dd>
-          <dt>Sprint</dt>
-          <dd>{assignedSprint?.name ?? "No sprint"}</dd>
-          <dt>Estimate</dt>
-          <dd className="min-w-0">
-            {props.planning ? (
-              <Estimate
-                compact
-                key={item.id}
-                accountId={props.accountId}
-                productId={props.productId}
-                item={item}
-                workspace={props.planning}
-              />
-            ) : item.estimate_minutes ? (
-              item.estimate_minutes + " min"
-            ) : (
-              estimateLabel(item)
-            )}
-          </dd>
-          <dt>List position</dt>
-          <dd>{position ? position + " of " + count : "Outside current filters"}</dd>
-        </dl>
+        <InspectorFacts {...props} />
         {props.planning && (
           <InspectorPlanning
             accountId={props.accountId}
@@ -225,5 +193,44 @@ export function PbiInspector(props: Props) {
         </button>
       </div>
     </dialog>
+  );
+}
+
+function InspectorFacts(props: Props) {
+  const { item, tree, position, count } = props;
+  const feature = tree.features.find((f) => f.id === item.feature_id);
+  const epic = tree.epics.find((e) => e.id === feature?.epic_id);
+  const release = tree.releases.find((r) => r.id === item.release_id);
+  const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
+  return (
+    <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-y border-divider py-3 text-sm [&_dt]:text-muted [&_dd]:font-medium">
+      <dt>Epic</dt>
+      <dd>{epic?.name}</dd>
+      <dt>Feature</dt>
+      <dd>{feature?.name}</dd>
+      <dt>Release</dt>
+      <dd>{release?.name ?? "Unscheduled"}</dd>
+      <dt>Sprint</dt>
+      <dd>{assignedSprint?.name ?? "No sprint"}</dd>
+      <dt>Estimate</dt>
+      <dd className="min-w-0">
+        {props.planning ? (
+          <Estimate
+            compact
+            key={item.id}
+            accountId={props.accountId}
+            productId={props.productId}
+            item={item}
+            workspace={props.planning}
+          />
+        ) : item.estimate_minutes ? (
+          item.estimate_minutes + " min"
+        ) : (
+          estimateLabel(item)
+        )}
+      </dd>
+      <dt>List position</dt>
+      <dd>{position ? position + " of " + count : "Outside current filters"}</dd>
+    </dl>
   );
 }

@@ -68,6 +68,14 @@ function ReleaseCell({ item, tree, busy, edit }: Props) {
   );
 }
 
+function sprintOptions(plans: SprintPlan[], blocked: boolean, current?: SprintPlan) {
+  return plans.map((plan) => ({
+    value: plan.id,
+    label: plan.name,
+    disabled: blocked && plan.id !== current?.id,
+  }));
+}
+
 function SprintCell({ item, tree, current, busy, edit }: Props) {
   const [target, setTarget] = useState<SprintPlan>();
   const blocked = needsPlanningEstimate(item);
@@ -80,14 +88,7 @@ function SprintCell({ item, tree, current, busy, edit }: Props) {
             variant="compact"
             label={"Sprint for " + item.name}
             value={current?.id ?? ""}
-            options={[
-              { value: "", label: "No sprint" },
-              ...plans.map((plan) => ({
-                value: plan.id,
-                label: plan.name,
-                disabled: blocked && plan.id !== current?.id,
-              })),
-            ]}
+            options={[{ value: "", label: "No sprint" }, ...sprintOptions(plans, blocked, current)]}
             disabled={busy || (blocked && !current)}
             onValueChange={(value) =>
               changeSprint(
