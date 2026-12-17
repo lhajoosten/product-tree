@@ -2,8 +2,12 @@
 
 from app.modules.identity.contracts import ROLES as ROLES
 from app.modules.identity.contracts import Invitation as Invitation
+from app.modules.identity.contracts import Principal as Principal
 from app.modules.identity.contracts import Role as Role
 from app.modules.identity.contracts import WorkspaceView as WorkspaceView
+from app.modules.identity.directory import AccountInfo as AccountInfo
+from app.modules.identity.directory import account_directory as account_directory
+from app.modules.identity.directory import check_issuer as check_issuer
 from app.modules.identity.email_verification import EmailStatus as EmailStatus
 from app.modules.identity.email_verification import confirm_email as confirm_email
 from app.modules.identity.email_verification import email_status as email_status
@@ -45,8 +49,6 @@ from app.modules.identity.recovery_codes import CodeStatus as CodeStatus
 from app.modules.identity.recovery_codes import IssuedCodes as IssuedCodes
 from app.modules.identity.recovery_codes import code_status as code_status
 from app.modules.identity.recovery_codes import issue_codes as issue_codes
-from app.modules.identity.repositories import account_directory as account_directory
-from app.modules.identity.repositories import check_issuer as check_issuer
 from app.modules.identity.repositories import rename_current_account as rename_current_account
 from app.modules.identity.repositories import require_fresh as require_fresh
 from app.modules.identity.repositories import verify_session as verify_session

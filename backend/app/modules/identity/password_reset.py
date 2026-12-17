@@ -4,9 +4,9 @@ from uuid import UUID, uuid4
 
 from app.modules.identity import mail
 from app.modules.identity.attempts import limit_attempts
+from app.modules.identity.directory import account_for_email, lock_account, verified_address
 from app.modules.identity.enrollment import available
 from app.modules.identity.entities import (
-    Account,
     Grant,
     PasswordChallenge,
     PasswordMethod,
@@ -14,7 +14,6 @@ from app.modules.identity.entities import (
     PendingAuthenticator,
     RecoveryLink,
     RecoveryNotice,
-    VerifiedEmail,
 )
 from app.modules.identity.exceptions import AuthenticationFailed, EmailDeliveryFailed
 from app.modules.identity.passwords import new_password, open_seed, seal_seed, totp_step
@@ -29,21 +28,13 @@ async def _issue(db: AsyncSession, email: str) -> str | None:
     if not await available():
         return None
     async with transaction(db):
-        account = await db.scalar(
-            select(VerifiedEmail.account_id).where(VerifiedEmail.address == email)
-        )
+        account = await db.scalar(account_for_email(email))
         if account is None:
             return None
-        owner = await db.get(Account, account, with_for_update=True)
-        current = await db.get(VerifiedEmail, account)
+        owner = await lock_account(db, account)
+        current = await verified_address(db, account)
         method = await db.get(PasswordMethod, account)
-        if (
-            owner is None
-            or owner.disabled_at
-            or not current
-            or current.address != email
-            or not method
-        ):
+        if owner is None or owner.disabled_at or not current or current != email or not method:
             return None
         token, key = issue_secret()
         db.add(
@@ -79,9 +70,9 @@ async def _current(db: AsyncSession, key: bytes) -> tuple[PasswordReset, Passwor
     if account is None:
         raise AuthenticationFailed()
     # The session retains objects across commits. Reload under the lock after hashing.
-    owner = await db.get(Account, account, with_for_update=True, populate_existing=True)
+    owner = await lock_account(db, account)
     link = await db.get(PasswordReset, key, with_for_update=True, populate_existing=True)
-    email = await db.get(VerifiedEmail, account, populate_existing=True)
+    email = await verified_address(db, account)
     method = await db.get(PasswordMethod, account, populate_existing=True)
     if (
         owner is None
@@ -93,7 +84,7 @@ async def _current(db: AsyncSession, key: bytes) -> tuple[PasswordReset, Passwor
         or email is None
     ):
         raise AuthenticationFailed()
-    return link, method, email.address
+    return link, method, email
 
 
 async def _invalidate(db: AsyncSession, account: UUID, email: str) -> None:

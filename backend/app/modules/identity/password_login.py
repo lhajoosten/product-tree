@@ -4,12 +4,11 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from app.modules.identity.attempts import limit_attempts
+from app.modules.identity.directory import account_for_email, lock_account, verified_address
 from app.modules.identity.entities import (
-    Account,
     PasswordChallenge,
     PasswordMethod,
     Session,
-    VerifiedEmail,
 )
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
@@ -49,13 +48,12 @@ def login_enabled() -> bool:
 
 async def _lookup(db: AsyncSession, email: str, password: str) -> tuple[UUID, UUID]:
     async with transaction(db):
+        candidate = account_for_email(email).scalar_subquery()
         row = (
             await db.execute(
                 select(
                     PasswordMethod.account_id, PasswordMethod.version, PasswordMethod.password_hash
-                )
-                .join(VerifiedEmail, VerifiedEmail.account_id == PasswordMethod.account_id)
-                .where(VerifiedEmail.address == email)
+                ).where(PasswordMethod.account_id == candidate)
             )
         ).one_or_none()
     if row is None:
@@ -67,7 +65,7 @@ async def _lookup(db: AsyncSession, email: str, password: str) -> tuple[UUID, UU
 
 
 async def _active(db: AsyncSession, account: UUID, version: UUID) -> PasswordMethod:
-    owner = await db.get(Account, account, with_for_update=True)
+    owner = await lock_account(db, account)
     method = await db.get(PasswordMethod, account)
     if owner is None or owner.disabled_at or method is None or method.version != version:
         raise AuthenticationFailed()
@@ -96,8 +94,8 @@ async def start_login(
     identifier = uuid4()
     async with transaction(db):
         await _active(db, account, version)
-        current = await db.get(VerifiedEmail, account)
-        if current is None or current.address != email:
+        current = await verified_address(db, account)
+        if current is None or current != email:
             raise AuthenticationFailed()
         if purpose == "reauthenticate":
             await _same_session(db, token, account)
@@ -136,7 +134,7 @@ async def _challenge(
     if account is None:
         raise AuthenticationFailed()
     # Lock the account first, as in suspension and credential changes.
-    await db.get(Account, account, with_for_update=True)
+    await lock_account(db, account)
     proof = await db.get(PasswordChallenge, identifier, with_for_update=True)
     if (
         proof is None

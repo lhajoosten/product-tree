@@ -7,8 +7,9 @@ from uuid import UUID, uuid4
 from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.config import BrowserIdentity
 from app.modules.identity.contracts import Principal
+from app.modules.identity.directory import AccountInfo
 from app.modules.identity.enrollment import usable_password
-from app.modules.identity.entities import Account, Ceremony, Passkey, Session
+from app.modules.identity.entities import Ceremony, Passkey, Session
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
     IdentityConflict,
@@ -63,7 +64,9 @@ async def list_passkeys(db: AsyncSession, token: str | None) -> PasskeyList:
         return PasskeyList(owner.id, [PasskeySummary(*row) for row in rows])
 
 
-async def _owner(db: AsyncSession, token: str | None, expected: UUID) -> tuple[Account, Session]:
+async def _owner(
+    db: AsyncSession, token: str | None, expected: UUID
+) -> tuple[AccountInfo, Session]:
     # Hold the account lock through every credential mutation.
     account, session = await browser_session(db, token)
     if account.id != expected:

@@ -2,7 +2,8 @@
 
 from app.modules.identity import mail
 from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.entities import Account, RecoveryCode, RecoveryLink, VerifiedEmail
+from app.modules.identity.directory import account_for_email, lock_account, verified_address
+from app.modules.identity.entities import RecoveryCode, RecoveryLink
 from app.modules.identity.exceptions import AuthenticationFailed, EmailDeliveryFailed
 from app.modules.identity.grants import issue_recovery
 from app.modules.identity.recovery_codes import redeem_code
@@ -14,23 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 async def _issue(db: AsyncSession, email: str) -> str | None:
     async with transaction(db):
-        account = await db.scalar(
-            select(VerifiedEmail.account_id).where(VerifiedEmail.address == email)
-        )
+        account = await db.scalar(account_for_email(email))
         if account is None:
             return None
-        owner = await db.get(Account, account, with_for_update=True)
-        current = await db.get(VerifiedEmail, account)
+        owner = await lock_account(db, account)
+        current = await verified_address(db, account)
         generation = await db.scalar(
             select(RecoveryCode.generation).where(RecoveryCode.account_id == account)
         )
-        if (
-            not owner
-            or owner.disabled_at
-            or not current
-            or current.address != email
-            or generation is None
-        ):
+        if not owner or owner.disabled_at or not current or current != email or generation is None:
             return None
         token, key = issue_secret()
         db.add(
@@ -67,9 +60,9 @@ async def redeem(db: AsyncSession, peer: str, token: str, code: str) -> str:
         account = await db.scalar(select(RecoveryLink.account_id).where(RecoveryLink.digest == key))
         if account is None:
             raise AuthenticationFailed()
-        owner = await db.get(Account, account, with_for_update=True)
+        owner = await lock_account(db, account)
         link = await db.get(RecoveryLink, key)
-        current = await db.get(VerifiedEmail, account)
+        current = await verified_address(db, account)
         generation = await db.scalar(
             select(RecoveryCode.generation).where(RecoveryCode.account_id == account)
         )
@@ -84,4 +77,4 @@ async def redeem(db: AsyncSession, peer: str, token: str, code: str) -> str:
             raise AuthenticationFailed()
         await redeem_code(db, account, code)
         await db.execute(delete(RecoveryLink).where(RecoveryLink.account_id == account))
-        return await issue_recovery(db, account, current.address)
+        return await issue_recovery(db, account, current)
