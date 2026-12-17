@@ -122,6 +122,12 @@ Private email has a separate account-scoped response. Identity owns proofs,
 verified uniqueness, delivery and recovery eligibility. Only a successful
 confirmation changes the recovery address and revokes older recovery grants.
 
+Accounts also exposes the signed-in user's Security page operations through
+`identity.public`. Identity owns session-bound passkey registration, the
+management UUID projection and the last-method check under the account lock.
+Enrollment and recovery still require a grant and cannot consume an additional
+passkey challenge.
+
 ## Typed persistence
 
 Product endpoints receive `ReadProducts` or `WriteProducts`. Their explicit

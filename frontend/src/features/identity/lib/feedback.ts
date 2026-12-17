@@ -1,3 +1,4 @@
+import { PasskeyAlreadyRegistered } from "@/api/identity";
 import { ApiRequestError } from "@/api/failure";
 import type { ApiFailure } from "@/api/generated/types.gen";
 
@@ -69,6 +70,10 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     message:
       "This change conflicts with the current account or membership. Review the current state and try again.",
   },
+  last_passkey_required: {
+    kind: "error",
+    message: "Add another passkey before revoking this one.",
+  },
   last_owner_required: { kind: "error", message: "The workspace must have an Owner." },
   data_integrity: {
     kind: "error",
@@ -106,6 +111,13 @@ const transportMessages = {
 };
 
 export function describeIdentityFailure(error: unknown, fallback: string): IdentityFeedback {
+  if (error instanceof PasskeyAlreadyRegistered) {
+    return {
+      kind: "error",
+      message:
+        "This authenticator already has a passkey for your account. Choose another device or password manager.",
+    };
+  }
   if (error instanceof DOMException && error.name === "NotAllowedError") {
     return { kind: "error", message: "The passkey request was canceled or timed out. Try again." };
   }

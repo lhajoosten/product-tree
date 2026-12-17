@@ -19,14 +19,22 @@ from app.modules.identity.exceptions import (
 )
 from app.modules.identity.exceptions import IdentityConflict as IdentityConflict
 from app.modules.identity.exceptions import LastOwnerRequired as LastOwnerRequired
+from app.modules.identity.exceptions import LastPasskeyRequired as LastPasskeyRequired
 from app.modules.identity.exceptions import PermissionDenied as PermissionDenied
 from app.modules.identity.exceptions import RequestOriginRejected as RequestOriginRejected
 from app.modules.identity.exceptions import WorkspaceResourceNotFound as WorkspaceResourceNotFound
 from app.modules.identity.grants import consume_invitation as consume_invitation
 from app.modules.identity.grants import invite as invite
 from app.modules.identity.grants import revoke_invitations as revoke_invitations
+from app.modules.identity.passkeys import PasskeyList as PasskeyList
+from app.modules.identity.passkeys import complete_passkey as complete_passkey
+from app.modules.identity.passkeys import list_passkeys as list_passkeys
+from app.modules.identity.passkeys import rename_passkey as rename_passkey
+from app.modules.identity.passkeys import revoke_passkey as revoke_passkey
+from app.modules.identity.passkeys import start_passkey as start_passkey
 from app.modules.identity.repositories import account_directory as account_directory
 from app.modules.identity.repositories import check_issuer as check_issuer
 from app.modules.identity.repositories import rename_current_account as rename_current_account
 from app.modules.identity.repositories import require_fresh as require_fresh
 from app.modules.identity.repositories import verify_session as verify_session
+from app.modules.identity.webauthn import Options as Options

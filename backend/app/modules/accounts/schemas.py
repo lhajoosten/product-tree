@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from app.modules.identity.schemas import Name
+from app.modules.identity.schemas import CeremonyFinish, Name
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -25,3 +25,19 @@ class EmailConfirmation(BaseModel, extra="forbid"):
 
     expected_account_id: UUID
     code: str = Field(pattern=r"^[0-9]{8}$", repr=False)
+
+
+class PasskeyOwner(BaseModel, extra="forbid"):
+    """Reject stale account forms after switching sessions."""
+
+    expected_account_id: UUID
+
+
+class PasskeyLabel(PasskeyOwner):
+    """Private, user-chosen passkey name."""
+
+    label: Name
+
+
+class PasskeyRegistration(PasskeyLabel, CeremonyFinish, extra="forbid"):
+    """Attestation for the signed-in account and this particular challenge."""
