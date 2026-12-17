@@ -1,3 +1,5 @@
+import { Sessions } from "./Sessions";
+import type { Devices } from "@/api/accounts";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { addPasskey, renamePasskey, revokePasskey } from "@/api/accounts";
@@ -136,7 +138,15 @@ function PasskeyEdit({
   );
 }
 
-export function Security({ keys, onClose }: { keys: PasskeyList; onClose: () => void }) {
+export function Security({
+  keys,
+  devices,
+  onClose,
+}: {
+  keys: PasskeyList;
+  devices: Devices;
+  onClose: () => void;
+}) {
   const [edit, setEdit] = useState<Edit | null>(null);
   const add = useRef<HTMLButtonElement>(null);
   const previous = useRef<HTMLButtonElement | null>(null);
@@ -240,6 +250,7 @@ export function Security({ keys, onClose }: { keys: PasskeyList; onClose: () => 
         </Button>
         {edit?.kind === "add" && editor}
       </section>
+      <Sessions devices={devices} />
     </div>
   );
 }

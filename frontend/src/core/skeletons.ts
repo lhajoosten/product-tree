@@ -28,7 +28,10 @@ const registry = {
     defaultView: {
       name: "security",
       ready: '[data-view="security"]',
-      sources: ["features/accounts/components/Security.tsx"],
+      sources: [
+        "features/accounts/components/Security.tsx",
+        "features/accounts/components/Sessions.tsx",
+      ],
     },
     variants: [],
   },

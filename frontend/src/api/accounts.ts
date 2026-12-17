@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { requireSuccess } from "./failure";
 import { createPasskeyResponse } from "./identity";
-import { zPasskeyList, zEmailStatus } from "./generated/zod.gen";
+import { zActiveSessions, zPasskeyList, zEmailStatus } from "./generated/zod.gen";
 import {
+  getSessionsApiAccountsMeSessionsGet,
+  removeOtherSessionsApiAccountsMeSessionsRevokeOthersPost,
+  removeSessionApiAccountsMeSessionsIdentifierRevokePost,
   getPasskeysApiAccountsMePasskeysGet,
   beginPasskeyApiAccountsMePasskeysOptionsPost,
   addPasskeyApiAccountsMePasskeysVerifyPost,
@@ -81,4 +84,32 @@ export async function revokePasskey(expected_account_id: string, identifier: str
       body: { expected_account_id },
     }),
   );
+}
+
+export async function getSessions(accountId: string, signal: AbortSignal) {
+  const result = await getSessionsApiAccountsMeSessionsGet({ signal });
+  requireSuccess(result);
+  const { sessions } = zActiveSessions
+    .extend({ account_id: z.literal(accountId) })
+    .parse(result.data);
+  const current = sessions.find((session) => session.current);
+  if (!current) throw new Error("Missing current session");
+  return { accountId, current, others: sessions.filter((session) => !session.current) };
+}
+
+export type Devices = Awaited<ReturnType<typeof getSessions>>;
+
+export type SignOutTarget = { id: string } | "others";
+
+export async function signOutSessions(devices: Devices, target: SignOutTarget) {
+  const body = { expected_account_id: devices.accountId, expected_session_id: devices.current.id };
+  if (target === "others")
+    requireSuccess(await removeOtherSessionsApiAccountsMeSessionsRevokeOthersPost({ body }));
+  else
+    requireSuccess(
+      await removeSessionApiAccountsMeSessionsIdentifierRevokePost({
+        path: { identifier: target.id },
+        body,
+      }),
+    );
 }

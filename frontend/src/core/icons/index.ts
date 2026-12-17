@@ -15,6 +15,7 @@ export {
   ArrowDown,
   X,
   Box,
+  Monitor,
   Clock,
   Eye,
   Lock,

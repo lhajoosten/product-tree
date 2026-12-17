@@ -255,6 +255,8 @@ async def finish_assertion(
     ceremony: Ceremony,
     credential_json: str,
     session: Session | None = None,
+    *,
+    device: str = "Browser",
 ) -> str:
     """Verify against the stored credential and rotate the session on reauthentication."""
     try:
@@ -290,9 +292,11 @@ async def finish_assertion(
     passkey.last_used_at = now()
     if session is not None:
         # Keep the original absolute lifetime when renewing proof of presence.
-        token = await _rotate_session(db, session)
+        token, session.digest = issue_secret()
+        session.verified_at = now()
+        session.last_seen_at = session.verified_at
     else:
-        token = create_session(db, account_id)
+        token = create_session(db, account_id, device)
     return token
 
 
@@ -308,18 +312,3 @@ def _check_assertion_scope(
         raise AuthenticationFailed()
     if user_handle != account_id.bytes and (session is None or user_handle is not None):
         raise AuthenticationFailed()
-
-
-async def _rotate_session(db: AsyncSession, session: Session) -> str:
-    token, key = issue_secret()
-    IdentityWriter(db).stage(
-        Session(
-            digest=key,
-            account_id=session.account_id,
-            created_at=session.created_at,
-            last_seen_at=now(),
-            verified_at=now(),
-        )
-    )
-    await IdentityWriter(db).discard(session)
-    return token
