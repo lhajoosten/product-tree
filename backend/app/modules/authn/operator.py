@@ -49,7 +49,7 @@ def _parser(prog: str | None = None) -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("bootstrap", help="Issue a one-time first-account token.")
+    commands.add_parser("bootstrap", help="Issue a local first-account code for development.")
     recovery = commands.add_parser("recover", help="Issue a token after out-of-band verification.")
     recovery.add_argument("account_id", type=UUID)
     recovery.add_argument("--verified-address", type=_mailbox, required=True)

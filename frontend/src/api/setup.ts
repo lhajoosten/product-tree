@@ -1,5 +1,7 @@
 import type { SetupStart, SetupPassword } from "./generated/types.gen";
 import {
+  installationStatusApiAuthSetupInstallationPost,
+  installApiAuthSetupInstallPost,
   setupNameApiAuthSetupNamePost,
   startSetupApiAuthSetupStartPost,
   setupStatusApiAuthSetupStatusPost,
@@ -11,9 +13,29 @@ import {
   setupPasswordApiAuthSetupPasswordPost,
   acceptSetupApiAuthSetupAcceptPost,
 } from "./generated/sdk.gen";
-import { zSetupStatus, zAuthenticatorSetup, zIssuedCodes } from "./generated/zod.gen";
+import {
+  zInstallation,
+  zSetupStatus,
+  zAuthenticatorSetup,
+  zIssuedCodes,
+} from "./generated/zod.gen";
 import { requireSuccess } from "./failure";
 import { createPasskeyResponse } from "./identity";
+
+export async function firstRun(signal: AbortSignal) {
+  const result = await installationStatusApiAuthSetupInstallationPost({ signal });
+  requireSuccess(result);
+  const installation = zInstallation.parse(result.data);
+  if (installation.mode === "initialized") return null;
+  const pending = installation.mode === "claimed" ? await resumeSetup(signal) : null;
+  return { installation, pending };
+}
+
+export async function startInstallation(secret?: string) {
+  const result = await installApiAuthSetupInstallPost({ body: { secret } });
+  requireSuccess(result);
+  return zSetupStatus.parse(result.data);
+}
 
 export async function beginSetup(body: SetupStart) {
   const response = await startSetupApiAuthSetupStartPost({ body });
@@ -60,6 +82,8 @@ export async function acceptSetup(id: string) {
   requireSuccess(await acceptSetupApiAuthSetupAcceptPost({ body: { id } }));
 }
 
-export async function saveSetupName(id: string, name: string) {
-  requireSuccess(await setupNameApiAuthSetupNamePost({ body: { id, name } }));
+export async function saveSetupName(id: string, name: string, workspaceName?: string) {
+  requireSuccess(
+    await setupNameApiAuthSetupNamePost({ body: { id, name, workspace_name: workspaceName } }),
+  );
 }

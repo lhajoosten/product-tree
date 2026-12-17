@@ -635,21 +635,53 @@ limits use the resolved client address.
 
 ### First account
 
-Start the local app and let the API apply migrations. From a trusted deployment
-shell with access to the application database, issue the first enrollment code.
+Start the application normally and open `/`. The first-run wizard appears
+automatically on an empty installation. Opening the page does not claim
+setup. Once the first account exists, visitors see normal sign-in.
+Suspension, restart and configuration changes never reopen setup.
 
-```sh
-cd backend
-uv run python -m app.operator bootstrap
-```
+Apply migration `0023_owner_bootstrap` and upgrade all API workers and the
+frontend together before first use. The migration marks existing installations
+initialized. The UI and workers must agree on the new setup protocol.
 
-With Compose, use `docker compose exec backend python -m app.operator bootstrap`
-from the repository root. Deliver the code privately to the initial Owner. In
-the browser, choose **Use an invitation or setup code**, enter the code and
-display name, complete setup, then sign in. The code expires after 15 minutes. Issuing it
-again replaces the outstanding code. The command stops working after creating
-the first account. Do not copy enrollment or recovery codes into logs or issue
-trackers.
+**Local development** on a trusted machine with the default localhost origin
+needs no installation secret. Keep both services private. Anyone who can
+reach the development API can attempt first setup. The development Compose
+ports for the API and frontend bind to loopback. To try email verification
+locally, start the API with `ENVIRONMENT=development EMAIL_BACKEND=console`
+in an attached terminal. The local operator command
+`uv run python -m app.operator bootstrap` still issues a private 15-minute
+manual code for `/enroll` in development or test without a configured secret.
+Issuing a code replaces pending local setup.
+
+**Staging and production** require the canonical HTTPS `AUTH_ORIGIN` and
+a single-use `INSTALLATION_SECRET` on all API workers. A non-localhost
+development origin also requires the secret for the wizard. Generate a
+random value with `openssl rand -hex 32` and supply it through the deployment
+secret store. Use 32–256 characters with no surrounding whitespace. Share
+only with the intended first Owner. Keep it out of frontend builds, URLs,
+logs and issue trackers. Without it, an empty deployed installation stays
+locked. The operator CLI and outstanding manual bootstrap codes cannot
+bypass the deployed gate.
+
+1. Choose **Start setup**, entering the secret when prompted. Each source
+   has five attempts per five-minute window. A successful claim spends the
+   secret and binds setup to this browser for one hour.
+2. With SMTP or console mail enabled, enter the owner email and verify the
+   eight-digit code. Configure the [email verification key](#email-verification-key-and-rollout)
+   before deploying mail. Restore delivery and retry in the same browser
+   after an outage.
+3. Enter a display name and workspace name. Create a passkey or, with verified
+   email and password support enabled, a password with an authenticator.
+   Save the recovery codes and sign in separately.
+
+Resume at `/` in the same browser. After expiry or loss of the browser,
+replace the secret with a fresh value across all workers and restart them
+together. Old values stay spent. In secret-free local development, wait for
+expiry or configure a new secret. Remove the secret after completing setup.
+Deployments without mail support passkey setup, private invitation codes and
+operator recovery. Email verification, password setup and mailbox recovery
+remain unavailable until mail is configured.
 
 ### Workspace invitations
 

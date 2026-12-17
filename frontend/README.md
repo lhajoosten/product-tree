@@ -522,6 +522,13 @@ in with the same account restores pending edits in the current page. Review
 and submit them again to save, or choose **Discard draft and leave** to
 return home. Drafts are held in memory and do not survive a reload.
 
+On a fresh installation, open Home and choose **Start setup**. Enter the
+one-time installation secret when prompted. Verify your email if mail is
+configured, name the workspace and secure your account. Without mail, use a
+passkey. Save the recovery codes and sign in separately. Resume at Home in
+the same browser within one hour. If access is lost, follow the
+[operator instructions](../backend/README.md#first-account).
+
 With an emailed invitation, open the private link and choose **Review
 invitation** within one hour. Check the workspace and role. If you have an
 account, sign in with the invited address and accept. To switch, select the

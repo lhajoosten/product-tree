@@ -186,3 +186,17 @@ def test_email_key_is_private(monkeypatch: pytest.MonkeyPatch) -> None:
     assert config.email_verification_key is not None
     assert secret not in repr(config)
     assert secret not in config.model_dump_json()
+
+
+def test_installation_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only explicit high-entropy inputs should be used and never displayed."""
+    for invalid in ("too-short", " " * 32):
+        monkeypatch.setenv("INSTALLATION_SECRET", invalid)
+        with pytest.raises(ValidationError):
+            Settings()
+    key = "private-installation-marker-" * 2
+    monkeypatch.setenv("INSTALLATION_SECRET", key)
+    settings = Settings()
+    assert settings.installation_secret is not None
+    assert settings.installation_secret.get_secret_value() == key
+    assert key not in repr(settings)

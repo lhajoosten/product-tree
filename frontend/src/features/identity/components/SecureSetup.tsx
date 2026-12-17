@@ -115,7 +115,7 @@ function EmailStep({ id, state, update }: Step & ChangeStep) {
           </button>
         </div>
       )}
-      <ChangeCode update={update} busy={busy} />
+      {!state.first_owner && <ChangeCode update={update} busy={busy} />}
     </form>
   );
 }
@@ -170,8 +170,13 @@ function MethodStep({
       ) : (
         <>
           <p className="text-sm text-muted">
-            Save a passkey for <strong>{state.email}</strong> on your device or in your password
-            manager.
+            Save a passkey{" "}
+            {state.email && (
+              <>
+                for <strong>{state.email}</strong>{" "}
+              </>
+            )}
+            on your device or in your password manager.
           </p>
           <Button
             type="button"
@@ -204,7 +209,7 @@ function MethodStep({
           )}
         </>
       )}
-      <ChangeCode update={update} busy={busy} />
+      {!state.first_owner && <ChangeCode update={update} busy={busy} />}
     </div>
   );
 }
@@ -216,16 +221,23 @@ function NameStep({ id, state, update }: Step & ChangeStep) {
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        const name = formValue(new FormData(event.currentTarget), "name");
+        const data = new FormData(event.currentTarget);
+        const workspace = state.first_owner ? formValue(data, "workspace_name").trim() : undefined;
         void run(async () => {
-          await saveSetupName(id, name);
+          await saveSetupName(id, formValue(data, "name").trim(), workspace);
           update(await resumeSetup());
         }, "Check the name or request a new invitation if this link expired.");
       }}
     >
       <p className="text-sm text-muted wrap-anywhere">
-        Set up an account for <strong>{state.email}</strong>. You’ll join when you finish securing
-        your account.
+        {state.email && (
+          <>
+            Set up an account for <strong>{state.email}</strong>.{" "}
+          </>
+        )}
+        {state.first_owner
+          ? "You’ll own this workspace."
+          : "You’ll join when you finish securing your account."}
       </p>
       <label className="block text-sm font-medium">
         Display name
@@ -239,11 +251,25 @@ function NameStep({ id, state, update }: Step & ChangeStep) {
           autoComplete="name"
         />
       </label>
+      {state.first_owner && (
+        <label className="block text-sm font-medium">
+          Workspace name
+          <input
+            className={accountInput()}
+            required
+            maxLength={120}
+            pattern=".*\S.*"
+            name="workspace_name"
+            disabled={busy}
+            autoComplete="organization"
+          />
+        </label>
+      )}
       {feedback && <ActionFeedback feedback={feedback} />}
       <Button type="submit" className={passkeyButton()} loading={busy}>
         Continue
       </Button>
-      <ChangeCode update={update} busy={busy} />
+      {!state.first_owner && <ChangeCode update={update} busy={busy} />}
     </form>
   );
 }
@@ -326,6 +352,25 @@ const headings = {
   legacy: "Set up your account",
 };
 
+function SetupHeading({ state }: { state: SetupStatus }) {
+  const title =
+    state.first_owner && state.phase === "name" ? "Name your workspace" : headings[state.phase];
+  return (
+    <>
+      <PageHeading focus>{title}</PageHeading>
+      <p className="my-5 text-[15px] text-muted wrap-anywhere">
+        {state.first_owner && state.phase !== "method" ? (
+          "First workspace · Owner"
+        ) : (
+          <>
+            <strong>{state.workspace}</strong> · <span className="capitalize">{state.role}</span>
+          </>
+        )}
+      </p>
+    </>
+  );
+}
+
 export function SecureSetup({ state, id, update }: Step & ChangeStep) {
   const open = useDestination(state);
   const [codes, setCodes] = useState<string[]>();
@@ -343,12 +388,7 @@ export function SecureSetup({ state, id, update }: Step & ChangeStep) {
     );
   return (
     <AccountLayout>
-      <PageHeading focus key={state.phase}>
-        {headings[state.phase]}
-      </PageHeading>
-      <p className="my-5 text-[15px] text-muted wrap-anywhere">
-        <strong>{state.workspace}</strong> · <span className="capitalize">{state.role}</span>
-      </p>
+      <SetupHeading state={state} key={state.phase} />
       {state.phase === "name" ? (
         <NameStep state={state} id={id} update={update} />
       ) : state.phase === "existing" ? (

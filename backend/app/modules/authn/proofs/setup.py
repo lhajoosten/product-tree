@@ -15,6 +15,7 @@ from app.modules.authn.exceptions import AuthenticationFailed, AuthenticationRat
 from app.modules.authn.methods.password_setup import available
 from app.modules.authn.proofs.email_verification import verification_key
 from app.modules.authn.proofs.grants import current_grant
+from app.modules.authn.proofs.installation import claim
 from app.modules.authn.repositories import verify_session
 from app.modules.authn.secrets import digest, issue_secret, now
 from app.modules.authz.public import Role
@@ -35,6 +36,7 @@ class SetupStatus:
     email: str | None = None
     password_enabled: bool = False
     workspace_id: UUID | None = None
+    first_owner: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ class Setup:
         grant = await current_grant(self.db, key, self.workspaces, start_ceremony=prompt)
         row = await self.db.get(Enrollment, key, populate_existing=True)
         if (
-            not grant.requires_email
+            not (grant.requires_email or grant.first_run)
             or row is None
             or row.browser_digest != browser
             or (identifier is not None and row.id != identifier)
@@ -72,6 +74,8 @@ class Setup:
         role = grant.role or "owner"
         if row is None:
             return SetupStatus("legacy", name, role)
+        if grant.first_run and not grant.requires_email:
+            return await _new_account_status(grant, row, name, role)
         if row.verified_at is None or row.email is None:
             return SetupStatus(
                 "code" if row.proof_digest and row.challenge_expires_at else "email",
@@ -79,6 +83,7 @@ class Setup:
                 role,
                 row.id,
                 row.email,
+                first_owner=grant.first_run,
             )
         if row.existing_id is None:
             row.existing_id = await self.db.scalar(account_for_email(row.email))
@@ -86,19 +91,19 @@ class Setup:
             return SetupStatus(
                 "existing", name, role, row.id, row.email, workspace_id=grant.workspace_id
             )
-        if not row.name:
-            return SetupStatus(
-                "name", name, role, row.id, row.email, workspace_id=grant.workspace_id
-            )
-        return SetupStatus(
-            "method", name, role, row.id, row.email, await available(), grant.workspace_id
-        )
+        return await _new_account_status(grant, row, name, role)
+
+    async def install(self, secret: str | None) -> tuple[SetupStatus, str, int]:
+        """Consume the secret only when a restricted browser binding can be committed."""
+        async with transaction(self.db):
+            grant = await claim(self.db, secret)
+            return await self._bind_browser(grant, None, None)
 
     async def start(self, token: str, name: str | None) -> tuple[SetupStatus, str | None, int]:
-        """Re-entering the code from another browser requires a new proof."""
+        """Manual codes and invitations cannot open a browser-only installation grant."""
         async with transaction(self.db):
             grant = await current_grant(self.db, digest(token), self.workspaces)
-            if grant.kind == "recovery" or (not grant.recipient and not name):
+            if grant.first_run or grant.kind == "recovery" or (not grant.recipient and not name):
                 raise AuthenticationFailed()
             if not grant.requires_email:
                 return await self.status(grant, None), None, 0
@@ -135,12 +140,19 @@ class Setup:
             int((grant.expires_at - now()).total_seconds()),
         )
 
-    async def set_name(self, identifier: UUID, name: str) -> None:
-        """Collect a name only for a new account after opening an addressed invitation."""
+    async def set_name(self, identifier: UUID, name: str, workspace_name: str | None) -> None:
+        """Collect a name only for a new account after verifying the mailbox."""
         async with transaction(self.db):
             grant, row = await self.lock(identifier)
-            if not grant.recipient or row.existing_id or not row.verified_at:
+            if (
+                not (grant.recipient or grant.first_run)
+                or row.existing_id
+                or (grant.requires_email and not row.verified_at)
+            ):
                 raise AuthenticationFailed()
+            if grant.first_run != (workspace_name is not None):
+                raise AuthenticationFailed()
+            row.workspace_name = workspace_name
             row.name = name
 
     async def resume(self) -> SetupStatus | None:
@@ -158,6 +170,8 @@ class Setup:
         """Reserve a single replacement challenge before calling the mail transport."""
         async with transaction(self.db):
             grant, _ = await self.lock(identifier)
+            if not grant.requires_email:
+                raise AuthenticationFailed()
             key = grant.digest.hex()
         await limit_attempts(self.db, "setup-email", key, limit=3)
         await limit_attempts(self.db, "email-recipient", address.casefold(), limit=5)
@@ -226,6 +240,21 @@ class Setup:
                     self.db, owner.id, Invitation(grant.workspace_id, grant.role)
                 )
             await self.db.delete(grant)
+
+
+async def _new_account_status(grant: Grant, row: Enrollment, name: str, role: Role) -> SetupStatus:
+    """Only the first-run wizard lets the owner name a new workspace."""
+    needs_name = not row.name or (grant.first_run and not row.workspace_name)
+    return SetupStatus(
+        "name" if needs_name else "method",
+        row.workspace_name or name,
+        role,
+        row.id,
+        row.email,
+        False if needs_name or not grant.requires_email else await available(),
+        grant.workspace_id,
+        first_owner=grant.first_run,
+    )
 
 
 def _proof(identifier: UUID, address: str, code: str) -> bytes:
