@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.modules.authn.contracts import GrantKind, Invitation, WorkspaceOperations
 from app.modules.authn.entities import (
+    Enrollment,
     Grant,
     PasswordChallenge,
     PasswordReset,
@@ -30,6 +31,7 @@ from app.modules.identity.public import (
     set_disabled_at,
     verified_address,
 )
+from app.platform.config import settings
 from sqlalchemy import delete, or_, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,7 +49,14 @@ async def require_empty_installation(db: AsyncSession) -> None:
 def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: object) -> str:
     token, key = issue_secret()
     AuthenticationWriter(db).stage(
-        Grant(digest=key, kind=kind, expires_at=now() + lifetime, **scope)
+        Grant(
+            requires_email=kind != "recovery"
+            and (settings.email_backend == "console" or settings.smtp_host is not None),
+            digest=key,
+            kind=kind,
+            expires_at=now() + lifetime,
+            **scope,
+        )
     )
     return token
 
@@ -121,12 +130,21 @@ async def current_grant(
 
 
 async def consume_invitation(
-    db: AsyncSession, token: str, workspaces: WorkspaceOperations
+    db: AsyncSession, token: str, workspaces: WorkspaceOperations, account_id: UUID
 ) -> Invitation:
     """Reserve and consume a valid invitation in the caller's membership transaction."""
     grant = await current_grant(db, digest(token), workspaces)
     if grant.kind != "invite" or grant.workspace_id is None or grant.role is None:
         raise AuthenticationFailed()
+    if grant.requires_email:
+        email = await verified_address(db, account_id)
+        pending = await db.get(Enrollment, grant.digest)
+        if email is None:
+            raise AuthenticationFailed()
+        if pending and pending.bound_email and pending.bound_email != email:
+            raise AuthenticationFailed()
+        if pending and pending.existing_id and pending.existing_id != account_id:
+            raise AuthenticationFailed()
     await AuthenticationWriter(db).discard(grant)
     return Invitation(grant.workspace_id, grant.role)
 

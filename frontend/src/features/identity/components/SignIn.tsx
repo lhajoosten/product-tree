@@ -37,7 +37,8 @@ function SignInIntro({
       <>
         <PageHeading>Sign in to join</PageHeading>
         <p className="mt-3 mb-7 text-[15px] leading-relaxed text-muted">
-          Use your existing passkey. You’ll confirm your account and enter the invitation code next.
+          Sign in with your existing account. You’ll confirm your account and enter the invitation
+          code next.
         </p>
       </>
     );
@@ -69,15 +70,21 @@ export const passkeyButton = tv({
 
 export function SignInAction({
   saved = false,
+  onSignedIn,
   onDiscard,
 }: {
   saved?: boolean;
+  onSignedIn?: () => void;
   onDiscard?: () => void;
 }) {
   const router = useRouter();
   const recovery = useIdentityRecovery();
   const { busy, feedback, run } = useIdentityAction();
   async function resume() {
+    if (onSignedIn) {
+      onSignedIn();
+      return;
+    }
     if (saved) await router.navigate({ to: "/", replace: true });
     else await router.invalidate({ sync: true });
     recovery?.resume();

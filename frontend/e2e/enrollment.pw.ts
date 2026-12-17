@@ -133,7 +133,7 @@ test("distinguishes incomplete and rejected codes, throttling, network failure a
   });
   await page.goto("/enroll");
   const input = page.getByLabel("Invitation or setup code", { exact: true });
-  const submit = page.getByRole("button", { name: "Create passkey" });
+  const submit = page.getByRole("button", { name: "Continue" });
   await input.fill("Ab");
   await page.getByLabel("Display name").fill("Maya Chen");
   await submit.click();
@@ -180,4 +180,119 @@ test("requires confirmation again when another tab switches accounts", async ({ 
   await expect(page.getByText("Signed in as Second account")).toBeVisible();
   await expect(input).toHaveValue("");
   expect(attempts).toBe(0);
+});
+
+const destination = {
+  workspace: "Cedar Collective",
+  role: "editor",
+  id: requestId,
+  password_enabled: true,
+};
+const email = "maya@example.org";
+
+for (const method of ["passkey", "password"]) {
+  test(
+    "resumes verified enrollment and saves codes before sign-in with " + method,
+    async ({ page }) => {
+      const { prompts } = await registration(page, {
+        token: code,
+        name: "Maya",
+        purpose: "enrollment",
+      });
+      let phase = "email";
+      await page.route("**/api/auth/setup/start", (route) => {
+        expect(route.request().postDataJSON()).toEqual({ token: code, name: "Maya" });
+        return route.fulfill({ json: { ...destination, phase } });
+      });
+      await page.route("**/api/auth/setup/status", (route) =>
+        phase === "email"
+          ? route.fallback()
+          : route.fulfill({ json: { ...destination, phase, email } }),
+      );
+      await page.route("**/api/auth/setup/email", (route) => {
+        expect(route.request().postDataJSON()).toEqual({ id: requestId, email });
+        phase = "code";
+        return route.fulfill({ status: 204 });
+      });
+      await page.route("**/api/auth/setup/confirm", (route) => {
+        expect(route.request().postDataJSON()).toEqual({ id: requestId, code: "01234567" });
+        phase = "method";
+        return route.fulfill({ status: 204 });
+      });
+      await page.goto("/enroll");
+      await page.getByLabel("Invitation or setup code", { exact: true }).fill(code);
+      await page.getByLabel("Display name").fill("Maya");
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByText("Cedar Collective")).toBeVisible();
+      await page.getByLabel("Email address").fill(email);
+      await page.getByRole("button", { name: "Send verification code" }).click();
+      await expect(page.getByLabel("Verification code", { exact: true })).toBeVisible();
+      await page.reload();
+      await page.getByLabel("Verification code", { exact: true }).fill("01234567");
+      await page.getByRole("button", { name: "Verify email" }).click();
+      await expect(page.getByRole("heading", { name: "Secure your account" })).toBeVisible();
+      await page.reload();
+      const receipt = { generation: requestId, codes: ["SAVE-THIS-ONCE"] };
+      if (method === "passkey") {
+        await page.route("**/api/auth/setup/passkey/verify", (route) => {
+          expect(route.request().postDataJSON()).toEqual({
+            id: requestId,
+            ceremony_id: requestId,
+            credential_json: expect.any(String),
+          });
+          return route.fulfill({ json: receipt });
+        });
+        await page.getByRole("button", { name: "Create passkey" }).click();
+      } else {
+        await page.route("**/api/auth/password", (route) => route.fulfill({ json: true }));
+        await page.route("**/api/auth/setup/authenticator", (route) =>
+          route.fulfill({ json: { setup_id: requestId, secret: "A".repeat(32) } }),
+        );
+        const password = "a very long phrase for testing";
+        await page.route("**/api/auth/setup/password", (route) => {
+          expect(route.request().postDataJSON()).toEqual({
+            id: requestId,
+            setup_id: requestId,
+            code: "123456",
+            password,
+          });
+          return route.fulfill({ json: receipt });
+        });
+        await page.getByRole("button", { name: "Use a password and authenticator" }).click();
+        await page.getByLabel(/New password/).fill(password);
+        await page.getByLabel("Authenticator code").fill("123456");
+        await page.getByRole("button", { name: "Confirm and create account" }).click();
+      }
+      await expect(page.getByText("SAVE-THIS-ONCE")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
+      await page.getByRole("checkbox").click();
+      await page.getByRole("button", { name: "Finish" }).click();
+      await expect(page.getByText("SAVE-THIS-ONCE")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+      if (method === "password")
+        await expect(page.getByRole("button", { name: "Use email and password" })).toBeVisible();
+      expect(prompts()).toBe(0);
+    },
+  );
+}
+
+test("sign-in for an existing address waits for explicit acceptance", async ({ page }) => {
+  await fixture(page);
+  let acceptances = 0;
+  await page.route("**/api/auth/setup/status", (route) =>
+    route.fulfill({ json: { ...destination, phase: "existing", email } }),
+  );
+  await page.route("**/api/auth/setup/accept", (route) => {
+    acceptances++;
+    expect(route.request().postDataJSON()).toEqual({ id: requestId });
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/enroll");
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  const accept = page.getByRole("button", { name: "Accept invitation" });
+  await expect(accept).toBeVisible();
+  expect(acceptances).toBe(0);
+  await accept.click();
+  await expect(page).toHaveURL("/");
+  expect(acceptances).toBe(1);
 });

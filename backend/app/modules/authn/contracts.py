@@ -32,6 +32,10 @@ class WorkspaceView:
 class WorkspaceOperations(Protocol):
     """The caller owns the transaction for every operation."""
 
+    async def destination(self, db: AsyncSession, workspace_id: UUID | None) -> str:
+        """Name of the workspace authorized by a checked grant."""
+        ...
+
     async def visible(self, db: AsyncSession, account_id: UUID) -> list[WorkspaceView]:
         """Return the current memberships for the session summary."""
         ...

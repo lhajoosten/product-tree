@@ -49,6 +49,7 @@ class Grant(Base):
 
     __tablename__ = "identity_grants"
     digest: Mapped[bytes] = mapped_column(primary_key=True)
+    requires_email: Mapped[bool] = mapped_column(server_default="false")
     kind: Mapped[GrantKind] = mapped_column(String(24))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     account_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"), index=True)
@@ -196,3 +197,24 @@ class RecoveryLink(Base):
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
     generation: Mapped[UUID]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Enrollment(Base):
+    """Restricted to a single browser and deleted with its expiring grant."""
+
+    __tablename__ = "enrollments"
+    grant_digest: Mapped[bytes] = mapped_column(
+        ForeignKey("identity_grants.digest", ondelete="CASCADE"), primary_key=True
+    )
+    browser_digest: Mapped[bytes] = mapped_column(unique=True)
+    id: Mapped[UUID]
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str | None] = mapped_column(String(254))
+    bound_email: Mapped[str | None] = mapped_column(String(254))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    existing_id: Mapped[UUID | None]
+    proof_digest: Mapped[bytes | None]
+    setup_id: Mapped[UUID | None]
+    encrypted_seed: Mapped[bytes | None]
+    challenge_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(default=0)

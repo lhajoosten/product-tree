@@ -46,6 +46,15 @@ class AuthenticatorSetup:
     secret: str = field(repr=False)
 
 
+def new_authenticator(account: UUID) -> tuple[AuthenticatorSetup, bytes]:
+    """Return a one-time display value and the account-bound ciphertext to persist."""
+    seed = token_bytes(20)
+    identifier = uuid4()
+    return AuthenticatorSetup(identifier, b32encode(seed).decode()), seal_seed(
+        account, identifier, seed
+    )
+
+
 async def available() -> bool:
     """A missing setup dependency must never disable passkey sign-in."""
     try:
@@ -110,19 +119,18 @@ async def begin_setup(
         await db.execute(
             delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account)
         )
-        seed = token_bytes(20)
-        identifier = uuid4()
+        setup, encrypted = new_authenticator(account)
         db.add(
             PendingAuthenticator(
                 account_id=account,
-                setup_id=identifier,
+                setup_id=setup.setup_id,
                 session_id=session,
-                encrypted_seed=seal_seed(account, identifier, seed),
+                encrypted_seed=encrypted,
                 expires_at=now() + CEREMONY_LIMIT,
                 attempts=0,
             )
         )
-        return AuthenticatorSetup(identifier, b32encode(seed).decode())
+        return setup
 
 
 async def _pending(

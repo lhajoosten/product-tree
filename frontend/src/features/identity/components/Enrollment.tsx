@@ -1,8 +1,10 @@
 import { useAppForm, useStore } from "@/core/form/use-app-form";
-import { PasskeyIcon } from "@/core/icons";
+import { beginSetup, resumeSetup } from "@/api/setup";
+import type { SetupStatus } from "@/api/generated/types.gen";
+import { SecureSetup } from "./SecureSetup";
 import { Button } from "@/core/ui/Button";
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { PageHeading } from "@/core/components/PageHeading";
 import { registerPasskey } from "@/api/identity";
 import { AccountLayout } from "./AccountLayout";
@@ -14,15 +16,37 @@ import { useIdentityAction } from "@/features/identity/hooks/use-identity-action
 import { ActionFeedback } from "./controls";
 
 export function Enrollment() {
+  const [state, update] = useState<SetupStatus | null>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void resumeSetup(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) update(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setFailed(true);
+          update(null);
+        }
+      });
+    return () => controller.abort();
+  }, []);
   const [saved, setSaved] = useState(false);
   const [token, setToken] = useState("");
   const code = useGrantCode(token, setToken);
   const entry = useAppForm({ defaultValues: { name: "" }, onSubmit: submit });
-  const name = useStore(entry.store, (state) => state.values.name);
+  const name = useStore(entry.store, (form) => form.values.name);
   function submit(): Promise<void> {
     return run(
       () =>
         code.submit(async (grant) => {
+          const next = await beginSetup({ token: grant, name: name.trim() });
+          if (next.phase !== "legacy") {
+            update(next);
+            setToken("");
+            return;
+          }
           await registerPasskey({ purpose: "enrollment", token: grant, name: name.trim() });
           setToken("");
           setSaved(true);
@@ -33,6 +57,13 @@ export function Enrollment() {
 
   const { busy, feedback, run } = useIdentityAction();
   const hint = useId();
+  if (state === undefined)
+    return (
+      <AccountLayout>
+        <output>Checking setup…</output>
+      </AccountLayout>
+    );
+  if (state?.id) return <SecureSetup id={state.id} state={state} update={update} />;
   if (saved) return <PasskeySaved />;
   return (
     <AccountLayout>
@@ -41,7 +72,7 @@ export function Enrollment() {
       </Link>
       <PageHeading>Set up your account</PageHeading>
       <p className="my-3 text-[15px] text-muted">
-        Already have a passkey?{" "}
+        Already have an account?{" "}
         <Link
           to="/"
           search={{ join: true }}
@@ -50,6 +81,9 @@ export function Enrollment() {
           Sign in to join <span aria-hidden="true">→</span>
         </Link>
       </p>
+      {failed && (
+        <p role="alert">Couldn’t check your progress. Reload to resume or enter your code.</p>
+      )}
       <form
         className="mt-6 space-y-5"
         autoComplete="off"
@@ -81,11 +115,10 @@ export function Enrollment() {
         </div>
         {feedback && <ActionFeedback feedback={feedback} />}
         <Button loading={busy} type="submit" className={passkeyButton({ className: "mt-7" })}>
-          <PasskeyIcon />
-          Create passkey
+          Continue
         </Button>
         <p className="-mt-2 text-center text-[13px] text-muted">
-          Your device will ask you to save a passkey.
+          You’ll need your email or a device that supports passkeys.
         </p>
       </form>
     </AccountLayout>

@@ -45,7 +45,8 @@ async def pending_address(db: AsyncSession, principal: Principal) -> str | None:
     return pending.address if pending and pending.expires_at > now() else None
 
 
-def _key() -> bytes:
+def verification_key() -> bytes:
+    """Key for purpose-separated short email proofs."""
     if settings.email_verification_key is not None:
         return settings.email_verification_key.get_secret_value().encode()
     if settings.environment in ("development", "test"):
@@ -55,11 +56,11 @@ def _key() -> bytes:
 
 def _proof(account_id: UUID, address: str, code: str) -> bytes:
     message = f"profile-email:{account_id}:{address}:{code}".encode()
-    return hmac.digest(_key(), message, "sha256")
+    return hmac.digest(verification_key(), message, "sha256")
 
 
 def _new_code(account_id: UUID, pending: PendingEmail | None) -> str:
-    _key()  # Check deployment configuration before sending any mail.
+    verification_key()  # Check deployment configuration before sending any mail.
     while True:
         code = f"{randbelow(100_000_000):08d}"
         # A resend must invalidate the preceding digits even on a repeated draw.
