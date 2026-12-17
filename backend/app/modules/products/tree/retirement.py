@@ -86,17 +86,6 @@ def _source(target: RetirementTarget, data: TreeSnapshot) -> tuple[TaskSummary |
 async def _task_destinations(
     tree: TreeReader, branch: Branch, data: TreeSnapshot, source: Draft
 ) -> None:
-    spec = await tree.read_specification(source.id)
-    if not spec:
-        return
-    linked = {link for task in branch.tasks for link in spec.links.get(task.id, [])}
-    if linked:
-        branch.links = [
-            AffectedItem(id=c.id, name=c.text, kind="criterion")
-            for c in spec.criteria
-            if c.id in linked
-        ]
-        return
     candidates = [p for p in data.pbis if p.id != source.id and p.stage in ("draft", "ready")]
     revisions = await tree.revisions([p.id for p in candidates])
     sprints = {p: s.id for s in data.sprints for p in s.pbi_ids}
@@ -116,6 +105,18 @@ async def _task_destinations(
     ]
 
 
+async def _criteria(tree: TreeReader, pbi: Draft, tasks: list[TaskSummary]) -> list[AffectedItem]:
+    spec = await tree.read_specification(pbi.id)
+    if not spec:
+        raise WorkspaceResourceNotFound()
+    linked = {link for task in tasks for link in spec.links.get(task.id, [])}
+    return [
+        AffectedItem(id=c.id, name=c.text, kind="criterion")
+        for c in spec.criteria
+        if c.id in linked
+    ]
+
+
 async def _work(
     tree: TreeReader, target: RetirementTarget, data: TreeSnapshot
 ) -> tuple[AffectedItem, Branch]:
@@ -132,18 +133,12 @@ async def _work(
         events=len(history),
         protected=any(event.action != "ready" for event in history),
     )
-    if not task and tasks and not branch.protected and pbi.stage in ("draft", "ready"):
-        await _task_destinations(tree, branch, data, pbi)
     if task:
-        spec = await tree.read_specification(pbi.id)
-        if not spec:
-            raise WorkspaceResourceNotFound()
-        linked = spec.links.get(task.id, [])
-        branch.links = [
-            AffectedItem(id=c.id, name=c.text, kind="criterion")
-            for c in spec.criteria
-            if c.id in linked
-        ]
+        branch.links = await _criteria(tree, pbi, [task])
+    elif tasks and not branch.protected and pbi.stage in ("draft", "ready"):
+        branch.links = await _criteria(tree, pbi, tasks)
+        if not branch.links:
+            await _task_destinations(tree, branch, data, pbi)
     return _affected(task or pbi), branch
 
 
@@ -176,6 +171,12 @@ async def _scope(
         branch.releases = sorted(next(e.release_ids for e in data.epics if e.id == epic.id))
         branch.destinations = [_epic(e) for e in data.epics if e.id != epic.id]
         return AffectedItem(id=epic.id, name=epic.name, kind="epic"), branch
+    return await _feature_scope(tree, target, data, branch)
+
+
+async def _feature_scope(
+    tree: TreeReader, target: RetirementTarget, data: TreeSnapshot, branch: Branch
+) -> tuple[AffectedItem, Branch]:
     feature = await tree.require_item(Feature, target.id)
     branch.parent = feature.epic_id
     branch.releases = sorted(await tree.feature_releases(feature.id))
@@ -185,7 +186,13 @@ async def _scope(
         for f in data.features
         if f.id != feature.id
     ]
-    return _feature(next(f for f in data.features if f.id == feature.id)), branch
+    return AffectedItem(id=feature.id, kind="feature", name=feature.name), branch
+
+
+def _release_links(data: TreeSnapshot, release: UUID) -> list[AffectedItem]:
+    return [_epic(e) for e in data.epics if release in e.release_ids] + [
+        _feature(f) for f in data.features if release in f.release_ids
+    ]
 
 
 async def _plan(
@@ -207,11 +214,14 @@ async def _plan(
         branch.drafts = [p for p in data.pbis if p.id in members]
     else:
         branch.drafts = [p for p in data.pbis if p.release_id == row.id]
-        branch.links = [_epic(e) for e in data.epics if row.id in e.release_ids] + [
-            _feature(f) for f in data.features if row.id in f.release_ids
-        ]
+        branch.links = _release_links(data, row.id)
     branch.links.extend(_affected(p) for p in branch.drafts)
     return AffectedItem(id=row.id, name=row.name, kind=target.kind), branch
+
+
+def _nested(root: AffectedItem, branch: Branch, data: TreeSnapshot) -> list[Draft]:
+    ids = {f.id for f in branch.features} if root.kind == "epic" else {root.id}
+    return [p for p in data.pbis if p.feature_id in ids]
 
 
 async def _structure(
@@ -222,8 +232,7 @@ async def _structure(
     else:
         root, branch = await _scope(tree, target, data)
         if root.kind != "product":
-            ids = {f.id for f in branch.features} if root.kind == "epic" else {root.id}
-            branch.drafts = [p for p in data.pbis if p.feature_id in ids]
+            branch.drafts = _nested(root, branch, data)
     pbis = {p.id for p in branch.drafts}
     branch.tasks = [t for t in data.tasks if t.pbi_id in pbis]
     if root.kind != "product":

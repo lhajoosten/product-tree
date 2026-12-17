@@ -206,6 +206,26 @@ type PreviewProps = Context & {
   close: () => void;
   action: ReturnType<typeof useIdentityAction>;
 };
+function changedSpecification(
+  kind: RetirementTarget["kind"],
+  impact: Impact | undefined,
+  choice: string,
+  trash: boolean,
+) {
+  if (kind === "task") return impact?.parent_id;
+  return kind === "pbi" && trash ? choice : null;
+}
+function decision(impact: Impact, choice: string, trash: boolean) {
+  const options = trash ? (impact.destinations ?? []) : [];
+  const destination = options.find((item) => item.id === choice);
+  const reason = trash ? impact.blocked : impact.archive_blocked;
+  return {
+    options,
+    destination,
+    blocked: !destination && reason,
+    label: destination ? "Move work and trash parent" : trash ? "Move to trash" : "Archive",
+  };
+}
 function Preview({
   scope,
   target,
@@ -221,7 +241,7 @@ function Preview({
   const change = useRetire(
     scope,
     target.kind === "product",
-    target.kind === "task" ? query.data?.parent_id : target.kind === "pbi" && trash ? choice : null,
+    changedSpecification(target.kind, query.data, choice, trash),
   );
   if (query.isError)
     return (
@@ -236,16 +256,14 @@ function Preview({
     );
   if (query.isPending) return <output>Checking affected work…</output>;
   const impact = query.data;
-  const options = trash ? (impact.destinations ?? []) : [];
-  const destination = options.find((item) => item.id === choice);
-  const blocked = destination ? null : trash ? impact.blocked : impact.archive_blocked;
+  const { options, destination, blocked, label } = decision(impact, choice, trash);
   function confirm() {
     void action.run(async () => {
       const result = await change.run({
         target,
         state: trash ? "trashed" : "archived",
         version: impact.version,
-        ...(destination && { destination_id: destination.id }),
+        destination_id: destination?.id,
       });
       if (result === skipped) return;
       if (
@@ -285,12 +303,15 @@ function Preview({
             loading={action.busy}
             onClick={confirm}
           >
-            {destination ? "Move work and trash parent" : trash ? "Move to trash" : "Archive"}
+            {label}
           </Button>
         )}
       </div>
     </>
   );
+}
+function hasLinkedTasks(impact: Impact) {
+  return impact.root.kind === "pbi" && impact.links?.some((link) => link.kind === "criterion");
 }
 function BranchChoice({
   impact,
@@ -355,7 +376,7 @@ function BranchChoice({
         </button>
       )}
 
-      {impact.root.kind === "pbi" && impact.links?.some((link) => link.kind === "criterion") && (
+      {hasLinkedTasks(impact) && (
         <p>
           Move linked tasks individually first if you want to keep them active and review their
           criterion links.
