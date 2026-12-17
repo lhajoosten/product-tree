@@ -4,82 +4,94 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "430b4877805056a6429cad392ddfd18219750d46",
-  "source": "be4caa909da68d6e7cfa1cc9ac5e129f72dc664c",
-  "previousVersion": "0.7.0",
+  "baseline": "abb5207fcd7e17184c7cef59506ab29fb553a706",
+  "source": "7e1c63fe4713796474221c3123f5a4679536a00a",
+  "previousVersion": "0.7.1",
   "changes": [
     {
-      "number": 348,
-      "title": "fix(frontend): compact mobile navigation and consolidate save feedback",
+      "number": 358,
+      "title": "chore(ui): update dynamic page title rendering",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 350,
-      "title": "refactor(identity): separate account facts from session persistence",
+      "number": 359,
+      "title": "feat(authn): share secure setup for invited users and first owners",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 351,
-      "title": "refactor(authz): isolate workspace permission decisions",
+      "number": 361,
+      "title": "feat(workspaces): invite teammates by email and manage pending invites",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 352,
-      "title": "fix(frontend): keep control targets and focus rings within bounds",
+      "number": 405,
+      "title": "feat(products): streamline the directory and manage access on demand",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 353,
-      "title": "refactor(authn): own browser sessions and verification",
+      "number": 406,
+      "title": "feat(authn)!: guide first-run setup with a one-time installation secret",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 354,
-      "title": "fix(frontend): separate implemented sprint work from review",
+      "number": 407,
+      "title": "feat(products): open Overview first and show the current view",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 355,
-      "title": "refactor(authn): isolate credential verification and setup",
+      "number": 408,
+      "title": "feat(products): share contextual actions across work items",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 356,
-      "title": "refactor(authn): isolate registration and recovery proofs",
+      "number": 409,
+      "title": "feat(products): edit estimates inline and confirm sprint transfers",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 357,
-      "title": "refactor(accounts): own profile operations and enforce boundaries",
+      "number": 410,
+      "title": "test(agents): evaluate specification answers and retrieved evidence",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 412,
+      "title": "feat(products): rename work and plans without replacing identities",
+      "author": "lhajoosten",
+      "requiredAction": null
+    },
+    {
+      "number": 414,
+      "title": "fix(accounts): show saved password methods during setup outages",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.7.1",
+  "version": "0.8.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "b825bf8879a8476176999d81ddb7185a075d1733a0ea4b94f047d833f577e143"
+      "sha256": "a5749756f12fa4dc7cc272f810779e0deafade81129ed5f195231fd60fbd25ab"
     },
     {
       "path": "backend/pyproject.toml",
-      "sha256": "bcf2ce717231eff5df0b034dd4ff22997953c5ec740c3cd565f8d7e146f675b5"
+      "sha256": "791d5d9150f94ed8c46bc2d9b67ee401790ff49d8eaaba68c63b8905c7cf7c5d"
     },
     {
       "path": "backend/uv.lock",
-      "sha256": "4c70ba69343b6a401599cdc010638a14cc999490b3cf6410868482ac3784ab25"
+      "sha256": "7d73c64c8d301ba60cfd01492510fee9f380522a13adeb84d55e34177519a6a3"
     },
     {
       "path": "frontend/package.json",
-      "sha256": "8ca94d82a616e1d3b9292e9bbd4412bb0e10602d350e68c455b422e2e15e63a8"
+      "sha256": "dbcab4e74ac120e9e63cf74974548a1b9d330617e11985119bd34291ea01729a"
     }
   ]
 }
