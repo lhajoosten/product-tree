@@ -26,12 +26,14 @@ from app.platform.database import transaction
 
 
 async def _candidate(
-    ctx: Setup, identifier: UUID, *, prompt: bool = False
-) -> tuple[Grant, Enrollment, str]:
+    ctx: Setup, identifier: UUID, *, prompt: bool = False, passkey: bool = False
+) -> tuple[Grant, Enrollment, str | None]:
     grant, row = await ctx.lock(identifier, prompt=prompt)
-    if grant.owner_link and not row.workspace_name:
+    if not row.name or (grant.first_run and not row.workspace_name):
         raise AuthenticationFailed()
-    if not row.name or row.verified_at is None or row.email is None:
+    if passkey and grant.first_run and not grant.requires_email:
+        return grant, row, None
+    if row.verified_at is None or row.email is None:
         raise AuthenticationFailed()
     if row.existing_id or await ctx.db.scalar(account_for_email(row.email)):
         raise EmailUnavailable()
@@ -41,10 +43,15 @@ async def _candidate(
 async def _finish(
     ctx: Setup, grant: Grant, row: Enrollment, method: PasswordMethod | Passkey
 ) -> IssuedCodes:
-    if row.verified_at is None or row.email is None or grant.expires_at <= now():
+    if grant.expires_at <= now():
         raise AuthenticationFailed()
     await enroll_for_grant(ctx.db, grant, row.id, row.name, ctx.workspaces, row.workspace_name)
-    await assign_address(ctx.db, row.id, row.email, row.verified_at)
+    if grant.requires_email:
+        if row.verified_at is None or row.email is None:
+            raise AuthenticationFailed()
+        await assign_address(ctx.db, row.id, row.email, row.verified_at)
+    elif not grant.first_run or not isinstance(method, Passkey):
+        raise AuthenticationFailed()
     ctx.db.add(method)
     await ctx.db.delete(grant)
     return stage_codes(ctx.db, row.id)
@@ -53,7 +60,7 @@ async def _finish(
 async def passkey_options(ctx: Setup, identifier: UUID, config: BrowserIdentity) -> Options:
     """A cancelled prompt leaves the email proof usable."""
     async with transaction(ctx.db):
-        grant, row, _ = await _candidate(ctx, identifier, prompt=True)
+        grant, row, _ = await _candidate(ctx, identifier, prompt=True, passkey=True)
         return stage_registration(ctx.db, config, grant, row.id, row.name)
 
 
@@ -63,7 +70,7 @@ async def finish_passkey(
     """Prevent replays across browsers, grants and prospective identities."""
     ceremony = await consume_ceremony(ctx.db, ceremony_id, "register")
     async with transaction(ctx.db):
-        grant, row, _ = await _candidate(ctx, identifier)
+        grant, row, _ = await _candidate(ctx, identifier, passkey=True)
         if (
             ceremony.account_id != identifier
             or ceremony.grant_digest != grant.digest
@@ -104,6 +111,8 @@ async def finish_password(
     """Do the expensive hash outside locks, then recheck the complete authority."""
     async with transaction(ctx.db):
         _, row, email = await _candidate(ctx, identifier)
+        if email is None:
+            raise AuthenticationFailed()
         _pending(row, version)
     await limit_attempts(ctx.db, "password-setup", str(identifier), limit=10)
     stored = await new_password(password, email)

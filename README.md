@@ -23,6 +23,10 @@ Once `/api/ready` succeeds, the frontend can fetch `/openapi.json` to generate
 its client. Use `task app-logs` for backend and frontend startup errors and
 `docker compose logs postgres` for database failures.
 
+Open [Product Tree](http://localhost:5173) to set up the first workspace.
+The local wizard starts automatically on an empty database. For deployment
+secrets, expiry and recovery see [First account](backend/README.md#first-account).
+
 Check the running API directly with `curl -i http://localhost:8000/api/ready`
 and `curl -i http://localhost:8000/api/live`. Readiness checks PostgreSQL
 within one second by default. The Compose probe allows two seconds for HTTP and three

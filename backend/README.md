@@ -635,46 +635,53 @@ limits use the resolved client address.
 
 ### First account
 
-Apply migration `0023_owner_bootstrap` and upgrade all API workers, the
-operator CLI and the frontend before issuing a link. Use the same database,
-`AUTH_ORIGIN` and mail settings for the API and CLI. For staging and
-production configure the [email verification key](#email-verification-key-and-rollout).
-From a trusted deployment shell run
+Start the application normally and open `/`. The first-run wizard appears
+automatically on an empty installation. Opening the page does not claim
+setup. Once the first account exists, visitors see normal sign-in.
+Suspension, restart and configuration changes never reopen setup.
 
-```sh
-cd backend
-uv run python -m app.operator bootstrap
-```
+Apply migration `0023_owner_bootstrap` and upgrade all API workers and the
+frontend together before first use. The migration marks existing installations
+initialized. The UI and workers must agree on the new setup protocol.
 
-With Compose, use `docker compose exec backend python -m app.operator bootstrap`
-from the repository root. For local console mail, run both the API and the
-command with `ENVIRONMENT=development EMAIL_BACKEND=console`.
+**Local development** on a trusted machine with the default localhost origin
+needs no installation secret. Keep both services private. Anyone who can
+reach the development API can attempt first setup. The development Compose
+ports for the API and frontend bind to loopback. To try email verification
+locally, start the API with `ENVIRONMENT=development EMAIL_BACKEND=console`
+in an attached terminal. The local operator command
+`uv run python -m app.operator bootstrap` still issues a private 15-minute
+manual code for `/enroll` in development or test without a configured secret.
+Issuing a code replaces pending local setup.
 
-**With mail enabled**, stdout contains a private one-hour link. Scripts that
-expect a bare code must handle the URL. Give it only to the intended first
-Owner. Anyone holding an unused link can choose the owner mailbox. Keep the
-link out of logs, issue trackers and shared terminal recordings.
+**Staging and production** require the canonical HTTPS `AUTH_ORIGIN` and
+a single-use `INSTALLATION_SECRET` on all API workers. A non-localhost
+development origin also requires the secret for the wizard. Generate a
+random value with `openssl rand -hex 32` and supply it through the deployment
+secret store. Use 32–256 characters with no surrounding whitespace. Share
+only with the intended first Owner. Keep it out of frontend builds, URLs,
+logs and issue trackers. Without it, an empty deployed installation stays
+locked. The operator CLI and outstanding manual bootstrap codes cannot
+bypass the deployed gate.
 
-1. Open the link and choose **Start setup**. This binds setup to that browser.
-2. Enter the owner email and verify the eight-digit code. During an outage,
-   restore mail and retry in the same browser. Resume at `/enroll` if needed.
-3. Enter a display name and workspace name. Create a passkey or, when
-   configured, a password with an authenticator. Save recovery codes and
-   sign in separately.
+1. Choose **Start setup**, entering the secret when prompted. Each source
+   has five attempts per five-minute window. A successful claim spends the
+   secret and binds setup to this browser for one hour.
+2. With SMTP or console mail enabled, enter the owner email and verify the
+   eight-digit code. Configure the [email verification key](#email-verification-key-and-rollout)
+   before deploying mail. Restore delivery and retry in the same browser
+   after an outage.
+3. Enter a display name and workspace name. Create a passkey or, with verified
+   email and password support enabled, a password with an authenticator.
+   Save the recovery codes and sign in separately.
 
-The hour starts at issuance. Run the command again to replace an expired,
-lost or exposed link or switch browsers. Reissue immediately invalidates
-the previous grant and unfinished setup. Restarts neither issue nor rotate
-links. Creating the first account closes bootstrap permanently, including
-after account suspension. Existing installations and outstanding manual
-codes retain their previous access rules.
-
-**Without mail**, the same command prints a private 15-minute code. Choose
-**Use an invitation or setup code**, enter the code and display name, create
-a passkey and sign in to the default Personal workspace. Until mail is
-configured, new users cannot verify email, set up password and authenticator
-sign-in or use mailbox recovery. Use private invitation codes and independently
-verified operator recovery.
+Resume at `/` in the same browser. After expiry or loss of the browser,
+replace the secret with a fresh value across all workers and restart them
+together. Old values stay spent. In secret-free local development, wait for
+expiry or configure a new secret. Remove the secret after completing setup.
+Deployments without mail support passkey setup, private invitation codes and
+operator recovery. Email verification, password setup and mailbox recovery
+remain unavailable until mail is configured.
 
 ### Workspace invitations
 

@@ -17,6 +17,7 @@ from app.modules.authn.exceptions import (
 from app.modules.authn.methods.password_setup import AuthenticatorSetup
 from app.modules.authn.methods.webauthn import Options
 from app.modules.authn.proofs import setup_methods
+from app.modules.authn.proofs.installation import Installation, installation
 from app.modules.authn.proofs.recovery_codes import IssuedCodes
 from app.modules.authn.proofs.setup import Setup, SetupStatus
 from app.modules.authn.schemas import CeremonyFinish, Name, Token
@@ -26,6 +27,12 @@ from app.platform.exceptions import raises
 from app.platform.http.observability import operation
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, EmailStr, Field
+
+
+class InstallationStart(BaseModel, extra="forbid"):
+    """Never include the deployment secret in a URL or response."""
+
+    secret: str | None = Field(default=None, max_length=256, repr=False)
 
 
 class SetupStart(BaseModel, extra="forbid"):
@@ -83,14 +90,7 @@ def setup_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
 
     Context = Annotated[Setup, Depends(context)]
 
-    @router.post("/setup/start", dependencies=[operation("auth.setup.start")])
-    @raises(*errors)
-    async def start_setup(
-        body: SetupStart, request: Request, response: Response, config: Browser, ctx: Context
-    ) -> SetupStatus:
-        """Exchange a valid code for restricted setup state."""
-        await limit_attempts(ctx.db, "setup-start", source(request), limit=20)
-        status, binding, age = await ctx.start(body.token, body.name)
+    def bind(response: Response, config: Browser, binding: str | None, age: int) -> None:
         if binding:
             response.set_cookie(
                 session_cookie(config) + "_enrollment",
@@ -101,6 +101,33 @@ def setup_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
                 path="/",
                 max_age=age,
             )
+
+    @router.post("/setup/installation", dependencies=[operation("auth.setup.installation")])
+    @raises(PermissionDenied)
+    async def installation_status(ctx: Context) -> Installation:
+        """Check first-run availability without reserving the installation."""
+        return await installation(ctx.db)
+
+    @router.post("/setup/install", dependencies=[operation("auth.setup.install")])
+    @raises(*errors)
+    async def install(
+        body: InstallationStart, request: Request, response: Response, config: Browser, ctx: Context
+    ) -> SetupStatus:
+        """Start the one-time setup wizard."""
+        await limit_attempts(ctx.db, "install", source(request), limit=5)
+        status, binding, age = await ctx.install(body.secret)
+        bind(response, config, binding, age)
+        return status
+
+    @router.post("/setup/start", dependencies=[operation("auth.setup.start")])
+    @raises(*errors)
+    async def start_setup(
+        body: SetupStart, request: Request, response: Response, config: Browser, ctx: Context
+    ) -> SetupStatus:
+        """Exchange a valid code for restricted setup state."""
+        await limit_attempts(ctx.db, "setup-start", source(request), limit=20)
+        status, binding, age = await ctx.start(body.token, body.name)
+        bind(response, config, binding, age)
         return status
 
     @router.post("/setup/name", status_code=204, dependencies=[operation("auth.setup.name")])

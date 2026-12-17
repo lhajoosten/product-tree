@@ -522,12 +522,12 @@ in with the same account restores pending edits in the current page. Review
 and submit them again to save, or choose **Discard draft and leave** to
 return home. Drafts are held in memory and do not survive a reload.
 
-For the first workspace, open the operator’s private link and select **Start
-setup**. Verify your email, enter your name and workspace name, secure your
-account and save recovery codes. Sign in separately. You have one hour from
-issuance. Resume at `/enroll` in the same browser. If you lose that browser
-or the link expires, ask the operator for a replacement. Without mail, use
-the manual setup code instead.
+On a fresh installation, open Home and choose **Start setup**. Enter the
+one-time installation secret when prompted. Verify your email if mail is
+configured, name the workspace and secure your account. Without mail, use a
+passkey. Save the recovery codes and sign in separately. Resume at Home in
+the same browser within one hour. If access is lost, follow the
+[operator instructions](../backend/README.md#first-account).
 
 With an emailed invitation, open the private link and choose **Review
 invitation** within one hour. Check the workspace and role. If you have an

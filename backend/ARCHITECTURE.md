@@ -128,10 +128,14 @@ The binding transaction rechecks the grant and workspace authority, then
 commits the account and membership or replaces credentials. Neither path
 issues a browser session. Keep session issuance with sign-in.
 
-The first-owner CLI link authorizes one browser binding under the bootstrap
-lock. The mailbox is selected in that browser and verified separately. The
-first account, workspace, Owner membership and permanent bootstrap marker
-commit together. Reissuing the grant invalidates unfinished setup.
+First-run discovery reads installation state without issuing credentials.
+The bootstrap lock serializes claims and completion. A deployed claim stores
+the spent secret digest and a one-hour browser binding together. Every
+subsequent setup action checks the current configuration. Secret rotation
+invalidates unfinished setup. Only local development and tests on localhost
+allow secret-free wizard access. With no mail configured the wizard accepts
+only a passkey. The first account, workspace, Owner membership and permanent
+bootstrap marker commit together.
 
 For protected grants, `authn.proofs.setup` stores a browser digest and
 prospective account ID under the grant. Grant locking serializes every setup

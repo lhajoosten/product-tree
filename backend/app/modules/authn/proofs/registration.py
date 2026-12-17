@@ -106,7 +106,7 @@ async def _registration_options(
     """Create registration options only for a valid scoped grant."""
     key = digest(token)
     grant = await current_grant(db, key, workspaces, start_ceremony=True)
-    if grant.requires_email:
+    if grant.requires_email or grant.first_run:
         raise AuthenticationFailed()
     # Older clients omit purpose. An explicit choice must match the grant before any prompt.
     expected: RegistrationPurpose = "recovery" if grant.kind == "recovery" else "enrollment"
@@ -159,7 +159,7 @@ async def _finish_registration(
         raise AuthenticationFailed()
     passkey = await verified_passkey(db, config, ceremony, credential_json)
     grant = await current_grant(db, ceremony.grant_digest, workspaces)
-    if grant.requires_email:
+    if grant.requires_email or grant.first_run:
         raise AuthenticationFailed()
     if grant.kind == "recovery":
         await _replace_credentials(db, grant, ceremony.account_id)
@@ -183,7 +183,7 @@ async def enroll_for_grant(
     await enroll_account(db, account_id, name)
     if grant.kind == "bootstrap":
         db.add(BootstrapState(singleton=True))
-        if grant.owner_link:
+        if grant.first_run:
             if not workspace_name:
                 raise AuthenticationFailed()
             await workspaces.create_first(db, account_id, workspace_name)

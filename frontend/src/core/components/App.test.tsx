@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LoadingPanel } from "./LoadingPage";
 import { createAppRouter } from "@/core/router";
 
+vi.mock("../../api/setup", () => ({ firstRun: async () => null }));
 vi.mock("../../api/identity", () => ({ getSession: async () => null }));
 
 beforeEach(() => {

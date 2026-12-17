@@ -86,6 +86,9 @@ export async function fixture(page: Page, existing = true) {
   }
 
   await enablePasskey(page, existing);
+  await page.route("**/api/auth/setup/installation", (route) =>
+    route.fulfill({ json: { mode: "initialized" } }),
+  );
   await page.route("**/api/auth/setup/status", (route) =>
     route.fulfill({ contentType: "application/json", body: "null" }),
   );

@@ -3,6 +3,7 @@
 from datetime import timedelta
 from uuid import UUID
 
+from app.modules.authn.config import configured_browser_identity
 from app.modules.authn.contracts import GrantKind, Invitation, WorkspaceOperations
 from app.modules.authn.entities import (
     BootstrapState,
@@ -43,9 +44,30 @@ _MAX_CEREMONIES_PER_GRANT = 8
 async def require_empty_installation(db: AsyncSession) -> None:
     """Serialize first-account issuance and redemption across application workers."""
     await db.execute(text(f"SELECT pg_advisory_xact_lock({_BOOTSTRAP_LOCK})"))
-    state = await db.get(BootstrapState, True, populate_existing=True)
-    if state or await has_accounts(db):
+    if await initialized(db):
         raise IdentityConflict()
+
+
+async def initialized(db: AsyncSession) -> bool:
+    """An existing account also closes setup during a rolling upgrade."""
+    state = await db.get(BootstrapState, True, populate_existing=True)
+    return state is not None or bool(await has_accounts(db))
+
+
+def installation_digest() -> bytes | None:
+    """Only localhost development can proceed without a deployment secret."""
+    secret = settings.installation_secret
+    if secret is not None:
+        return digest(secret.get_secret_value())
+    browser = configured_browser_identity(settings)
+    if settings.environment in ("development", "test") and browser and browser.rp_id == "localhost":
+        return b""
+    return None
+
+
+def manual_bootstrap_allowed() -> bool:
+    """Deployed installations must go through the installation secret gate."""
+    return settings.environment in ("development", "test") and settings.installation_secret is None
 
 
 def mail_enabled() -> bool:
@@ -67,13 +89,13 @@ def _grant(db: AsyncSession, kind: GrantKind, lifetime: timedelta, **scope: obje
     return token
 
 
-async def bootstrap(db: AsyncSession, *, link: bool = False) -> str:
+async def bootstrap(db: AsyncSession) -> str:
     """Replace any pending first-owner grant for an empty installation."""
-    if link and not mail_enabled():
+    if not manual_bootstrap_allowed():
         raise IdentityConflict()
     await require_empty_installation(db)
     await db.execute(delete(Grant).where(Grant.kind == "bootstrap"))
-    return _grant(db, "bootstrap", timedelta(hours=1) if link else BOOTSTRAP_LIMIT, owner_link=link)
+    return _grant(db, "bootstrap", BOOTSTRAP_LIMIT)
 
 
 def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) -> str:
@@ -110,6 +132,11 @@ async def _lock_scope(db: AsyncSession, grant: Grant, workspaces: WorkspaceOpera
     """Lock the source of authority before reloading the grant."""
     if grant.kind == "bootstrap":
         await require_empty_installation(db)
+        if grant.first_run:
+            if grant.installation_digest != installation_digest():
+                raise AuthenticationFailed()
+        elif not manual_bootstrap_allowed():
+            raise AuthenticationFailed()
     elif grant.kind == "recovery" and grant.account_id is not None:
         await active_account(db, grant.account_id)
     elif grant.kind == "invite":

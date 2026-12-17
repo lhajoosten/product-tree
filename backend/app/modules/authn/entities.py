@@ -52,7 +52,7 @@ class Grant(Base):
     invitation_id: Mapped[UUID | None] = mapped_column(unique=True)
     recipient: Mapped[str | None] = mapped_column(String(254))
     delivery: Mapped[Delivery | None] = mapped_column(String(12))
-    owner_link: Mapped[bool] = mapped_column(server_default="false")
+    installation_digest: Mapped[bytes | None]
     requires_email: Mapped[bool] = mapped_column(server_default="false")
     kind: Mapped[GrantKind] = mapped_column(String(24))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
@@ -63,10 +63,13 @@ class Grant(Base):
     notification_address: Mapped[str | None] = mapped_column(String(254))
     attempts: Mapped[int] = mapped_column(default=0)
 
+    @property
+    def first_run(self) -> bool:
+        """Browser-only grants have no redeemable CLI code."""
+        return self.installation_digest is not None
+
     __table_args__ = (
-        CheckConstraint(
-            "NOT owner_link OR (kind='bootstrap' AND requires_email)", name="ck_owner_link"
-        ),
+        CheckConstraint("installation_digest IS NULL OR kind='bootstrap'", name="ck_first_run"),
         CheckConstraint(
             "(invitation_id IS NULL AND recipient IS NULL AND delivery IS NULL) "
             "OR (kind='invite' AND requires_email AND invitation_id IS NOT NULL "
@@ -241,3 +244,10 @@ class BootstrapState(Base):
     __tablename__ = "bootstrap_state"
     singleton: Mapped[bool] = mapped_column(primary_key=True)
     __table_args__ = (CheckConstraint("singleton", name="ck_bootstrap_singleton"),)
+
+
+class UsedInstallationSecret(Base):
+    """Rotation and expiry must not make an old installation secret usable again."""
+
+    __tablename__ = "used_installation_secrets"
+    digest: Mapped[bytes] = mapped_column(primary_key=True)

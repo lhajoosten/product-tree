@@ -115,7 +115,7 @@ function EmailStep({ id, state, update }: Step & ChangeStep) {
           </button>
         </div>
       )}
-      <ChangeCode update={update} busy={busy} />
+      {!state.first_owner && <ChangeCode update={update} busy={busy} />}
     </form>
   );
 }
@@ -170,8 +170,13 @@ function MethodStep({
       ) : (
         <>
           <p className="text-sm text-muted">
-            Save a passkey for <strong>{state.email}</strong> on your device or in your password
-            manager.
+            Save a passkey{" "}
+            {state.email && (
+              <>
+                for <strong>{state.email}</strong>{" "}
+              </>
+            )}
+            on your device or in your password manager.
           </p>
           <Button
             type="button"
@@ -204,7 +209,7 @@ function MethodStep({
           )}
         </>
       )}
-      <ChangeCode update={update} busy={busy} />
+      {!state.first_owner && <ChangeCode update={update} busy={busy} />}
     </div>
   );
 }
@@ -225,7 +230,11 @@ function NameStep({ id, state, update }: Step & ChangeStep) {
       }}
     >
       <p className="text-sm text-muted wrap-anywhere">
-        Set up an account for <strong>{state.email}</strong>.{" "}
+        {state.email && (
+          <>
+            Set up an account for <strong>{state.email}</strong>.{" "}
+          </>
+        )}
         {state.first_owner
           ? "You’ll own this workspace."
           : "You’ll join when you finish securing your account."}
@@ -260,7 +269,7 @@ function NameStep({ id, state, update }: Step & ChangeStep) {
       <Button type="submit" className={passkeyButton()} loading={busy}>
         Continue
       </Button>
-      <ChangeCode update={update} busy={busy} />
+      {!state.first_owner && <ChangeCode update={update} busy={busy} />}
     </form>
   );
 }

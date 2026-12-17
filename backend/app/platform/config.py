@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     auth_origin: NonBlank | None = None
     auth_rp_id: NonBlank | None = None
     email_backend: Literal["smtp", "console"] = "smtp"
+    installation_secret: SecretStr | None = Field(
+        default=None, min_length=32, max_length=256, repr=False
+    )
     email_verification_key: SecretStr | None = Field(default=None, min_length=32, repr=False)
     smtp_host: NonBlank | None = None
     smtp_port: int = Field(default=587, ge=1, le=65535)
@@ -65,6 +68,16 @@ class Settings(BaseSettings):
     def local_agents(self) -> bool:
         """Only a local backend can send specification text to LM Studio."""
         return self.enable_local_agents and self.environment in ("development", "test")
+
+    @field_validator("installation_secret", mode="before")
+    @classmethod
+    def installation_key(cls, value: object) -> object:
+        """An unset key locks deployed setup. Reject padded or blank credentials."""
+        if value == "":
+            return None
+        if isinstance(value, str) and value != value.strip():
+            raise ValueError("INSTALLATION_SECRET cannot have surrounding whitespace")
+        return value
 
     @field_validator("telemetry_endpoint", "openlit_endpoint")
     @classmethod

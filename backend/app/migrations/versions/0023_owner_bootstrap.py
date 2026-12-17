@@ -1,4 +1,4 @@
-"""Bind first-run links to a browser and permanently record completed setup."""
+"""Bind first-run setup to a browser and permanently record completed setup."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -18,21 +18,20 @@ def upgrade() -> None:
     )
     op.execute("INSERT INTO bootstrap_state SELECT true WHERE EXISTS (SELECT 1 FROM accounts)")
     op.add_column("enrollments", sa.Column("workspace_name", sa.String(120)))
-    op.add_column(
-        "identity_grants",
-        sa.Column("owner_link", sa.Boolean(), nullable=False, server_default="false"),
+    op.create_table(
+        "used_installation_secrets", sa.Column("digest", sa.LargeBinary(), primary_key=True)
     )
+    op.add_column("identity_grants", sa.Column("installation_digest", sa.LargeBinary()))
     op.create_check_constraint(
-        "ck_owner_link",
-        "identity_grants",
-        "NOT owner_link OR (kind='bootstrap' AND requires_email)",
+        "ck_first_run", "identity_grants", "installation_digest IS NULL OR kind='bootstrap'"
     )
 
 
 def downgrade() -> None:
-    """Retire links before removing browser-bound first-run setup."""
-    op.execute("DELETE FROM identity_grants WHERE owner_link")
-    op.drop_constraint("ck_owner_link", "identity_grants", type_="check")
-    op.drop_column("identity_grants", "owner_link")
+    """Retire browser grants before removing first-run setup."""
+    op.execute("DELETE FROM identity_grants WHERE installation_digest IS NOT NULL")
+    op.drop_constraint("ck_first_run", "identity_grants", type_="check")
+    op.drop_column("identity_grants", "installation_digest")
+    op.drop_table("used_installation_secrets")
     op.drop_column("enrollments", "workspace_name")
     op.drop_table("bootstrap_state")

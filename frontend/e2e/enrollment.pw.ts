@@ -362,7 +362,7 @@ test("wrong account can switch privately before opening the authorized workspace
   await expect(page).toHaveURL("/workspaces/" + workspaceId);
 });
 
-test("one-time owner link verifies email and names the first workspace before sign-in", async ({
+test("first-run wizard verifies email and names the first workspace before sign-in", async ({
   page,
 }) => {
   const { state, prompts } = await registration(page, {
@@ -380,8 +380,13 @@ test("one-time owner link verifies email and names the first workspace before si
     workspace: "Personal workspace",
   };
   let phase = "email";
-  await page.route("**/api/auth/setup/start", (route) => {
-    expect(route.request().postDataJSON()).toEqual({ token: code });
+  let claimed = false;
+  await page.route("**/api/auth/setup/installation", (route) =>
+    route.fulfill({ json: { mode: claimed ? "claimed" : "secret", email: true } }),
+  );
+  await page.route("**/api/auth/setup/install", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ secret: code });
+    claimed = true;
     return route.fulfill({ json: { ...owner, phase } });
   });
   await page.route("**/api/auth/setup/status", (route) =>
@@ -411,9 +416,15 @@ test("one-time owner link verifies email and names the first workspace before si
   await page.route("**/api/auth/setup/passkey/verify", (route) =>
     route.fulfill({ json: { generation: requestId, codes: ["SAVE-THIS-ONCE"] } }),
   );
-  await page.goto("/enroll#setup=" + code);
-  await expect(page).toHaveURL("/enroll");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Welcome to Product Tree" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toHaveCount(0);
+  await page.getByLabel("Installation secret").fill(code);
   await page.getByRole("button", { name: "Start setup" }).click();
+  await expect(page).toHaveURL("/");
+  expect(
+    await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state])),
+  ).not.toContain(code);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Send verification code" }).click();
   await page.getByLabel("Verification code", { exact: true }).fill("01234567");
@@ -432,4 +443,37 @@ test("one-time owner link verifies email and names the first workspace before si
   expect(prompts()).toBe(0);
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page).toHaveURL("/workspaces/" + workspaceId);
+});
+
+test("local first run skips the secret and supports passkeys without mail", async ({ page }) => {
+  await fixture(page, false);
+  await page.route("**/api/auth/setup/installation", (route) =>
+    route.fulfill({ json: { mode: "local" } }),
+  );
+  await page.route("**/api/auth/setup/install", (route) => {
+    expect(route.request().postDataJSON()).toEqual({});
+    return route.fulfill({
+      json: {
+        ...destination,
+        first_owner: true,
+        phase: "name",
+        role: "owner",
+        password_enabled: false,
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Start setup" })).toBeVisible();
+  await expect(page.getByLabel("Installation secret")).toHaveCount(0);
+  await page.getByRole("button", { name: "Start setup" }).click();
+  await expect(page.getByLabel("Workspace name")).toBeVisible();
+});
+test("missing secret leaves a fresh deployment locked", async ({ page }) => {
+  await fixture(page, false);
+  await page.route("**/api/auth/setup/installation", (route) =>
+    route.fulfill({ json: { mode: "locked" } }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Setup is locked" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start setup" })).toHaveCount(0);
 });
