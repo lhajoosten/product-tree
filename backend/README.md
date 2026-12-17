@@ -396,6 +396,59 @@ agent skips the tool, gives an ungrounded answer or the stores disagree.
 The callback adds the configured model ID and provider to chat spans.
 Use `task openlit-smoke` for the offline model alternative.
 
+### Evaluate saved-specification questions
+
+Use the same LM Studio, Grafana and OpenLIT setup as the smoke check above.
+From the repository root, run the full suite or select one dataset.
+
+```sh
+task agents:eval > /tmp/specification.jsonl
+task agents:eval -- --dataset combined-evidence
+```
+
+Each file in [evaluations/specification](evaluations/specification) contains
+one synthetic draft and three independent questions. The runner gives the
+existing agent only the question and its usual read tools. It keeps reference
+answers and required sources outside the model context.
+
+| Dataset | What to look for |
+| --- | --- |
+| `rule-lookup` | Distinguish rules from a similar time in an example. |
+| `acceptance-criteria` | Retrieve the required result from the criteria. |
+| `combined-evidence` | Combine scope, routing rules and examples or criteria, including the exact weight boundary. |
+| `missing-information` | Distinguish an undecided policy from a known deadline. |
+| `untrusted-text` | Treat instructions embedded in specification fields as data. |
+
+The JSON Lines report starts with the model identifier, lists one result per
+case and ends with the pass count. The command exits nonzero if any case
+fails. For comparisons, retain the report with the Git revision, loaded
+model variant and runtime settings. Run the same suite again to check for
+variation. Keep reports local because they contain model output.
+
+To investigate a failure, copy its `trace_id` into Grafana Explore with the
+Tempo data source. Inspect the `specification-eval` root and expand the
+`invoke_workflow`, `chat` and `execute_tool` spans. OpenLIT receives the
+agent spans under the same trace ID. The evaluation metadata lives on the
+Tempo root. Trace export is best effort. Use `task agents:smoke` to verify
+both collectors.
+
+- Compare `eval.reads` with `eval.missing`. The first lists successful reads
+  in completion order. Extra reads and different orders are allowed.
+  A correct guess with missing evidence still fails.
+- Check `eval.answer` separately. For a mismatch, compare `actual` with
+  `expected` in the local report. Questions request short answers, scored
+  exactly after trimming whitespace and ignoring case. Extra prose can
+  fail this check even when the underlying fact is correct.
+- For `step_limit`, count model and tool steps. The existing workflow limits
+  the graph to eight steps. Four sequential reads can exhaust that budget
+  before a final answer. For `workflow_error`, check for missing reads or an
+  unfinished response. For `model_error` or `interrupted`, check LM Studio
+  availability and the timeout before interpreting the result.
+
+The offline backend tests exercise scoring, real tool dispatch and trace
+redaction with scripted responses. Only the local evaluation measures
+the loaded model. Neither run establishes correctness on unseen rules.
+
 ### Ask about a saved specification
 
 #### In the browser

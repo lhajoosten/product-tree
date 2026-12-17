@@ -87,6 +87,13 @@ tasks:
     cmds:
       - uv run --no-sync python -m scripts.ask_specification
 
+  agents:eval:
+    desc: Evaluate the local specification agent on synthetic datasets
+    dir: backend
+    silent: true
+    cmds:
+      - uv run --no-sync python -m scripts.evaluate_specification {{.CLI_ARGS}}
+
   agents:smoke:
     desc: Run a real local LM Studio agent with a read-only Meal Picker tool
     dir: backend
