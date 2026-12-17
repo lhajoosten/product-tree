@@ -21,6 +21,7 @@ import type {
 type Props = {
   planning?: WorkspaceSummary;
   editable: boolean;
+  reference: string;
   accountId: string;
   workspaceId: string;
   productId: string;
@@ -190,7 +191,9 @@ export function PbiInspector(props: Props) {
       className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(36rem,48vw)]"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
-        <span className="text-sm font-semibold text-link">PBI details</span>
+        <span className="text-sm font-semibold text-link wrap-anywhere">
+          PBI details · {props.reference}
+        </span>
         <IconButton label="Close details" onPress={onDismiss}>
           <X aria-hidden="true" size="18" strokeWidth="1.7" />
         </IconButton>

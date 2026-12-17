@@ -1,3 +1,4 @@
+import { workReferences } from "../lib/work-reference";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { Draft, Stage, TaskSummary, TreeSnapshot } from "@/api/generated/types.gen";
@@ -127,6 +128,7 @@ function CardFooter({ card, feature }: { card: Card; feature?: string }) {
 }
 
 function WorkCard({
+  reference,
   card,
   context,
   feature,
@@ -135,6 +137,7 @@ function WorkCard({
   toggle,
   selection,
 }: {
+  reference: string;
   selection: TaskSelection;
   card: Card;
   context: Props;
@@ -155,11 +158,11 @@ function WorkCard({
           from="/workspaces/$workspaceId/products/$productId"
           hash={(task ? "product/task/" : "product/pbi/") + work.id}
           search={({ sprint }) => ({ sprint, board: true })}
-          className="identifier hover:underline"
+          className="identifier wrap-anywhere hover:underline"
           aria-label={(task ? "Open task " : "Open full PBI ") + work.name}
           title={work.id}
         >
-          {work.id.slice(-8).toUpperCase()}
+          {reference}
         </Link>
         <span>{release ?? "Unscheduled"}</span>
       </div>
@@ -188,6 +191,8 @@ export function SprintBoard(props: Props) {
     setOpened(id);
     select(undefined);
   }
+  const pbiCode = workReferences(props.tree.pbis, "P");
+  const taskCode = workReferences(props.tree.tasks ?? [], "T");
   const cards = boardCards(props.items, props.tree, individual);
   const features = new Map(props.tree.features.map((f) => [f.id, f.name]));
   const releases = new Map(props.tree.releases.map((r) => [r.id, r.name]));
@@ -225,6 +230,7 @@ export function SprintBoard(props: Props) {
                   const id = card.task?.id ?? card.item.id;
                   return (
                     <WorkCard
+                      reference={card.task ? taskCode(id) : pbiCode(id)}
                       key={id}
                       card={card}
                       context={props}

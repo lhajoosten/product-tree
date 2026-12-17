@@ -1,3 +1,4 @@
+import { workReferences } from "../lib/work-reference";
 import { tv } from "tailwind-variants";
 import { stages } from "../lib/execution";
 import { useRestoreRow } from "@/features/products/hooks/use-restore-row";
@@ -21,7 +22,14 @@ function locations(tree: TreeSnapshot) {
       .map((item, index) => [item.id, index + 1]),
   );
   const featureNames = new Map(tree.features.map((f) => [f.id, f.name]));
-  return { features, featureNames, releases, sprints, ranks };
+  return {
+    features,
+    featureNames,
+    releases,
+    sprints,
+    ranks,
+    reference: workReferences(tree.pbis, "P"),
+  };
 }
 
 const layout = tv({
@@ -33,9 +41,9 @@ const layout = tv({
   variants: {
     table: {
       true: {
-        line: "grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)] @min-[46rem]:grid-cols-[1.25rem_minmax(0,1fr)_8.5rem_6rem_6rem_4.75rem] @min-[53rem]:grid-cols-[1.25rem_minmax(0,1fr)_9rem_7rem_7rem_5rem]",
-        rank: "row-start-1 @min-[46rem]:row-auto",
-        title: "col-span-2 @min-[46rem]:col-span-1",
+        line: "grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)] @min-[41rem]:grid-cols-[1.25rem_minmax(0,1fr)_8rem_5.75rem_5.75rem_4.5rem] @min-[53rem]:grid-cols-[1.25rem_minmax(0,1fr)_9rem_7rem_7rem_5rem]",
+        rank: "row-start-1 @min-[41rem]:row-auto",
+        title: "col-span-2 @min-[41rem]:col-span-1",
       },
       false: { line: "grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2 sm:flex", rank: "row-span-2" },
     },
@@ -71,11 +79,13 @@ function RowDescription({
   return (
     <>
       {table ? (
-        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
-          <span className="identifier" title={item.id}>
-            {item.id.slice(-8).toUpperCase()}
+        <p className="mt-0.5 flex min-w-0 items-baseline gap-x-2 text-[13px] text-muted">
+          <span className="identifier shrink-0 max-w-[55%] wrap-anywhere" title={item.id}>
+            {details.reference(item.id)}
           </span>
-          <span title={features.get(item.feature_id)}>{featureNames.get(item.feature_id)}</span>
+          <span className="truncate" title={features.get(item.feature_id)}>
+            {featureNames.get(item.feature_id)}
+          </span>
           <span className="sr-only">
             {item.estimate_minutes ? item.estimate_minutes + " min" : "No estimate"}
           </span>
@@ -126,7 +136,7 @@ export function PbiList({
               aria-hidden="true"
               className={line({
                 className:
-                  "hidden rounded-t-lg bg-inset px-1 py-2.5 text-xs text-muted @min-[46rem]:grid",
+                  "hidden rounded-t-lg bg-inset px-1 py-2.5 text-xs text-muted @min-[41rem]:grid",
               })}
             >
               <span className="text-center">#</span>
@@ -147,7 +157,7 @@ export function PbiList({
               <li
                 key={item.id}
                 className={line({
-                  className: "px-1 py-3.5 has-[button[aria-expanded=true]]:bg-hover",
+                  className: "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover",
                 })}
               >
                 <span className={rank()}>
@@ -163,7 +173,8 @@ export function PbiList({
                 <div className={title()}>
                   <h2 className="font-semibold">
                     <button
-                      className="cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
+                      title={item.name}
+                      className="min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
                       data-row-id={item.id}
                       aria-haspopup="dialog"
                       aria-expanded={inspection?.item.id === item.id}
@@ -201,6 +212,7 @@ export function PbiList({
           key={inspection.item.id}
           {...inspection}
           editable={planning ? planning.role !== "viewer" : Boolean(canEditDraft)}
+          reference={details.reference(inspection.item.id)}
           planning={planning}
           {...context}
           tree={tree}
