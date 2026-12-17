@@ -4,7 +4,8 @@ import { workReferences } from "../lib/work-reference";
 import { tv } from "tailwind-variants";
 import { stages } from "../lib/execution";
 import { useRestoreRow } from "@/features/products/hooks/use-restore-row";
-import { useMemo, type ReactNode } from "react";
+import { Ordering } from "../lib/ordering";
+import { useContext, useMemo, type ReactNode } from "react";
 import type { Draft, TreeSnapshot, WorkspaceSummary, SprintPlan } from "@/api/generated/types.gen";
 import type { Branch } from "@/features/products/lib/hierarchy";
 import { PbiInspector } from "./PbiInspector";
@@ -123,6 +124,8 @@ export function PbiList({
 }: Props) {
   const { line, rank, title } = layout({ table: Boolean(renderAssignments) });
   const ranked = Boolean(planning);
+  const order = useContext(Ordering);
+  const visible = items.map((i) => i.id);
   const list = useRestoreRow();
   const { remember } = useListOrigin();
   const byProduct = scope.key.split("/")[0] === "product";
@@ -180,8 +183,11 @@ export function PbiList({
                     <div className="flex items-center justify-between gap-1">
                       <h2 className="min-w-0 font-semibold">
                         <button
+                          {...(ranked && !busy
+                            ? order?.drag({ ...item, kind: "pbi" }, visible)
+                            : undefined)}
                           title={item.name}
-                          className="min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
+                          className="data-[drop]:outline-2 data-[drop]:outline-focus min-h-6 cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
                           data-row-id={item.id}
                           aria-haspopup="dialog"
                           aria-expanded={inspection?.item.id === item.id}
@@ -193,6 +199,7 @@ export function PbiList({
                       <ItemActions
                         id={item.id}
                         kind="pbi"
+                        visibleIds={visible}
                         name={item.name}
                         itemKey={
                           (byProduct ? "product" : (item.release_id ?? "unscheduled")) +
@@ -260,6 +267,7 @@ export function PbiList({
         <PbiInspector
           key={inspection.item.id}
           {...inspection}
+          visibleIds={visible}
           editable={planning ? planning.role !== "viewer" : Boolean(canEditDraft)}
           reference={details.reference(inspection.item.id)}
           planning={planning}

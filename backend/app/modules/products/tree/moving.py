@@ -37,6 +37,7 @@ async def _feature(tree: TreeWriter, change: MoveFeature) -> None:
     for release in releases:
         await tree.include(release, destination)
     item.epic_id = destination.id
+    item.sort_index = None
 
 
 async def _pbi(tree: TreeWriter, change: MovePbi) -> None:
@@ -84,6 +85,7 @@ async def _task(tree: TreeWriter, change: MoveTask) -> None:
         c.id for c in await tree.criteria(dest.id)
     ):
         raise MoveChanged()
+    task.sort_index = None
     source.revision += 1
     dest.revision += 1
     await tree.save_task(dest.id, task, task.name, task.change, task.limits, tuple(links))

@@ -1,4 +1,9 @@
-import { TreeView, TreeDisclosure, type TreeViewItemConnector } from "@/core/ui/TreeView";
+import {
+  TreeView,
+  TreeDisclosure,
+  type TreeViewItemConnector,
+  type TreeViewDrag,
+} from "@/core/ui/TreeView";
 import {
   initialExplorerWidth,
   paneColumns,
@@ -69,6 +74,7 @@ export type ExplorerNode = {
 type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) => void;
 type Shortcut = Pick<ExplorerNode, "id" | "key" | "name" | "count">;
 export type ExplorerProps = {
+  connectDrag?: (item: ExplorerNode) => TreeViewDrag | undefined;
   mobileContext?: React.ReactNode;
   renderProductChoices: (close: () => void) => React.ReactNode;
   renderActions?: (
@@ -159,6 +165,7 @@ function Scopes({
   releases,
   grouping,
   renderActions,
+  connectDrag,
   onCreate,
   ...nav
 }: Pick<
@@ -167,6 +174,7 @@ function Scopes({
   | "releases"
   | "grouping"
   | "renderActions"
+  | "connectDrag"
   | "onCreate"
   | "onSelect"
   | "onToggle"
@@ -176,6 +184,7 @@ function Scopes({
   const connectItem: TreeViewItemConnector<ExplorerNode> = (item) => ({
     key: item.key,
     label: item.name,
+    drag: connectDrag?.(item),
     children: item.children,
     icon: <Glyph icon={marks[item.kind]} />,
     emphasized: item.kind === "release" || item.kind === "unscheduled",
@@ -235,6 +244,7 @@ export function Explorer({
   mobileContext,
   renderProductChoices,
   renderActions,
+  connectDrag,
   ...navigation
 }: ExplorerProps) {
   const { explorer: pane, collapse: collapseButton, banner, title, toggle } = explorerStyles();
@@ -356,6 +366,7 @@ export function Explorer({
               root={root}
               releases={releases}
               grouping={grouping}
+              connectDrag={connectDrag}
               onCreate={onCreate && create}
               renderActions={(item) => renderActions?.(item, visible ? dismiss : undefined)}
               {...nav}

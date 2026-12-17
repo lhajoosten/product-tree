@@ -1,5 +1,6 @@
 import { requireSuccess } from "./failure";
 import {
+  orderItemsApiWorkspacesWorkspaceIdProductsProductIdTreeOrderPut,
   moveItemApiWorkspacesWorkspaceIdProductsProductIdTreeMovePut,
   renameItemApiWorkspacesWorkspaceIdProductsProductIdTreeNamePut,
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
@@ -12,6 +13,8 @@ import {
   reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
 import type {
+  SiblingOrder,
+  PriorityOrder,
   MoveFeature,
   MovePbi,
   MoveTask,
@@ -124,6 +127,15 @@ export async function estimatePbi(
       body: { expected_minutes: item.estimate_minutes ?? null, estimate_minutes },
     },
   );
+  requireSuccess(result);
+}
+
+export type Reorder = SiblingOrder | PriorityOrder;
+export async function orderItems(workspace_id: string, product_id: string, body: Reorder) {
+  const result = await orderItemsApiWorkspacesWorkspaceIdProductsProductIdTreeOrderPut({
+    path: { workspace_id, product_id },
+    body,
+  });
   requireSuccess(result);
 }
 

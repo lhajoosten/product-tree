@@ -1,3 +1,4 @@
+import { OrderProvider } from "./Reorder";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Draft, TreeSnapshot, Specification } from "@/api/generated/types.gen";
 import type { Move } from "@/api/tree";
@@ -31,7 +32,9 @@ export function MoveProvider({ tree, enabled, children, ...scope }: Context) {
   }
   return (
     <Moving value={enabled ? open : undefined}>
-      {children}
+      <OrderProvider scope={scope} tree={tree} enabled={enabled}>
+        {children}
+      </OrderProvider>
       {enabled && preview && <MoveDialog {...preview} scope={scope} close={() => set(undefined)} />}
     </Moving>
   );

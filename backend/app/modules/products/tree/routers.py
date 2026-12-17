@@ -6,7 +6,7 @@ from uuid import UUID
 from app.modules.authn.dependencies import IdentityRoute
 from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
-from app.modules.products.tree import execution, mapping, moving, renaming, services
+from app.modules.products.tree import execution, mapping, moving, ordering, renaming, services
 from app.modules.products.tree.dependencies import EditTree, ReadTree
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
@@ -37,11 +37,13 @@ from app.modules.products.tree.schemas import (
     NewSprint,
     PlanEpic,
     PlanFeature,
+    PriorityOrder,
     ReleaseAssignment,
     RenameItem,
     RenameTask,
     SetBackground,
     SetIcon,
+    SiblingOrder,
     Specification,
     SpecificationEdit,
     SprintAssignment,
@@ -102,6 +104,12 @@ def tree_router() -> APIRouter:
             case _:
                 assert_never(body)
         return Item.model_validate(row)
+
+    @router.put("/order", status_code=204, dependencies=[operation("tree.order")])
+    @raises(WorkspaceResourceNotFound, BacklogChanged)
+    async def order_items(body: PriorityOrder | SiblingOrder, tree: EditTree) -> None:
+        """Reposition within visible slots of one reviewed sequence."""
+        await ordering.reposition(tree, body)
 
     @router.put("/move", status_code=204, dependencies=[operation("tree.move")])
     @raises(WorkspaceResourceNotFound, MoveChanged)

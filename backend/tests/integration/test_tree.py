@@ -202,6 +202,17 @@ async def _specification_flow(
     assert (await owner.put(url, json={**goal, "goal": "Conflict"})).status_code == 409
     assert (await viewer.get(url)).json() == {**updated, "goal": goal["goal"], "revision": 7}
     await _rename(owner, viewer, tree, other)
+    expected = [row["id"] for row in (await owner.get(url)).json()["tasks"]]
+    request = {
+        "kind": "task",
+        "parent_id": pbi,
+        "expected": expected,
+        "visible": expected,
+        "id": expected[1],
+        "target_id": expected[0],
+    }
+    assert (await owner.put(f"{tree}/order", json=request)).status_code == 204
+    assert [row["id"] for row in (await viewer.get(url)).json()["tasks"]] == expected[::-1]
     await _move_task(owner, viewer, tree, pbi, sibling)
     await _move_branches(owner, viewer, tree, other)
 
@@ -689,6 +700,48 @@ async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> 
         r.id: (r.feature_id, r.release_id) for r in before
     }
 
+    endpoint = f"{tree}/order"
+    expected = [
+        row.model_dump(mode="json", include={"id", "priority", "release_id"}) for row in final
+    ]
+    visible = [row["id"] for row in expected if row["release_id"]]
+    move = {
+        "kind": "pbi",
+        "id": visible[-1],
+        "target_id": visible[0],
+        "visible": visible,
+        "expected": expected,
+    }
+    assert (await viewer.put(endpoint, json=move)).status_code == 403
+    assert (await owner.put(f"{other}/tree/order", json=move)).status_code == 409
+    assert (await owner.put(endpoint, json={**move, "visible": visible[1:]})).status_code == 409
+    assert (await owner.put(endpoint, json=move)).status_code == 204
+    assert (await owner.put(endpoint, json=move)).status_code == 409
+    assert [row.name for row in await order()] == list("ACDB")
+
+
+async def _concurrent_order(
+    owner: httpx.AsyncClient, editor: httpx.AsyncClient, url: str, epic: str
+) -> None:
+    """Only one editor can reorder the same reviewed slots."""
+    snapshot = (await owner.get(url)).json()
+    expected = [f["id"] for f in snapshot["features"]]
+    move = {
+        "kind": "feature",
+        "parent_id": epic,
+        "id": expected[0],
+        "target_id": expected[1],
+        "visible": expected,
+        "expected": expected,
+    }
+    attempts = await asyncio.gather(
+        *(client.put(f"{url}/order", json=move) for client in (editor, owner))
+    )
+    assert sorted(result.status_code for result in attempts) == [204, 409]
+    reordered = (await owner.get(url)).json()
+    assert reordered["features"] == snapshot["features"][::-1]
+    assert reordered["pbis"] == snapshot["pbis"]
+
 
 async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
     """Independent editors preserve identical siblings and cannot both move the same draft."""
@@ -740,6 +793,8 @@ async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClien
     assert rows[drafts[0]]["release_id"] == winner
     assert rows[drafts[1]]["feature_id"] == features[1]
     assert rows[drafts[1]]["release_id"] is None
+
+    await _concurrent_order(owner, editor, url, epic)
 
     # Release and sprint are independent even when two users update the same PBI.
     sprint = await owner.post(f"{url}/sprints", json={"name": "Delivery"})

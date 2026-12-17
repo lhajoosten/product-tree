@@ -22,6 +22,7 @@ import type {
 } from "@/api/generated/types.gen";
 
 type Props = {
+  visibleIds?: readonly string[];
   planning?: WorkspaceSummary;
   editable: boolean;
   reference: string;
@@ -174,6 +175,7 @@ export function PbiInspector(props: Props) {
             kind="pbi"
             name={item.name}
             itemKey={itemKey}
+            visibleIds={props.visibleIds}
             openFull={openFull}
             leave={onDismiss}
           />
