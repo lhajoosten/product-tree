@@ -12,6 +12,7 @@ from app.modules.authn.dependencies import (
     source,
 )
 from app.modules.authn.exceptions import (
+    AuthenticationFailed,
     AuthenticationRateLimited,
     AuthenticationUnavailable,
     PasswordRejected,
@@ -26,7 +27,6 @@ from app.modules.authn.methods.password_login import (
 from app.modules.authn.proofs.password_reset import deliver_reset, reset_password
 from app.modules.authn.schemas import Token
 from app.modules.authn.sessions import device_label
-from app.modules.identity.public import AuthenticationFailed
 from app.platform.exceptions import raises
 from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation

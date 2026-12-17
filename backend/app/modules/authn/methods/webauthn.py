@@ -13,19 +13,16 @@ from app.modules.authn.entities import (
     Passkey,
     Session,
 )
+from app.modules.authn.exceptions import AuthenticationFailed, AuthenticationRequired
 from app.modules.authn.repositories import (
     AuthenticationReader,
     AuthenticationWriter,
+    active_account,
     create_session,
     rotate_session,
 )
 from app.modules.authn.secrets import CEREMONY_LIMIT, now
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    AuthenticationRequired,
-    IdentityConflict,
-    active_account,
-)
+from app.modules.identity.public import IdentityConflict
 from app.platform.database import transaction
 from app.platform.observability.recorder import record_authenticated_user
 from sqlalchemy.ext.asyncio import AsyncSession

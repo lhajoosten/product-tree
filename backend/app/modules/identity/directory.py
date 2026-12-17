@@ -5,11 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from app.modules.identity.entities import Account, VerifiedEmail
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    AuthenticationRequired,
-    EmailUnavailable,
-)
+from app.modules.identity.exceptions import EmailUnavailable
 from sqlalchemy import Select, delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,14 +36,6 @@ async def lock_account(db: AsyncSession, account_id: UUID) -> AccountInfo | None
         )
     ).one_or_none()
     return AccountInfo(*row) if row else None
-
-
-async def active_account(db: AsyncSession, account_id: UUID) -> AccountInfo:
-    """Require a live account while retaining the lock."""
-    account = await lock_account(db, account_id)
-    if account is None or account.disabled_at is not None:
-        raise AuthenticationRequired()
-    return account
 
 
 async def enroll_account(db: AsyncSession, account_id: UUID, name: str) -> None:
@@ -100,11 +88,14 @@ async def assign_address(
     return previous
 
 
-async def check_issuer(db: AsyncSession, issuer_id: UUID) -> None:
-    """Read issuer status after the workspace lock without acquiring a second account lock."""
-    issuer = await db.get(Account, issuer_id)
-    if issuer is None or issuer.disabled_at is not None:
-        raise AuthenticationFailed()
+async def is_active(db: AsyncSession, account_id: UUID) -> bool:
+    """Read current issuer status without taking another lock after a workspace lock."""
+    return (
+        await db.scalar(
+            select(Account.id).where(Account.id == account_id, Account.disabled_at.is_(None))
+        )
+        is not None
+    )
 
 
 def account_directory() -> Subquery:

@@ -2,11 +2,8 @@
 
 from uuid import UUID
 
-from app.modules.identity.public import (
-    IdentityConflict,
-    PermissionDenied,
-    WorkspaceResourceNotFound,
-)
+from app.modules.authz.public import PermissionDenied
+from app.modules.identity.public import IdentityConflict
 from app.modules.products.contracts import (
     PRODUCT_ROLES,
     CardBackground,
@@ -23,7 +20,7 @@ from app.modules.products.entities import (
 )
 from app.modules.products.exceptions import ProductNameTaken
 from app.modules.products.policy import DEFAULT_POLICY, EstimateRule, PolicyVersion, ProductPolicy
-from app.modules.workspaces.public import WorkspaceOperation, member_role
+from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound, member_role
 from app.platform.persistence import Reader, Writer
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert

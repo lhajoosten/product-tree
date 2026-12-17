@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from app.modules.identity.public import PermissionDenied, WorkspaceResourceNotFound
+from app.modules.authz.public import PermissionDenied
 from app.modules.products.policy import PolicyVersion
 from app.modules.products.repositories import (
     GrantReader,
@@ -15,6 +15,7 @@ from app.modules.products.repositories import (
     lock_product,
 )
 from app.modules.workspaces.dependencies import EditContent, ListMembers, ManageMembers, ReadContent
+from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from fastapi import Depends
 

@@ -2,7 +2,9 @@
 
 from app.modules.authn.contracts import Invitation as Invitation
 from app.modules.authn.contracts import WorkspaceView as WorkspaceView
+from app.modules.authn.exceptions import AuthenticationFailed as AuthenticationFailed
 from app.modules.authn.exceptions import AuthenticationRateLimited as AuthenticationRateLimited
+from app.modules.authn.exceptions import AuthenticationRequired as AuthenticationRequired
 from app.modules.authn.exceptions import AuthenticationUnavailable as AuthenticationUnavailable
 from app.modules.authn.exceptions import EmailDeliveryFailed as EmailDeliveryFailed
 from app.modules.authn.exceptions import FreshAuthenticationRequired as FreshAuthenticationRequired
@@ -23,9 +25,8 @@ from app.modules.authn.methods.password_setup import finish_setup as finish_setu
 from app.modules.authn.methods.password_setup import password_status as password_status
 from app.modules.authn.methods.password_setup import remove_password as remove_password
 from app.modules.authn.methods.webauthn import Options as Options
-from app.modules.authn.proofs.email_verification import EmailStatus as EmailStatus
 from app.modules.authn.proofs.email_verification import confirm_email as confirm_email
-from app.modules.authn.proofs.email_verification import email_status as email_status
+from app.modules.authn.proofs.email_verification import pending_address as pending_address
 from app.modules.authn.proofs.email_verification import request_email as request_email
 from app.modules.authn.proofs.grants import consume_invitation as consume_invitation
 from app.modules.authn.proofs.grants import invite as invite
@@ -34,7 +35,6 @@ from app.modules.authn.proofs.recovery_codes import CodeStatus as CodeStatus
 from app.modules.authn.proofs.recovery_codes import IssuedCodes as IssuedCodes
 from app.modules.authn.proofs.recovery_codes import code_status as code_status
 from app.modules.authn.proofs.recovery_codes import issue_codes as issue_codes
-from app.modules.authn.repositories import rename_current_account as rename_current_account
 from app.modules.authn.repositories import require_fresh as require_fresh
 from app.modules.authn.repositories import verify_session as verify_session
 from app.modules.authn.sessions import ActiveSessions as ActiveSessions

@@ -2,13 +2,14 @@
 
 from typing import final
 
-from app.modules.identity.public import AccessRejected
 from app.platform.exceptions import (
+    AccessRejected,
     ConflictException,
     DependencyException,
     ForbiddenException,
     InvalidException,
     RateLimitedException,
+    UnauthenticatedException,
 )
 
 
@@ -66,3 +67,19 @@ class PasswordRejected(InvalidException, AccessRejected):
 
     code = "password_rejected"
     message = "Choose a longer password that is not commonly used or compromised."
+
+
+@final
+class AuthenticationRequired(UnauthenticatedException, AccessRejected):
+    """Sign in to continue."""
+
+    code = "authentication_required"
+    message = "Sign in to continue."
+
+
+@final
+class AuthenticationFailed(InvalidException, AccessRejected):
+    """The identity proof or grant is invalid."""
+
+    code = "authentication_failed"
+    message = "The identity proof or grant is invalid."

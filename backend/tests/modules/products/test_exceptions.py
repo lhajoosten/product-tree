@@ -2,13 +2,11 @@
 
 import pytest
 from app.main import create_app
-from app.modules.identity.public import (
-    IdentityConflict,
-    PermissionDenied,
-    WorkspaceResourceNotFound,
-)
+from app.modules.authz.public import PermissionDenied
+from app.modules.identity.public import IdentityConflict
 from app.modules.products.exceptions import ProductNameTaken
 from app.modules.products.routers import product_router
+from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.config import settings
 from app.platform.exceptions import declared_failures
 from app.platform.http.database import get_session

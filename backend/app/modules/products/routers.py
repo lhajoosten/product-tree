@@ -3,11 +3,8 @@
 from uuid import UUID
 
 from app.modules.authn.dependencies import IdentityRoute
-from app.modules.identity.public import (
-    IdentityConflict,
-    PermissionDenied,
-    WorkspaceResourceNotFound,
-)
+from app.modules.authz.public import PermissionDenied
+from app.modules.identity.public import IdentityConflict
 from app.modules.products import services
 from app.modules.products.contracts import ProductRole
 from app.modules.products.dependencies import (
@@ -22,6 +19,7 @@ from app.modules.products.dependencies import (
 from app.modules.products.exceptions import PolicyChanged, ProductNameTaken
 from app.modules.products.policy import PolicyVersion
 from app.modules.products.schemas import Assignment, PolicyUpdate, ProductCreate, ProductSummary
+from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
 from fastapi import APIRouter

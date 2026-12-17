@@ -7,7 +7,11 @@ from uuid import UUID, uuid4
 
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.entities import Passkey, PasswordMethod, PendingAuthenticator
-from app.modules.authn.exceptions import AuthenticationRateLimited, AuthenticationUnavailable
+from app.modules.authn.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRateLimited,
+    AuthenticationUnavailable,
+)
 from app.modules.authn.methods.passwords import (
     blocklist,
     encryption_key,
@@ -18,12 +22,7 @@ from app.modules.authn.methods.passwords import (
 )
 from app.modules.authn.repositories import browser_session, require_fresh, verify_session
 from app.modules.authn.secrets import CEREMONY_LIMIT, now
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    IdentityConflict,
-    Principal,
-    verified_address,
-)
+from app.modules.identity.public import IdentityConflict, Principal, verified_address
 from app.platform.database import transaction
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -5,10 +5,10 @@ from contextlib import asynccontextmanager
 from uuid import UUID
 
 from app.modules.authn.public import require_fresh, verify_session
-from app.modules.authz.public import Role, WorkspacePermission, allows
-from app.modules.identity.public import PermissionDenied, WorkspaceResourceNotFound
+from app.modules.authz.public import PermissionDenied, Role, WorkspacePermission, allows
 from app.modules.workspaces.entities import Membership, Workspace
 from app.modules.workspaces.events import observe_authorization, record_workspace
+from app.modules.workspaces.exceptions import WorkspaceResourceNotFound
 from app.modules.workspaces.public import WorkspaceAccess
 from app.platform.database import transaction
 from sqlalchemy import select

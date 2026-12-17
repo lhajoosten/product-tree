@@ -11,9 +11,10 @@ from app.modules.authn.exceptions import EmailDeliveryFailed
 from app.modules.authn.operator import _deliver_notices
 from app.modules.authn.proofs.email_verification import issue_proof, redeem_proof
 from app.modules.authn.proofs.grants import issue_recovery
+from app.modules.authn.public import AuthenticationFailed
 from app.modules.authn.secrets import now
 from app.modules.identity.entities import Account, VerifiedEmail
-from app.modules.identity.public import AuthenticationFailed, EmailUnavailable
+from app.modules.identity.public import EmailUnavailable
 from app.platform.config import settings
 from app.platform.database import transaction
 from sqlalchemy import select, update

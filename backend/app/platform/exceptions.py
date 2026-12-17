@@ -64,6 +64,10 @@ class PublicException(ApplicationException[FailureContext]):
         super().__init__(FailureContext())
 
 
+class AccessRejected(PublicException):
+    """Common boundary for rejected identity operations, including operator commands."""
+
+
 class ConflictException(PublicException):
     """The operation conflicts with current state."""
 

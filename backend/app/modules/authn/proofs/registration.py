@@ -22,6 +22,7 @@ from app.modules.authn.entities import (
     RecoveryLink,
     RecoveryNotice,
 )
+from app.modules.authn.exceptions import AuthenticationFailed
 from app.modules.authn.methods.webauthn import (
     Options,
     consume_ceremony,
@@ -32,13 +33,10 @@ from app.modules.authn.proofs.grants import current_grant
 from app.modules.authn.proofs.recovery_codes import IssuedCodes, stage_codes
 from app.modules.authn.repositories import (
     AuthenticationWriter,
+    active_account,
 )
 from app.modules.authn.secrets import CEREMONY_LIMIT, digest, now
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    active_account,
-    enroll_account,
-)
+from app.modules.identity.public import enroll_account
 from app.platform.database import transaction
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession

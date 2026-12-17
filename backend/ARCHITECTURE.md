@@ -50,12 +50,12 @@ models for simple public failures. Existing explicit bindings still control
 private projections. Include-time dependencies and arbitrary calls in a
 function body are outside this traversal. Attach dependencies to the router
 or endpoint before assembly. Each application builds fresh routers and shares
-a single model per failure across Identity, Workspaces, Products and the explorer.
+a single model per failure across Identity, Authn, Authz, Workspaces, Products and the explorer.
 
 For example, the workspace provider declares membership and permission failures.
 An endpoint that changes a release declares `AssignmentChanged` and the missing
 resource failure from locking the product. If the provider also declares that
-missing resource failure, the client still receives one variant. Identity filters
+missing resource failure, the client still receives one variant. Authn filters
 origin failures for safe methods. Platform health probes keep their own responses.
 
 Keep explanations of the wire format in `schemas.py` and database constraints
@@ -144,14 +144,15 @@ cannot reuse a challenge. The operator entry point is
 
 ## Accounts
 
-`app/modules/accounts` owns the current user's profile API. It reuses the
-enrollment name constraint and calls `authn.public.rename_current_account`
-inside one transaction. Authn verifies and locks the session owner before
-comparing the expected account ID. The name on the existing account remains
-the source for sessions and workspace member lists.
-Private email has a separate account-scoped response. Authn owns proofs,
-delivery and recovery eligibility. Identity enforces verified uniqueness. Only a successful
-confirmation changes the recovery address and revokes older recovery grants.
+The profile API uses `accounts.services` for name updates and private email
+status. Both work without workspace membership. Authn verifies and locks the
+session owner in the caller's transaction. Accounts checks the expected ID
+before changing the name through identity. The same record supplies session
+summaries and workspace member lists.
+
+Accounts combines the verified address from identity with the unexpired
+pending address from authn. Only a successful email proof changes the
+verified address and revokes older recovery grants.
 
 Accounts also exposes the signed-in user's Security page operations through
 `authn.public`. Authn owns session-bound passkey registration, the
@@ -164,6 +165,16 @@ checks the expected account and current session under the account lock before
 deleting other sessions. The management UUID cannot authenticate requests.
 Only coarse display labels and timestamps accompany these IDs. Expiry uses
 the same idle and absolute limits as request authentication.
+
+## Invited registration
+
+For #276, keep pending setup outside workspace access. Authn verifies the
+scoped invitation and email proof. Identity resolves the account associated
+with a verified address. Existing users still sign in and accept explicitly.
+At completion, authn asks the workspace callback to lock the workspace and
+check the inviter's live membership using authz. Workspaces applies membership
+in the same transaction that consumes the grant. Keep these checks in the
+completion path even when a preview has already shown the destination.
 
 ## Typed persistence
 
@@ -212,7 +223,7 @@ bound to one PBI. It checks the current revision before inference, on every
 tool call and before returning an answer. The tools in
 `agents/tools/specifications.py` expose only section text and criteria.
 
-`agents/routers.py` accepts browser questions through the private identity
+`agents/routers.py` accepts browser questions through the private authn
 route. The tree dependency binds a reader to the PBI and displayed revision.
 Each invocation opens a fresh workspace transaction with the request session
 and checks product and PBI access. No lock or database connection spans a
@@ -252,7 +263,7 @@ a separate statement. This prevents a waiting writer from using a stale role.
 transaction helpers, failure primitives and observability. Its `http/` package
 translates failures and records requests. Keep business-specific bindings in
 the application. Platform code cannot import business modules or startup code,
-even indirectly. Identity interprets the browser settings at the API, migration
+even indirectly. Authn interprets the browser settings at the API, migration
 and operator entry points. Compose continues to run `python -m app.postgres_metrics`.
 
 Failure unions now place framework variants first and sort the remainder by
@@ -282,9 +293,12 @@ the production configuration against temporary packages.
 | Consumer | Allowed public providers |
 | --- | --- |
 | Identity | None |
-| Workspaces | Identity |
-| Products | Identity, Workspaces |
-| Products explorer | Identity, Workspaces, Products |
+| Authz | None |
+| Authn | Identity, Authz |
+| Accounts | Identity, Authn |
+| Workspaces | Identity, Authn, Authz |
+| Products | Identity, Authz, Workspaces |
+| Products explorer | Authz, Workspaces, Products |
 
 The explorer is a private subtree. Its imports of product code must go through
 `products.public`, including when new product files appear. For a new capability
@@ -301,7 +315,7 @@ grants fail the check. A file named `reporting.py` remains private.
 
 Only `app.main` loads the lifespan and constructs `Application` from
 `app.platform.http.application`. It supplies the failure registry, event
-contexts, routers and Identity response policy. From outside in, the policy
+contexts, routers and authn response policy. From outside in, the policy
 wraps request observation, which wraps FastAPI including its server error
 handler. This preserves privacy and correlation on unexpected errors.
 Each instance extends its own OpenAPI cache without starting a lifespan.

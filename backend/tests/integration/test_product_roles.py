@@ -10,7 +10,7 @@ import httpx
 import pytest
 from app.modules.authn.entities import Session
 from app.modules.authn.secrets import FRESH_LIMIT, digest, now
-from app.modules.identity.public import PermissionDenied
+from app.modules.authz.public import PermissionDenied
 from app.modules.products.access import (
     AssessWork,
     Decision,
