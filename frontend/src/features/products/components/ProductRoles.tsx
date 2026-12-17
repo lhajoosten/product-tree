@@ -115,17 +115,12 @@ export function ProductRoles({
           <ActionFeedback feedback={action.feedback} busy={action.busy} verify={action.verify} />
         )}
         {data && (
-          <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-inset p-3 sm:p-4">
-            {data.kind === "personal" && <Summary roles={data.roles} />}
-            {data.kind === "directory" && (
-              <RoleDirectory
-                members={data.members}
-                pending={action.pending}
-                change={change}
-                disabled={roles.mutation.busy || action.busy || action.feedback?.kind === "verify"}
-              />
-            )}
-          </div>
+          <RolePanel
+            data={data}
+            pending={action.pending}
+            change={change}
+            disabled={roles.mutation.busy || action.busy || action.feedback?.kind === "verify"}
+          />
         )}
         {expanded && <DialogNotifications />}
       </dialog>
@@ -142,6 +137,23 @@ type RoleRow = {
   duplicate: boolean;
   change: (member: string, role: ProductRole, grant: boolean) => void;
 };
+function RolePanel({
+  data,
+  ...actions
+}: Pick<RoleRow, "disabled" | "pending" | "change"> & {
+  data: NonNullable<ReturnType<typeof useProductRoles>["data"]>;
+}) {
+  return (
+    <div data-layout="roles" className="mt-2 space-y-3 rounded-lg bg-inset p-3 sm:p-4">
+      {data.kind === "personal" ? (
+        <Summary roles={data.roles} />
+      ) : (
+        <RoleDirectory members={data.members} {...actions} />
+      )}
+    </div>
+  );
+}
+
 const column = columnsFor<RoleRow>();
 const columns = column.columns([
   column.accessor((row) => row.member.name, {

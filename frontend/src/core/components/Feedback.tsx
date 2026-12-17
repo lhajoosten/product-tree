@@ -1,5 +1,12 @@
 import { useRouterState } from "@tanstack/react-router";
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { useAppearance } from "./Appearance";
 import { createPortal } from "react-dom";
 import { Toaster } from "sonner";
@@ -25,6 +32,12 @@ export function DialogNotifications() {
 
 export function Feedback({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  // Keep the portal container stable so moving it never resets active notifications.
+  const [host] = useState(() => document.createElement("div"));
+  useLayoutEffect(() => {
+    (target ?? document.body).append(host);
+    return () => host.remove();
+  }, [host, target]);
   const { theme } = useAppearance();
   const loading = useRouterState({ select: (state) => state.isLoading });
   const [pending, setPending] = useState(0);
@@ -57,7 +70,7 @@ export function Feedback({ children }: { children: ReactNode }) {
           <div className="h-full bg-focus motion-safe:w-1/3 motion-safe:animate-[progress_1.2s_ease-in-out_infinite]" />
         </div>
       )}
-      {target ? createPortal(notifications, target) : notifications}
+      {createPortal(notifications, host)}
     </ActionContext>
   );
 }

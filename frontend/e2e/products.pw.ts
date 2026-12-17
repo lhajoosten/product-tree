@@ -717,6 +717,24 @@ test("a confirmed grant retries a failed roles read without repeating the write"
   expect(attempts).toEqual(["PUT developer"]);
 });
 
+test("closing access keeps the failed refresh actionable without replaying the grant", async ({
+  page,
+}) => {
+  const { attempts } = await roleDirectory(page);
+  await page.route(`**/api${detail}/roles`, (route) => route.abort(), { times: 1 });
+  await page.getByRole("checkbox", { name: "Developer" }).click();
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const read = page.waitForResponse(
+    (response) => response.url().endsWith(detail + "/roles") && response.ok(),
+  );
+  await retry.click();
+  await read;
+  expect(attempts).toEqual(["PUT developer"]);
+});
+
 test("a denied grant removes the directory after downgrade", async ({ page }) => {
   const { state, attempts } = await roleDirectory(page);
   const developer = page.getByRole("checkbox", { name: "Developer" });
