@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     database_pool_timeout_seconds: Seconds = 30.0
     database_readiness_timeout_seconds: Seconds = 1.0
 
+    authenticator_key: SecretStr | None = Field(default=None, repr=False)
+    password_blocklist: NonBlank | None = None
     auth_origin: NonBlank | None = None
     auth_rp_id: NonBlank | None = None
     email_backend: Literal["smtp", "console"] = "smtp"

@@ -15,6 +15,8 @@ from app.modules.identity.entities import (
     Ceremony,
     Grant,
     Passkey,
+    PasswordMethod,
+    PendingAuthenticator,
     PendingEmail,
     RecoveryNotice,
     Session,
@@ -239,7 +241,11 @@ async def _enroll_account(
 async def _replace_credentials(db: AsyncSession, grant: Grant, account_id: UUID) -> None:
     if grant.account_id != account_id or grant.notification_address is None:
         raise AuthenticationFailed()
+    await db.execute(delete(PasswordMethod).where(PasswordMethod.account_id == account_id))
     await db.execute(delete(Passkey).where(Passkey.account_id == account_id))
+    await db.execute(
+        delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)
+    )
     await db.execute(delete(PendingEmail).where(PendingEmail.account_id == account_id))
     await IdentityWriter(db).revoke_sessions(account_id)
     db.add(

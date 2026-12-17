@@ -115,6 +115,11 @@ export async function fixture(page: Page, existing = true) {
     return new Headers(headers).get("cookie")?.includes("pt_session=browser") ?? false;
   }
 
+  await page.route("**/api/accounts/me/password", (route) =>
+    route.fulfill({
+      json: { account_id: state.account, available: false, email: null, version: null },
+    }),
+  );
   await page.route("**/api/accounts/me/sessions", (route) =>
     route.fulfill({
       json: {

@@ -8,10 +8,18 @@ from app.modules.identity.email_verification import EmailStatus as EmailStatus
 from app.modules.identity.email_verification import confirm_email as confirm_email
 from app.modules.identity.email_verification import email_status as email_status
 from app.modules.identity.email_verification import request_email as request_email
+from app.modules.identity.enrollment import AuthenticatorSetup as AuthenticatorSetup
+from app.modules.identity.enrollment import PasswordStatus as PasswordStatus
+from app.modules.identity.enrollment import begin_setup as begin_setup
+from app.modules.identity.enrollment import cancel_setup as cancel_setup
+from app.modules.identity.enrollment import finish_setup as finish_setup
+from app.modules.identity.enrollment import password_status as password_status
+from app.modules.identity.enrollment import remove_password as remove_password
 from app.modules.identity.exceptions import AccessRejected as AccessRejected
 from app.modules.identity.exceptions import AuthenticationFailed as AuthenticationFailed
 from app.modules.identity.exceptions import AuthenticationRateLimited as AuthenticationRateLimited
 from app.modules.identity.exceptions import AuthenticationRequired as AuthenticationRequired
+from app.modules.identity.exceptions import AuthenticationUnavailable as AuthenticationUnavailable
 from app.modules.identity.exceptions import EmailDeliveryFailed as EmailDeliveryFailed
 from app.modules.identity.exceptions import EmailUnavailable as EmailUnavailable
 from app.modules.identity.exceptions import (
@@ -20,6 +28,7 @@ from app.modules.identity.exceptions import (
 from app.modules.identity.exceptions import IdentityConflict as IdentityConflict
 from app.modules.identity.exceptions import LastOwnerRequired as LastOwnerRequired
 from app.modules.identity.exceptions import LastPasskeyRequired as LastPasskeyRequired
+from app.modules.identity.exceptions import PasswordRejected as PasswordRejected
 from app.modules.identity.exceptions import PermissionDenied as PermissionDenied
 from app.modules.identity.exceptions import RequestOriginRejected as RequestOriginRejected
 from app.modules.identity.exceptions import WorkspaceResourceNotFound as WorkspaceResourceNotFound

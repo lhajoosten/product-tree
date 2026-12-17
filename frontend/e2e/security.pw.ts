@@ -205,3 +205,63 @@ test("confirm individual and bulk sign-out while keeping this browser", async ({
   await expect(button("Confirm sign out")).toHaveCount(0);
   await expect(page.getByText("You’re only signed in here.")).toBeVisible();
 });
+
+test("set up, cancel, and remove a password and authenticator as one method", async ({ page }) => {
+  const state = await fixture(page);
+  await page
+    .context()
+    .addCookies([{ url: "http://localhost:4179", name: "pt_session", value: "browser" }]);
+  await page.setViewportSize({ width: 320, height: 740 });
+  const path = "**/api/accounts/me/password";
+  const status: import("../src/api/generated/types.gen").PasswordStatus = {
+    account_id: state.account,
+    available: true,
+    email: "owner@example.org",
+    version: null,
+  };
+  const secret = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  await page.route(path, (route) => route.fulfill({ json: status }));
+  await page.route(path + "/setup", (route) =>
+    route.fulfill({ json: { setup_id: workspaceId, secret } }),
+  );
+  await page.route(path + "/cancel", (route) => route.fulfill({ status: 204 }));
+  await page.route(path + "/confirm", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      expected_account_id: state.account,
+      setup_id: workspaceId,
+      password: "a long sample passphrase",
+      code: "012345",
+    });
+    status.version = workspaceId;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(path + "/remove", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      version: workspaceId,
+      expected_account_id: state.account,
+    });
+    status.version = null;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/security");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const setup = button("Set up password and authenticator");
+  await setup.click();
+  await expect(page.getByLabel(/^New password/)).toHaveAttribute("autocomplete", "new-password");
+  await page.getByText("Enter a setup key manually").click();
+  await expect(page.getByText(secret)).toBeVisible();
+  await expect(page.locator("svg").filter({ hasText: "Authenticator setup QR code" })).toHaveCount(
+    1,
+  );
+  await button("Cancel").click();
+  await expect(page.getByText(secret)).toHaveCount(0);
+  await setup.click();
+  await page.getByLabel(/^New password/).fill("a long sample passphrase");
+  await page.getByLabel("Authenticator code").fill("012345");
+  await button("Save sign-in method").click();
+  await expect(button("Revoke Passkey")).toBeEnabled();
+  await button("Remove").click();
+  await button("Confirm removal").click();
+  await expect(setup).toBeVisible();
+  await expect(button("Revoke Passkey")).toHaveCount(0);
+});
