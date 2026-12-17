@@ -11,7 +11,11 @@ import { PageHeading } from "@/core/components/PageHeading";
 import type { Draft, SprintPlan, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 import { skipped } from "@/core/query/query";
 import { useSprintCreation } from "@/features/products/hooks/use-sprint-creation";
-import { useSprintMembership } from "@/features/products/hooks/use-sprint-membership";
+import { SprintMove } from "./SprintMove";
+import {
+  useSprintMembership,
+  type SprintChange,
+} from "@/features/products/hooks/use-sprint-membership";
 import { Select } from "@/core/ui/Select";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
@@ -138,13 +142,18 @@ function Membership({
   current?: SprintPlan;
   busy: boolean;
   loading: boolean;
-  change: (id: string, included: boolean) => void;
+  change: (request: SprintChange) => void;
 }) {
   if (current && current.id !== plan.id)
     return (
-      <span className="col-start-3 row-span-2 row-start-1 max-w-24 text-xs text-muted sm:max-w-44">
-        In {current.name}
-      </span>
+      <div className="col-start-3 row-span-2 row-start-1 max-w-32 space-y-1 text-right text-xs text-muted sm:max-w-52">
+        <p>In {current.name}</p>
+        <p>{estimateLabel(item)}</p>
+        {needsPlanningEstimate(item) && (
+          <p className="text-warning">Add an estimate before moving.</p>
+        )}
+        <SprintMove item={item} source={current} destination={plan} busy={busy} change={change} />
+      </div>
     );
   const blocked = !current && needsPlanningEstimate(item);
   return (
@@ -164,7 +173,7 @@ function Membership({
           const prompt = current
             ? "Remove " + item.name + " from " + plan.name + "?"
             : "Add " + item.name + " to " + plan.name + "?";
-          if (window.confirm(prompt)) change(item.id, !current);
+          if (window.confirm(prompt)) change({ id: item.id, sprint: plan.id, included: !current });
         }}
       >
         {current ? "Remove" : "Add"}
@@ -245,7 +254,7 @@ function SprintList({
   plan: SprintPlan;
   members: Map<string, SprintPlan>;
   pending?: string;
-  change: (id: string, included: boolean) => void;
+  change: (request: SprintChange) => void;
 }) {
   return (
     <PbiList
@@ -340,13 +349,13 @@ function SprintItems({
   const backlog = useMemo(() => backlogItems(tree, scope), [scope, tree]);
   const planned = backlog.filter((item) => members.get(item.id)?.id === plan.id);
   const busy = action.busy || mutation.busy;
-  function change(id: string, included: boolean) {
+  function change(request: SprintChange) {
     void action.run(
       async () => {
-        await mutation.run({ id, sprint: plan.id, included });
+        await mutation.run(request);
       },
       "Could not update this sprint. Review the saved plan before retrying.",
-      { target: id },
+      { target: request.id },
     );
   }
   return (

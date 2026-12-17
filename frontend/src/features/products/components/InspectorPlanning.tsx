@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SprintPlan, Draft, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
-import { useSprintMembership } from "../hooks/use-sprint-membership";
+import { SprintMove } from "./SprintMove";
+import { useSprintMembership, type SprintChange } from "../hooks/use-sprint-membership";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { ActionFeedback } from "@/features/identity/components/controls";
 import { Select } from "@/core/ui/Select";
@@ -19,76 +20,92 @@ type Props = {
 
 function SprintPicker({
   plans,
-  assigned,
-  selected,
-  choose,
-  disabled,
-  blocked,
+  current,
+  item,
+  busy,
+  change,
 }: {
   plans: SprintPlan[];
-  assigned: boolean;
-  selected?: SprintPlan;
-  choose: (id: string) => void;
-  disabled: boolean;
-  blocked: boolean;
+  current?: SprintPlan;
+  item: Draft;
+  busy: boolean;
+  change: (request: SprintChange) => void;
 }) {
+  const [selection, choose] = useState("");
+  const destinations = plans.filter((plan) => plan.id !== current?.id);
+  const selected = destinations.find((plan) => plan.id === selection);
+  const blocked = needsPlanningEstimate(item);
+  if (!destinations.length) return null;
   return (
     <>
-      {" "}
-      {!assigned && (
-        <Select
-          label="Plan in sprint"
-          disabled={disabled}
-          value={selected?.id ?? ""}
-          onValueChange={choose}
-          options={[
-            { value: "", label: "Choose a sprint" },
-            ...plans.map((plan) => ({ value: plan.id, label: plan.name })),
-          ]}
-        />
-      )}
+      <Select
+        label={current ? "Transfer to" : "Plan in sprint"}
+        disabled={busy || blocked}
+        value={selected?.id ?? ""}
+        onValueChange={choose}
+        options={[
+          { value: "", label: "Choose a sprint" },
+          ...destinations.map((plan) => ({ value: plan.id, label: plan.name })),
+        ]}
+      />
       {blocked && <p>Save an estimate before adding this PBI to a sprint.</p>}
+      {current ? (
+        <SprintMove
+          item={item}
+          source={current}
+          destination={selected}
+          busy={busy}
+          change={change}
+        />
+      ) : (
+        <Button
+          className={actionButton({ tone: "secondary" })}
+          disabled={busy || blocked || !selected}
+          onClick={() => {
+            if (selected) change({ id: item.id, sprint: selected.id, included: true });
+          }}
+        >
+          Add to sprint
+        </Button>
+      )}
     </>
   );
 }
+
 function SprintAssignment({ accountId, workspace, productId, item, tree }: Props) {
   const plans = tree.sprints ?? [];
   const current = plans.find((plan) => plan.pbi_ids.includes(item.id));
-  const [selection, choose] = useState("");
-  const selected = plans.find((plan) => plan.id === selection);
   const membership = useSprintMembership(accountId, workspace.id, productId);
   const action = useIdentityAction();
-  const blocked = !current && needsPlanningEstimate(item);
   const busy = membership.busy || action.busy;
-  const plan = current ?? selected;
-  const disabled = busy || blocked || !plan;
-  function change() {
-    if (disabled) return;
-    if (current && !window.confirm("Remove " + item.name + " from " + plan.name + "?")) return;
+  function change(request: SprintChange) {
     void action.run(async () => {
-      await membership.run({ id: item.id, sprint: plan.id, included: !current });
-      choose("");
+      await membership.run(request);
     }, "Could not change the sprint. Review the saved plan before retrying.");
   }
   if (!plans.length) return <p>Create a sprint first to schedule this PBI.</p>;
   return (
     <section aria-label="Sprint assignment" className="space-y-3 border-t border-divider py-4">
       <SprintPicker
+        key={current?.id ?? "unassigned"}
         plans={plans}
-        assigned={Boolean(current)}
-        selected={selected}
-        choose={choose}
-        disabled={busy || blocked}
-        blocked={blocked}
+        current={current}
+        item={item}
+        busy={busy}
+        change={change}
       />
-      <Button
-        className={actionButton({ tone: "secondary" })}
-        loading={action.busy}
-        disabled={disabled}
-        onClick={change}
-      >
-        {current ? "Remove from " + current.name : "Add to sprint"}
-      </Button>
+      {current && (
+        <Button
+          className={actionButton({ tone: "secondary" })}
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm("Remove " + item.name + " from " + current.name + "?"))
+              change({ id: item.id, sprint: current.id, included: false });
+          }}
+        >
+          Remove from {current.name}
+        </Button>
+      )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
     </section>
   );

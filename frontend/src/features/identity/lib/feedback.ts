@@ -44,7 +44,8 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
   },
   sprint_conflict: {
     kind: "error",
-    message: "This PBI belongs to another sprint. Remove it there first.",
+    message:
+      "Sprint membership changed. This PBI may be in another sprint or unassigned. Review the current plan and try again.",
   },
   backlog_changed: {
     kind: "error",

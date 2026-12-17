@@ -712,5 +712,11 @@ A duplicate returns 409 with `sprint_name_taken`.
 Send `sprint_id` and an `included` boolean to
 `PUT /api/workspaces/{workspace_id}/products/{product_id}/tree/pbis/{pbi_id}/sprint`.
 Repeat additions or removals return 204. A PBI in a different sprint returns
-409 with `sprint_conflict`. Remove it from that sprint explicitly before adding
-it elsewhere. Membership survives release changes and backlog reordering.
+409 with `sprint_conflict`. Membership survives release changes and backlog reordering.
+
+To move work, send the reviewed `source_id` and a distinct `destination_id`
+to `PUT /api/workspaces/{workspace_id}/products/{product_id}/tree/pbis/{pbi_id}/sprint/transfer`.
+The product lock covers both the membership check and the update. A replay
+already at the destination succeeds with 204. Missing or unexpected membership
+returns 409. Both plans must belong to this product. The same estimate rule
+applies as for a new addition.

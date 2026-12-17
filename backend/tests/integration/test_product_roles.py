@@ -438,6 +438,13 @@ async def _planning_policy(r: Roles) -> None:
         assert (await r.editor.put(target + "/sprint", json=add)).status_code == 204
         clear = {"expected_minutes": 30, "estimate_minutes": None}
         assert (await r.editor.put(target + "/estimate", json=clear)).status_code == 204
+        destination = (await r.editor.post(root + "/tree/sprints", json={"name": "Later"})).json()
+        transfer = {"source_id": plan["id"], "destination_id": destination["id"]}
+        blocked = await r.editor.put(target + "/sprint/transfer", json=transfer)
+        assert blocked.status_code == 409
+        assert blocked.json()["code"] == "estimate_required"
+        unchanged = (await r.editor.get(root + "/tree")).json()["sprints"]
+        assert [row["id"] for row in unchanged if str(pbi) in row["pbi_ids"]] == [plan["id"]]
         assert (await r.editor.put(target + "/sprint", json=add)).status_code == 204
         assert (
             await r.editor.put(target + "/sprint", json={**add, "included": False})

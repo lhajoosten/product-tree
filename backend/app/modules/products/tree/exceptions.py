@@ -42,7 +42,7 @@ class SprintConflict(ConflictException):
     """The PBI belongs to another sprint."""
 
     code = "sprint_conflict"
-    message = "Remove the PBI from its current sprint first."
+    message = "Review the current sprint membership before changing it."
 
 
 @final
