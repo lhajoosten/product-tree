@@ -1,6 +1,7 @@
 import { Renaming } from "../lib/renaming";
 import { RenameProvider, ItemTitle } from "./Rename";
 import { tv } from "tailwind-variants";
+import { ProductChoices } from "./ProductChoices";
 import { Creation } from "../lib/creation";
 import { CreationDialog } from "./CreateWork";
 import { Releases } from "./Releases";
@@ -613,7 +614,7 @@ function Breadcrumb({ path, select }: { path: Branch[]; select: (key: string) =>
           <span className="text-muted">{path[0].name}</span>
           <Glyph icon="right" />
           <span aria-current="page" className="font-semibold capitalize">
-            {view ?? "Overview"}
+            {view === "sprint" ? "Sprints" : (view ?? "Overview")}
           </span>
         </>
       ) : (
@@ -743,6 +744,15 @@ export function ProductTree({
           contentKey={view ? view + "/" + current.key : detailKey}
           explorer={
             <Explorer
+              renderProductChoices={(close) => (
+                <ProductChoices
+                  workspaceName={workspace.name}
+                  accountId={accountId}
+                  productId={product.id}
+                  workspaceId={workspace.id}
+                  close={close}
+                />
+              )}
               renderActions={(item, leave) => (
                 <BranchActions
                   item={item}

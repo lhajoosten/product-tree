@@ -5,6 +5,7 @@ import { Explorer, type ExplorerProps } from "./Explorer";
 
 function example() {
   return {
+    renderProductChoices: () => null,
     releases: [],
     root: {
       count: 2,

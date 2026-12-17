@@ -12,7 +12,7 @@ import { RequestReference } from "@/features/identity/components/controls";
 import { IdentityRecovery } from "@/features/identity/components/IdentityRecovery";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 import { CreationProvider } from "./CreationMenu";
-import { ProductViews } from "./ProductViews";
+import { ProductViews, CreateWorkMenu } from "./ProductViews";
 import { ProductTree } from "./ProductTree";
 import { ProductHome } from "./ProductHome";
 import { loadContent, loadWorkspacePage } from "@/features/products/lib/workspace-page";
@@ -96,14 +96,10 @@ export function WorkspacePage({
             header={
               <Navigation
                 session={result.session}
-                productViews={
-                  result.data.kind === "tree" ? (
-                    <ProductViews
-                      editable={result.data.workspace.role !== "viewer"}
-                      accountId={result.session.account.id}
-                      workspaceId={result.data.workspace.id}
-                      productId={result.data.productId}
-                    />
+                productViews={result.data.kind === "tree" ? <ProductViews /> : undefined}
+                productAction={
+                  result.data.kind === "tree" && result.data.workspace.role !== "viewer" ? (
+                    <CreateWorkMenu workspaceId={result.data.workspace.id} />
                   ) : undefined
                 }
                 selection={{
