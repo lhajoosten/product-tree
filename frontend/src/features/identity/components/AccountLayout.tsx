@@ -6,7 +6,7 @@ import tree from "@/assets/product-tree.svg?no-inline";
 const account = tv({
   slots: {
     root: "grid min-h-dvh justify-items-center px-6 pt-36 pb-10 max-[920px]:has-[form]:pt-[116px] min-[920px]:items-center [&_h1]:text-[clamp(24px,7.4vw,32px)] [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.045em]",
-    panel: "w-full max-w-[374px]",
+    panel: "min-w-0 w-full max-w-[374px] wrap-anywhere",
     image:
       "hidden min-[920px]:block absolute left-[52%] top-4 h-[calc(100%-32px)] w-[calc(48%-16px)] rounded-xl cursor-pointer bg-[linear-gradient(130deg,light-dark(#eff3e9,#192d3e),light-dark(#dcece3,#103434))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
   },
@@ -16,7 +16,11 @@ const account = tv({
         root: "min-[920px]:grid-cols-[52%_48%] min-[920px]:p-0",
         panel: "min-[920px]:mt-24 min-[920px]:mb-20",
       },
-      false: { root: "min-[920px]:px-10 min-[920px]:py-[100px]" },
+      false: {
+        root: "px-4 pt-28 sm:px-10 min-[920px]:py-[100px]",
+        panel:
+          "max-w-[440px] self-start min-[920px]:self-center rounded-2xl border border-divider bg-raised p-5 sm:p-8 shadow-sm",
+      },
     },
   },
 });
