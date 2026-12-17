@@ -125,7 +125,7 @@ export function PbiList({
   const { line, rank, title } = layout({ table: Boolean(renderAssignments) });
   const ranked = Boolean(planning);
   const order = useContext(Ordering);
-  const visible = ranked ? items.map((i) => i.id) : undefined;
+  const visible = items.map((i) => i.id);
   const list = useRestoreRow();
   const { remember } = useListOrigin();
   const byProduct = scope.key.split("/")[0] === "product";

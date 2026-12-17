@@ -720,6 +720,29 @@ async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> 
     assert [row.name for row in await order()] == list("ACDB")
 
 
+async def _concurrent_order(
+    owner: httpx.AsyncClient, editor: httpx.AsyncClient, url: str, epic: str
+) -> None:
+    """Only one editor can reorder the same reviewed slots."""
+    snapshot = (await owner.get(url)).json()
+    expected = [f["id"] for f in snapshot["features"]]
+    move = {
+        "kind": "feature",
+        "parent_id": epic,
+        "id": expected[0],
+        "target_id": expected[1],
+        "visible": expected,
+        "expected": expected,
+    }
+    attempts = await asyncio.gather(
+        *(client.put(f"{url}/order", json=move) for client in (editor, owner))
+    )
+    assert sorted(result.status_code for result in attempts) == [204, 409]
+    reordered = (await owner.get(url)).json()
+    assert reordered["features"] == snapshot["features"][::-1]
+    assert reordered["pbis"] == snapshot["pbis"]
+
+
 async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
     """Independent editors preserve identical siblings and cannot both move the same draft."""
     _, _, workspace, _ = await _bootstrap(owner)
@@ -771,22 +794,7 @@ async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClien
     assert rows[drafts[1]]["feature_id"] == features[1]
     assert rows[drafts[1]]["release_id"] is None
 
-    expected = [f["id"] for f in snapshot["features"]]
-    move = {
-        "kind": "feature",
-        "parent_id": epic,
-        "id": expected[0],
-        "target_id": expected[1],
-        "visible": expected,
-        "expected": expected,
-    }
-    attempts = await asyncio.gather(
-        *(client.put(f"{url}/order", json=move) for client in (editor, owner))
-    )
-    assert sorted(result.status_code for result in attempts) == [204, 409]
-    reordered = (await owner.get(url)).json()
-    assert reordered["features"] == snapshot["features"][::-1]
-    assert reordered["pbis"] == snapshot["pbis"]
+    await _concurrent_order(owner, editor, url, epic)
 
     # Release and sprint are independent even when two users update the same PBI.
     sprint = await owner.post(f"{url}/sprints", json={"name": "Delivery"})

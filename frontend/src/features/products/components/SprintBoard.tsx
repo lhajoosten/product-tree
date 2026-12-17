@@ -115,6 +115,7 @@ function CardFooter({ card, feature }: { card: Card; feature?: string }) {
 }
 
 function WorkCard({
+  visibleIds,
   reference,
   card,
   context,
@@ -124,6 +125,7 @@ function WorkCard({
   toggle,
   selection,
 }: {
+  visibleIds: string[];
   reference: string;
   selection: TaskSelection;
   card: Card;
@@ -158,7 +160,13 @@ function WorkCard({
         >
           {release ?? "Unscheduled"}
         </span>
-        <ItemActions id={work.id} kind={task ? "task" : "pbi"} name={work.name} itemKey={itemKey} />
+        <ItemActions
+          visibleIds={visibleIds}
+          id={work.id}
+          kind={task ? "task" : "pbi"}
+          name={work.name}
+          itemKey={itemKey}
+        />
       </div>
       <h4 className="mt-3 font-semibold">
         <button
@@ -194,6 +202,7 @@ export function SprintBoard(props: Props) {
   const pbiCode = workReferences(props.tree.pbis, "P");
   const taskCode = workReferences(props.tree.tasks ?? [], "T");
   const cards = boardCards(props.items, props.tree, individual);
+  const visibleIds = cards.map(({ item, task }) => task?.id ?? item.id);
   const columns = visibleLanes(cards);
   const features = new Map(props.tree.features.map((f) => [f.id, f.name]));
   const releases = new Map(props.tree.releases.map((r) => [r.id, r.name]));
@@ -232,6 +241,7 @@ export function SprintBoard(props: Props) {
                   const id = card.task?.id ?? card.item.id;
                   return (
                     <WorkCard
+                      visibleIds={visibleIds}
                       reference={card.task ? taskCode(id) : pbiCode(id)}
                       key={id}
                       card={card}

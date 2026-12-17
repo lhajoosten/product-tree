@@ -3337,3 +3337,28 @@ test.describe("touch reorder", () => {
     await expect(titles(page)).toHaveText(["Invoice", "Refund", "Card", "Address"]);
   });
 });
+
+test("sprint board and list priority keep hidden product slots fixed", async ({ page }) => {
+  const { tree } = plan();
+  const sprint = {
+    id: crypto.randomUUID(),
+    name: "Delivery",
+    pbi_ids: [tree.pbis[0].id, tree.pbis[2].id],
+  };
+  tree.sprints = [sprint];
+  await open(page, tree, "?view=sprint&sprint=" + sprint.id + "&board=true#product");
+  for (const section of [
+    page.getByRole("region", { name: "Sprint work" }),
+    page.getByRole("list", { name: "Sprint PBIs" }),
+  ]) {
+    await section.getByRole("button", { name: "Actions for Invoice" }).click();
+    await page.getByRole("button", { name: "Change priority…" }).click();
+    const modal = page.getByRole("dialog", { name: "Change priority · Invoice" });
+    await expect(modal).toContainText("Visible positions · 1, 3");
+    await modal.getByRole("spinbutton").fill("2");
+    await expect(modal.getByRole("button", { name: "Save position" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    if (await page.getByRole("region", { name: "Sprint work" }).isVisible())
+      await page.getByRole("button", { name: "List", exact: true }).click();
+  }
+});
