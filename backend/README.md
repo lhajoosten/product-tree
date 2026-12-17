@@ -396,6 +396,34 @@ agent skips the tool, gives an ungrounded answer or the stores disagree.
 The callback adds the configured model ID and provider to chat spans.
 Use `task openlit-smoke` for the offline model alternative.
 
+### Ask about a saved specification
+
+Run `task app-up-ai-telemetry`, start LM Studio as above and sign in to
+the local application. Run `task agents:ask` from the repository root in
+a private interactive terminal. The command asks for the workspace,
+product and PBI UUIDs, a question and the local development session.
+The explorer's specification request in the browser Network panel shows
+the three IDs in order.
+
+Use only the `pt_session` value for your own localhost development session
+at the hidden prompt. It is a bearer credential with your account's full
+permissions. Do not put it in commands, logs or chat. The command only
+sends it to the local API at `127.0.0.1:8000`, with redirects and environment
+proxies disabled. It cannot use a deployed HTTPS session.
+
+For example, ask “What deadline is in the reservation rules?” The model
+can read goal, scope, rules, examples, open questions and acceptance
+criteria for the selected PBI. Each tool response is limited to 4,000
+characters. The question and requested text go to local LM Studio. The
+agent exports span metadata only. Treat the answer as a suggestion and
+check the printed revision against the draft.
+
+The command checks the session and selected resource through the existing
+specification GET before inference, on each tool call and before display.
+Access loss or a revision change aborts the answer. The command prints
+the trace ID and verifies the agent spans in both stores. With API
+telemetry enabled, Tempo also shows the underlying reads.
+
 ## HTTP wide events
 
 Each HTTP request produces one JSON line on stdout at completion. Use the
