@@ -30,7 +30,7 @@ export function WorkspaceLinks({ workspaces }: { workspaces: WorkspaceSummary[] 
           <Link
             to="/workspaces/$workspaceId"
             params={{ workspaceId: workspace.id }}
-            className="flex items-center gap-3 px-3 py-3 text-[15px] font-semibold hover:bg-hover"
+            className="flex items-center gap-3 px-3 py-3 focus-visible:-outline-offset-3 text-[15px] font-semibold hover:bg-hover"
           >
             <span
               aria-hidden="true"
@@ -165,13 +165,13 @@ function skipCurrentDestination(event: React.MouseEvent<HTMLAnchorElement>) {
 // A product is outside the three workspace pages. No menu link is current there.
 type WorkspaceNavigation = { workspace: WorkspaceSummary; active: Destination | null };
 const destinations = tv({
-  slots: { list: "flex", link: "flex items-center hover:bg-hover", icon: "size-4" },
+  slots: { list: "flex", link: "flex items-center", icon: "size-4" },
   variants: {
     menu: {
-      true: { list: "flex-col", link: "min-h-11 gap-2 rounded-lg px-2" },
+      true: { list: "flex-col", link: "min-h-11 gap-2 rounded-lg px-2 hover:bg-hover" },
       false: {
-        list: "flex-wrap justify-center gap-x-4 sm:gap-6 max-lg:col-span-full max-lg:row-start-2",
-        link: "min-h-[46px] gap-1 border-b-2 border-transparent hover:text-action aria-[current=page]:border-focus aria-[current=page]:font-semibold aria-[current=page]:text-selection-ink sm:gap-2",
+        list: "flex-wrap justify-center gap-x-2 sm:gap-4 max-lg:col-span-full max-lg:row-start-2",
+        link: "min-h-[46px] px-1 gap-1 border-b-2 border-transparent hover:text-action aria-[current=page]:border-focus aria-[current=page]:font-semibold aria-[current=page]:text-selection-ink sm:gap-2",
         icon: "hidden min-[360px]:block",
       },
     },

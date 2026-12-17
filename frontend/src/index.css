@@ -132,8 +132,25 @@
     @apply bg-surface text-foreground;
   }
 
+  /* Standalone actions in compact rows still need a usable hit area. */
+  button,
+  a[href],
+  summary {
+    @apply min-h-6;
+  }
+
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-focus;
+  }
+
+  :is(button, a[href], summary):focus-visible {
+    @apply outline-offset-1;
+  }
+
+  /* Keep the ring inside adjoining controls and clipped navigation rows. */
+  :is(nav, fieldset, [role="group"]) :is(button, a[href]):focus-visible,
+  button:is([aria-pressed], [aria-disabled]):focus-visible {
+    @apply -outline-offset-2;
   }
 }
 
@@ -178,4 +195,9 @@
 
 [data-sonner-toast][data-type="success"] [data-close-button] {
   pointer-events: auto;
+}
+
+[data-sonner-toast][data-styled="true"] [data-close-button] {
+  min-width: 24px;
+  min-height: 24px;
 }

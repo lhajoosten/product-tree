@@ -22,7 +22,11 @@ for (const path of ["/enroll", "/recover"]) {
     await expect(header.getByText("Product Tree")).toBeVisible();
     await expect(header.getByRole("link", { name: "Home" })).toHaveCount(0);
     await expect(header.getByRole("combobox", { name: "Appearance" })).toHaveCount(0);
-    await page.getByRole("link", { name: /Back to sign in/ }).click();
+    const back = page.getByRole("link", { name: /Back to sign in/ });
+    expect(await back.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
+      24,
+    );
+    await back.click();
     await expect(page.getByRole("heading", { name: "Sign in to Product Tree" })).toBeVisible();
   });
 }

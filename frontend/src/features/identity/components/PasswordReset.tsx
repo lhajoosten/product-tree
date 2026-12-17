@@ -89,7 +89,7 @@ export function PasswordReset() {
   return (
     <AccountLayout>
       <div className="space-y-5 text-sm">
-        <Link to="/" className="font-medium text-link hover:underline">
+        <Link to="/" className="inline-block font-medium text-link hover:underline">
           ← Back to sign in
         </Link>
         <PageHeading>{changed ? "Password changed" : "Reset your password"}</PageHeading>

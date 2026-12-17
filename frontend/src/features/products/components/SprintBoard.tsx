@@ -106,7 +106,7 @@ function CardFooter({ card, feature }: { card: Card; feature?: string }) {
           from="/workspaces/$workspaceId/products/$productId"
           hash={"product/pbi/" + item.id}
           search={({ sprint }) => ({ sprint, board: true })}
-          className="hover:underline"
+          className="inline-flex items-center hover:underline"
         >
           PBI · {item.name}
         </Link>
@@ -158,7 +158,7 @@ function WorkCard({
           from="/workspaces/$workspaceId/products/$productId"
           hash={(task ? "product/task/" : "product/pbi/") + work.id}
           search={({ sprint }) => ({ sprint, board: true })}
-          className="identifier wrap-anywhere hover:underline"
+          className="identifier inline-flex items-center wrap-anywhere hover:underline"
           aria-label={(task ? "Open task " : "Open full PBI ") + work.name}
           title={work.id}
         >
