@@ -55,14 +55,18 @@ function resolveParent(root: Branch, requested: Kind) {
   return { kind, options };
 }
 
-type Props = { accountId: string; workspaceId: string; product: Item };
-export function CreationMenu({ accountId, workspaceId, product }: Props) {
+type Props = { accountId: string; workspaceId: string; product: Item; initial?: Kind };
+function preferredKind(path: Branch[], initial?: Kind) {
+  return initial ?? nextKind[path.at(-1)?.kind ?? "product"];
+}
+
+export function CreationMenu({ accountId, workspaceId, product, initial }: Props) {
   const tree = useRouteQuery(treeQuery(accountId, workspaceId, product.id));
   const hash = useRouterState({ select: (state) => state.location.hash });
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const root = hierarchy(product, tree, true);
   const path = trail(root, selectionKey(tree, hash).replace(/^[^/]+/, "product"));
-  const [requested, setRequested] = useState<Kind>(nextKind[path.at(-1)?.kind ?? "product"]);
+  const [requested, setRequested] = useState<Kind>(preferredKind(path, initial));
   const [selected, setSelected] = useState("");
   const { kind, options } = resolveParent(root, requested);
   const preferred = path.find((node) => node.kind === parents[kind]);

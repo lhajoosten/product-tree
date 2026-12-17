@@ -209,7 +209,7 @@ test("viewers see read-only states and can open long names at 320px", async ({ p
   await expect(page.getByText(/Members|administration/i)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await link.click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("P".repeat(120));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   state.member = false;
@@ -319,7 +319,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
     if (url.pathname.startsWith("/api/")) reads.push(url.pathname.slice(4));
   });
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
   reads.length = 0;
@@ -329,7 +329,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail]);
   state.account = secondAccount;
@@ -339,7 +339,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home, path]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
 });
@@ -351,7 +351,7 @@ for (const outcome of ["success", "offline", "denied", "expired session"] as con
     await products(page, [{ id: requestId, name }]);
     await open(page);
     await page.getByRole("link", { name }).click();
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
     await page.clock.setFixedTime(now + 16_000);
     const cached = page.getByRole("link", { name });
@@ -401,7 +401,7 @@ test("active product views and workspace tabs do not start a new load", async ({
   });
   await page.getByRole("link", { name: "Products", exact: true }).click();
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(calls).toHaveLength(4);
   calls.length = 0;
@@ -477,7 +477,9 @@ test("rechecks the product before reusing a tree when product access is lost", a
   items.length = 0;
   await page.route("**/api" + detail, async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toHaveCount(
+      0,
+    );
     await route.fallback();
   });
   await page.goBack();
@@ -491,7 +493,7 @@ test("waits for current authorization before showing a previously opened tree", 
   const { state } = await products(page, [{ id: requestId, name }]);
   await open(page);
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   const loaded = page.waitForResponse((response) => response.url().endsWith(home));
   await page.getByRole("link", { name: "All products" }).click();
@@ -500,7 +502,9 @@ test("waits for current authorization before showing a previously opened tree", 
   state.member = false;
   await page.route(`**/api/workspaces/${workspaceId}`, async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toHaveCount(
+      0,
+    );
     await route.fallback();
   });
   await page.getByRole("link", { name }).click();
@@ -757,7 +761,9 @@ test("back navigation checks the session before restoring private data", async (
   await page.context().clearCookies();
   await page.route("**/api/auth/session", async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toHaveCount(
+      0,
+    );
     await route.fallback();
   });
   await page.goBack();
@@ -964,7 +970,7 @@ test("restores a bookmarked branch, identifies removed scope and recovers from m
   await enter();
   await expect(page.getByText(/That path is unavailable/)).toBeVisible();
   await page.getByRole("button", { name: "Show whole product" }).click();
-  await expect(page.getByRole("heading", { name: "Backlog" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog" })).toBeVisible();
   await directory();
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((candidate) =>

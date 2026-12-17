@@ -1581,8 +1581,8 @@ test("backlog filters keep product rank, hidden slots and planning dimensions se
   await search.fill("CHECKOUT");
   await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
   await expect(list.getByRole("listitem").last()).toContainText("Product rank 4");
-  await page.getByRole("button", { name: "Open work" }).click();
-  await page.getByRole("button", { name: "No sprint" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: "Unplanned", exact: true }).click();
   await expect(titles(page)).toHaveText(["Refund"]);
   await search.fill("address");
   await expect(titles(page)).toHaveText(["Address"]);
@@ -1624,7 +1624,7 @@ test("plan in the backlog inspector, keep filtered feedback and confirm removal"
   });
   await open(page, tree, "?view=backlog#product");
   await page.getByRole("searchbox").fill(item.name);
-  await page.getByRole("button", { name: "No sprint" }).click();
+  await page.getByRole("button", { name: "Unplanned", exact: true }).click();
   const row = titles(page).getByRole("button", { name: item.name });
   await row.click();
   const panel = page.getByRole("dialog", { name: item.name });
@@ -2080,4 +2080,105 @@ test("task submission moves lanes only after confirmation and still needs indepe
   await button("Group by PBI").click();
   await expect(board.getByRole("article", { name: item.name })).toContainText("In review");
   expect(writes).toBe(1);
+});
+
+test("the product backlog confirms inline release and sprint choices and recovers from a competing move", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const [item, blocked] = tree.pbis;
+  blocked.estimate_rule = "before_planning";
+  const original = tree.pbis.map((p) => [p.id, p.priority]);
+  const [a, b, c] = ["First", "Second", "Third"].map((name) => ({
+    name,
+    id: crypto.randomUUID(),
+    pbi_ids: new Array<string>(),
+  }));
+  tree.sprints = [a, b, c];
+  a.pbi_ids = [item.id];
+  const writes: string[] = [];
+  const path = "**/tree/pbis/" + item.id;
+  await page.route(path + "/release", (route) => {
+    expect(zReleaseAssignment.parse(route.request().postDataJSON())).toEqual({
+      expected_release_id: first.id,
+      release_id: second.id,
+    });
+    item.release_id = second.id;
+    writes.push("release");
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(path + "/sprint/transfer", (route) => {
+    const change = zSprintTransfer.parse(route.request().postDataJSON());
+    expect(change.destination_id).toBe(b.id);
+    writes.push("transfer");
+    if (change.source_id === a.id) {
+      a.pbi_ids = [];
+      c.pbi_ids = [item.id];
+      return problem(route, 409, "sprint_conflict");
+    }
+    expect(change.source_id).toBe(c.id);
+    c.pbi_ids = [];
+    b.pbi_ids = [item.id];
+    return route.fulfill({ status: 204 });
+  });
+  const state = await open(page, tree, "?view=backlog#product");
+  const release = page.getByRole("combobox", { name: "Release for Card", exact: true });
+  const sprint = page.getByRole("combobox", { name: "Sprint for Card", exact: true });
+  await expect(
+    page.getByRole("combobox", { name: "Sprint for Address", exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByText("Open PBI to estimate first.")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await release.selectOption(second.id);
+  await expect(release).toHaveValue(first.id);
+  expect(writes).toEqual([]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await release.selectOption(second.id);
+  await expect(release).toHaveValue(second.id);
+  await expect(sprint).toHaveValue(a.id);
+  const move = async (from: string) => {
+    page.once("dialog", async (dialog) => {
+      expect(dialog.message()).toBe("Move Card from " + from + " to Second?");
+      await dialog.accept();
+    });
+    await sprint.selectOption(b.id);
+  };
+  await move("First");
+  await expect(page.getByRole("alert")).toContainText("Sprint membership changed");
+  await expect(sprint).toHaveValue(c.id);
+  expect(writes).toEqual(["release", "transfer"]);
+  await move("Third");
+  await expect(sprint).toHaveValue(b.id);
+  await expect(release).toHaveValue(second.id);
+  expect(writes).toEqual(["release", "transfer", "transfer"]);
+  expect(tree.pbis.map((p) => [p.id, p.priority])).toEqual(original);
+  state.role = "viewer";
+  await page.reload();
+  await expect(titles(page)).toHaveCount(4);
+  await expect(sprint).toHaveCount(0);
+  await expect(release).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^New PBI$|^Plan sprint$/ })).toHaveCount(0);
+});
+
+test("backlog shortcuts keep the selected feature for creation and sprint planning", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [] }];
+  const hash = "#product/feature/" + checkout.id;
+  await open(page, tree, "?view=backlog" + hash);
+  await page.getByRole("button", { name: "New PBI", exact: true }).click();
+  await expect(page.getByLabel("Create in Structure")).toHaveValue("pbi");
+  await expect(page.getByRole("combobox", { name: "Parent", exact: true })).toHaveValue(
+    hash.slice(1),
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Plan sprint", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Planning", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page).toHaveURL(new RegExp(hash + "$"));
+  await expect(page.getByRole("button", { name: "Add Card to Delivery" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Address to Delivery" })).toHaveCount(0);
 });

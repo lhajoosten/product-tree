@@ -646,8 +646,13 @@ authority.
 Switch between **Structure** and **Backlog** to keep the current selection.
 Choose the product to see all PBIs, including unscheduled work. New items
 start at the top. Row numbers show product rank even when filters hide other work.
-Search by title or feature. **Open work** excludes done and cancelled items.
-**No sprint** includes work with and without a release. **Clear filters**
+Choose **New PBI** to create work under a feature, or **Plan sprint** to open
+Planning in the same scope. The short identifier is the end of the PBI ID.
+Confirm a release or sprint change in its row. Transfers name both plans.
+A conflict refreshes the current membership and requires a fresh selection.
+
+Search by title or feature. **Open** excludes done and cancelled items.
+**Unplanned** finds work without a sprint, regardless of release. **Clear filters**
 keeps the selected branch. **Progress** shows the filtered distribution.
 Filters stay in memory while this product is open.
 

@@ -596,12 +596,12 @@ export function ProductTree({
           />
         ) : view === "backlog" ? (
           <Backlog
+            product={product}
             filters={filters}
             update={update}
             choice={{ measure, setMeasure }}
             accountId={accountId}
             workspace={workspace}
-            productId={product.id}
             tree={tree}
             scope={path.at(-1)}
           />
