@@ -3,6 +3,7 @@ export { PasskeyIcon } from "./PasskeyIcon";
 export { VisibilityIcon } from "./VisibilityIcon";
 export {
   Ellipsis,
+  Pencil,
   ChartNoAxesColumn,
   CalendarDays,
   Circle,

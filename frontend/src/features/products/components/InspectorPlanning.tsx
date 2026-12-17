@@ -8,7 +8,7 @@ import { Select } from "@/core/ui/Select";
 import { actionButton } from "@/core/ui/controls";
 import { Button } from "@/core/ui/Button";
 import { ReleasePlanner } from "./ReleasePlanner";
-import { Estimate, needsPlanningEstimate } from "./Estimate";
+import { needsPlanningEstimate } from "./Estimate";
 
 type Props = {
   accountId: string;
@@ -125,7 +125,6 @@ export function InspectorPlanning(props: Props) {
         releases={tree.releases}
         editable
       />
-      <Estimate accountId={accountId} workspace={workspace} productId={productId} item={item} />
       <SprintAssignment {...props} />
     </details>
   );

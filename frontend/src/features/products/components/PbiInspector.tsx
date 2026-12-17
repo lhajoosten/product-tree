@@ -5,7 +5,8 @@ import { InspectorPlanning } from "./InspectorPlanning";
 import { useInspectorNavigation } from "../hooks/use-inspector-navigation";
 import { useSpecification } from "@/features/products/hooks/use-specification";
 import { SpecificationSummary, TaskSummary } from "./SpecificationSummary";
-import { estimateLabel } from "./Estimate";
+import { DialogNotifications } from "@/core/components/Feedback";
+import { Estimate, estimateLabel } from "./Estimate";
 import { actionButton } from "@/core/ui/controls";
 import { IconButton } from "@/core/ui/IconButton";
 import { stages } from "@/features/products/lib/execution";
@@ -136,12 +137,8 @@ function Inspection(props: Props) {
 }
 
 export function PbiInspector(props: Props) {
-  const { item, tree, position, count, onDismiss } = props;
+  const { item, tree, onDismiss } = props;
   const { dialog, itemKey, openFull } = useInspectorNavigation(props);
-  const feature = tree.features.find((f) => f.id === item.feature_id);
-  const epic = tree.epics.find((e) => e.id === feature?.epic_id);
-  const release = tree.releases.find((r) => r.id === item.release_id);
-  const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
   return (
     <dialog
       ref={dialog}
@@ -178,20 +175,7 @@ export function PbiInspector(props: Props) {
         <div className="mt-5">
           <Inspection {...props} />
         </div>
-        <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-y border-divider py-3 text-sm [&_dt]:text-muted [&_dd]:font-medium">
-          <dt>Epic</dt>
-          <dd>{epic?.name}</dd>
-          <dt>Feature</dt>
-          <dd>{feature?.name}</dd>
-          <dt>Release</dt>
-          <dd>{release?.name ?? "Unscheduled"}</dd>
-          <dt>Sprint</dt>
-          <dd>{assignedSprint?.name ?? "No sprint"}</dd>
-          <dt>Estimate</dt>
-          <dd>{item.estimate_minutes ? item.estimate_minutes + " min" : estimateLabel(item)}</dd>
-          <dt>List position</dt>
-          <dd>{position ? position + " of " + count : "Outside current filters"}</dd>
-        </dl>
+        <InspectorFacts {...props} />
         {props.planning && (
           <InspectorPlanning
             accountId={props.accountId}
@@ -202,11 +186,51 @@ export function PbiInspector(props: Props) {
           />
         )}
       </div>
+      <DialogNotifications />
       <div className="sticky bottom-0 border-t border-divider bg-raised px-6 py-3">
         <button className={actionButton()} onClick={openFull}>
           Open full PBI <span aria-hidden="true">→</span>
         </button>
       </div>
     </dialog>
+  );
+}
+
+function InspectorFacts(props: Props) {
+  const { item, tree, position, count } = props;
+  const feature = tree.features.find((f) => f.id === item.feature_id);
+  const epic = tree.epics.find((e) => e.id === feature?.epic_id);
+  const release = tree.releases.find((r) => r.id === item.release_id);
+  const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
+  return (
+    <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-y border-divider py-3 text-sm [&_dt]:text-muted [&_dd]:font-medium">
+      <dt>Epic</dt>
+      <dd>{epic?.name}</dd>
+      <dt>Feature</dt>
+      <dd>{feature?.name}</dd>
+      <dt>Release</dt>
+      <dd>{release?.name ?? "Unscheduled"}</dd>
+      <dt>Sprint</dt>
+      <dd>{assignedSprint?.name ?? "No sprint"}</dd>
+      <dt>Estimate</dt>
+      <dd className="min-w-0">
+        {props.planning ? (
+          <Estimate
+            compact
+            key={item.id}
+            accountId={props.accountId}
+            productId={props.productId}
+            item={item}
+            workspace={props.planning}
+          />
+        ) : item.estimate_minutes ? (
+          item.estimate_minutes + " min"
+        ) : (
+          estimateLabel(item)
+        )}
+      </dd>
+      <dt>List position</dt>
+      <dd>{position ? position + " of " + count : "Outside current filters"}</dd>
+    </dl>
   );
 }

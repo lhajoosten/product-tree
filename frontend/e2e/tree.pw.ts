@@ -1126,6 +1126,7 @@ test("requires a planning estimate only for an unestimated addition", async ({ p
   await expect(page.getByText("Open the PBI to add an estimate.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Cash to Now" })).toBeEnabled();
   await page.goto(url + link(first.id));
+  await click("Edit estimate");
   await page.getByLabel("Estimate (minutes)").fill("35");
   await click("Save estimate");
   await expect(page.getByText("Estimate saved.")).toBeVisible();
@@ -1857,6 +1858,7 @@ test("plan in the backlog inspector, keep filtered feedback and confirm removal"
   await panel.getByRole("combobox", { name: "Move to" }).selectOption(second.id);
   await button("Save assignment").click();
   await expect(page.getByText("Release assignment saved.")).toBeVisible();
+  await button("Edit estimate").click();
   await panel.getByLabel("Estimate (minutes)").fill("45");
   await button("Save estimate").click();
   await expect(picker).toBeEnabled();
@@ -1877,7 +1879,7 @@ test("plan in the backlog inspector, keep filtered feedback and confirm removal"
   expect(writes).toBe(2);
   expect(item).toMatchObject({ priority, estimate_minutes: 45, release_id: second.id });
   await button("Open full PBI").click();
-  await expect(page.getByLabel("Estimate (minutes)")).toHaveValue("45");
+  await expect(page.getByRole("button", { name: "Edit estimate" })).toContainText("45 min");
   await expect(page.getByRole("combobox", { name: "Move to" })).toHaveValue(second.id);
 });
 
@@ -1907,6 +1909,63 @@ test("inspector handles a conflicting sprint without replay or transfer", async 
   expect(writes).toBe(1);
 });
 
+test("inline estimates cancel locally, retry once and stay visible on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const { tree, item } = plan();
+  item.estimate_minutes = 15;
+  let writes = 0;
+  const delayed = delaySave();
+  await page.route("**/tree/pbis/*/estimate", async (route) => {
+    expect(zEstimateEdit.parse(route.request().postDataJSON())).toEqual({
+      expected_minutes: 15,
+      estimate_minutes: 45,
+    });
+    if (++writes === 1) return problem(route, 500, "unexpected");
+    await delayed.promise;
+    item.estimate_minutes = 45;
+    return route.fulfill({ status: 204 });
+  });
+  const state = await open(page, tree, "?view=backlog#product");
+  const inspect = () => titles(page).getByRole("button", { name: item.name, exact: true }).click();
+  await inspect();
+  const panel = page.getByRole("dialog", { name: item.name });
+  const edit = panel.getByRole("button", { name: "Edit estimate" });
+  const minutes = panel.getByLabel("Estimate (minutes)");
+  const save = panel.getByRole("button", { name: "Save estimate" });
+  await edit.click();
+  await expect(minutes).toBeFocused();
+  await minutes.fill("0");
+  await save.click();
+  await expect(minutes).toBeFocused();
+  await minutes.press("Escape");
+  await expect(edit).toBeFocused();
+  expect(writes).toBe(0);
+  await edit.press("Enter");
+  await expect(minutes).toHaveValue("15");
+  await minutes.fill("45");
+  await save.click();
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await expect(minutes).toHaveValue("45");
+  await save.click();
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  delayed.resolve();
+  await expect(edit).toBeFocused();
+  await expect(panel.getByText("Estimate saved.")).toBeVisible();
+  await expect(edit).toContainText("45 min");
+  expect(writes).toBe(2);
+  await page.reload();
+  await inspect();
+  await expect(edit).toContainText("45 min");
+  state.role = "viewer";
+  await page.reload();
+  await inspect();
+  await expect(panel).toContainText("45 min");
+  await expect(edit).toHaveCount(0);
+});
+
 test("inspector keeps stale estimate feedback alongside the refreshed value", async ({ page }) => {
   const { tree, item } = plan();
   let writes = 0;
@@ -1919,10 +1978,13 @@ test("inspector keeps stale estimate feedback alongside the refreshed value", as
   await titles(page).getByRole("button", { name: item.name, exact: true }).click();
   const panel = page.getByRole("dialog", { name: item.name });
   await panel.getByText("Edit planning").click();
+  await panel.getByRole("button", { name: "Edit estimate" }).click();
   const minutes = panel.getByLabel("Estimate (minutes)");
   await minutes.fill("60");
   await panel.getByRole("button", { name: "Save estimate" }).click();
-  await expect(minutes).toHaveValue("75");
+  await expect(minutes).toHaveValue("60");
+  await expect(panel.getByText("Current estimate · 75 min")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Replace current estimate" })).toBeEnabled();
   await expect(panel.getByRole("alert")).toContainText("estimate changed");
   expect(writes).toBe(1);
 });
@@ -2083,14 +2145,14 @@ test("planning transfers with one confirmed request and respects estimate policy
   await expect(page.getByRole("heading", { name: "Product backlog · 4" })).toBeVisible();
   const move = button("Move Card from Earlier to Later");
   await expect(move).toHaveText("Move from Earlier");
-  page.once("dialog", async (dialog) => {
-    expect(dialog.message()).toBe("Move Card from Earlier to Later?");
-    await dialog.dismiss();
-  });
+  const confirm = page.getByRole("dialog", { name: "Move Card from Earlier to Later?" });
   await move.click();
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(move).toBeFocused();
   expect(writes).toEqual([]);
-  page.once("dialog", (dialog) => dialog.accept());
   await move.press("Enter");
+  await confirm.getByRole("button", { name: "Move PBI" }).click();
   await expect(button("Remove Card from Later")).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Included · 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Product backlog · 3" })).toBeVisible();
@@ -2131,11 +2193,10 @@ test("inspector refreshes a stale transfer and requires fresh intent from the ne
   async function submit(from: string) {
     await picker.selectOption(target.id);
     const label = "Move " + item.name + " from " + from + " to Second";
-    page.once("dialog", async (dialog) => {
-      expect(dialog.message()).toBe(label + "?");
-      await dialog.accept();
-    });
     await panel.getByRole("button", { name: label }).click();
+    const confirm = page.getByRole("dialog", { name: label + "?", exact: true });
+    await expect(confirm).toContainText("Release and backlog priority stay the same");
+    await confirm.getByRole("button", { name: "Move PBI" }).click();
   }
   await submit("First");
   await expect(panel.getByRole("alert")).toContainText("Sprint membership changed");
@@ -2379,11 +2440,11 @@ test("the product backlog confirms inline release and sprint choices and recover
   await expect(release).toHaveValue(second.id);
   await expect(sprint).toHaveValue(a.id);
   const move = async (from: string) => {
-    page.once("dialog", async (dialog) => {
-      expect(dialog.message()).toBe("Move Card from " + from + " to Second?");
-      await dialog.accept();
-    });
     await sprint.selectOption(b.id);
+    await page
+      .getByRole("dialog", { name: "Move Card from " + from + " to Second?" })
+      .getByRole("button", { name: "Move PBI" })
+      .click();
   };
   await move("First");
   await expect(page.getByRole("alert")).toContainText("Sprint membership changed");
