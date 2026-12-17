@@ -70,7 +70,7 @@ export function Releases(props: Props) {
   const overview = current.kind === "product";
   const canInclude = current.kind === "release" || (current.kind === "epic" && current.release);
   return (
-    <div data-product-body data-release-view className={productBody({ list: true })}>
+    <div data-product-body data-release-view className={productBody()}>
       <PageHeading focus>Releases</PageHeading>
       <AccessFeedback />
       <Choices {...props} />

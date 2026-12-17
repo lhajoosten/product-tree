@@ -8,10 +8,14 @@ export const productSplit = tv({
 export function paneColumns(width = initialExplorerWidth) {
   return { gridTemplateColumns: "min(" + width + "px, 52%) 8px minmax(0,1fr)" };
 }
-export const productContent = tv({ base: "min-w-0 flex-1 wrap-anywhere px-5 py-5 lg:px-10" });
+export const productContent = tv({
+  base: "min-w-0 flex-1 wrap-anywhere px-5 pt-3 pb-6 min-[1200px]:px-10",
+});
+// Keep working surfaces fluid. Only the two-column document view has a reading limit.
 export const productBody = tv({
-  variants: {
-    list: { true: "mt-6 max-w-4xl", false: "mt-8 max-w-3xl" },
-    work: { true: "max-w-6xl" },
-  },
+  base: "mt-5 min-w-0 [&_h1]:tracking-[-0.035em]",
+  variants: { work: { true: "max-w-6xl" } },
+});
+export const productHeading = tv({
+  base: "flex min-h-11 flex-wrap items-center justify-between gap-2",
 });

@@ -10,6 +10,10 @@ async function bounds(locator: Locator) {
 
 for (const [view, width] of [
   ["tree", 1366],
+  ["backlog", 1440],
+  ["sprint", 1440],
+  ["releases", 1440],
+  ["detail", 1920],
   ["tree", 414],
   ["detail", 320],
   ["backlog", 820],
@@ -35,7 +39,12 @@ for (const [view, width] of [
     });
     await page.goto(target.destination);
     await expect(page.locator(target.ready).first()).toBeVisible();
-    expect(await bounds(page.locator("[data-product-body]"))).toEqual(pending);
+    const loaded = await bounds(page.locator("[data-product-body]"));
+    expect(loaded).toEqual(pending);
+    if (width >= 1200) {
+      const available = width - loaded[0] - 40;
+      expect(loaded[2]).toBe(view === "detail" ? Math.min(1152, available) : available);
+    }
     expect(
       await page
         .locator("header img")
