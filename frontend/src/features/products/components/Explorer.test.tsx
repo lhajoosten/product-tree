@@ -5,16 +5,21 @@ import { Explorer, type ExplorerProps } from "./Explorer";
 
 function example() {
   return {
+    releases: [],
     root: {
+      count: 2,
       kind: "product",
       key: "root:42",
       name: "Meal Picker",
       children: [
         {
+          count: 2,
           kind: "epic",
           key: "orders",
           name: "Ordering",
-          children: [{ kind: "feature", key: "orders.checkout", name: "Checkout", children: [] }],
+          children: [
+            { kind: "feature", count: 2, key: "orders.checkout", name: "Checkout", children: [] },
+          ],
         },
       ],
     },

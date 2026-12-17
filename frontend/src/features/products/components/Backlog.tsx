@@ -21,8 +21,13 @@ import { backlogItems, type Branch } from "@/features/products/lib/hierarchy";
 
 export const initialFilters = { text: "", open: false, outside: false, progress: false };
 type Filters = typeof initialFilters;
-type FilterProps = { filters: Filters; update: (value: Filters) => void };
+type FilterProps = {
+  scopeControls: React.ReactNode;
+  filters: Filters;
+  update: (value: Filters) => void;
+};
 function BacklogFilters({
+  scopeControls,
   filters,
   update,
   total,
@@ -32,7 +37,8 @@ function BacklogFilters({
   const clear = () => update({ ...initialFilters, progress: filters.progress });
   return (
     <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm">
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {scopeControls}
         <fieldset
           aria-label="Backlog filters"
           className="flex flex-wrap rounded-lg border border-divider bg-inset p-1"
@@ -157,6 +163,7 @@ export function Backlog({
   tree,
   scope,
   choice,
+  scopeControls,
   filters,
   update,
 }: Props) {
@@ -211,6 +218,7 @@ export function Backlog({
       {scope && (
         <>
           <BacklogFilters
+            scopeControls={scopeControls}
             filters={filters}
             update={update}
             total={scoped.length}

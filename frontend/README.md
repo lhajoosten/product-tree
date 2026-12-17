@@ -580,6 +580,10 @@ different keys in each path. The component treats keys as opaque.
 | `expandedKeys` | `onToggle(key)` or `onCollapse()`       | Expand or fold rows independently of selection.                         |
 | `activeKey`    | `onSelect(key)`                         | Select a path. Pass `null` when unavailable so no row appears selected. |
 
+Supply PBI counts per occurrence and release shortcuts with opaque keys.
+**All work** clears the branch selection. Product grouping lists releases
+under the tree. Release grouping shows expandable release branches instead.
+Pass `onCreate` for editors and owners to offer creation beside a parent.
 The caller supplies the product icon, background and subtitle. The component
 owns the mobile disclosure and Escape focus restoration. Its nested lists
 use separate native buttons for expanding and selecting with Enter or Space.

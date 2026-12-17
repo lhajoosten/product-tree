@@ -7,6 +7,7 @@ export type TreeViewItem<T> = {
   label: string;
   children: readonly T[];
   icon?: ReactNode;
+  trailing?: ReactNode;
   emphasized?: boolean;
   labelClassName?: string;
 };
@@ -98,6 +99,7 @@ export function TreeView<T>({ items, connectItem, ...nav }: TreeViewProps<T>) {
                 {item.icon}
                 <span className="truncate">{item.label}</span>
               </button>
+              {item.trailing}
             </div>
             {item.children.length > 0 && nav.expandedKeys.has(item.key) && (
               <TreeView items={item.children} connectItem={connectItem} {...nav} />

@@ -6,7 +6,7 @@ import {
   productContent,
 } from "@/core/ui/product-layout";
 import { tv } from "tailwind-variants";
-import { Glyph } from "@/core/icons";
+import { Glyph, Plus, Layers, Box } from "@/core/icons";
 import { Select } from "@/core/ui/Select";
 import { useId, useState } from "react";
 import { Artwork } from "./CardBackground";
@@ -31,7 +31,7 @@ const explorerStyles = tv({
     explorer:
       " min-w-0 bg-explorer pt-2 pr-3 pb-6 pl-4 text-[14px] text-explorer-ink max-[740px]:max-h-[40%] max-[740px]:pr-4 max-[740px]:py-0",
     banner:
-      "relative isolate mx-0.5 mt-0.5 mb-[13px] grid grid-cols-[minmax(0,1fr)_2.5rem] h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] has-[[aria-current]]:outline-2 has-[[aria-current]]:outline-offset-1 has-[[aria-current]]:outline-focus",
+      "relative isolate mx-0.5 mt-0.5 mb-[13px] grid grid-cols-[minmax(0,1fr)_2.5rem] h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] ",
 
     title: "pl-3 pr-0 pb-2.5 text-[16px] tracking-[-0.015em] [&>svg]:mb-[19px]",
     toggle: "justify-center [&[aria-expanded=true]>svg]:rotate-90 pb-[22px]",
@@ -60,10 +60,15 @@ export type ExplorerNode = {
   readonly key: string;
   readonly kind: Level;
   readonly name: string;
+  readonly count: number;
   readonly children: readonly ExplorerNode[];
 };
 
+type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) => void;
+type Shortcut = Pick<ExplorerNode, "key" | "name" | "count">;
 export type ExplorerProps = {
+  releases: readonly Shortcut[];
+  onCreate?: Create;
   root: ExplorerNode;
   icon: ProductIcon;
   background: CardBackground;
@@ -90,14 +95,130 @@ const iconTone = tv({
     },
   },
 });
-const connectItem: TreeViewItemConnector<ExplorerNode> = (item) => ({
-  key: item.key,
-  label: item.name,
-  children: item.children,
-  icon: <Glyph icon={marks[item.kind]} />,
-  emphasized: item.kind === "release" || item.kind === "unscheduled",
-  labelClassName: iconTone({ kind: item.kind }),
-});
+function Add({ label, run }: { label: string; run: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="grid size-7 shrink-0 place-items-center rounded text-muted hover:bg-explorer-hover hover:text-link"
+      onClick={run}
+    >
+      <Plus aria-hidden="true" size={14} />
+    </button>
+  );
+}
+
+function Count({ value }: { value: number }) {
+  return (
+    <span className="shrink-0 text-xs tabular-nums text-muted" aria-label={value + " PBIs"}>
+      {value}
+    </span>
+  );
+}
+
+function RowActions({ item, create }: { item: ExplorerNode; create?: Create }) {
+  if (item.kind === "pbi" || item.kind === "task") return null;
+  const child = item.kind === "epic" ? "feature" : item.kind === "feature" ? "pbi" : "epic";
+  return (
+    <>
+      <Count value={item.count} />
+      {create && (
+        <Add
+          label={"Add " + (child === "pbi" ? "PBI" : child) + " to " + item.name}
+          run={() => create(child, item.key)}
+        />
+      )}
+    </>
+  );
+}
+
+function ScopeButton({
+  item,
+  active,
+  onSelect,
+  all = false,
+}: {
+  item: Shortcut;
+  active: string | null;
+  onSelect: (key: string) => void;
+  all?: boolean;
+}) {
+  const Icon = all ? Layers : Box;
+  const name = all ? "All work" : item.name;
+  return (
+    <button
+      type="button"
+      title={name}
+      aria-label={name}
+      aria-current={active === item.key || undefined}
+      className="flex w-full min-w-0 items-center gap-2 rounded-md p-2 text-left hover:bg-explorer-hover aria-[current=true]:bg-explorer-selection aria-[current=true]:font-semibold aria-[current=true]:text-selection-ink"
+      onClick={() => onSelect(item.key)}
+    >
+      <Icon aria-hidden="true" size={15} className="shrink-0" />
+      <span className="flex-1 truncate">{name}</span>
+      <Count value={item.count} />
+    </button>
+  );
+}
+
+function Scopes({
+  root,
+  releases,
+  grouping,
+  onCreate,
+  ...nav
+}: Pick<
+  ExplorerProps,
+  | "root"
+  | "releases"
+  | "grouping"
+  | "onCreate"
+  | "onSelect"
+  | "onToggle"
+  | "expandedKeys"
+  | "activeKey"
+>) {
+  const connectItem: TreeViewItemConnector<ExplorerNode> = (item) => ({
+    key: item.key,
+    label: item.name,
+    children: item.children,
+    icon: <Glyph icon={marks[item.kind]} />,
+    emphasized: item.kind === "release" || item.kind === "unscheduled",
+    labelClassName: iconTone({ kind: item.kind }),
+    trailing: <RowActions item={item} create={onCreate} />,
+  });
+  return (
+    <div className="mt-2">
+      <ScopeButton item={root} active={nav.activeKey} onSelect={nav.onSelect} all />
+      {grouping === "product" && (
+        <>
+          <TreeView items={root.children} connectItem={connectItem} {...nav} />
+          {onCreate && (
+            <button
+              className="flex min-h-9 items-center gap-2 px-2 text-muted hover:text-link"
+              onClick={() => onCreate("epic", root.key)}
+            >
+              <Plus aria-hidden="true" size={14} />
+              Add epic
+            </button>
+          )}
+        </>
+      )}
+      <div className="mt-3 flex items-center justify-between border-t border-divider py-2 text-muted">
+        <h3 className="text-[11px] font-semibold tracking-widest uppercase">Releases</h3>
+        {onCreate && <Add label="Add release" run={() => onCreate("release", root.key)} />}
+      </div>
+      {grouping === "release" ? (
+        <TreeView items={root.children} connectItem={connectItem} {...nav} />
+      ) : (
+        releases.map((item) => (
+          <ScopeButton key={item.key} item={item} active={nav.activeKey} onSelect={nav.onSelect} />
+        ))
+      )}
+    </div>
+  );
+}
 
 export function Explorer({
   root,
@@ -107,6 +228,8 @@ export function Explorer({
   grouping,
   onGroupChange,
   onCollapse,
+  releases,
+  onCreate,
   ...navigation
 }: ExplorerProps) {
   const { explorer: pane, collapse: collapseButton, banner, title, toggle } = explorerStyles();
@@ -116,6 +239,10 @@ export function Explorer({
   function dismiss() {
     setVisible(false);
     document.getElementById(trigger)?.focus({ preventScroll: true });
+  }
+  function create(kind: Parameters<Create>[0], key: string) {
+    if (visible) dismiss();
+    onCreate?.(kind, key);
   }
   const nav = {
     ...navigation,
@@ -180,12 +307,7 @@ export function Explorer({
             >
               <Artwork background={background} />
             </div>
-            <button
-              aria-current={nav.activeKey === root.key || undefined}
-              className={title()}
-              title={root.name}
-              onClick={() => nav.onSelect(root.key)}
-            >
+            <button className={title()} title={root.name} onClick={() => nav.onSelect(root.key)}>
               <Glyph icon={icon} />
               <span className="min-w-0">
                 <strong className="block truncate">{root.name}</strong>
@@ -202,7 +324,13 @@ export function Explorer({
             />
           </div>
           {nav.expandedKeys.has(root.key) && (
-            <TreeView items={root.children} connectItem={connectItem} {...nav} />
+            <Scopes
+              root={root}
+              releases={releases}
+              grouping={grouping}
+              onCreate={onCreate && create}
+              {...nav}
+            />
           )}
         </nav>
       </div>

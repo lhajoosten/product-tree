@@ -1,3 +1,5 @@
+import { tv } from "tailwind-variants";
+import { useExplorerCreate } from "../hooks/use-explorer-create";
 import { Releases } from "./Releases";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
@@ -514,46 +516,75 @@ function Breadcrumb({ path, select }: { path: Branch[]; select: (key: string) =>
   );
 }
 
-function Scope({ path, select }: { path: Branch[]; select: (key: string) => void }) {
+const scopeStyle = tv({
+  base: "flex flex-wrap gap-2",
+  variants: { inline: { true: "min-w-0 max-w-full", false: "mt-3 items-center text-sm" } },
+});
+
+function Scope({
+  path,
+  select,
+  inline = false,
+}: {
+  inline?: boolean;
+  path: Branch[];
+  select: (key: string) => void;
+}) {
   if (path.length === 1) return null;
   const release = path.find((item) => item.kind === "release" || item.kind === "unscheduled");
   const branch = path.at(-1);
   const filtered = branch !== release ? branch : undefined;
   const productKey = filtered ? "product/" + filtered.kind + "/" + filtered.id : "product";
   return (
-    <fieldset aria-label="Current scope" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+    <fieldset aria-label="Current scope" className={scopeStyle({ inline })}>
       {release && (
         <button
-          className="rounded-full bg-badge px-3 py-1 text-link"
+          className="max-w-full truncate rounded-md bg-badge px-3 py-1.5 font-medium text-link hover:bg-hover"
           aria-label={"Clear release " + release.name}
           onClick={() => select(productKey)}
         >
-          Release · {release.name} ×
+          {!inline && "Release · "}
+          {release.name} ×
         </button>
       )}
       {filtered && (
         <button
-          className="rounded-full bg-badge px-3 py-1 text-link"
+          className="max-w-full truncate rounded-md bg-badge px-3 py-1.5 font-medium text-link hover:bg-hover"
           aria-label={"Clear branch " + filtered.name}
           onClick={() => select(release?.key ?? "product")}
         >
-          Branch · {filtered.name} ×
+          {!inline && "Branch · "}
+          {filtered.name} ×
         </button>
       )}
-      <button className="px-1 py-1 text-link hover:underline" onClick={() => select("product")}>
-        Show whole product
-      </button>
+      {!inline && (
+        <button className="px-1 py-1 text-link hover:underline" onClick={() => select("product")}>
+          Show whole product
+        </button>
+      )}
     </fieldset>
   );
 }
 
+function scopeAboveHeading(view: string | undefined, path: Branch[]) {
+  return !path.length || view === "sprint" || view === "releases";
+}
+
 const productRoute = "/workspaces/$workspaceId_/products/$productId";
+function explorerReleases(tree: TreeSnapshot) {
+  const counts = new Map<string, number>();
+  for (const pbi of tree.pbis)
+    if (pbi.release_id) counts.set(pbi.release_id, (counts.get(pbi.release_id) ?? 0) + 1);
+  return tree.releases.map(({ id, name }) => ({ key: id, name, count: counts.get(id) ?? 0 }));
+}
+
 export function ProductTree({
   accountId,
   workspace,
   productId,
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
   const listOrigin = useListNavigation();
+  const create = useExplorerCreate(workspace);
   const [filters, update] = useState(initialFilters);
   const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
@@ -572,6 +603,8 @@ export function ProductTree({
         explorer={
           <Explorer
             root={root}
+            releases={explorerReleases(tree)}
+            onCreate={create}
             activeKey={path.at(-1)?.key ?? null}
             expandedKeys={opened}
             grouping={grouping}
@@ -596,7 +629,7 @@ export function ProductTree({
               ← All products
             </Link>
           </div>
-          {(view || !path.length) && <Scope path={path} select={select} />}
+          {scopeAboveHeading(view, path) && <Scope path={path} select={select} />}
         </div>
         {!path.length && <output>That path is unavailable. Select an item in the explorer.</output>}
         {view === "sprint" ? (
@@ -609,6 +642,7 @@ export function ProductTree({
           />
         ) : view === "backlog" ? (
           <Backlog
+            scopeControls={<Scope inline path={path} select={select} />}
             product={product}
             filters={filters}
             update={update}
