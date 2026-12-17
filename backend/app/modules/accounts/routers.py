@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from app.modules.accounts.schemas import (
+    CodeReplacement,
     EmailConfirmation,
     EmailRequest,
     PasskeyLabel,
@@ -23,11 +24,13 @@ from app.modules.identity.public import (
     AuthenticationRequired,
     AuthenticationUnavailable,
     AuthenticatorSetup,
+    CodeStatus,
     EmailDeliveryFailed,
     EmailStatus,
     EmailUnavailable,
     FreshAuthenticationRequired,
     IdentityConflict,
+    IssuedCodes,
     LastPasskeyRequired,
     Options,
     PasskeyList,
@@ -35,10 +38,12 @@ from app.modules.identity.public import (
     PasswordStatus,
     begin_setup,
     cancel_setup,
+    code_status,
     complete_passkey,
     confirm_email,
     email_status,
     finish_setup,
+    issue_codes,
     list_passkeys,
     list_sessions,
     password_status,
@@ -109,6 +114,7 @@ def account_router() -> APIRouter:
     _passkey_routes(router)
     _session_routes(router)
     _password_routes(router)
+    _code_routes(router)
     return router
 
 
@@ -259,3 +265,19 @@ def _password_routes(router: APIRouter) -> None:
     async def delete_password(body: PasswordRemoval, db: Database, token: SessionToken) -> None:
         """Remove a confirmed pair only when another method remains."""
         await remove_password(db, token, body.expected_account_id, body.version)
+
+
+def _code_routes(router: APIRouter) -> None:
+    @router.get("/me/recovery-codes", dependencies=[operation("account.codes.read")])
+    @raises(AuthenticationRequired)
+    async def get_codes(db: Database, token: SessionToken) -> CodeStatus:
+        """Return the number of unspent backup codes."""
+        return await code_status(db, token)
+
+    @router.post("/me/recovery-codes", dependencies=[operation("account.codes.issue")])
+    @raises(AuthenticationRequired, FreshAuthenticationRequired, IdentityConflict)
+    async def replace_codes(
+        body: CodeReplacement, db: Database, token: SessionToken
+    ) -> IssuedCodes:
+        """Issue the only plaintext copy of the replacement set."""
+        return await issue_codes(db, token, body.expected_account_id, body.generation)

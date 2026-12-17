@@ -73,3 +73,9 @@ class PasswordRemoval(PasskeyOwner):
     """Require the specific pair the user reviewed."""
 
     version: UUID
+
+
+class CodeReplacement(PasskeyOwner):
+    """Confirm replacement of the set displayed in Security."""
+
+    generation: UUID | None

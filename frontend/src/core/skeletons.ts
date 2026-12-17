@@ -30,6 +30,7 @@ const registry = {
       ready: '[data-view="security"]',
       sources: [
         "features/accounts/components/Security.tsx",
+        "features/accounts/components/RecoveryCodes.tsx",
         "features/accounts/components/Sessions.tsx",
       ],
     },
