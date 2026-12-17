@@ -6,8 +6,8 @@ from unittest.mock import patch
 from uuid import UUID
 
 import pytest
-from app.modules.identity.entities import Session
-from app.modules.identity.secrets import IDLE_LIMIT, SESSION_LIMIT, now
+from app.modules.authn.entities import Session
+from app.modules.authn.secrets import IDLE_LIMIT, SESSION_LIMIT, now
 from app.platform.config import settings
 from sqlalchemy import update
 

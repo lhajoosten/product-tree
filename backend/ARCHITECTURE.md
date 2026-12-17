@@ -105,20 +105,19 @@ a record, including suspension status. Only a verified session supplies a
 Lock the account and recheck ownership before using it. Keep directory reads
 and writes in the caller's transaction.
 
-The split in #339 moves session, credential and grant exports to `authn`,
-permission decisions to `authz` and profile orchestration to `accounts`.
-Keep these dependencies one-way toward identity. Workspace membership stays
-with workspaces.
+Identity owns account records and verified addresses. Other capabilities call
+`identity.public` for account operations. Credential material and session
+state stay private to authentication.
 
+## Authentication
 
-`app/modules/identity/public.py` exposes verified account values, invitation
-operations and a member directory projection. Account, passkey and session
-entities stay private. The application supplies `app/modules/workspaces/enrollment.py`
-to the authentication router through the `WorkspaceOperations` protocol.
-Identity cannot import the workspace implementation or other capabilities.
+`authn.public` verifies sessions and exposes credential and grant operations.
+HTTP adapters receive the session cookie through `authn.dependencies`.
+The application supplies `app/modules/workspaces/enrollment.py` through the
+`WorkspaceOperations` protocol so authn never imports workspaces.
 
-Identity readers resolve credential and session ownership before locking.
-Identity writers acquire the account lock before credential changes or session
+Authentication readers resolve credential and session ownership before locking.
+Authentication writers acquire the account lock before credential changes or session
 refresh. Grant consumption rereads the locked grant after the workspace or
 account check. The ceremony operation commits its own atomic delete before
 verification to prevent replay. Repositories never start these transactions.
@@ -134,21 +133,21 @@ cannot reuse a challenge. The operator entry point is
 ## Accounts
 
 `app/modules/accounts` owns the current user's profile API. It reuses the
-enrollment name constraint and calls `identity.public.rename_current_account`
-inside one transaction. Identity verifies and locks the session owner before
+enrollment name constraint and calls `authn.public.rename_current_account`
+inside one transaction. Authn verifies and locks the session owner before
 comparing the expected account ID. The name on the existing account remains
 the source for sessions and workspace member lists.
-Private email has a separate account-scoped response. Identity owns proofs,
-verified uniqueness, delivery and recovery eligibility. Only a successful
+Private email has a separate account-scoped response. Authn owns proofs,
+delivery and recovery eligibility. Identity enforces verified uniqueness. Only a successful
 confirmation changes the recovery address and revokes older recovery grants.
 
 Accounts also exposes the signed-in user's Security page operations through
-`identity.public`. Identity owns session-bound passkey registration, the
+`authn.public`. Authn owns session-bound passkey registration, the
 management UUID projection and the last-method check under the account lock.
 Enrollment and recovery still require a grant and cannot consume an additional
 passkey challenge.
 
-Session management uses a separate UUID that survives token rotation. Identity
+Session management uses a separate UUID that survives token rotation. Authn
 checks the expected account and current session under the account lock before
 deleting other sessions. The management UUID cannot authenticate requests.
 Only coarse display labels and timestamps accompany these IDs. Expiry uses

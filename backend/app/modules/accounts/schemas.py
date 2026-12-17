@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from app.modules.identity.schemas import CeremonyFinish, Name
+from app.modules.authn.schemas import CeremonyFinish, Name
 from pydantic import BaseModel, EmailStr, Field
 
 

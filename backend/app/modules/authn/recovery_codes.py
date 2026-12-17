@@ -5,11 +5,10 @@ from dataclasses import dataclass, field
 from secrets import token_bytes
 from uuid import UUID, uuid4
 
-from app.modules.identity.directory import active_account
-from app.modules.identity.entities import RecoveryCode
-from app.modules.identity.exceptions import AuthenticationFailed, IdentityConflict
-from app.modules.identity.repositories import require_fresh, verify_session
-from app.modules.identity.secrets import digest
+from app.modules.authn.entities import RecoveryCode
+from app.modules.authn.repositories import require_fresh, verify_session
+from app.modules.authn.secrets import digest
+from app.modules.identity.public import AuthenticationFailed, IdentityConflict, active_account
 from app.platform.database import transaction
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession

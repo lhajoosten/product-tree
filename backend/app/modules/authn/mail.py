@@ -3,7 +3,7 @@
 from html import escape
 from pathlib import Path
 
-from app.modules.identity.exceptions import EmailDeliveryFailed
+from app.modules.authn.exceptions import EmailDeliveryFailed
 from app.platform.mail import DeliveryError, send_email
 
 _TEMPLATES = Path(__file__).with_name("templates")

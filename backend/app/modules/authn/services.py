@@ -2,24 +2,18 @@
 
 from uuid import UUID
 
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.config import BrowserIdentity
-from app.modules.identity.contracts import (
-    Principal,
-    RegistrationPurpose,
-    WorkspaceOperations,
-    WorkspaceView,
-)
-from app.modules.identity.exceptions import AuthenticationFailed, AuthenticationRequired
-from app.modules.identity.recovery_codes import IssuedCodes, stage_codes
-from app.modules.identity.repositories import (
-    IdentityWriter,
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.config import BrowserIdentity
+from app.modules.authn.contracts import RegistrationPurpose, WorkspaceOperations, WorkspaceView
+from app.modules.authn.recovery_codes import IssuedCodes, stage_codes
+from app.modules.authn.repositories import (
+    AuthenticationWriter,
     browser_session,
     remove_session,
     verify_session,
 )
-from app.modules.identity.secrets import FRESH_LIMIT, now
-from app.modules.identity.webauthn import (
+from app.modules.authn.secrets import FRESH_LIMIT, now
+from app.modules.authn.webauthn import (
     Options,
     assertion_options,
     consume_ceremony,
@@ -27,6 +21,7 @@ from app.modules.identity.webauthn import (
     finish_registration,
     registration_options,
 )
+from app.modules.identity.public import AuthenticationFailed, AuthenticationRequired, Principal
 from app.platform.database import transaction
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,7 +43,7 @@ async def logout(db: AsyncSession, token: str | None) -> None:
             _, session = await browser_session(db, token)
         except AuthenticationRequired:
             return
-        await IdentityWriter(db).discard(session)
+        await AuthenticationWriter(db).discard(session)
 
 
 async def start_registration(

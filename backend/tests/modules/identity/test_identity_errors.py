@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 from app.main import app
-from app.modules.identity.exceptions import AuthenticationRateLimited
+from app.modules.authn.exceptions import AuthenticationRateLimited
 from app.platform.config import settings
 from app.platform.database import DatabaseContext, DatabaseError
 from fastapi.testclient import TestClient
@@ -42,7 +42,7 @@ def test_session_failure_contract(code: str) -> None:
     )
     with (
         patch("app.hooks.upgrade_database"),
-        patch("app.modules.identity.services.verify_session", side_effect=failure),
+        patch("app.modules.authn.services.verify_session", side_effect=failure),
         TestClient(app, raise_server_exceptions=False) as client,
     ):
         response = client.get("/api/auth/session")
@@ -64,9 +64,7 @@ def test_throttled_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
     with (
         patch("app.hooks.upgrade_database"),
         TestClient(app) as client,
-        patch(
-            "app.modules.identity.services.limit_attempts", side_effect=AuthenticationRateLimited()
-        ),
+        patch("app.modules.authn.services.limit_attempts", side_effect=AuthenticationRateLimited()),
     ):
         response = client.post(
             "/api/auth/sign-in/options", headers={"Origin": "http://localhost:5173"}

@@ -4,11 +4,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from app.modules.identity.contracts import Principal
-from app.modules.identity.entities import Session
-from app.modules.identity.exceptions import IdentityConflict
-from app.modules.identity.repositories import browser_session, require_fresh
-from app.modules.identity.secrets import IDLE_LIMIT, SESSION_LIMIT
+from app.modules.authn.entities import Session
+from app.modules.authn.repositories import browser_session, require_fresh
+from app.modules.authn.secrets import IDLE_LIMIT, SESSION_LIMIT
+from app.modules.identity.public import IdentityConflict, Principal
 from app.platform.database import transaction
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession

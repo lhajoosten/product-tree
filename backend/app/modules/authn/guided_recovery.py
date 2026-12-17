@@ -1,13 +1,18 @@
 """Prove mailbox access and redeem one backup for a replacement grant."""
 
-from app.modules.identity import mail
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.directory import account_for_email, lock_account, verified_address
-from app.modules.identity.entities import RecoveryCode, RecoveryLink
-from app.modules.identity.exceptions import AuthenticationFailed, EmailDeliveryFailed
-from app.modules.identity.grants import issue_recovery
-from app.modules.identity.recovery_codes import redeem_code
-from app.modules.identity.secrets import RECOVERY_LIMIT, digest, issue_secret, now
+from app.modules.authn import mail
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.entities import RecoveryCode, RecoveryLink
+from app.modules.authn.exceptions import EmailDeliveryFailed
+from app.modules.authn.grants import issue_recovery
+from app.modules.authn.recovery_codes import redeem_code
+from app.modules.authn.secrets import RECOVERY_LIMIT, digest, issue_secret, now
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    account_for_email,
+    lock_account,
+    verified_address,
+)
 from app.platform.database import transaction
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

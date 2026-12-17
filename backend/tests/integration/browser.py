@@ -11,7 +11,7 @@ from uuid import UUID
 import cbor2
 import httpx
 from app.main import create_app
-from app.modules.identity.grants import bootstrap
+from app.modules.authn.grants import bootstrap
 from app.platform.database import Base, transaction
 from app.platform.http.database import get_database
 from cryptography.hazmat.primitives import hashes

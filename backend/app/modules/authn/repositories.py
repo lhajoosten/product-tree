@@ -2,16 +2,10 @@
 
 from uuid import UUID
 
-from app.modules.identity.contracts import CeremonyKind, Principal
-from app.modules.identity.directory import AccountInfo, active_account, rename_account
-from app.modules.identity.entities import Ceremony, Grant, Passkey, Session
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    AuthenticationRequired,
-    FreshAuthenticationRequired,
-    IdentityConflict,
-)
-from app.modules.identity.secrets import (
+from app.modules.authn.contracts import CeremonyKind
+from app.modules.authn.entities import Ceremony, Grant, Passkey, Session
+from app.modules.authn.exceptions import FreshAuthenticationRequired
+from app.modules.authn.secrets import (
     FRESH_LIMIT,
     IDLE_LIMIT,
     SESSION_LIMIT,
@@ -19,13 +13,22 @@ from app.modules.identity.secrets import (
     issue_secret,
     now,
 )
+from app.modules.identity.public import (
+    AccountInfo,
+    AuthenticationFailed,
+    AuthenticationRequired,
+    IdentityConflict,
+    Principal,
+    active_account,
+    rename_account,
+)
 from app.platform.observability.recorder import record_authenticated_user
 from app.platform.persistence import Reader, Writer
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-class IdentityReader(Reader):
+class AuthenticationReader(Reader):
     """Fetch only the identifiers required before account locking."""
 
     async def session_owner(self, key: bytes) -> UUID:
@@ -53,7 +56,7 @@ class IdentityReader(Reader):
         return await self._session.get(Grant, key)
 
 
-class IdentityWriter(IdentityReader, Writer):
+class AuthenticationWriter(AuthenticationReader, Writer):
     """Use the caller's transaction for locking and staging identity records."""
 
     async def lock_session(self, key: bytes) -> Session | None:
@@ -94,7 +97,7 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[AccountI
     if token is None:
         raise AuthenticationRequired()
     key = digest(token)
-    writer = IdentityWriter(db)
+    writer = AuthenticationWriter(db)
     account_id = await writer.session_owner(key)
 
     account = await active_account(db, account_id)
@@ -139,7 +142,7 @@ def create_session(db: AsyncSession, account_id: UUID, device: str) -> str:
     """Issue a new browser session after a valid assertion."""
     token, key = issue_secret()
     timestamp = now()
-    IdentityWriter(db).stage(
+    AuthenticationWriter(db).stage(
         Session(
             digest=key,
             device=device,

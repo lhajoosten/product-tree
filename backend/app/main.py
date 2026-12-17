@@ -3,9 +3,9 @@
 from app.hooks import lifespan
 from app.modules.accounts.routers import account_router
 from app.modules.agents.routers import agent_router
-from app.modules.identity.config import configured_browser_identity
-from app.modules.identity.dependencies import private_responses
-from app.modules.identity.routers import authentication_router
+from app.modules.authn.config import configured_browser_identity
+from app.modules.authn.dependencies import private_responses
+from app.modules.authn.routers import authentication_router
 from app.modules.products import routers as products
 from app.modules.products.tree import routers as tree
 from app.modules.workspaces import enrollment

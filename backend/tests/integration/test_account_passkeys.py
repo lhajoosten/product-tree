@@ -7,8 +7,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from app.modules.identity.entities import Session
-from app.modules.identity.secrets import now
+from app.modules.authn.entities import Session
+from app.modules.authn.secrets import now
 from app.platform.config import settings
 from sqlalchemy import update
 

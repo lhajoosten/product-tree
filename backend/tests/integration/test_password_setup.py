@@ -7,8 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from app.modules.identity.entities import PasswordMethod, PendingAuthenticator, VerifiedEmail
-from app.modules.identity.secrets import now
+from app.modules.authn.entities import PasswordMethod, PendingAuthenticator
+from app.modules.authn.secrets import now
+from app.modules.identity.entities import VerifiedEmail
 from app.platform.config import settings
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.twofactor.totp import TOTP

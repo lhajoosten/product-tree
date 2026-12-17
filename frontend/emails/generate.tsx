@@ -9,7 +9,7 @@ import {
   VerifyEmail,
 } from "./account.tsx";
 
-const directory = new URL("../../backend/app/modules/identity/templates/", import.meta.url);
+const directory = new URL("../../backend/app/modules/authn/templates/", import.meta.url);
 const check = process.argv.includes("--check");
 
 async function output(filename: string, content: string) {

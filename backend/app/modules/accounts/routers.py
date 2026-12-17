@@ -16,20 +16,16 @@ from app.modules.accounts.schemas import (
     SessionOwner,
     SetupReference,
 )
-from app.modules.identity.dependencies import Browser, Database, IdentityRoute, SessionToken, source
-from app.modules.identity.public import (
+from app.modules.authn.dependencies import Browser, Database, IdentityRoute, SessionToken, source
+from app.modules.authn.public import (
     ActiveSessions,
-    AuthenticationFailed,
     AuthenticationRateLimited,
-    AuthenticationRequired,
     AuthenticationUnavailable,
     AuthenticatorSetup,
     CodeStatus,
     EmailDeliveryFailed,
     EmailStatus,
-    EmailUnavailable,
     FreshAuthenticationRequired,
-    IdentityConflict,
     IssuedCodes,
     LastPasskeyRequired,
     Options,
@@ -54,6 +50,12 @@ from app.modules.identity.public import (
     revoke_passkey,
     revoke_sessions,
     start_passkey,
+)
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    AuthenticationRequired,
+    EmailUnavailable,
+    IdentityConflict,
 )
 from app.platform.database import transaction
 from app.platform.exceptions import raises

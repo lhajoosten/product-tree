@@ -8,8 +8,8 @@ from email.message import EmailMessage
 from subprocess import DEVNULL, CalledProcessError, TimeoutExpired, run
 from uuid import UUID
 
-from app.modules.identity.config import configured_browser_identity
-from app.modules.identity.entities import (
+from app.modules.authn.config import configured_browser_identity
+from app.modules.authn.entities import (
     AttemptWindow,
     Ceremony,
     Grant,
@@ -21,10 +21,10 @@ from app.modules.identity.entities import (
     RecoveryNotice,
     Session,
 )
-from app.modules.identity.exceptions import AccessRejected
-from app.modules.identity.grants import bootstrap, deactivate, issue_recovery, restore
-from app.modules.identity.mail import send_change_notice, send_password_notice
-from app.modules.identity.secrets import IDLE_LIMIT, SESSION_LIMIT, now
+from app.modules.authn.grants import bootstrap, deactivate, issue_recovery, restore
+from app.modules.authn.mail import send_change_notice, send_password_notice
+from app.modules.authn.secrets import IDLE_LIMIT, SESSION_LIMIT, now
+from app.modules.identity.public import AccessRejected
 from app.platform.config import settings
 from app.platform.database import database_engine, session_factory, transaction
 from pydantic import EmailStr, TypeAdapter, ValidationError

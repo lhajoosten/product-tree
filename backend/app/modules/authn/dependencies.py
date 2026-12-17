@@ -2,11 +2,8 @@
 
 from typing import Annotated, override
 
-from app.modules.identity.config import BrowserIdentity, configured_browser_identity
-from app.modules.identity.exceptions import (
-    AuthenticationUnavailable,
-    RequestOriginRejected,
-)
+from app.modules.authn.config import BrowserIdentity, configured_browser_identity
+from app.modules.authn.exceptions import AuthenticationUnavailable, RequestOriginRejected
 from app.platform.config import settings
 from app.platform.exceptions import Failures, raises
 from app.platform.http.database import get_session

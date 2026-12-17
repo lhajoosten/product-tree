@@ -5,14 +5,13 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
+from app.modules.authn.dependencies import Database, SessionToken
+from app.modules.authn.public import FreshAuthenticationRequired, verify_session
 from app.modules.authz.public import WorkspacePermission, permission_can_be_denied
-from app.modules.identity.dependencies import Database, SessionToken
 from app.modules.identity.public import (
     AuthenticationRequired,
-    FreshAuthenticationRequired,
     PermissionDenied,
     WorkspaceResourceNotFound,
-    verify_session,
 )
 from app.modules.workspaces import repositories
 from app.modules.workspaces.access import workspace_operation

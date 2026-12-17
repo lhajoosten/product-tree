@@ -2,18 +2,15 @@
 
 from uuid import UUID
 
+from app.modules.authn.dependencies import IdentityRoute
+from app.modules.authn.schemas import GrantToken, WorkspaceSummary
 from app.modules.authz.public import Role
-from app.modules.identity.dependencies import IdentityRoute
 from app.modules.identity.public import (
     AuthenticationFailed,
     IdentityConflict,
     LastOwnerRequired,
     PermissionDenied,
     WorkspaceResourceNotFound,
-)
-from app.modules.identity.schemas import (
-    GrantToken,
-    WorkspaceSummary,
 )
 from app.modules.workspaces import services
 from app.modules.workspaces.dependencies import (

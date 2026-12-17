@@ -2,8 +2,8 @@
 
 from uuid import UUID
 
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.dependencies import (
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.dependencies import (
     Browser,
     Database,
     SessionToken,
@@ -11,22 +11,22 @@ from app.modules.identity.dependencies import (
     set_session,
     source,
 )
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
+from app.modules.authn.exceptions import (
     AuthenticationRateLimited,
     AuthenticationUnavailable,
     PasswordRejected,
 )
-from app.modules.identity.password_login import (
+from app.modules.authn.password_login import (
     Purpose,
     cancel_login,
     finish_login,
     login_enabled,
     start_login,
 )
-from app.modules.identity.password_reset import deliver_reset, reset_password
-from app.modules.identity.schemas import Token
-from app.modules.identity.sessions import device_label
+from app.modules.authn.password_reset import deliver_reset, reset_password
+from app.modules.authn.schemas import Token
+from app.modules.authn.sessions import device_label
+from app.modules.identity.public import AuthenticationFailed
 from app.platform.exceptions import raises
 from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation

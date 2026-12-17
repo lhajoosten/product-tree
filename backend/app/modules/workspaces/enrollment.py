@@ -2,12 +2,8 @@
 
 from uuid import UUID
 
-from app.modules.identity.public import (
-    AuthenticationFailed,
-    Invitation,
-    WorkspaceView,
-    check_issuer,
-)
+from app.modules.authn.public import Invitation, WorkspaceView
+from app.modules.identity.public import AuthenticationFailed, check_issuer
 from app.modules.workspaces import repositories
 from app.modules.workspaces.access import require_permission
 from app.modules.workspaces.entities import Membership, Workspace

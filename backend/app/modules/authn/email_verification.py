@@ -6,9 +6,8 @@ from datetime import timedelta
 from secrets import compare_digest, randbelow, token_bytes
 from uuid import UUID
 
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.directory import assign_address, verified_address
-from app.modules.identity.entities import (
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.entities import (
     Grant,
     PasswordChallenge,
     PasswordReset,
@@ -17,16 +16,17 @@ from app.modules.identity.entities import (
     RecoveryLink,
     RecoveryNotice,
 )
-from app.modules.identity.exceptions import (
+from app.modules.authn.exceptions import AuthenticationRateLimited, EmailDeliveryFailed
+from app.modules.authn.mail import send_verification
+from app.modules.authn.repositories import require_fresh, verify_session
+from app.modules.authn.secrets import now
+from app.modules.identity.public import (
     AuthenticationFailed,
-    AuthenticationRateLimited,
-    EmailDeliveryFailed,
     EmailUnavailable,
     IdentityConflict,
+    assign_address,
+    verified_address,
 )
-from app.modules.identity.mail import send_verification
-from app.modules.identity.repositories import require_fresh, verify_session
-from app.modules.identity.secrets import now
 from app.platform.config import settings
 from app.platform.database import transaction
 from sqlalchemy import delete

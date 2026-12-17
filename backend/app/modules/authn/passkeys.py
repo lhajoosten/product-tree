@@ -4,29 +4,24 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.config import BrowserIdentity
-from app.modules.identity.contracts import Principal
-from app.modules.identity.directory import AccountInfo
-from app.modules.identity.enrollment import usable_password
-from app.modules.identity.entities import Ceremony, Passkey, Session
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    IdentityConflict,
-    LastPasskeyRequired,
-)
-from app.modules.identity.repositories import (
-    IdentityReader,
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.config import BrowserIdentity
+from app.modules.authn.enrollment import usable_password
+from app.modules.authn.entities import Ceremony, Passkey, Session
+from app.modules.authn.exceptions import LastPasskeyRequired
+from app.modules.authn.repositories import (
+    AuthenticationReader,
     browser_session,
     require_fresh,
     verify_session,
 )
-from app.modules.identity.secrets import CEREMONY_LIMIT, now
-from app.modules.identity.webauthn import (
-    Options,
-    consume_ceremony,
-    creation_options,
-    verified_passkey,
+from app.modules.authn.secrets import CEREMONY_LIMIT, now
+from app.modules.authn.webauthn import Options, consume_ceremony, creation_options, verified_passkey
+from app.modules.identity.public import (
+    AccountInfo,
+    AuthenticationFailed,
+    IdentityConflict,
+    Principal,
 )
 from app.platform.database import transaction
 from sqlalchemy import select
@@ -82,7 +77,7 @@ async def start_passkey(
     await limit_attempts(db, "passkey_options", peer, limit=20)
     async with transaction(db):
         owner, session = await _owner(db, token, expected)
-        existing = await IdentityReader(db).credential_ids(owner.id)
+        existing = await AuthenticationReader(db).credential_ids(owner.id)
         options = creation_options(config, owner.id, owner.name, exclude=existing)
         identifier = uuid4()
         db.add(

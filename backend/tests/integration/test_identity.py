@@ -11,11 +11,10 @@ from uuid import UUID
 import httpx
 import pytest
 from app.main import app
-from app.modules.identity.contracts import Invitation
-from app.modules.identity.entities import Grant, RecoveryNotice, Session
-from app.modules.identity.exceptions import IdentityConflict
-from app.modules.identity.grants import deactivate, issue_recovery, restore
-from app.modules.identity.secrets import (
+from app.modules.authn.contracts import Invitation
+from app.modules.authn.entities import Grant, RecoveryNotice, Session
+from app.modules.authn.grants import deactivate, issue_recovery, restore
+from app.modules.authn.secrets import (
     FRESH_LIMIT,
     IDLE_LIMIT,
     RECOVERY_LIMIT,
@@ -23,6 +22,7 @@ from app.modules.identity.secrets import (
     digest,
     now,
 )
+from app.modules.identity.public import IdentityConflict
 from app.modules.workspaces import enrollment
 from app.modules.workspaces.access import workspace_operation
 from app.modules.workspaces.entities import Membership, Workspace

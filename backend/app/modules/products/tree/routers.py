@@ -3,7 +3,7 @@
 from typing import assert_never
 from uuid import UUID
 
-from app.modules.identity.dependencies import IdentityRoute
+from app.modules.authn.dependencies import IdentityRoute
 from app.modules.identity.public import (
     PermissionDenied,
     WorkspaceResourceNotFound,

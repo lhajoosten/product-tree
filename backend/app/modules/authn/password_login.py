@@ -3,32 +3,30 @@
 from typing import Literal
 from uuid import UUID, uuid4
 
-from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.directory import account_for_email, lock_account, verified_address
-from app.modules.identity.entities import (
-    PasswordChallenge,
-    PasswordMethod,
-    Session,
-)
-from app.modules.identity.exceptions import (
-    AuthenticationFailed,
-    AuthenticationRequired,
-    AuthenticationUnavailable,
-)
-from app.modules.identity.passwords import (
+from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.entities import PasswordChallenge, PasswordMethod, Session
+from app.modules.authn.exceptions import AuthenticationUnavailable
+from app.modules.authn.passwords import (
     encryption_key,
     hash_password,
     matches_password,
     open_seed,
     totp_step,
 )
-from app.modules.identity.repositories import (
+from app.modules.authn.repositories import (
     browser_session,
     create_session,
     remove_session,
     rotate_session,
 )
-from app.modules.identity.secrets import CEREMONY_LIMIT, digest, issue_secret, now
+from app.modules.authn.secrets import CEREMONY_LIMIT, digest, issue_secret, now
+from app.modules.identity.public import (
+    AuthenticationFailed,
+    AuthenticationRequired,
+    account_for_email,
+    lock_account,
+    verified_address,
+)
 from app.platform.database import transaction
 from app.platform.observability.recorder import record_authenticated_user
 from sqlalchemy import delete, select
