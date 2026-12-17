@@ -271,6 +271,12 @@ authenticator app or enter the setup key manually, then enter its six-digit
 code. Keep the existing authenticator until a replacement is confirmed.
 Canceling leaves the current sign-in method in place.
 
+Choose **Generate recovery codes** and copy or download the set. Save it
+separately from your authenticator and confirm that you saved it. Only the
+remaining count is available after you leave. If interrupted, refresh Security
+and replace the set. Confirmation invalidates all older codes. Using a code
+for recovery also requires access to your verified mailbox.
+
 Under **Active sessions**, **This session** marks your current browser.
 Other sessions show when they were last active. Device names are approximate,
 and older sessions may just say **Browser**. Choose **Sign out** beside one
