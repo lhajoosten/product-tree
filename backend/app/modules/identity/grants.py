@@ -4,6 +4,13 @@ from datetime import timedelta
 from uuid import UUID
 
 from app.modules.identity.contracts import GrantKind, Invitation, Role, WorkspaceOperations
+from app.modules.identity.directory import (
+    active_account,
+    has_accounts,
+    lock_account,
+    set_disabled_at,
+    verified_address,
+)
 from app.modules.identity.entities import (
     Grant,
     PasswordChallenge,
@@ -11,14 +18,13 @@ from app.modules.identity.entities import (
     PendingAuthenticator,
     PendingEmail,
     RecoveryLink,
-    VerifiedEmail,
 )
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRateLimited,
     IdentityConflict,
 )
-from app.modules.identity.repositories import IdentityReader, IdentityWriter, active_account
+from app.modules.identity.repositories import IdentityWriter
 from app.modules.identity.secrets import (
     BOOTSTRAP_LIMIT,
     INVITE_LIMIT,
@@ -37,7 +43,7 @@ _MAX_CEREMONIES_PER_GRANT = 8
 async def require_empty_installation(db: AsyncSession) -> None:
     """Serialize first-account issuance and redemption across application workers."""
     await db.execute(text(f"SELECT pg_advisory_xact_lock({_BOOTSTRAP_LOCK})"))
-    if await IdentityReader(db).has_accounts():
+    if await has_accounts(db):
         raise IdentityConflict()
 
 
@@ -69,8 +75,8 @@ def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) ->
 async def issue_recovery(db: AsyncSession, account_id: UUID, notification_address: str) -> str:
     """Issue a replacement grant after independent operator or mailbox and code proof."""
     await active_account(db, account_id)
-    verified = await db.get(VerifiedEmail, account_id)
-    if verified and verified.address != notification_address:
+    verified = await verified_address(db, account_id)
+    if verified and verified != notification_address:
         raise AuthenticationFailed()
     await db.execute(delete(Grant).where(Grant.account_id == account_id, Grant.kind == "recovery"))
     return _grant(
@@ -136,7 +142,7 @@ async def revoke_invitations(db: AsyncSession, workspace_id: UUID, issuer_id: UU
 async def deactivate(db: AsyncSession, account_id: UUID) -> None:
     """Disable the account without removing workspace ownership or work."""
     account = await active_account(db, account_id)
-    account.disabled_at = now()
+    await set_disabled_at(db, account.id, now())
     await db.execute(delete(PasswordReset).where(PasswordReset.account_id == account_id))
     await db.execute(delete(RecoveryLink).where(RecoveryLink.account_id == account_id))
     await db.execute(delete(PasswordChallenge).where(PasswordChallenge.account_id == account_id))
@@ -152,7 +158,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
 
 async def restore(db: AsyncSession, account_id: UUID) -> None:
     """Restore a suspended account after the operator revalidates the owner."""
-    account = await IdentityWriter(db).lock_account(account_id)
+    account = await lock_account(db, account_id)
     if account is None or account.disabled_at is None:
         raise AuthenticationFailed()
-    account.disabled_at = None
+    await set_disabled_at(db, account.id, None)

@@ -7,6 +7,7 @@ from secrets import compare_digest, randbelow, token_bytes
 from uuid import UUID
 
 from app.modules.identity.attempts import limit_attempts
+from app.modules.identity.directory import assign_address, verified_address
 from app.modules.identity.entities import (
     Grant,
     PasswordChallenge,
@@ -15,7 +16,6 @@ from app.modules.identity.entities import (
     PendingEmail,
     RecoveryLink,
     RecoveryNotice,
-    VerifiedEmail,
 )
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
@@ -30,7 +30,6 @@ from app.modules.identity.secrets import now
 from app.platform.config import settings
 from app.platform.database import transaction
 from sqlalchemy import delete
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _LOCAL_KEY = token_bytes(32)
@@ -50,11 +49,11 @@ async def email_status(db: AsyncSession, token: str | None) -> EmailStatus:
     """Omit expired claims even before scheduled cleanup."""
     async with transaction(db):
         principal = await verify_session(db, token)
-        verified = await db.get(VerifiedEmail, principal.id)
+        verified = await verified_address(db, principal.id)
         pending = await db.get(PendingEmail, principal.id)
         return EmailStatus(
             principal.id,
-            verified.address if verified else None,
+            verified,
             pending.address if pending and pending.expires_at > now() else None,
         )
 
@@ -85,8 +84,8 @@ def _new_code(account_id: UUID, pending: PendingEmail | None) -> str:
 
 async def issue_proof(db: AsyncSession, account_id: UUID, address: str, code: str) -> None:
     """Replace the previous proof under the caller's account lock."""
-    current = await db.get(VerifiedEmail, account_id)
-    if current and current.address == address:
+    current = await verified_address(db, account_id)
+    if current and current == address:
         raise EmailUnavailable()
     await db.merge(
         PendingEmail(
@@ -125,19 +124,7 @@ async def redeem_proof(
     await db.execute(
         delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)
     )
-    previous = await db.scalar(
-        delete(VerifiedEmail)
-        .where(VerifiedEmail.account_id == account_id)
-        .returning(VerifiedEmail.address)
-    )
-    assigned = await db.scalar(
-        insert(VerifiedEmail)
-        .values(account_id=account_id, address=pending.address, verified_at=now())
-        .on_conflict_do_nothing(index_elements=[VerifiedEmail.address])
-        .returning(VerifiedEmail.account_id)
-    )
-    if assigned is None:
-        raise EmailUnavailable()
+    previous = await assign_address(db, account_id, pending.address, now())
     await db.execute(delete(Grant).where(Grant.account_id == account_id, Grant.kind == "recovery"))
     if previous:
         db.add(
@@ -170,8 +157,8 @@ async def request_email(db: AsyncSession, token: str | None, expected: UUID, add
     """Send outside database locks, then recheck the session before replacing a proof."""
     async with transaction(db):
         await _check_owner(db, token, expected)
-        current = await db.get(VerifiedEmail, expected)
-        if current and current.address == address:
+        current = await verified_address(db, expected)
+        if current and current == address:
             raise EmailUnavailable()
         pending = await db.get(PendingEmail, expected)
         code = _new_code(expected, pending)

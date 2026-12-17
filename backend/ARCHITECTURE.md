@@ -91,6 +91,18 @@ failure bindings, and Alembic imports the entities for metadata.
 
 ## Identity
 
+Account facts live in `identity.directory`. An immutable `AccountInfo` describes
+a record, including suspension status. Only a verified session supplies a
+`Principal` with a verification time. An address lookup yields a candidate ID.
+Lock the account and recheck ownership before using it. Keep directory reads
+and writes in the caller's transaction.
+
+The split in #339 moves session, credential and grant exports to `authn`,
+permission decisions to `authz` and profile orchestration to `accounts`.
+Keep these dependencies one-way toward identity. Workspace membership stays
+with workspaces.
+
+
 `app/modules/identity/public.py` exposes verified account values, invitation
 operations and a member directory projection. Account, passkey and session
 entities stay private. The application supplies `app/modules/workspaces/enrollment.py`

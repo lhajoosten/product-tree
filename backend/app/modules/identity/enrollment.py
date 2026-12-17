@@ -7,11 +7,11 @@ from uuid import UUID, uuid4
 
 from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.contracts import Principal
+from app.modules.identity.directory import verified_address
 from app.modules.identity.entities import (
     Passkey,
     PasswordMethod,
     PendingAuthenticator,
-    VerifiedEmail,
 )
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
@@ -67,16 +67,14 @@ async def password_status(db: AsyncSession, token: str | None) -> PasswordStatus
     enabled = await available()
     async with transaction(db):
         owner = await verify_session(db, token)
-        email = await db.get(VerifiedEmail, owner.id)
+        email = await verified_address(db, owner.id)
         method = await db.get(PasswordMethod, owner.id)
-        return PasswordStatus(
-            owner.id, enabled, email.address if email else None, method.version if method else None
-        )
+        return PasswordStatus(owner.id, enabled, email, method.version if method else None)
 
 
 async def usable_password(db: AsyncSession, account: UUID) -> bool:
     """Only a confirmed pair with a decryptable seed can replace the last passkey."""
-    if not await db.get(VerifiedEmail, account):
+    if not await verified_address(db, account):
         return False
     method = await db.get(PasswordMethod, account)
     if method is None:
@@ -94,10 +92,10 @@ async def _owner(db: AsyncSession, token: str | None, expected: UUID) -> tuple[U
         raise IdentityConflict()
     require_fresh(Principal(owner.id, owner.name, session.verified_at))
     encryption_key()
-    email = await db.get(VerifiedEmail, expected)
+    email = await verified_address(db, expected)
     if email is None:
         raise IdentityConflict()
-    return session.management_id, email.address
+    return session.management_id, email
 
 
 async def begin_setup(

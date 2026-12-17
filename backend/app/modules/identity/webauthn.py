@@ -11,6 +11,7 @@ from app.modules.identity.contracts import (
     RegistrationPurpose,
     WorkspaceOperations,
 )
+from app.modules.identity.directory import active_account, enroll_account
 from app.modules.identity.entities import (
     Ceremony,
     Grant,
@@ -34,7 +35,6 @@ from app.modules.identity.grants import current_grant
 from app.modules.identity.repositories import (
     IdentityReader,
     IdentityWriter,
-    active_account,
     create_session,
     rotate_session,
 )
@@ -234,7 +234,7 @@ async def finish_registration(
 async def _enroll_account(
     db: AsyncSession, grant: Grant, account_id: UUID, name: str, workspaces: WorkspaceOperations
 ) -> None:
-    await IdentityWriter(db).enroll_account(account_id, name)
+    await enroll_account(db, account_id, name)
     if grant.kind == "bootstrap":
         invitation = None
     elif grant.kind == "invite" and grant.workspace_id is not None and grant.role is not None:

@@ -23,6 +23,8 @@ BACKEND = Path(__file__).resolve().parents[2]
         ("app.main", "accounts.schemas", "private import"),
         ("accounts.routers", "identity.dependencies", None),
         ("accounts.routers", "identity.repositories", "private import"),
+        ("accounts.services", "identity.directory", "private import"),
+        ("identity.directory", "accounts.public", "reverse dependency"),
         ("accounts.schemas", "identity.schemas", None),
         ("accounts.schemas", "identity.dependencies", "private import"),
         ("accounts.routers", "identity.public", None),
@@ -230,6 +232,7 @@ def test_capability_imports(tmp_path: Path, source: str, target: str, failure: s
         (directory / "__init__.py").touch()
     for module in (
         "orders.public",
+        "accounts.public",
         "catalog.public",
         "catalog.entities",
         "catalog.reporting",
