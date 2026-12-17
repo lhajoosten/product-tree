@@ -1,3 +1,4 @@
+import { getProfileEmail } from "@/api/accounts";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Page } from "@/core/components/App";
@@ -15,7 +16,7 @@ declare module "@tanstack/react-router" {
 }
 
 function ProfilePage() {
-  const session = Route.useLoaderData();
+  const { session, email } = Route.useLoaderData();
   const router = useRouter();
 
   const signedIn = session !== null;
@@ -42,9 +43,14 @@ function ProfilePage() {
 
   return (
     <IdentityRecovery accountId={session?.account.id ?? null}>
-      {session ? (
+      {session && email ? (
         <Page layout="picker" header={<Navigation session={session} />}>
-          <Profile key={session.account.id} account={session.account} onClose={leave} />
+          <Profile
+            email={email}
+            key={session.account.id}
+            account={session.account}
+            onClose={leave}
+          />
         </Page>
       ) : (
         <Page layout="account" brandOnly>
@@ -57,8 +63,13 @@ function ProfilePage() {
 
 export const Route = createFileRoute("/profile")({
   loader: {
-    handler: ({ context, abortController }) =>
-      freshSession(context.queryClient, abortController.signal),
+    handler: async ({ context, abortController }) => {
+      const session = await freshSession(context.queryClient, abortController.signal);
+      return {
+        session,
+        email: session ? await getProfileEmail(session.account.id, abortController.signal) : null,
+      };
+    },
     staleReloadMode: "blocking",
   },
   component: ProfilePage,

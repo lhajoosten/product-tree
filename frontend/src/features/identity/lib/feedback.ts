@@ -10,6 +10,11 @@ export type IdentityFeedback = {
 };
 
 const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "requestId">>> = {
+  email_unavailable: { kind: "error", message: "Choose a different email address." },
+  email_delivery_failed: {
+    kind: "error",
+    message: "Couldn’t send the email. Try again later or contact your operator.",
+  },
   authentication_required: { kind: "sign-in", message: "Your session ended. Sign in again." },
   fresh_authentication_required: {
     kind: "verify",

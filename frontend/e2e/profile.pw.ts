@@ -1,3 +1,4 @@
+import { zEmailRequest } from "../src/api/generated/zod.gen.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { fixture, problem, secondAccount, workspaceId } from "./identity";
 
@@ -103,4 +104,52 @@ test("return to a direct profile link after sign-in and cancel to the directory"
   await expect(page.getByRole("heading", { name: "My profile" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { name: "Choose a workspace" })).toBeVisible();
+});
+
+test("add, resend and change a private email without replacing it early", async ({ page }) => {
+  const state = await signedIn(page);
+  let verified: string | null = null;
+  let pending: string | null = null;
+  let attempts = 0;
+  await page.route("**/api/accounts/me/email", (route) =>
+    route.fulfill({ json: { account_id: state.account, verified, pending } }),
+  );
+  await page.route("**/api/accounts/me/email/request", (route) => {
+    const body = zEmailRequest.parse(route.request().postDataJSON());
+    expect(body.expected_account_id).toBe(state.account);
+    if (++attempts === 1) return problem(route, 503, "email_delivery_failed");
+    pending = body.email;
+    return route.fulfill({ status: 204 });
+  });
+  const code = "A".repeat(43);
+  await page.route("**/api/accounts/me/email/confirm", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ expected_account_id: state.account, code });
+    verified = pending;
+    pending = null;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/profile");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Add email").click();
+  await page.getByLabel("Email address").fill("me@example.org");
+  await button("Send code").click();
+  await expect(page.getByText(/Couldn’t send/)).toBeVisible();
+  await button("Send code").click();
+  const proof = page.getByLabel("Verification code", { exact: true });
+  await proof.fill("incomplete");
+  await button("Verify email").click();
+  await expect(page.getByText(/Paste the full 43/)).toBeVisible();
+  await button("Resend code").click();
+  await expect(proof).toHaveValue("");
+  await proof.fill(code);
+  await button("Verify email").click();
+  const current = page.getByText("Verified · me@example.org");
+  await expect(current).toBeVisible();
+  await button("Change email").click();
+  await page.getByLabel("Email address").fill("next@example.org");
+  await button("Send code").click();
+  await expect(page.getByText(/Check next@example.org/)).toBeVisible();
+  await expect(current).toBeVisible();
+  expect(attempts).toBe(4);
+  expect(page.url()).not.toContain(code);
 });

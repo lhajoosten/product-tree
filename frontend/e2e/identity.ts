@@ -1,3 +1,4 @@
+import { zApiFailure } from "../src/api/generated/zod.gen.ts";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 
 import { expect } from "@playwright/test";
@@ -53,10 +54,8 @@ export function problem(
   status: number,
   code: Exclude<ApiFailure["code"], "validation_error">,
 ) {
-  return route.fulfill({
-    status,
-    json: { code, detail: "Fixture refusal", request_id: requestId } satisfies ApiFailure,
-  });
+  const json = zApiFailure.parse({ code, detail: "Fixture refusal", request_id: requestId });
+  return route.fulfill({ status, json });
 }
 
 export async function fixture(page: Page, existing = true) {
@@ -116,6 +115,9 @@ export async function fixture(page: Page, existing = true) {
     return new Headers(headers).get("cookie")?.includes("pt_session=browser") ?? false;
   }
 
+  await page.route("**/api/accounts/me/email", (route) =>
+    route.fulfill({ json: { account_id: state.account, verified: null, pending: null } }),
+  );
   await page.route("**/api/auth/session", async (route) => {
     if (!(await signedIn(route))) return problem(route, 401, "authentication_required");
     const data: SessionSummary = {
