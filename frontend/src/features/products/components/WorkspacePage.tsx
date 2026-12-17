@@ -11,6 +11,7 @@ import { MemberManagement, WorkspaceSettings } from "@/features/identity/compone
 import { RequestReference } from "@/features/identity/components/controls";
 import { IdentityRecovery } from "@/features/identity/components/IdentityRecovery";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
+import { CreationProvider } from "./CreationMenu";
 import { ProductViews } from "./ProductViews";
 import { ProductTree } from "./ProductTree";
 import { ProductHome } from "./ProductHome";
@@ -82,33 +83,41 @@ export function WorkspacePage({
   return (
     <IdentityRecovery accountId={result.kind === "ready" ? result.session.account.id : null}>
       {result.kind === "ready" ? (
-        <Page
+        <CreationProvider
           key={result.session.account.id}
-          layout={result.data.kind === "tree" ? "full" : "workspace"}
-          header={
-            <Navigation
-              session={result.session}
-              productViews={
-                result.data.kind === "tree" ? (
-                  <ProductViews
-                    editable={result.data.workspace.role !== "viewer"}
-                    accountId={result.session.account.id}
-                    workspaceId={result.data.workspace.id}
-                    productId={result.data.productId}
-                  />
-                ) : undefined
-              }
-              selection={{
-                workspace: result.data.workspace,
-                active: result.data.kind === "tree" ? "products" : result.data.kind,
-              }}
-            />
+          productId={
+            result.data.kind === "tree" && result.data.workspace.role !== "viewer"
+              ? result.data.productId
+              : undefined
           }
         >
-          <div data-view="workspace" className={workspace({ tree: result.data.kind === "tree" })}>
-            <Content accountId={result.session.account.id} data={result.data} />
-          </div>
-        </Page>
+          <Page
+            layout={result.data.kind === "tree" ? "full" : "workspace"}
+            header={
+              <Navigation
+                session={result.session}
+                productViews={
+                  result.data.kind === "tree" ? (
+                    <ProductViews
+                      editable={result.data.workspace.role !== "viewer"}
+                      accountId={result.session.account.id}
+                      workspaceId={result.data.workspace.id}
+                      productId={result.data.productId}
+                    />
+                  ) : undefined
+                }
+                selection={{
+                  workspace: result.data.workspace,
+                  active: result.data.kind === "tree" ? "products" : result.data.kind,
+                }}
+              />
+            }
+          >
+            <div data-view="workspace" className={workspace({ tree: result.data.kind === "tree" })}>
+              <Content accountId={result.session.account.id} data={result.data} />
+            </div>
+          </Page>
+        </CreationProvider>
       ) : (
         <Page layout="account" brandOnly>
           <SignIn />
