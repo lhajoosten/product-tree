@@ -44,13 +44,19 @@ BACKEND = Path(__file__).resolve().parents[2]
         ("identity.directory", "authn.public", "reverse dependency"),
         ("authn.services", "identity.public", None),
         (
+            "authn.services",
+            "authn.proofs.registration",
+            "Browser sign-in stays independent of enrollment and recovery BROKEN",
+        ),
+        ("workspaces.repositories", "authn.proofs.grants", "private import"),
+        (
             "authn.methods.webauthn",
-            "authn.registration",
+            "authn.proofs.registration",
             "Credential verification is independent of grants and recovery BROKEN",
         ),
         (
             "authn.methods.password_login",
-            "authn.password_reset",
+            "authn.proofs.password_reset",
             "Credential verification is independent of grants and recovery BROKEN",
         ),
         ("accounts.routers", "authn.methods.passkeys", "private import"),

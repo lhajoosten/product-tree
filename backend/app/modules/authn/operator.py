@@ -21,8 +21,8 @@ from app.modules.authn.entities import (
     RecoveryNotice,
     Session,
 )
-from app.modules.authn.grants import bootstrap, deactivate, issue_recovery, restore
 from app.modules.authn.mail import send_change_notice, send_password_notice
+from app.modules.authn.proofs.grants import bootstrap, deactivate, issue_recovery, restore
 from app.modules.authn.secrets import IDLE_LIMIT, SESSION_LIMIT, now
 from app.modules.identity.public import AccessRejected
 from app.platform.config import settings

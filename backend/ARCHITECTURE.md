@@ -122,6 +122,12 @@ WebAuthn verifier. The verifier returns a checked credential to its caller.
 Only the registration flow can consume an enrollment or recovery grant.
 Credential methods cannot import registration, proof delivery or recovery.
 
+`authn.proofs` handles pending email challenges, scoped grants, registration
+and recovery. It consumes a ceremony before attempting credential binding.
+The binding transaction rechecks the grant and workspace authority, then
+commits the account and membership or replaces credentials. Neither path
+issues a browser session. Keep session issuance with sign-in.
+
 Authentication readers resolve credential and session ownership before locking.
 Authentication writers acquire the account lock before credential changes or session
 refresh. Grant consumption rereads the locked grant after the workspace or
