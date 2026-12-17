@@ -10,6 +10,7 @@ import {
   zPolicyVersion,
   zReleaseAssignment,
   zSprintAssignment,
+  zSprintTransfer,
   zNewSprint,
   zSpecificationEdit,
   zTaskEdit,
@@ -1812,4 +1813,92 @@ test("planning totals respect selection and cancelled membership retains mode an
   await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
   expect(writes).toBe(0);
   expect(tree.pbis).toEqual(original);
+});
+
+test("planning transfers with one confirmed request and respects estimate policy", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const [item, blocked] = tree.pbis;
+  blocked.estimate_rule = "before_planning";
+  const original = structuredClone(tree.pbis);
+  const source = { id: crypto.randomUUID(), name: "Earlier", pbi_ids: [item.id, blocked.id] };
+  const destination = { id: crypto.randomUUID(), name: "Later", pbi_ids: new Array<string>() };
+  tree.sprints = [source, destination];
+  const writes: string[] = [];
+  await page.route("**/tree/pbis/*/sprint**", (route) => {
+    writes.push(route.request().method() + " " + new URL(route.request().url()).pathname);
+    expect(zSprintTransfer.parse(route.request().postDataJSON())).toEqual({
+      source_id: source.id,
+      destination_id: destination.id,
+    });
+    source.pbi_ids = [blocked.id];
+    destination.pbi_ids.push(item.id);
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, tree, "?view=sprint&planning=true&sprint=" + destination.id + "#product");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(button("Move " + blocked.name + " from Earlier to Later")).toBeDisabled();
+  await expect(page.getByText("Add an estimate before moving.")).toBeVisible();
+  const move = button("Move Card from Earlier to Later");
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toBe("Move Card from Earlier to Later?");
+    await dialog.dismiss();
+  });
+  await move.click();
+  expect(writes).toEqual([]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await move.press("Enter");
+  await expect(button("Remove Card from Later")).toBeEnabled();
+  expect(writes).toEqual(["PUT /api" + url + "/tree/pbis/" + item.id + "/sprint/transfer"]);
+  expect(tree.pbis).toEqual(original);
+});
+
+test("inspector refreshes a stale transfer and requires fresh intent from the new source", async ({
+  page,
+}) => {
+  const { tree, item } = plan();
+  tree.sprints = ["First", "Second", "Third"].map((name) => ({
+    name,
+    id: crypto.randomUUID(),
+    pbi_ids: new Array<string>(),
+  }));
+  const [source, target, other] = tree.sprints;
+  source.pbi_ids.push(item.id);
+  let writes = 0;
+  await page.route("**/tree/pbis/*/sprint/transfer", (route) => {
+    const body = zSprintTransfer.parse(route.request().postDataJSON());
+    expect(body).toEqual({ source_id: writes ? other.id : source.id, destination_id: target.id });
+    if (++writes === 1) {
+      source.pbi_ids = [];
+      other.pbi_ids.push(item.id);
+      return problem(route, 409, "sprint_conflict");
+    }
+    other.pbi_ids = [];
+    target.pbi_ids.push(item.id);
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, tree, "?view=backlog#product");
+  await titles(page).getByRole("button", { name: item.name }).click();
+  const panel = page.getByRole("dialog", { name: item.name });
+  await panel.getByText("Edit planning").click();
+  const picker = panel.getByLabel("Transfer to");
+  async function submit(from: string) {
+    await picker.selectOption(target.id);
+    const label = "Move " + item.name + " from " + from + " to Second";
+    page.once("dialog", async (dialog) => {
+      expect(dialog.message()).toBe(label + "?");
+      await dialog.accept();
+    });
+    await panel.getByRole("button", { name: label }).click();
+  }
+  await submit("First");
+  await expect(panel.getByRole("alert")).toContainText("Sprint membership changed");
+  await expect(panel.getByRole("button", { name: "Remove from Third" })).toBeEnabled();
+  await expect(picker).toHaveValue("");
+  await expect(panel.getByRole("button", { name: "Move to sprint" })).toBeDisabled();
+  expect(writes).toBe(1);
+  await submit("Third");
+  await expect(panel.getByRole("button", { name: "Remove from Second" })).toBeEnabled();
+  expect(writes).toBe(2);
 });

@@ -213,6 +213,30 @@ async def create_sprint(tree: repo.TreeWriter, name: str) -> Sprint:
     return await tree.insert_sprint(name)
 
 
+async def _require_planning_estimate(tree: repo.TreeWriter, pbi: Pbi) -> None:
+    if pbi.estimate_minutes is None and await tree.estimate_rule(pbi.id) == "before_planning":
+        raise EstimateRequired()
+
+
+async def transfer_sprint(
+    tree: repo.TreeWriter, pbi_id: UUID, source_id: UUID, destination_id: UUID
+) -> None:
+    """Check and update the single membership row under the product write lock."""
+    await tree.require_item(Sprint, source_id)
+    await tree.require_item(Sprint, destination_id)
+    pbi = await tree.require_item(Pbi, pbi_id)
+    current = await tree.sprint_membership(pbi_id)
+    if current is None:
+        raise SprintConflict()
+    if current.sprint_id == destination_id:
+        # A retry after a lost response must not reapply a later policy.
+        return
+    if current.sprint_id != source_id:
+        raise SprintConflict()
+    await _require_planning_estimate(tree, pbi)
+    current.sprint_id = destination_id
+
+
 async def assign_sprint(
     tree: repo.TreeWriter, pbi_id: UUID, sprint_id: UUID, included: bool
 ) -> None:
@@ -222,11 +246,7 @@ async def assign_sprint(
     current = await tree.sprint_membership(pbi_id)
     if current is None:
         if included:
-            if (
-                pbi.estimate_minutes is None
-                and await tree.estimate_rule(pbi_id) == "before_planning"
-            ):
-                raise EstimateRequired()
+            await _require_planning_estimate(tree, pbi)
             tree.add_to_sprint(pbi_id, sprint_id)
         return
     if current.sprint_id != sprint_id:

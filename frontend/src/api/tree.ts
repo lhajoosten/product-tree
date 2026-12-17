@@ -2,6 +2,7 @@ import { requireSuccess } from "./failure";
 import {
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
   estimatePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdEstimatePut,
+  transferPbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSprintTransferPut,
   planSprintApiWorkspacesWorkspaceIdProductsProductIdTreeSprintsPost,
   planPbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSprintPut,
   readTreeApiWorkspacesWorkspaceIdProductsProductIdTreeGet,
@@ -11,6 +12,7 @@ import {
 import type {
   ReleaseAssignment,
   SprintAssignment,
+  SprintTransfer,
   Draft,
   ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData,
 } from "./generated/types.gen";
@@ -74,6 +76,20 @@ export async function createSprint(workspace_id: string, product_id: string, nam
   });
   requireSuccess(result);
   return zItem.parse(result.data);
+}
+
+export async function transferSprint(
+  workspace_id: string,
+  product_id: string,
+  pbi_id: string,
+  body: SprintTransfer,
+) {
+  const result =
+    await transferPbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSprintTransferPut({
+      path: { workspace_id, product_id, pbi_id },
+      body,
+    });
+  requireSuccess(result);
 }
 
 export async function assignSprint(

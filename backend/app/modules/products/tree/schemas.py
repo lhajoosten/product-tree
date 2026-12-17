@@ -146,6 +146,20 @@ class SprintAssignment(BaseModel, extra="forbid"):
     included: bool = Field(strict=True)
 
 
+class SprintTransfer(BaseModel, extra="forbid"):
+    """Move from a reviewed sprint directly to another plan."""
+
+    source_id: UUID
+    destination_id: UUID
+
+    @model_validator(mode="after")
+    def distinct_plans(self) -> SprintTransfer:
+        """A transfer must have a different destination."""
+        if self.source_id == self.destination_id:
+            raise ValueError("Choose two different sprints.")
+        return self
+
+
 class TreeSnapshot(BaseModel):
     """Structural items appear once, including unscheduled work."""
 

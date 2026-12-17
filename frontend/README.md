@@ -659,7 +659,9 @@ Owners and Editors can expand **Edit planning** in the backlog inspector.
 Save the release and estimate independently. Choose a sprint and confirm
 the addition, or confirm removal from the current sprint. If the change
 places the item outside the filter, its inspector stays open for review.
-An item already in a sprint cannot be assigned directly to another one here.
+For scheduled work, choose **Transfer to** and confirm **Move**. Check both
+sprint names. If another planner changed the assignment, review the refreshed
+membership and choose again.
 
 Owners and Editors can move an item up or down by one visible row. Hidden
 items keep their positions in the product order. A move never assigns a
@@ -694,7 +696,9 @@ how many included PBIs are outside that selection.
 
 Owners and Editors can create a named sprint and choose **Planning** to
 see included work, backlog candidates and items in other sprints. Confirm
-**Add** or **Remove** to change membership. Removal preserves the PBI, its
+**Add** or **Remove** to change membership. To bring work from another
+sprint into the selected plan, confirm **Move**. This changes both plans
+together and applies the same estimate rule as an addition. Removal preserves the PBI, its
 tasks, specification, release and priority.
 
 ## Generate the API client

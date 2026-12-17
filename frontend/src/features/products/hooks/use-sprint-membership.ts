@@ -1,9 +1,11 @@
 import type { TreeSnapshot } from "@/api/generated/types.gen";
 import { useAppMutation, writeQuery } from "@/core/query/query";
-import { assignSprint } from "@/api/tree";
+import { assignSprint, transferSprint } from "@/api/tree";
 import { useTreeWrite } from "./use-tree-write";
 
 type Membership = { id: string; sprint: string; included: boolean };
+
+export type SprintChange = Membership | { id: string; sprint: string; source: string };
 
 function preview(sprints: TreeSnapshot["sprints"], { id, sprint, included }: Membership) {
   const plans = sprints ?? [];
@@ -22,15 +24,33 @@ export function useSprintMembership(accountId: string, workspace: string, produc
   const tree = useTreeWrite(accountId, workspace, product);
   return useAppMutation({
     ...tree,
-    mutationFn: ({ id, sprint, included }: Membership) =>
-      assignSprint(workspace, product, id, { sprint_id: sprint, included }),
-    optimistic: (change) => [
-      writeQuery(tree.refreshKey, (old) => ({ ...old, sprints: preview(old.sprints, change) })),
-    ],
+    mutationFn: (change: SprintChange) =>
+      "source" in change
+        ? transferSprint(workspace, product, change.id, {
+            source_id: change.source,
+            destination_id: change.sprint,
+          })
+        : assignSprint(workspace, product, change.id, {
+            sprint_id: change.sprint,
+            included: change.included,
+          }),
+    optimistic: (change) =>
+      "source" in change
+        ? []
+        : [
+            writeQuery(tree.refreshKey, (old) => ({
+              ...old,
+              sprints: preview(old.sprints, change),
+            })),
+          ],
     meta: {
       toast: {
-        success: (_, { included }) =>
-          included ? "PBI added to sprint." : "PBI removed from sprint.",
+        success: (_, change) =>
+          "source" in change
+            ? "PBI moved to sprint."
+            : change.included
+              ? "PBI added to sprint."
+              : "PBI removed from sprint.",
       },
     },
   });
