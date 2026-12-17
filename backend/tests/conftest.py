@@ -1,6 +1,7 @@
 """Shared receiver for wire-level telemetry verification."""
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
@@ -12,6 +13,24 @@ from pydantic import HttpUrl
 @pytest.fixture
 def collector(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, list[bytes]]]:
     """Accept protobuf batches on an ephemeral loopback port."""
+    with _receiver() as (endpoint, batches):
+        monkeypatch.setattr(settings, "telemetry_endpoint", endpoint)
+        monkeypatch.setattr(settings, "openlit_endpoint", None)
+        yield batches
+
+
+@pytest.fixture
+def openlit_collector(
+    collector: dict[str, list[bytes]], monkeypatch: pytest.MonkeyPatch
+) -> Iterator[dict[str, list[bytes]]]:
+    """Capture a second receiver independently from the Grafana pipeline."""
+    with _receiver() as (endpoint, batches):
+        monkeypatch.setattr(settings, "openlit_endpoint", endpoint)
+        yield batches
+
+
+@contextmanager
+def _receiver() -> Generator[tuple[HttpUrl, dict[str, list[bytes]]]]:
     batches: dict[str, list[bytes]] = {}
 
     class Receiver(BaseHTTPRequestHandler):
@@ -28,10 +47,7 @@ def collector(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, list[bytes]
         thread = Thread(target=server.serve_forever)
         thread.start()
         try:
-            monkeypatch.setattr(
-                settings, "telemetry_endpoint", HttpUrl(f"http://127.0.0.1:{server.server_port}")
-            )
-            yield batches
+            yield HttpUrl(f"http://127.0.0.1:{server.server_port}"), batches
         finally:
             server.shutdown()
             thread.join()

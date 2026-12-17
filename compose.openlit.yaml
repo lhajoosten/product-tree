@@ -1,0 +1,58 @@
+name: product-tree-openlit
+
+services:
+  clickhouse:
+    build:
+      context: ./observability
+      dockerfile_inline: |
+        FROM clickhouse/clickhouse-server:24.4.1
+        ADD --checksum=sha256:f02227e14498d70bc6267ee7776b8fd5aa10699c8e0a1415cd5950289c7c370f --chmod=755 https://raw.githubusercontent.com/openlit/openlit/openlit-2.2.0/assets/clickhouse-init.sh /docker-entrypoint-initdb.d/init.sh
+        ADD --checksum=sha256:47b790216be8b18c858a602e79161461fdd967a419a154cbbae097198356266b --chmod=644 https://raw.githubusercontent.com/openlit/openlit/openlit-2.2.0/assets/clickhouse-config.xml /etc/clickhouse-server/config.d/openlit.xml
+    environment:
+      CLICKHOUSE_DB: openlit
+      CLICKHOUSE_DATABASE: openlit
+      CLICKHOUSE_PASSWORD: openlit-local
+      CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS: "true"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --password=$$CLICKHOUSE_PASSWORD --query='EXISTS TABLE openlit.otel_traces' | grep -qx 1"]
+      interval: 5s
+      timeout: 3s
+      start_period: 100s
+      retries: 20
+
+  openlit:
+    image: ghcr.io/openlit/openlit:2.2.0
+    environment:
+      TELEMETRY_ENABLED: "false"
+      INIT_DB_HOST: clickhouse
+      INIT_DB_PORT: "8123"
+      INIT_DB_DATABASE: openlit
+      INIT_DB_USERNAME: default
+      INIT_DB_PASSWORD: openlit-local
+      SQLITE_DATABASE_URL: file:/app/client/data/data.db
+      NATS_URL: ""
+      PORT: "3000"
+      DOCKER_PORT: "3000"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:5318:4318"
+    volumes:
+      - openlit-data:/app/client/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "Promise.all([fetch('http://127.0.0.1:3000'), fetch('http://127.0.0.1:4318/health')]).then(rs => process.exit(rs.every(r => r.ok) ? 0 : 1))"
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+volumes:
+  clickhouse-data:
+  openlit-data:

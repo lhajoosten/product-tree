@@ -1,19 +1,29 @@
 """Exercise the application lifespan and the real OTLP/HTTP wire format."""
 
+import asyncio
 import json
+from contextlib import ExitStack
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from app.main import app
-from app.platform.config import settings
+from app.platform.config import Settings, settings
 from app.platform.database import DatabaseContext, DatabaseError
+from app.platform.observability.agents import AgentTracer
+from app.platform.observability.telemetry import Telemetry
 from fastapi.testclient import TestClient
+from langchain.agents import create_agent
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage
+from langsmith import tracing_context
+from opentelemetry import trace
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.proto.logs.v1.logs_pb2 import LogRecord
 from opentelemetry.proto.trace.v1.trace_pb2 import Span, Status
-from pydantic import HttpUrl
+from pydantic import HttpUrl, ValidationError
 
 
 def test_export(collector: dict[str, list[bytes]], capsys: pytest.CaptureFixture[str]) -> None:
@@ -141,3 +151,63 @@ def test_broken_stdout(collector: dict[str, list[bytes]]) -> None:
         assert client.get("/api/live").status_code == 200
     assert len(_logs(collector)) == 1
     assert _spans(collector)[0].name == "GET /api/live"
+
+
+def test_endpoint_is_local_and_requires_telemetry() -> None:
+    """Only allow explicit local dual export."""
+    with pytest.raises(ValidationError, match="TELEMETRY_ENDPOINT"):
+        Settings(telemetry_endpoint=None, openlit_endpoint="http://localhost:5318")
+    for address in ("http://external.example", "http://secret@localhost", "http://localhost/data"):
+        with pytest.raises(ValidationError, match="OPENLIT_ENDPOINT"):
+            Settings(telemetry_endpoint="http://grafana:4318", openlit_endpoint=address)
+
+
+def test_graph_trace(
+    collector: dict[str, list[bytes]], openlit_collector: dict[str, list[bytes]]
+) -> None:
+    """The graph inherits the request trace. Only AI metadata reaches the second exporter."""
+    model = FakeMessagesListChatModel(
+        responses=[
+            AIMessage(
+                content="private-output",
+                usage_metadata={"input_tokens": 3, "output_tokens": 5, "total_tokens": 8},
+            )
+        ]
+    )
+    workflow = create_agent(model=model)
+    provider = trace.get_tracer_provider()
+    assert settings.telemetry_endpoint
+    with ExitStack() as stack, tracing_context(enabled=False):
+        pipeline = Telemetry(settings, str(settings.telemetry_endpoint).rstrip("/"), stack)
+        with pipeline.tracer.start_as_current_span("request"):
+            callback = AgentTracer(pipeline)
+            asyncio.run(
+                workflow.ainvoke({"messages": ["private-input"]}, config={"callbacks": [callback]})
+            )
+            run_id = uuid4()
+            callback.on_tool_start({}, "private-tool", run_id=run_id)
+            callback.on_tool_error(ValueError("private-error"), run_id=run_id)
+    assert provider is trace.get_tracer_provider()
+    assert set(openlit_collector) == {"/v1/traces"}
+    assert b"private-" not in b"".join(collector["/v1/traces"] + openlit_collector["/v1/traces"])
+    openlit, grafana = _spans(openlit_collector), _spans(collector)
+    chat = next(s for s in openlit if s.name == "chat")
+    parents = {s.span_id: s for s in grafana}
+    step = parents[chat.parent_span_id]
+    graph = parents[step.parent_span_id]
+    assert parents[graph.parent_span_id].name == "request"
+    usage = {a.key: a.value.int_value for a in chat.attributes}
+    assert usage["gen_ai.usage.input_tokens"] == 3
+    assert usage["gen_ai.usage.output_tokens"] == 5
+    assert sorted(s.name for s in openlit) == [
+        "chat",
+        "execute_tool",
+        "invoke_workflow",
+        "invoke_workflow",
+    ]
+    assert len({s.trace_id for s in grafana + openlit}) == 1
+    assert {s.span_id for s in openlit} == {s.span_id for s in grafana if s.name != "request"}
+    assert len(grafana) == len(openlit) + 1
+    assert (
+        next(s for s in openlit if s.name == "execute_tool").status.code == Status.STATUS_CODE_ERROR
+    )

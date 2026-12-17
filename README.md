@@ -67,6 +67,26 @@ provisioned from `observability/dashboards/`. The API exports SQLAlchemy
 measurements alongside HTTP telemetry. The lower database panels need the
 optional statistics collector below.
 
+### Local agent tracing
+
+Run `task app-up-ai-telemetry` to start the application, Grafana and
+[OpenLIT](http://127.0.0.1:3001). The first build uses Docker Compose with
+BuildKit to download checksum-pinned ClickHouse setup files from the
+[OpenLIT release](https://github.com/openlit/openlit/tree/openlit-2.2.0/assets).
+Allow a few minutes for database initialization. OpenLIT uses its own volumes
+and database. Its UI and OTLP/HTTP port (5318) bind to loopback. Optional
+NATS real-time findings are disabled.
+
+Run `task backend:sync` once, then `task openlit-smoke` to send a synthetic
+agent run from the host without an API key. Look for its printed trace ID
+in Grafana Explore (Tempo) and the OpenLIT trace list after a few seconds.
+The command sends spans only. Check both receivers to confirm delivery.
+See [agent tracing](backend/README.md#local-agent-tracing) for callback setup.
+
+Use `task openlit-status` or `task openlit-logs` to diagnose startup.
+Run `task app-up-telemetry` followed by `task openlit-stop` to return to
+Grafana alone and retain OpenLIT data.
+
 ### Local PostgreSQL monitoring
 
 Run `task app-up-telemetry` first. Use a dedicated, single-line password

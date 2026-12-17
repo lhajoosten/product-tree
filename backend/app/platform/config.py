@@ -2,7 +2,14 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, HttpUrl, StringConstraints, field_validator, model_validator
+from pydantic import (
+    Field,
+    HttpUrl,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -21,6 +28,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "staging", "production"] = "development"
     debug: bool = False
     telemetry_endpoint: HttpUrl | None = Field(default=None, repr=False)
+    openlit_endpoint: HttpUrl | None = Field(default=None, repr=False)
     database_url: str = Field(
         default="postgresql+psycopg://product_tree:product_tree@127.0.0.1:5432/product_tree",
         repr=False,
@@ -41,19 +49,20 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    @field_validator("telemetry_endpoint")
+    @field_validator("telemetry_endpoint", "openlit_endpoint")
     @classmethod
-    def validate_collector(cls, url: HttpUrl | None) -> HttpUrl | None:
+    def validate_collector(cls, url: HttpUrl | None, info: ValidationInfo) -> HttpUrl | None:
         """Accept only local receiver origins without credentials or paths."""
+        service = "openlit" if info.field_name == "openlit_endpoint" else "grafana"
         if url is not None and (
-            url.host not in {"127.0.0.1", "localhost", "[::1]", "grafana"}
+            url.host not in {"127.0.0.1", "localhost", "[::1]", service}
             or url.username
             or url.password
             or url.query
             or url.fragment
             or url.path != "/"
         ):
-            raise ValueError("TELEMETRY_ENDPOINT requires a local collector origin")
+            raise ValueError(f"{str(info.field_name).upper()} requires a local collector origin")
         return url
 
     @field_validator("database_url")
@@ -79,6 +88,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_deployment(self) -> Self:
         """Prevent local defaults from silently configuring a deployed service."""
+        if self.openlit_endpoint and not self.telemetry_endpoint:
+            raise ValueError("OPENLIT_ENDPOINT requires TELEMETRY_ENDPOINT")
         if self.environment in ("staging", "production"):
             if "database_url" not in self.model_fields_set:
                 raise ValueError("DATABASE_URL is required in staging and production")

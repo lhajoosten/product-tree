@@ -15,14 +15,22 @@ from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.trace import Span, StatusCode
 
 logger = logging.getLogger(__name__)
 _SCOPE = "product_tree.http"
+_AGENTS = "product_tree.agents"
 _TIMEOUT = 1
 _METHODS = {"GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"}
+
+
+class _AgentSpans(BatchSpanProcessor):
+    def on_end(self, span: ReadableSpan) -> None:
+        """Only forward the dedicated metadata-only agent scope to OpenLIT."""
+        if span.instrumentation_scope and span.instrumentation_scope.name == _AGENTS:
+            super().on_end(span)
 
 
 class Telemetry:
@@ -62,6 +70,15 @@ class Telemetry:
                 schedule_delay_millis=1000,
             )
         )
+        if config.openlit_endpoint:
+            origin = str(config.openlit_endpoint).rstrip("/")
+            traces.add_span_processor(
+                _AgentSpans(
+                    OTLPSpanExporter(endpoint=origin + "/v1/traces", timeout=_TIMEOUT),
+                    schedule_delay_millis=1000,
+                )
+            )
+        self.agent_tracer = traces.get_tracer(_AGENTS)
         self.tracer = traces.get_tracer(_SCOPE)
 
         logs = LoggerProvider(resource=resource, shutdown_on_exit=False)

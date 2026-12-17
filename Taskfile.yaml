@@ -10,6 +10,7 @@ includes:
 
 vars:
   METRICS_COMPOSE: docker compose -f compose.yaml -f compose.telemetry.yaml -f compose.metrics.yaml
+  OPENLIT_COMPOSE: docker compose -p product-tree-openlit -f compose.openlit.yaml
   GRAFANA_COMPOSE: docker compose -p product-tree-grafana -f compose.grafana.yaml
 
 tasks:
@@ -29,6 +30,39 @@ tasks:
     cmds:
       - task: grafana-up
       - docker compose -f compose.yaml -f compose.telemetry.yaml up --build -d frontend
+
+  app-up-ai-telemetry:
+    desc: Start the app with Grafana and OpenLIT agent tracing
+    cmds:
+      - task: grafana-up
+      - task: openlit-up
+      - docker compose -f compose.yaml -f compose.telemetry.yaml -f compose.ai-telemetry.yaml up --build -d frontend
+
+  openlit-up:
+    desc: Start local OpenLIT with its private ClickHouse database
+    cmds:
+      - '{{.OPENLIT_COMPOSE}} up --build -d --wait --wait-timeout 240'
+
+  openlit-stop:
+    desc: Stop OpenLIT and retain its data
+    cmds:
+      - '{{.OPENLIT_COMPOSE}} stop'
+
+  openlit-logs:
+    desc: Follow the OpenLIT receiver and dashboard logs
+    cmds:
+      - '{{.OPENLIT_COMPOSE}} logs -f openlit'
+
+  openlit-status:
+    desc: Show local OpenLIT service health
+    cmds:
+      - '{{.OPENLIT_COMPOSE}} ps'
+
+  openlit-smoke:
+    desc: Send a synthetic LangGraph trace to running Grafana and OpenLIT
+    dir: backend
+    cmds:
+      - uv run --no-sync python scripts/openlit_smoke.py
 
   app-stop:
     desc: Stop the application containers

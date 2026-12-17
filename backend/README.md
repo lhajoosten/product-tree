@@ -124,6 +124,7 @@ backend's database URL directly and does not mount `backend/.env`.
 | `APP_NAME`, `APP_VERSION` | `Product Tree API`, `0.1.0` | Public OpenAPI title and version |
 | `SERVICE_NAME` | `product-tree-api` | Stable service identity across deployments |
 | `SERVICE_REVISION` | Unset | Optional build identifier, such as a commit SHA |
+| `OPENLIT_ENDPOINT` | Unset | Local OTLP/HTTP origin for agent spans, requires `TELEMETRY_ENDPOINT` |
 | `TELEMETRY_ENDPOINT` | Unset | Local OTLP/HTTP collector origin, development and test only |
 | `DATABASE_URL` | Local Compose database | SQLAlchemy `postgresql+psycopg` URL with a database name |
 | `DATABASE_POOL_SIZE` | `5` | Positive number of connections retained per worker |
@@ -333,6 +334,31 @@ timeout and the lifespan waits up to four seconds for shutdown. During an
 outage the SDK may report errors or drop batches. Requests and stdout events
 continue. Keep identifiers out of metric labels and Loki indexes. Do not
 also ship stdout to this collector. It would duplicate the same events.
+
+## Local agent tracing
+
+For Docker, use [the combined stack](../README.md#local-agent-tracing).
+For a host backend, run `task grafana-up` and `task openlit-up`, then set
+`TELEMETRY_ENDPOINT=http://127.0.0.1:4318` and
+`OPENLIT_ENDPOINT=http://127.0.0.1:5318` in `backend/.env`.
+
+Pass a fresh callback per LangChain or LangGraph invocation using the
+application's active telemetry instance.
+
+```python
+from app.platform.observability.agents import AgentTracer
+
+callbacks = [AgentTracer(telemetry)] if telemetry is not None else []
+result = await graph.ainvoke(inputs, config={"callbacks": callbacks})
+```
+
+The callback uses OpenLIT semantic conventions on the existing OpenTelemetry
+provider. Avoid global SDK initialization or automatic instrumentation, which
+could duplicate spans or capture prompts. Grafana gets the full trace.
+OpenLIT receives only agent spans with matching IDs, operation type, timing,
+error status and available chat token counts. The callback omits inputs,
+outputs, tool arguments and exception text. The smoke script disables
+LangSmith tracing and uses a fake chat model.
 
 ## HTTP wide events
 

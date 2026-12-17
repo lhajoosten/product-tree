@@ -1,0 +1,12 @@
+# Use with compose.telemetry.yaml after starting Grafana and OpenLIT.
+services:
+  backend:
+    environment:
+      OPENLIT_ENDPOINT: http://openlit:4318
+    networks:
+      - openlit
+
+networks:
+  openlit:
+    external: true
+    name: product-tree-openlit_default
