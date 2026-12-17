@@ -23,11 +23,12 @@ async def _send(recipient: str, subject: str, body: str, html: str) -> None:
 
 async def send_verification(recipient: str, code: str) -> None:
     """Insert the single-use proof only at delivery time."""
+    displayed = f"{code[:4]} {code[4:]}"
     await _send(
         recipient,
         "Verify your Product Tree email",
-        _VERIFY_TEXT.replace(_CODE, code),
-        _VERIFY_HTML.replace(_CODE, escape(code)),
+        _VERIFY_TEXT.replace(_CODE, displayed),
+        _VERIFY_HTML.replace(_CODE, escape(displayed)),
     )
 
 

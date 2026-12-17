@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     auth_origin: NonBlank | None = None
     auth_rp_id: NonBlank | None = None
     email_backend: Literal["smtp", "console"] = "smtp"
+    email_verification_key: SecretStr | None = Field(default=None, min_length=32, repr=False)
     smtp_host: NonBlank | None = None
     smtp_port: int = Field(default=587, ge=1, le=65535)
     smtp_username: NonBlank | None = Field(default=None, repr=False)

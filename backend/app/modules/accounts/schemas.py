@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from app.modules.identity.schemas import Name, Token
+from app.modules.identity.schemas import Name
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -24,4 +24,4 @@ class EmailConfirmation(BaseModel, extra="forbid"):
     """Only a signed-in user can redeem a private profile code."""
 
     expected_account_id: UUID
-    code: Token = Field(repr=False)
+    code: str = Field(pattern=r"^[0-9]{8}$", repr=False)

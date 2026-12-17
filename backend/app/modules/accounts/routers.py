@@ -46,6 +46,8 @@ def account_router() -> APIRouter:
         AuthenticationRequired,
         FreshAuthenticationRequired,
         AuthenticationFailed,
+        AuthenticationRateLimited,
+        EmailDeliveryFailed,
         IdentityConflict,
         EmailUnavailable,
     )
