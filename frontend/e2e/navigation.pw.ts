@@ -198,10 +198,12 @@ test("aligns workspace controls and keeps the current role with the account", as
     const gapAbove =
       headingRow.top -
       (await page.locator("header").evaluate((el) => el.getBoundingClientRect().bottom));
-    const gapBelow =
-      (await row.evaluate((el) => el.closest("ul")?.getBoundingClientRect().top ?? 0)) -
-      headingRow.bottom;
-    expect(gapBelow).toBe(gapAbove);
+    const summary = await page
+      .getByText("Northstar Studio · 1 product", { exact: true })
+      .evaluate((el) => el.getBoundingClientRect());
+    expect(summary.top - headingRow.bottom).toBe(gapAbove);
+    const listTop = await row.evaluate((el) => el.closest("ul")?.getBoundingClientRect().top ?? 0);
+    expect(listTop - summary.bottom).toBe(16);
     const members = tabs.getByRole("link", { name: "Members" });
     await members.hover();
     await expect(members).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -218,7 +220,8 @@ test("aligns workspace controls and keeps the current role with the account", as
     ).toBe(gutter);
     expect(await account.evaluate((el) => el.getBoundingClientRect().right)).toBe(width - gutter);
     const left = await title.evaluate((el) => el.getBoundingClientRect().left);
-    expect(await row.evaluate((el) => el.getBoundingClientRect().left)).toBe(left + 1);
+    expect(summary.left).toBe(left);
+    expect(await row.evaluate((el) => el.getBoundingClientRect().left)).toBe(left);
     expect(headingRow.right).toBe(width - left);
     expect(bounds.bottom).toBeLessThanOrEqual(headingRow.top);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
