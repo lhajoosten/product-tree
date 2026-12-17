@@ -461,13 +461,13 @@ class RetirementTarget(BaseModel, extra="forbid"):
     """Identity scoped to the current product."""
 
     id: UUID
-    kind: Literal["epic", "feature", "pbi", "task"]
+    kind: Literal["product", "epic", "feature", "pbi", "task", "release", "sprint"]
 
 
 class AffectedItem(Item):
     """One named record displayed in the preview."""
 
-    kind: Literal["epic", "feature", "pbi", "task", "sprint", "release", "criterion"]
+    kind: Literal["product", "epic", "feature", "pbi", "task", "sprint", "release", "criterion"]
     stage: Stage | None = None
 
 
@@ -478,6 +478,8 @@ class Impact(BaseModel):
     children: list[AffectedItem]
     parent_id: UUID | None = None
     links: list[AffectedItem] = Field(default_factory=list)
+    destinations: list[AffectedItem] = Field(default_factory=list)
+    destination_id: UUID | None = None
     blocked: str | None = None
     archive_blocked: str | None = None
     version: str
@@ -486,6 +488,7 @@ class Impact(BaseModel):
 class Retire(BaseModel, extra="forbid"):
     """Confirm a preview without allowing the client to name descendants."""
 
+    destination_id: UUID | None = None
     target: RetirementTarget
     version: str
     state: Literal["archived", "trashed"]

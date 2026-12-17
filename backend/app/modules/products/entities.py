@@ -28,6 +28,7 @@ class Product(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"))
     name: Mapped[str] = mapped_column(String(120))
+    retirement_id: Mapped[UUID | None]
     icon: Mapped[str] = mapped_column(String(24), server_default="box")
     background: Mapped[str] = mapped_column(String(24), server_default="mountains")
 

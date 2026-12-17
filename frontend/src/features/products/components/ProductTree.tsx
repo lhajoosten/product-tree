@@ -731,6 +731,7 @@ export function ProductTree({
   return (
     <ListContext value={listOrigin}>
       <RetirementProvider
+        owner={workspace.role === "owner"}
         tree={tree}
         key={product.id}
         enabled={workspace.role !== "viewer"}

@@ -19,5 +19,6 @@ from app.modules.products.repositories import execution_policy as execution_poli
 from app.modules.products.repositories import lock_product as lock_product
 from app.modules.products.repositories import pin_policy as pin_policy
 from app.modules.products.repositories import rename_product as rename_product
+from app.modules.products.repositories import retire_product as retire_product
 from app.modules.products.repositories import set_background as set_background
 from app.modules.products.repositories import set_icon as set_icon
