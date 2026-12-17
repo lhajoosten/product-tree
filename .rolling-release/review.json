@@ -4,376 +4,52 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "174bc1c4b391cc83cd33bf5e8d26c8ad3b354fac",
-  "source": "f6427a44234c5671c38ca5a350b5f1712dd93dbe",
-  "previousVersion": "0.6.1",
+  "baseline": "430b4877805056a6429cad392ddfd18219750d46",
+  "source": "8e4940a530dbe7e12f3f0647ece1628ed3ab1fd5",
+  "previousVersion": "0.7.0",
   "changes": [
     {
-      "number": 240,
-      "title": "fix(frontend): reuse authorized snapshots and align loading views",
+      "number": 348,
+      "title": "fix(frontend): compact mobile navigation and consolidate save feedback",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 241,
-      "title": "refactor(frontend): define shared product surface and type tokens",
+      "number": 350,
+      "title": "refactor(identity): separate account facts from session persistence",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 242,
-      "title": "refactor(frontend): apply shared palettes to controls and feedback",
+      "number": 351,
+      "title": "refactor(authz): isolate workspace permission decisions",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 243,
-      "title": "feat(frontend): add persistent system, light and dark themes",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 246,
-      "title": "ci(backend): fall back to ECR Public for PostgreSQL pulls",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 247,
-      "title": "feat(frontend): promote product views into the application header",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 248,
-      "title": "feat(frontend): keep product scope visible across planning views",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 250,
-      "title": "refactor(frontend): define the product explorer contract",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 251,
-      "title": "feat(frontend): resume the last valid product view",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 252,
-      "title": "fix(frontend): simplify sign-in and theme the interactive tree",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 256,
-      "title": "refactor(frontend): extract a typed tree view and item connector",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 258,
-      "title": "feat(frontend): show specifications and tasks in the inspector",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 259,
-      "title": "feat(frontend): lead work item details with the specification",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 260,
-      "title": "fix(frontend): simplify enrollment and recovery headers",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 261,
-      "title": "feat(frontend): protect draft edits and compare saved revisions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 262,
-      "title": "feat(frontend): lead Structure with scope and epic creation",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 267,
-      "title": "feat(frontend): guide work creation from the product header",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 279,
-      "title": "feat(frontend): filter backlog work while preserving product rank",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 280,
-      "title": "fix(frontend): honor task shortcuts in an open PBI editor",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 281,
-      "title": "feat(frontend): edit planning from the backlog inspector",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 282,
-      "title": "feat(accounts): let users edit their profile display name",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 283,
-      "title": "feat(frontend): add a scoped Releases view",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 285,
-      "title": "feat(frontend): add explicit sprint planning and board modes",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 287,
-      "title": "feat(planning): transfer PBIs between sprints atomically",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 288,
-      "title": "feat(backend): trace local agent runs in OpenLIT and Grafana",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 289,
-      "title": "feat(frontend): group sprint work by stage and show individual tasks",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 290,
-      "title": "feat(frontend): plan releases and sprints from compact backlog rows",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 291,
-      "title": "feat(accounts): verify private profile email and bind operator recovery",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 292,
-      "title": "feat(frontend): center navigation and group workspace actions by account",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 294,
-      "title": "fix(frontend): keep workspace access recovery keyboard accessible",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 295,
-      "title": "feat(backend): add development console delivery for transactional email",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 297,
-      "title": "fix(frontend): stabilize the explorer and simplify workspace actions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 298,
-      "title": "feat(accounts): render profile emails from typed React Email templates",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 300,
-      "title": "feat(accounts)!: verify profile email with eight-digit codes",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 311,
-      "title": "feat(backend): verify LM Studio tool calls in Grafana and OpenLIT",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 312,
-      "title": "feat(accounts): manage passkeys from security settings",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 313,
-      "title": "fix(frontend): use the available product pane for planning views",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 315,
-      "title": "feat(accounts): manage active sessions from security settings",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 316,
-      "title": "feat(backend): read authorized PBI specifications with local tools",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 317,
-      "title": "feat(frontend): show Explorer scope counts and inline backlog filters",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 319,
-      "title": "feat(infra): bootstrap a local OpenLIT login from .env",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 320,
-      "title": "feat(accounts): pair password setup with an authenticator",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 321,
-      "title": "feat(frontend): create work without leaving the current view",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 322,
-      "title": "feat(identity): sign in and reverify with password and TOTP",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 325,
-      "title": "feat(accounts): manage single-use recovery codes",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 326,
-      "title": "feat(products): ask about saved PBI specifications",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 327,
-      "title": "feat(identity): reset passwords with email and a second factor",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 328,
-      "title": "chore(deps): add langchain core dependency",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 329,
-      "title": "feat(frontend): edit specifications and add tasks in the inspector",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 330,
-      "title": "chore(deps): update app versions and frontend deps",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 331,
-      "title": "feat(identity): guide recovery with email and a backup code",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 332,
-      "title": "style(frontend): format workspace package keys",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 333,
-      "title": "feat(frontend): show the product map and per-release progress",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 336,
-      "title": "feat(infra): read the Compose agent default from .env",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 337,
-      "title": "feat(frontend): compact backlog rows and disambiguate work references",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 338,
-      "title": "ci(release): synchronize frontend and backend versions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 341,
-      "title": "feat(frontend): group sprint planning and adapt board columns",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 347,
-      "title": "ci(release): pin Rolling Release workflows to v0.13.0",
+      "number": 352,
+      "title": "fix(frontend): keep control targets and focus rings within bounds",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.7.0",
+  "version": "0.7.1",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "6b26b877c2a4ea3a8ca877d8b08a2a983ea7bd4baba36aab079417d59e06f784"
+      "sha256": "64e94feba449258df1e5a5215836c984273edb77a35b5ef49eaddb6f11434b96"
     },
     {
       "path": "backend/pyproject.toml",
-      "sha256": "c2880024fdc45340270ca88ebcf543efad3988185c6332a2ac0a43b112efd9ed"
+      "sha256": "bcf2ce717231eff5df0b034dd4ff22997953c5ec740c3cd565f8d7e146f675b5"
     },
     {
       "path": "backend/uv.lock",
-      "sha256": "0ba0f9fc255d3c9bb32b4955a7e7dab02fd151d0560ed9193674defa757d4fb8"
+      "sha256": "4c70ba69343b6a401599cdc010638a14cc999490b3cf6410868482ac3784ab25"
     },
     {
       "path": "frontend/package.json",
-      "sha256": "873273fb85431b6409935cfe4523701dff6f7acf980194dd87c482a3967cb35a"
+      "sha256": "8ca94d82a616e1d3b9292e9bbd4412bb0e10602d350e68c455b422e2e15e63a8"
     }
   ]
 }
