@@ -1,8 +1,13 @@
-import type { ReactNode } from "react";
+import type { ReactNode, ComponentProps } from "react";
 import { tv } from "tailwind-variants";
 import { Glyph } from "@/core/icons";
 
+export type TreeViewDrag = Pick<
+  ComponentProps<"button">,
+  "draggable" | "onDragStart" | "onDragEnd" | "onDragOver" | "onDragLeave" | "onDrop"
+>;
 export type TreeViewItem<T> = {
+  drag?: TreeViewDrag;
   key: string;
   label: string;
   children: readonly T[];
@@ -28,7 +33,7 @@ const branch = tv({
     root: "relative before:absolute before:left-0 before:top-0 before:h-[18px] before:border-l before:border-b before:border-tree-line after:absolute after:left-0 after:top-[18px] after:bottom-0 after:border-l after:border-tree-line last:after:hidden",
     row: "ml-2.5 flex h-9 items-center",
     label:
-      "flex-1 p-1 aria-[current=true]:bg-explorer-selection aria-[current=true]:text-selection-ink aria-[current=true]:font-semibold",
+      "data-[drop]:outline-2 data-[drop]:outline-focus flex-1 p-1 aria-[current=true]:bg-explorer-selection aria-[current=true]:text-selection-ink aria-[current=true]:font-semibold",
     toggle: "w-6 flex-none justify-center text-muted [&[aria-expanded=true]>svg]:rotate-90",
   },
   compoundSlots: [
@@ -92,6 +97,7 @@ export function TreeView<T>({ items, connectItem, ...nav }: TreeViewProps<T>) {
               <button
                 type="button"
                 className={label({ class: item.labelClassName })}
+                {...item.drag}
                 title={item.label}
                 aria-current={nav.activeKey === item.key || undefined}
                 onClick={() => nav.onSelect(item.key)}

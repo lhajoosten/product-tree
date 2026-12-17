@@ -1,3 +1,4 @@
+import { sequence } from "./ordering";
 import { expect, test } from "vitest";
 import type { TreeSnapshot } from "@/api/generated/types.gen";
 import { backlogItems, hierarchy, trail, selectionKey } from "./hierarchy";
@@ -75,4 +76,20 @@ test("tasks follow their PBI across releases without increasing backlog counts",
   expect(backlogItems(data, path.at(-1)).map((p) => p.id)).toEqual(["paid"]);
   expect(selectionKey(data, "unscheduled/task/two")).toBe("a/task/two");
   expect(trail(hierarchy(product, data, true), "product/task/one").at(-2)?.id).toBe("paid");
+});
+
+test("ordering in release branches keeps other releases and scheduled PBIs fixed", () => {
+  const features = [...tree.features, { ...tree.features[0], id: "hidden", release_ids: ["b"] }];
+  const feature = { ...features[0], kind: "feature" as const, itemKey: "a/feature/f" };
+  expect(sequence({ ...tree, features }, "p", feature).change("f")).toMatchObject({
+    expected: ["f", "hidden"],
+    visible: ["f"],
+  });
+  expect(
+    sequence(tree, "p", {
+      ...tree.pbis[1],
+      kind: "pbi",
+      itemKey: "unscheduled/pbi/later",
+    }).slots.map((x) => x.id),
+  ).toEqual(["later"]);
 });

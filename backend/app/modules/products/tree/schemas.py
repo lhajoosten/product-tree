@@ -250,6 +250,29 @@ class BacklogPosition(BaseModel, extra="forbid"):
     release_id: UUID | None
 
 
+class Reposition(BaseModel, extra="forbid"):
+    """Move one item into another visible slot and retain the intervening order."""
+
+    id: UUID
+    target_id: UUID
+    visible: list[UUID] = Field(min_length=2)
+
+
+class SiblingOrder(Reposition):
+    """The reviewed order of one parent, including hidden siblings."""
+
+    kind: Literal["epic", "feature", "task"]
+    parent_id: UUID
+    expected: list[UUID]
+
+
+class PriorityOrder(Reposition):
+    """All reviewed product ranks and release assignments."""
+
+    kind: Literal["pbi"]
+    expected: list[BacklogPosition]
+
+
 class BacklogSwap(BaseModel, extra="forbid"):
     """Exchange two visible positions without shifting hidden work."""
 

@@ -1,3 +1,4 @@
+import { Ordering, orderable } from "../lib/ordering";
 import { Moving } from "../lib/moving";
 import { Renaming, type Named } from "../lib/renaming";
 import { useNavigate } from "@tanstack/react-router";
@@ -128,6 +129,7 @@ type Props = Target & {
   id: string;
   name: string;
   itemKey: string;
+  visibleIds?: readonly string[];
   leave?: () => void | boolean;
   detail?: boolean;
 };
@@ -197,6 +199,7 @@ export function ItemActions(props: Props) {
     visit(props.kind === "release" || props.kind === "unscheduled" ? "releases" : undefined);
   }
   const rename = useContext(Renaming)(props);
+  const order = useContext(Ordering);
   const move = useContext(Moving);
   const commands = addCommand(props);
   if (!props.detail)
@@ -206,6 +209,12 @@ export function ItemActions(props: Props) {
   const { kind, id, name } = props;
   if (move && (kind === "feature" || kind === "pbi" || kind === "task"))
     commands.push({ label: "Move to…", icon: ArrowLeftRight, run: () => move({ kind, id, name }) });
+  if (order && orderable(props))
+    commands.push({
+      label: kind === "pbi" ? "Change priority…" : "Reorder…",
+      icon: List,
+      run: () => order.open(props, props.visibleIds),
+    });
   return <Actions name={props.name} commands={commands} />;
 }
 

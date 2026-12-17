@@ -1,6 +1,7 @@
 """All tree queries and writes participate in the authorized workspace transaction."""
 
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
 
 from app.modules.products.public import (
@@ -98,6 +99,34 @@ class TreeReader(Reader):
             .order_by(ExecutionEvent.version)
         )
 
+    async def backlog(self) -> list[Pbi]:
+        """Resolve the current global slots under the product lock."""
+        return await self._list(
+            select(Pbi).where(Pbi.product_id == self.product.id).order_by(Pbi.priority.desc())
+        )
+
+    async def siblings(
+        self, kind: Literal["epic", "feature", "task"], parent: UUID
+    ) -> list[Epic] | list[Feature] | list[Task]:
+        """Use the same explicit order and fallback as the Explorer."""
+        if kind == "epic":
+            if parent != self.product.id:
+                raise WorkspaceResourceNotFound()
+            return await self._list(
+                select(Epic)
+                .where(Epic.product_id == parent)
+                .order_by(Epic.sort_index, func.lower(Epic.name), Epic.id)
+            )
+        if kind == "feature":
+            await self.require_item(Epic, parent)
+            return await self._list(
+                select(Feature)
+                .where(Feature.product_id == self.product.id, Feature.epic_id == parent)
+                .order_by(Feature.sort_index, func.lower(Feature.name), Feature.id)
+            )
+        spec = await self.read_specification(parent)
+        return spec.tasks if spec else []
+
     async def highest_priority(self) -> int:
         """Read the highest existing position under the product lock."""
         return (
@@ -122,11 +151,10 @@ class TreeReader(Reader):
         """Fetch each collection once, including empty planned branches."""
 
         async def items[T: NamedItem](model: type[T]) -> list[T]:
-            return await self._list(
-                select(model)
-                .where(model.product_id == self.product.id)
-                .order_by(func.lower(model.name), model.id)
-            )
+            query = select(model).where(model.product_id == self.product.id)
+            if issubclass(model, (Epic, Feature)):
+                query = query.order_by(model.sort_index)
+            return await self._list(query.order_by(func.lower(model.name), model.id))
 
         epic_scope: dict[UUID, list[UUID]] = {}
         for link in await self._session.scalars(
@@ -142,7 +170,7 @@ class TreeReader(Reader):
             select(Task.id, Task.name, PbiSpecification.pbi_id)
             .join(PbiSpecification)
             .where(PbiSpecification.product_id == self.product.id)
-            .order_by(func.lower(Task.name), Task.id)
+            .order_by(Task.sort_index, func.lower(Task.name), Task.id)
         )
         memberships = await self._session.scalars(
             select(SprintMembership)
@@ -200,7 +228,9 @@ class TreeReader(Reader):
         ):
             links.setdefault(link.task_id, []).append(link.criterion_id)
         tasks = await self._session.scalars(
-            select(Task).where(Task.spec_id == spec.id).order_by(Task.name, Task.id)
+            select(Task)
+            .where(Task.spec_id == spec.id)
+            .order_by(Task.sort_index, func.lower(Task.name), Task.id)
         )
         return SpecificationRows(spec, await self.criteria(spec.id), list(tasks), links)
 

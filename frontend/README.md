@@ -359,6 +359,8 @@ backlog moves and passkey verification use the existing action hooks directly.
 Use `TreeView` from `core/ui/TreeView` inside a labelled navigation region.
 The connector describes how each node appears. Give each occurrence a stable
 key, including its parent path when the same record appears in two branches.
+The optional `drag` bindings on a connected item apply to its label button.
+Provide the same operations through the action menu for touch and keyboard.
 
 ```tsx
 type Folder = { path: string; name: string; files?: Folder[] };
@@ -797,6 +799,13 @@ items keep their positions in the product order. A move never assigns a
 release. The list and inspector show the new order immediately. Further moves
 are disabled while saving. If a save fails, review the refreshed list before
 retrying.
+
+For an exact position, choose **Change priority…** on a backlog row. Enter
+a visible global rank and confirm **Save position**. In the Explorer, use
+**Reorder…** for epics, features and tasks within their parent. This leaves
+PBI priority unchanged. You can also drag a label onto another position
+or onto a new parent to preview the move. Use **Move to…** for the same
+parent change by keyboard or touch. Review the destination before saving.
 
 ## Releases
 

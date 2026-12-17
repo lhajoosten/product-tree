@@ -38,12 +38,14 @@ class Epic(NamedItem, Base):
     """Top-level work in a product."""
 
     __tablename__ = "epics"
+    sort_index: Mapped[int | None]
 
 
 class Feature(NamedItem, Base):
     """Work belonging to exactly one epic."""
 
     __tablename__ = "features"
+    sort_index: Mapped[int | None]
     epic_id: Mapped[UUID]
     __table_args__ = (ForeignKeyConstraint(["product_id", "epic_id"], [Epic.product_id, Epic.id]),)
 
@@ -155,6 +157,7 @@ class Task(Base):
     """An optional decomposition that inherits its parent's release."""
 
     __tablename__ = "pbi_tasks"
+    sort_index: Mapped[int | None]
     spec_id: Mapped[UUID] = mapped_column(ForeignKey(PbiSpecification.id), primary_key=True)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(120))

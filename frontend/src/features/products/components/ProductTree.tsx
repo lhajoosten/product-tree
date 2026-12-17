@@ -1,4 +1,5 @@
 import { Renaming } from "../lib/renaming";
+import { OrderedExplorer } from "./Reorder";
 import { MoveProvider } from "./Move";
 import { RenameProvider, ItemTitle } from "./Rename";
 import { tv } from "tailwind-variants";
@@ -38,7 +39,7 @@ import type { Item, ProductIcon, TreeSnapshot, WorkspaceSummary } from "@/api/ge
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
 import { BranchActions } from "./ItemActions";
-import { Explorer, SplitPane } from "./Explorer";
+import { SplitPane } from "./Explorer";
 import { Glyph } from "@/core/icons";
 import { canEditGoal } from "./Goal";
 import { DraftPanel } from "./DraftPanel";
@@ -754,7 +755,7 @@ export function ProductTree({
           <SplitPane
             contentKey={view ? view + "/" + current.key : detailKey}
             explorer={
-              <Explorer
+              <OrderedExplorer
                 renderProductChoices={(close) => (
                   <ProductChoices
                     workspaceName={workspace.name}

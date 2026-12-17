@@ -601,6 +601,7 @@ test("item actions preserve the list origin and only dismiss the innermost popov
     "View backlog",
     "Rename",
     "Move to…",
+    "Change priority…",
   ]);
   await expect(actions.getByRole("button").first()).toBeFocused();
   await page.keyboard.press("Escape");
@@ -614,6 +615,7 @@ test("item actions preserve the list origin and only dismiss the innermost popov
     "View backlog",
     "Rename",
     "Move to…",
+    "Change priority…",
   ]);
   await page.keyboard.press("Escape");
   await expect(inside).toBeFocused();
@@ -3055,7 +3057,7 @@ test("completed tasks keep their reviewed title and do not offer rename or editi
   await content.getByRole("button", { name: "Actions for Check receipt" }).click();
   await expect(
     content.getByRole("group", { name: "Actions for Check receipt" }).getByRole("button"),
-  ).toHaveText(["View backlog", "Move to…"]);
+  ).toHaveText(["View backlog", "Move to…", "Reorder…"]);
   await page.getByRole("button", { name: "Move to…", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Move Check receipt" })).toContainText(
     "Started or reviewed tasks",
@@ -3209,4 +3211,129 @@ test("reconcile a draft task against the destination revision and follow its boo
     "RefundCount portions",
   );
   await expect(page.getByText(next.text, { exact: true })).toBeVisible();
+});
+
+test("drag a feature to reorder siblings or preview a different parent", async ({ page }) => {
+  const tree = backlog();
+  const other = { ...checkout, id: crypto.randomUUID(), name: "Shopping cart" };
+  tree.features.push(other);
+  const hash = "#product/feature/" + checkout.id;
+  await open(page, tree, hash);
+  const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  const row = (name: string) => nav.getByRole("button", { name, exact: true });
+  const modal = page.getByRole("dialog", { name: "Reorder · Shopping cart" });
+  let requests = 0;
+  await page.route("**/api" + url + "/tree/order", (route) => {
+    requests++;
+    expect(route.request().postDataJSON()).toEqual({
+      kind: "feature",
+      parent_id: ordering.id,
+      id: other.id,
+      target_id: checkout.id,
+      expected: [checkout.id, other.id],
+      visible: [checkout.id, other.id],
+    });
+    tree.features = [other, ...tree.features.filter((f) => f.id !== other.id)];
+    return route.fulfill({ status: 204 });
+  });
+  await row("Shopping cart").dragTo(row("Checkout"));
+  await expect(modal.getByRole("spinbutton")).toHaveValue("1");
+  await modal.getByRole("button", { name: "Save position" }).click();
+  await expect(modal).toHaveCount(0);
+  await page.reload();
+  await expect(nav.getByRole("button", { name: /^(Shopping cart|Checkout)$/ })).toHaveText([
+    "Shopping cart",
+    "Checkout",
+  ]);
+  await row("Shopping cart").dragTo(row("Delivery"));
+  const move = page.getByRole("dialog", { name: "Move Shopping cart" });
+  await expect(move.getByLabel("New epic")).toHaveValue(tree.epics[1].id);
+  await page.keyboard.press("Escape");
+  await expect(move).toHaveCount(0);
+  expect(requests).toBe(1);
+});
+
+test("filtered priority shows global positions and preserves hidden slots on keyboard save", async ({
+  page,
+}) => {
+  const tree = backlog();
+  const [card, address, invoice, refund] = tree.pbis;
+  await open(page, tree, "?view=backlog" + epicLink);
+  await page.route("**/api" + url + "/tree/order", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      kind: "pbi",
+      id: invoice.id,
+      target_id: card.id,
+      visible: [card.id, invoice.id],
+      expected: [refund, card, address, invoice].map(({ id, priority, release_id }) => ({
+        id,
+        priority,
+        release_id,
+      })),
+    });
+    [card.priority, invoice.priority] = [invoice.priority, card.priority];
+    return route.fulfill({ status: 204 });
+  });
+  const list = page.getByRole("list", { name: "Prioritized PBIs" });
+  await list.getByRole("button", { name: "Actions for Invoice" }).press("Enter");
+  await page.getByRole("button", { name: "Change priority…" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Change priority · Invoice" });
+  const input = dialog.getByRole("spinbutton");
+  await expect(input).toHaveValue("4");
+  await expect(dialog).toContainText("Visible positions · 2, 4");
+  await input.fill("3");
+  await expect(dialog.getByRole("button", { name: "Save position" })).toBeDisabled();
+  await input.fill("2");
+  await input.press("Enter");
+  await expect(titles(page)).toHaveText(["Invoice", "Card"]);
+  await page.goto(url + "?view=backlog#product");
+  await expect(titles(page)).toHaveText(["Refund", "Invoice", "Address", "Card"]);
+});
+
+test("backlog drag rejects a stale target without replay and refreshes the global order", async ({
+  page,
+}) => {
+  const tree = backlog();
+  await open(page, tree, "?view=backlog#product");
+  let requests = 0;
+  await page.route("**/api" + url + "/tree/order", (route) => {
+    requests++;
+    tree.pbis[2].priority = 3;
+    tree.pbis[0].priority = 1;
+    return problem(route, 409, "backlog_changed");
+  });
+  await titles(page)
+    .getByRole("button", { name: "Invoice" })
+    .dragTo(titles(page).getByRole("button", { name: "Refund" }));
+  const dialog = page.getByRole("dialog", { name: "Change priority · Invoice" });
+  await expect(dialog.getByRole("spinbutton")).toHaveValue("1");
+  await dialog.getByRole("button", { name: "Save position" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("backlog changed");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(titles(page)).toHaveText(["Refund", "Invoice", "Address", "Card"]);
+  expect(requests).toBe(1);
+});
+
+test.describe("touch reorder", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("jump to the top without dragging", async ({ page }) => {
+    const tree = backlog();
+    await open(page, tree, "?view=backlog#product");
+    await page.route("**/api" + url + "/tree/order", (route) => {
+      tree.pbis[2].priority = 4;
+      tree.pbis[0].priority = 2;
+      tree.pbis[1].priority = 1;
+      tree.pbis[3].priority = 3;
+      return route.fulfill({ status: 204 });
+    });
+    await page
+      .getByRole("list", { name: "Prioritized PBIs" })
+      .getByRole("button", { name: "Actions for Invoice" })
+      .tap();
+    await page.getByRole("button", { name: "Change priority…" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Change priority · Invoice" });
+    await dialog.getByRole("spinbutton").fill("1");
+    await dialog.getByRole("button", { name: "Save position" }).tap();
+    await expect(titles(page)).toHaveText(["Invoice", "Refund", "Card", "Address"]);
+  });
 });
