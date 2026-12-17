@@ -27,6 +27,7 @@ export {
   Layers,
   SlidersHorizontal,
   CircleHelp,
+  MessageCircleQuestion,
   ChevronDown,
   ChevronRight,
 } from "lucide-react";

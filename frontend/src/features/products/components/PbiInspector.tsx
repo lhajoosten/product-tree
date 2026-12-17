@@ -1,3 +1,4 @@
+import { SpecificationQuestion } from "./SpecificationQuestion";
 import { DraftEditor } from "./DraftPanel";
 import { InspectorPlanning } from "./InspectorPlanning";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
@@ -80,11 +81,12 @@ function InspectorEditor({
 function Inspection(props: Props) {
   const { accountId, workspaceId, productId, item, tree, editable } = props;
   const [edit, setEdit] = useState<Edit>();
-  const result = useSpecification(accountId, {
+  const path = {
     workspace_id: workspaceId,
     product_id: productId,
     pbi_id: item.id,
-  });
+  };
+  const result = useSpecification(accountId, path);
   if (result.isPending) return <output>Loading specification…</output>;
   if (result.isError)
     return (
@@ -100,6 +102,12 @@ function Inspection(props: Props) {
     );
   return (
     <>
+      <SpecificationQuestion
+        accountId={accountId}
+        path={path}
+        draft={result.data}
+        reload={() => void result.refetch()}
+      />
       <SpecificationSummary draft={result.data} compact />
       {editable && (
         <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">

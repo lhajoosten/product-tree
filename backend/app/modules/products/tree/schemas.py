@@ -6,6 +6,7 @@ from uuid import UUID
 
 from app.modules.products.public import CardBackground, EstimateRule, ProductIcon
 from app.modules.products.tree.lifecycle import Action, Stage
+from app.platform.config import settings
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -273,6 +274,7 @@ class Specification(Context):
     revision: int
     criteria: list[CriterionDetail]
     tasks: list[TaskDetail]
+    can_ask: bool = Field(default_factory=lambda: settings.local_agents)
 
 
 class ExecutionEdit(BaseModel, extra="forbid"):

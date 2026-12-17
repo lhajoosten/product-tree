@@ -33,3 +33,7 @@ class Answer:
 
     revision: int
     text: str
+
+
+class ModelFailure(RuntimeError):
+    """No usable answer is available from the model."""

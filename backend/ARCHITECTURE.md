@@ -181,7 +181,13 @@ bound to one PBI. It checks the current revision before inference, on every
 tool call and before returning an answer. The tools in
 `agents/tools/specifications.py` expose only section text and criteria.
 
-`agents/client.py` reads the existing authenticated explorer endpoint. The
+`agents/routers.py` accepts browser questions through the private identity
+route. The tree dependency binds a reader to the PBI and displayed revision.
+Each invocation opens a fresh workspace transaction with the request session
+and checks product and PBI access. No lock or database connection spans a
+model call. Browser requests reuse the application's trace providers.
+
+For terminal questions, `agents/client.py` reads the existing authenticated explorer endpoint. The
 API retains ownership of session, workspace, product and PBI checks. The
 reader projects the response onto the fields in `agents/contracts.py`,
 excluding tasks and identifiers. Keep the model client and authenticated

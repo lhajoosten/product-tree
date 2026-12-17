@@ -42,6 +42,17 @@ If the backend exited during startup, inspect the logs and resolve the database
 or [migration failure](backend/README.md#recover-from-a-failed-upgrade) before
 running `task app-up` again.
 
+## Local specification questions
+
+On Linux or WSL, start LM Studio on `127.0.0.1:1234` and run
+`task app-up AGENTS=true`. For Grafana and OpenLIT, use
+`task app-up-ai-telemetry AGENTS=true` instead. Open a PBI at
+[localhost:5173](http://localhost:5173) and select **Ask about this specification**.
+
+The optional [private relay](backend/README.md#in-the-browser) lets the Docker
+API reach the host model through a Unix socket. Leave LM Studio's network
+sharing off. Run `task app-stop` to stop the relay along with the app.
+
 ## Local Grafana
 
 Run `task grafana-up` from the repository root and open

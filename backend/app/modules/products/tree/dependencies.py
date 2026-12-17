@@ -1,12 +1,16 @@
 """Acquire the verified workspace transaction before locking the product."""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 from uuid import UUID
 
 from app.modules.identity.public import WorkspaceResourceNotFound
 from app.modules.products.public import lock_product
+from app.modules.products.tree import mapping
+from app.modules.products.tree.exceptions import SpecificationChanged
 from app.modules.products.tree.repositories import TreeReader, TreeWriter
-from app.modules.workspaces.dependencies import EditContent, ReadContent
+from app.modules.products.tree.schemas import Specification
+from app.modules.workspaces.dependencies import EditContent, OpenContentRead, ReadContent
 from app.platform.exceptions import raises
 from fastapi import Depends
 
@@ -23,3 +27,26 @@ async def _writer(product_id: UUID, op: EditContent) -> TreeWriter:
 
 type ReadTree = Annotated[TreeReader, Depends(_reader, scope="function")]
 type EditTree = Annotated[TreeWriter, Depends(_writer, scope="function")]
+
+
+type ReadRevision = Callable[[int], Awaitable[Specification]]
+
+
+@raises(WorkspaceResourceNotFound, SpecificationChanged)
+async def _read_revision(
+    product_id: UUID, pbi_id: UUID, open_read: OpenContentRead
+) -> ReadRevision:
+    """Bind the selected resource and recheck its saved revision on every invocation."""
+
+    async def read(revision: int) -> Specification:
+        async with open_read() as op:
+            tree = await _reader(product_id, op)
+            draft = mapping.specification(await tree.read_specification(pbi_id))
+            if draft.revision != revision:
+                raise SpecificationChanged()
+            return draft
+
+    return read
+
+
+type ReadSpecification = Annotated[ReadRevision, Depends(_read_revision)]

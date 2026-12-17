@@ -1,0 +1,35 @@
+# Opt-in Linux/WSL bridge to the host's loopback-only LM Studio server.
+services:
+  lmstudio-relay:
+    image: alpine/socat@sha256:2443f596b9f49110a2c7de7d55cf64f5398caa1943b9552ff11469afab3137ed
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - UNIX-LISTEN:/run/lmstudio/chat.sock,fork,unlink-early,mode=0600
+      - TCP4:127.0.0.1:${LMSTUDIO_PORT:-1234}
+    volumes:
+      - lmstudio-socket:/run/lmstudio
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /run/lmstudio/chat.sock"]
+      interval: 2s
+      timeout: 1s
+      retries: 5
+
+  backend:
+    depends_on:
+      lmstudio-relay:
+        condition: service_healthy
+    volumes:
+      - lmstudio-socket:/run/lmstudio:ro
+    environment:
+      ENABLE_LOCAL_AGENTS: "true"
+      LMSTUDIO_RELAY: "true"
+      LMSTUDIO_PORT: ${LMSTUDIO_PORT:-1234}
+      LMSTUDIO_MODEL: ${LMSTUDIO_MODEL:-google/gemma-4-12b-qat}
+      LMSTUDIO_TIMEOUT_SECONDS: ${LMSTUDIO_TIMEOUT_SECONDS:-120}
+      LMSTUDIO_TOKEN: ${LMSTUDIO_TOKEN:-lm-studio}
+
+volumes:
+  lmstudio-socket:

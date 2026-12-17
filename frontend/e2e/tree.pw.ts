@@ -220,6 +220,61 @@ test("changes and clears the shared card without changing its icon", async ({ pa
   await expect(page.locator("[data-slot=product-banner] [data-artwork]")).toHaveCount(0);
 });
 
+test("asks about the displayed specification from a narrow viewer page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { tree, item, link } = plan();
+  const draft = { ...emptySpecification(), can_ask: true, revision: 3 };
+  const state = await open(page, tree, link(first.id), draft);
+  state.role = "viewer";
+  await page.reload();
+  const pending = delaySave();
+  const endpoint = "**/pbis/" + item.id + "/specification/questions";
+  await page.route(endpoint, async (route) => {
+    await pending.promise;
+    await route.fulfill({ json: { revision: 3, text: "<b>10:47</b>" } });
+  });
+  await page.getByRole("button", { name: "Ask about this specification" }).click();
+  const ask = page.getByRole("button", { name: "Ask", exact: true });
+  await expect(ask).toBeDisabled();
+  await page.getByLabel("Your question").fill(" When do reservations close? ");
+  const sent = page.waitForRequest(endpoint);
+  await ask.click();
+  const request = await sent;
+  expect(request.method()).toBe("POST");
+  expect(request.postDataJSON()).toEqual({ revision: 3, question: "When do reservations close?" });
+  await expect(page.getByText("Reading the saved specification…")).toBeVisible();
+  pending.resolve();
+  await expect(page.getByText("<b>10:47</b>")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.route(endpoint, (route) => problem(route, 409, "specification_changed"));
+  await ask.click();
+  await expect(page.getByText("<b>10:47</b>")).toHaveCount(0);
+  await expect(ask).toBeDisabled();
+  draft.revision++;
+  await page.getByRole("button", { name: "Reload specification" }).click();
+  await expect(page.getByLabel("Your question")).toHaveCount(0);
+});
+
+test("isolates specification questions in the backlog inspector", async ({ page }) => {
+  const tree = backlog();
+  await open(page, tree, "?view=backlog", { ...emptySpecification(), can_ask: true });
+  await page.route("**/specification/questions", (route) =>
+    problem(route, 503, "agent_unavailable"),
+  );
+  await titles(page).getByRole("button", { name: "Card" }).click();
+  const toggle = page.getByRole("button", { name: "Ask about this specification" });
+  await toggle.click();
+  const question = page.getByLabel("Your question");
+  await question.fill("What is the goal?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText(/Check that LM Studio/)).toBeVisible();
+  await titles(page).getByRole("button", { name: "Invoice" }).click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(question).toHaveValue("");
+  await expect(page.getByText(/Check that LM Studio/)).toHaveCount(0);
+});
+
 function plan() {
   const pbis = ["Card", "Cash", "Invoice"].map((name, index) => ({
     priority: 3 - index,

@@ -1,6 +1,6 @@
 """Answer a question about one authorized, consistent draft revision."""
 
-from app.modules.agents.contracts import Answer, Draft, ReadDraft
+from app.modules.agents.contracts import Answer, Draft, ModelFailure, ReadDraft
 from app.modules.agents.tools.specifications import specification_tools
 from langchain.agents import create_agent
 from langchain_core.callbacks import BaseCallbackHandler
@@ -22,7 +22,7 @@ async def ask(
     async def current() -> Draft:
         draft = await read()
         if draft.revision != revision:
-            raise RuntimeError("The specification changed. Ask again.")
+            raise ModelFailure("The specification changed. Ask again.")
         return draft
 
     agent = create_agent(
@@ -41,8 +41,8 @@ async def ask(
     messages = result["messages"]
     answer = messages[-1]
     if not any(isinstance(m, ToolMessage) and m.status == "success" for m in messages):
-        raise RuntimeError("The agent did not read the specification.")
+        raise ModelFailure("The agent did not read the specification.")
     if not isinstance(answer, AIMessage) or not answer.text.strip() or answer.tool_calls:
-        raise RuntimeError("The agent did not finish its answer.")
+        raise ModelFailure("The agent did not finish its answer.")
     await current()
     return Answer(revision, answer.text)
