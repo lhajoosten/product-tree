@@ -135,4 +135,5 @@ class PendingEmail(Base):
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
     address: Mapped[str] = mapped_column(String(254))
     proof_digest: Mapped[bytes]
+    failed_attempts: Mapped[int] = mapped_column(server_default="0")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -602,6 +602,22 @@ without email and during mail outages. Keep verification optional until every
 owner has a working mailbox or an independently verified recovery path. Check
 delivery, outstanding accounts and support procedures before any enforcement.
 
+#### Email verification key and rollout
+
+Before enabling verification in staging or production, generate a dedicated
+secret with `openssl rand -hex 32` and supply it as `EMAIL_VERIFICATION_KEY`
+through the secret store. Use the same key on every API worker. The minimum
+length is 32 characters. Missing keys disable email verification in those
+environments without blocking passkey sign-in. Development and tests use a
+random process-local key when unset. Configure a shared key if using multiple
+workers or keeping codes valid across restarts.
+
+Apply migration `0013_email_attempts` and roll out the API and frontend
+together. The confirmation endpoint now accepts an eight-digit string,
+including leading zeros. Refresh old tabs and request a new code after
+upgrading from long tokens or rotating the key. Verified addresses and
+invitation, setup and recovery tokens are unaffected.
+
 #### Editing profile emails
 
 Edit the typed React Email components in `frontend/emails/account.tsx`.
@@ -655,11 +671,14 @@ uv run python -m app.operator deliver-email-changes
 ```
 
 After passkey sign-in, choose **My profile** and **Add email** or **Change
-email**. Paste the latest single-use code into the profile within 15 minutes.
+email**. Enter the latest eight-digit code within 10 minutes. You can paste
+both groups together with or without the space. Five incorrect submissions
+lock that code. Choose **Resend code** for a fresh attempt limit.
 Both sending and confirming require a passkey check within five minutes.
-A successful resend replaces the previous code. Requests are limited to
+Each code works once. A successful resend replaces the previous code. Requests are limited to
 three per account and five per destination in fixed five-minute windows.
-Only a digest is stored. Keep messages, codes and SMTP credentials out of logs.
+Only an HMAC-SHA256 digest bound to the account, address and purpose is
+stored for verification. Keep messages, codes, keys and credentials out of logs.
 
 Email validation trims surrounding whitespace, normalizes Unicode and
 lowercases the domain. The local part retains case, dots and plus tags.

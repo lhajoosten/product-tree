@@ -61,9 +61,10 @@ const paragraph = { fontSize: "16px", lineHeight: "24px", margin: "12px 0" };
 
 export function VerifyEmail({ code }: { code: string }) {
   return (
-    <AccountEmail title="Verify your email" preview="Your verification code expires in 15 minutes.">
+    <AccountEmail title="Verify your email" preview="Your verification code expires in 10 minutes.">
       <Text style={paragraph}>
-        Paste this code into <strong>My profile</strong> in Product Tree. It expires in 15 minutes.
+        Enter this 8-digit code in <strong>My profile</strong> in Product Tree. It expires in 10
+        minutes.
       </Text>
       <Section
         style={{
@@ -78,9 +79,11 @@ export function VerifyEmail({ code }: { code: string }) {
         <Text
           style={{
             fontFamily: "Consolas, monospace",
-            fontSize: "16px",
-            lineHeight: "24px",
-            wordBreak: "break-all",
+            fontSize: "26px",
+            lineHeight: "34px",
+            fontWeight: 700,
+            letterSpacing: "2px",
+            textAlign: "center",
             color: "#104b41",
             margin: 0,
           }}

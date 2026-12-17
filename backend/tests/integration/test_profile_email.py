@@ -2,7 +2,6 @@
 
 import asyncio
 from datetime import timedelta
-from secrets import token_urlsafe
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
@@ -35,7 +34,9 @@ from .database import engine
 
 async def _claim(account_id: UUID, code: str) -> None:
     async with AsyncSession(engine) as db, transaction(db):
-        await redeem_proof(db, account_id, code)
+        failure = await redeem_proof(db, account_id, code)
+    if failure:
+        raise failure
 
 
 async def _compete() -> None:
@@ -44,24 +45,24 @@ async def _compete() -> None:
     async with AsyncSession(engine) as db, transaction(db):
         db.add_all([Account(id=first, name="First"), Account(id=second, name="Second")])
         await db.flush()
-        original = token_urlsafe(32)
+        original = "00000000"
         await issue_proof(db, first, "original@example.org", original)
     await _claim(first, original)
     with pytest.raises(AuthenticationFailed):
         await _claim(first, original)
     async with AsyncSession(engine) as db, transaction(db):
-        expired = token_urlsafe(32)
+        expired = "00000001"
         await issue_proof(db, first, address, expired)
         await db.flush()
         await db.execute(update(PendingEmail).values(expires_at=now() - timedelta(seconds=1)))
     with pytest.raises(AuthenticationFailed):
         await _claim(first, expired)
     async with AsyncSession(engine) as db, transaction(db):
-        replaced = token_urlsafe(32)
+        replaced = "00000002"
         await issue_proof(db, first, address, replaced)
-        one = token_urlsafe(32)
+        one = "00000003"
         await issue_proof(db, first, address, one)
-        two = token_urlsafe(32)
+        two = "00000004"
         await issue_proof(db, second, address, two)
     with pytest.raises(AuthenticationFailed):
         await _claim(first, replaced)
@@ -197,3 +198,69 @@ def test_profile_email_flow(capsys: pytest.CaptureFixture[str]) -> None:
     with patch.object(settings, "auth_origin", ORIGIN):
         asyncio.run(scenario())
     assert "@example.org" not in capsys.readouterr().out
+
+
+async def _limit_flow() -> None:
+    path = "/api/accounts/me/email"
+    async with _client() as client:
+        _, account, _, _ = await _bootstrap(client)
+        owner = {"expected_account_id": str(account)}
+        body = {**owner, "email": "owner@example.org"}
+
+        async def submit(code: str) -> int:
+            response = await client.post(path + "/confirm", json={**owner, "code": code})
+            assert code not in response.text
+            return response.status_code
+
+        before = now()
+        with (
+            patch("app.modules.identity.email_verification.send_verification") as deliver,
+            patch(
+                "app.modules.identity.email_verification.randbelow", side_effect=[1234, 1234, 5678]
+            ),
+        ):
+            assert (await client.post(path + "/request", json=body)).status_code == 204
+            deliver.assert_awaited_once_with(body["email"], "00001234")
+            async with AsyncSession(engine) as db, transaction(db):
+                pending = await db.get(PendingEmail, account)
+                assert pending is not None
+                assert (
+                    before + timedelta(minutes=10)
+                    <= pending.expires_at
+                    <= now() + timedelta(minutes=10)
+                )
+                assert pending.failed_attempts == 0
+            attempts = await asyncio.gather(*(submit("87654321") for _ in range(6)))
+            assert sorted(attempts) == [400] * 4 + [429] * 2
+            assert await submit("00001234") == 429
+            async with AsyncSession(engine) as db, transaction(db):
+                pending = await db.get(PendingEmail, account)
+                assert pending is not None
+                assert pending.failed_attempts == 5
+                assert await db.get(VerifiedEmail, account) is None
+            assert (await client.post(path + "/request", json=body)).status_code == 204
+            deliver.assert_awaited_with(body["email"], "00005678")
+            assert await submit("00001234") == 400
+            for _ in range(3):
+                assert await submit("87654321") == 400
+            assert await submit("00005678") == 204
+            assert await submit("00005678") == 400
+
+
+@pytest.mark.integration
+def test_profile_guess_limit(capsys: pytest.CaptureFixture[str]) -> None:
+    """Concurrent failures persist, and only a new proof restores five tries."""
+
+    async def scenario() -> None:
+        await _clear_identity()
+        try:
+            await _limit_flow()
+        finally:
+            await _clear_identity()
+            await engine.dispose()
+
+    with patch.object(settings, "auth_origin", ORIGIN):
+        asyncio.run(scenario())
+    output = "".join(capsys.readouterr())
+    assert "00001234" not in output
+    assert "00005678" not in output

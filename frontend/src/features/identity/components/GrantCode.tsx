@@ -20,7 +20,7 @@ export function GrantCode({
   hint?: string;
 }) {
   const id = useId();
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(code.numeric);
   return (
     <div>
       <label htmlFor={id} className="text-sm font-medium">
@@ -31,11 +31,12 @@ export function GrantCode({
           id={id}
           className={accountInput({ className: "pr-12" })}
           type={visible ? "text" : "password"}
-          autoComplete="off"
+          inputMode={code.numeric ? "numeric" : undefined}
+          autoComplete={code.numeric ? "one-time-code" : "off"}
           autoCapitalize="none"
           spellCheck={false}
           autoCorrect="off"
-          placeholder={`Paste your ${code.kind}`}
+          placeholder={code.numeric ? "8-digit code" : `Paste your ${code.kind}`}
           value={code.value}
           disabled={disabled}
           onChange={(event) => code.change(event.currentTarget.value)}

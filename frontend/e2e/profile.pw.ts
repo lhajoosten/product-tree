@@ -121,9 +121,11 @@ test("add, resend and change a private email without replacing it early", async 
     pending = body.email;
     return route.fulfill({ status: 204 });
   });
-  const code = "A".repeat(43);
+  const code = "00123456";
+  let submissions = 0;
   await page.route("**/api/accounts/me/email/confirm", (route) => {
     expect(route.request().postDataJSON()).toEqual({ expected_account_id: state.account, code });
+    if (++submissions === 1) return problem(route, 429, "authentication_rate_limited");
     verified = pending;
     pending = null;
     return route.fulfill({ status: 204 });
@@ -136,9 +138,15 @@ test("add, resend and change a private email without replacing it early", async 
   await expect(page.getByText(/Couldn’t send/)).toBeVisible();
   await button("Send code").click();
   const proof = page.getByLabel("Verification code", { exact: true });
-  await proof.fill("incomplete");
+  await expect(proof).toHaveAttribute("inputmode", "numeric");
+  await expect(proof).toHaveAttribute("autocomplete", "one-time-code");
+  await proof.fill("1234567");
   await button("Verify email").click();
-  await expect(page.getByText(/Paste the full 43/)).toBeVisible();
+  await expect(page.getByText(/Enter the 8-digit code/)).toBeVisible();
+  expect(submissions).toBe(0);
+  await proof.fill("0012 3456");
+  await button("Verify email").click();
+  await expect(page.getByText(/Too many incorrect attempts/)).toBeVisible();
   await button("Resend code").click();
   await expect(proof).toHaveValue("");
   await proof.fill(code);
