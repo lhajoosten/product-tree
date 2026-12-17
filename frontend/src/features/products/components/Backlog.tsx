@@ -1,3 +1,4 @@
+import { workReferences } from "../lib/work-reference";
 import { useNavigate } from "@tanstack/react-router";
 import { Creation } from "../lib/creation";
 import { BacklogAssignments } from "./BacklogAssignments";
@@ -102,7 +103,12 @@ function BacklogFilters({
   );
 }
 
-function filterBacklog(tree: TreeSnapshot, scoped: Draft[], filters: Filters) {
+function filterBacklog(
+  tree: TreeSnapshot,
+  scoped: Draft[],
+  filters: Filters,
+  reference: (id: string) => string,
+) {
   const query = filters.text.trim().toLowerCase();
   const features = new Map(tree.features.map((f) => [f.id, f.name]));
   const scheduled = new Set(tree.sprints?.flatMap((plan) => plan.pbi_ids));
@@ -111,6 +117,7 @@ function filterBacklog(tree: TreeSnapshot, scoped: Draft[], filters: Filters) {
     if (filters.outside && scheduled.has(item.id)) return false;
     return (
       !query ||
+      reference(item.id).toLowerCase().includes(query) ||
       item.name.toLowerCase().includes(query) ||
       features.get(item.feature_id)?.toLowerCase().includes(query)
     );
@@ -175,7 +182,11 @@ export function Backlog({
   const action = useIdentityAction();
   const busy = action.busy || priority.busy || membership.busy || release.busy;
   const scoped = useMemo(() => backlogItems(tree, scope), [tree, scope]);
-  const items = useMemo(() => filterBacklog(tree, scoped, filters), [tree, scoped, filters]);
+  const reference = useMemo(() => workReferences(tree.pbis, "P"), [tree.pbis]);
+  const items = useMemo(
+    () => filterBacklog(tree, scoped, filters, reference),
+    [tree, scoped, filters, reference],
+  );
   function move(item: Draft, neighbor: Draft, direction: "up" | "down") {
     void action.run(
       async () => (await priority.run({ item, neighbor })) !== skipped,
@@ -252,7 +263,7 @@ export function Backlog({
             )}
             renderActions={(item, index) =>
               workspace.role !== "viewer" && (
-                <div className="col-start-3 row-start-2 flex justify-end @min-[46rem]:col-auto @min-[46rem]:row-auto">
+                <div className="col-start-3 row-start-2 flex justify-end @min-[41rem]:col-auto @min-[41rem]:row-auto">
                   <Move
                     direction="up"
                     name={item.name}

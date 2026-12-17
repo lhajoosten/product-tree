@@ -37,7 +37,7 @@ function changeSprint(
 function ReleaseCell({ item, tree, busy, edit }: Props) {
   const release = tree.releases.find((r) => r.id === item.release_id);
   return (
-    <div className="col-start-2 min-w-0 text-sm @min-[46rem]:col-auto">
+    <div className="col-start-2 min-w-0 text-sm @min-[41rem]:col-auto">
       {edit && tree.releases.length > 0 ? (
         <Select
           variant="compact"
@@ -70,7 +70,7 @@ function SprintCell({ item, tree, current, busy, edit }: Props) {
   const blocked = needsPlanningEstimate(item);
   const plans = tree.sprints ?? [];
   return (
-    <div className="col-start-3 min-w-0 text-sm @min-[46rem]:col-auto">
+    <div className="col-start-3 min-w-0 text-sm @min-[41rem]:col-auto">
       {edit && plans.length > 0 ? (
         <>
           <Select
@@ -107,7 +107,7 @@ function SprintCell({ item, tree, current, busy, edit }: Props) {
 export function BacklogAssignments(props: Props) {
   return (
     <>
-      <div className="col-start-2 text-sm @min-[46rem]:col-auto">
+      <div className="col-start-2 text-sm @min-[41rem]:col-auto">
         <WorkStatus stage={props.item.stage ?? "draft"} />
       </div>
       <ReleaseCell {...props} />

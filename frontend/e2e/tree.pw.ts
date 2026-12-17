@@ -2441,3 +2441,23 @@ test("edit the inspected specification and add a task without losing the filtere
   await expect(row).toBeFocused();
   await expect(page.getByLabel("Search backlog")).toHaveValue("Invoice");
 });
+
+test("reference search uses the whole product after filters and reload", async ({ page }) => {
+  const { tree } = plan();
+  tree.pbis[0].id = "01812233-0000-7000-8000-1111111ab123";
+  tree.pbis[1].id = "01812233-0000-7000-8000-2222222ab123";
+  tree.pbis[2].id = "01812233-0000-7000-8000-1111111ab124";
+  await open(page, tree, "?view=backlog#product");
+  const search = page.getByLabel("Search backlog");
+  const list = page.getByRole("list", { name: "Prioritized PBIs" });
+  await search.fill("Card");
+  const code = await list.locator("[title='" + tree.pbis[0].id + "']").innerText();
+  expect(code).not.toBe("P-AB123");
+  await page.reload();
+  await search.fill(code.toLowerCase());
+  await expect(titles(page)).toHaveText(["Card"]);
+  await search.fill("p-ab124");
+  await expect(titles(page)).toHaveText(["Invoice"]);
+  await titles(page).getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("P-AB124");
+});
