@@ -88,6 +88,16 @@ const registry = {
     },
     variants: [
       {
+        name: "releases",
+        example: "?view=releases#product",
+        matches: (search) => search.get("view") === "releases",
+        ready: "[data-release-view]",
+        sources: [
+          "features/products/components/Releases.tsx",
+          "features/products/components/PbiList.tsx",
+        ],
+      },
+      {
         name: "backlog",
         example: "?view=backlog#product",
         matches: (search) => search.get("view") === "backlog",

@@ -55,7 +55,7 @@ test("narrows leaf edits and includes all views for shared or unfamiliar changes
   const views = captureViews("sample");
   expect(
     affectedViews(views, ["features/products/components/PbiList.tsx"]).map((view) => view.name),
-  ).toEqual(["backlog", "sprint"]);
+  ).toEqual(["releases", "backlog", "sprint"]);
   expect(affectedViews(views, ["features/products/components/PbiList.tsx", "index.css"])).toEqual(
     views,
   );
