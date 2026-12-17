@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -16,6 +17,30 @@ def test_local_configuration() -> None:
     assert "private-credential" not in repr(config)
     with pytest.raises(ValidationError):
         LMStudio(port=65536)
+
+
+def test_private_relay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Docker request must use the private socket and fail closed if it disappears."""
+    path = tmp_path / "chat.sock"
+    monkeypatch.setattr("app.platform.lmstudio.RELAY_SOCKET", str(path))
+    monkeypatch.setenv("LMSTUDIO_RELAY", "true")
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nrelay")
+        await writer.drain()
+        writer.close()
+        await writer.wait_closed()
+
+    async def verify() -> None:
+        async with LMStudio().client() as client:
+            url = "http://127.0.0.1:1234/v1/models"
+            async with await asyncio.start_unix_server(serve, path):
+                assert (await client.get(url)).text == "relay"
+            with pytest.raises(httpx.ConnectError):
+                await client.get(url)
+
+    asyncio.run(verify())
 
 
 def test_tool_round_trip(monkeypatch: pytest.MonkeyPatch) -> None:

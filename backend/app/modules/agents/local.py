@@ -1,4 +1,4 @@
-"""Shared host-only model and telemetry lifetime for interactive and smoke runs."""
+"""Shared local model and telemetry lifetime for interactive and smoke runs."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -32,7 +32,7 @@ async def run_local[T](
     local = LMStudio()
     async with (
         telemetry_lifespan(config) as telemetry,
-        httpx.AsyncClient(trust_env=False) as client,
+        local.client() as client,
     ):
         if telemetry is None:
             raise RuntimeError("Telemetry is disabled")
@@ -62,7 +62,7 @@ async def answer_question(read: ReadDraft, question: str, telemetry: Telemetry |
             [AgentTracer(telemetry, lmstudio_model=local.model)] if telemetry else []
         )
         async with (
-            httpx.AsyncClient(trust_env=False) as client,
+            local.client() as client,
             asyncio.timeout(local.timeout_seconds),
         ):
             return await ask(read, local.chat(client), callbacks, question=question)

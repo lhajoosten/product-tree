@@ -20,23 +20,27 @@ tasks:
       - task --list
 
   app-up:
+    vars: &agent-vars
+      AGENT_FILE: '{{if eq (default "false" .AGENTS) "true"}}-f compose.lmstudio.yaml{{end}}'
     aliases: [app-start]
     desc: Build and start the application stack
     cmds:
-      - docker compose up --build -d frontend
+      - 'docker compose -f compose.yaml {{.AGENT_FILE}} up --build -d frontend'
 
   app-up-telemetry:
+    vars: *agent-vars
     desc: Start local Grafana and the application with HTTP and SQLAlchemy telemetry
     cmds:
       - task: grafana-up
-      - docker compose -f compose.yaml -f compose.telemetry.yaml up --build -d frontend
+      - 'docker compose -f compose.yaml -f compose.telemetry.yaml {{.AGENT_FILE}} up --build -d frontend'
 
   app-up-ai-telemetry:
+    vars: *agent-vars
     desc: Start the app with Grafana and OpenLIT agent tracing
     cmds:
       - task: grafana-up
       - task: openlit-up
-      - docker compose -f compose.yaml -f compose.telemetry.yaml -f compose.ai-telemetry.yaml up --build -d frontend
+      - 'docker compose -f compose.yaml -f compose.telemetry.yaml -f compose.ai-telemetry.yaml {{.AGENT_FILE}} up --build -d frontend'
 
   openlit-up:
     desc: Start local OpenLIT with its private ClickHouse database
@@ -95,7 +99,7 @@ tasks:
   app-stop:
     desc: Stop the application containers
     cmds:
-      - docker compose stop frontend backend
+      - docker compose -f compose.yaml -f compose.lmstudio.yaml stop frontend backend lmstudio-relay
 
   restart:
     desc: Stop and restart the application stack

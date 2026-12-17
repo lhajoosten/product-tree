@@ -44,8 +44,14 @@ running `task app-up` again.
 
 ## Local specification questions
 
-[Run the API alongside LM Studio](backend/README.md#in-the-browser) to ask
-about a saved PBI directly from the product tree with your current session.
+On Linux or WSL, start LM Studio on `127.0.0.1:1234` and run
+`task app-up AGENTS=true`. For Grafana and OpenLIT, use
+`task app-up-ai-telemetry AGENTS=true` instead. Open a PBI at
+[localhost:5173](http://localhost:5173) and select **Ask about this specification**.
+
+The optional [private relay](backend/README.md#in-the-browser) lets the Docker
+API reach the host model through a Unix socket. Leave LM Studio's network
+sharing off. Run `task app-stop` to stop the relay along with the app.
 
 ## Local Grafana
 
