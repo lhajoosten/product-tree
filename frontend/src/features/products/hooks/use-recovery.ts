@@ -21,6 +21,12 @@ export function useRecovery({ accountId, workspaceId, productId }: RecoveryScope
   });
   const change = useAppMutation({
     mutationKey: queryKey,
+    onSuccess: async (_result, row, _context, { client }) => {
+      if (productId) return;
+      const restoredProduct = productKey(accountId, workspaceId, row.product_id);
+      await client.cancelQueries({ queryKey: restoredProduct });
+      await client.invalidateQueries({ queryKey: restoredProduct });
+    },
     mutationFn: (row: RecoveryEntry) => restore(workspaceId, row.id, productId),
     invalidate: [
       { queryKey, exact: true },

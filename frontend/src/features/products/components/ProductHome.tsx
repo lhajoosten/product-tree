@@ -127,6 +127,11 @@ function ProductAccess({
   );
 }
 
+function initialProductDialog(name: string, background: string, creating: boolean) {
+  if (name || background !== "mountains") return "restored";
+  return creating ? "new" : null;
+}
+
 export function ProductHome({
   accountId,
   invitationDenied,
@@ -143,7 +148,7 @@ export function ProductHome({
   const navigate = useNavigate();
   const creating = useRouterState({ select: (state) => state.location.hash === "new-product" });
   const [dialog, setDialog] = useState<"new" | "restored" | null>(
-    draft.value || preset.value !== "mountains" ? "restored" : creating ? "new" : null,
+    initialProductDialog(draft.value, preset.value, creating),
   );
   const items = useProductSnapshot(productsQuery(accountId, workspace.id));
   const empty = items.length === 0;

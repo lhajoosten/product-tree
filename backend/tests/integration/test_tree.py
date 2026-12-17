@@ -268,6 +268,12 @@ async def _trash(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str)
         )
     ).status_code == 200
     assert all(t["pbi_id"] != parent for t in (await viewer.get(tree)).json()["tasks"])
+    await _recover_tasks(owner, viewer, tree, parent, task["id"])
+
+
+async def _recover_tasks(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, parent: str, task_id: str
+) -> None:
     entries = (await owner.get(tree + "/recovery")).json()
     recovery = tree + "/recovery/"
     archive = next(row for row in entries if row["root"]["id"] == parent)
@@ -275,10 +281,10 @@ async def _trash(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str)
     assert (await owner.put(recovery + archive["id"])).status_code == 204
     visible = (await owner.get(tree)).json()
     assert [t["name"] for t in visible["tasks"] if t["pbi_id"] == parent] == ["Further work"]
-    retired_task = next(row for row in entries if row["root"]["id"] == task["id"])
+    retired_task = next(row for row in entries if row["root"]["id"] == task_id)
     assert (await owner.put(recovery + retired_task["id"])).status_code == 204
     restored = (await owner.get(f"{tree}/pbis/{parent}/specification")).json()
-    assert next(t for t in restored["tasks"] if t["id"] == task["id"])["criterion_ids"]
+    assert next(t for t in restored["tasks"] if t["id"] == task_id)["criterion_ids"]
 
 
 async def _archive(
@@ -1060,6 +1066,18 @@ async def _branch_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> N
     assert (await owner.put(end, json={**whole, "state": "archived"})).status_code == 200
     assert (await editor.get(url)).status_code == 404
     assert (await owner.get(f"{root}/products")).json() == []
+    await _recover_branch(owner, editor, root, url, first, dest, sprint)
+
+
+async def _recover_branch(
+    owner: httpx.AsyncClient,
+    editor: httpx.AsyncClient,
+    root: str,
+    url: str,
+    first: str,
+    dest: str,
+    sprint: str,
+) -> None:
     restore = root + "/recovery"
     assert (await editor.get(restore)).json() == []
     entries = (await owner.get(restore)).json()

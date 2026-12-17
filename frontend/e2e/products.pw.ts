@@ -1202,3 +1202,47 @@ test.describe("touch recovery", () => {
     await expect(launch).toHaveCount(0);
   });
 });
+
+test("workspace recovery refreshes a recently visited product immediately", async ({ page }) => {
+  await products(page, [{ id: requestId, name }]);
+  const epic = { name: "Restored orders", id: crypto.randomUUID(), release_ids: [] };
+  const record = {
+    id: crypto.randomUUID(),
+    root: { kind: "epic", id: epic.id, name: epic.name },
+    state: "trashed",
+    path: [name],
+    product_id: requestId,
+    count: 0,
+  };
+  let restored = false;
+  await page.route("**/api" + detail + "/tree", (route) =>
+    route.fulfill({
+      json: {
+        background: "mountains",
+        icon: "box",
+        releases: [],
+        epics: restored ? [epic] : [],
+        features: [],
+        pbis: [],
+      },
+    }),
+  );
+  await page.route("**/api" + home + "/recovery", (route) =>
+    route.fulfill({ json: restored ? [] : [record] }),
+  );
+  await page.route("**/api" + home + "/recovery/" + record.id, (route) => {
+    restored = true;
+    return route.fulfill({ status: 204 });
+  });
+  await open(page);
+  const productLink = page.getByRole("link", { name: new RegExp(name) });
+  await productLink.click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "All products" }).click();
+  await page.getByRole("button", { name: "Archive & trash" }).click();
+  await page.getByRole("button", { name: "Restore " + epic.name }).click();
+  await expect(page.getByText("No trashed items.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await productLink.click();
+  await expect(page.locator("[data-product-body]")).toContainText(epic.name);
+});
