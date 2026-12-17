@@ -97,7 +97,7 @@ export function ProfileEmail({ status }: { status: EmailStatus }) {
           }}
         >
           <p className="text-sm wrap-anywhere">
-            Check {pending} for a code. It expires in 15 minutes.
+            Check {pending} for an 8-digit code. It expires in 10 minutes.
             {verified && " Your current email stays active until you verify the new one."}
           </p>
           <GrantCode label="Verification code" code={code} disabled={busy} />

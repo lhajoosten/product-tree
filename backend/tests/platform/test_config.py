@@ -173,3 +173,16 @@ def test_console_mail_requires_development(mode: str, monkeypatch: pytest.Monkey
     monkeypatch.setenv("EMAIL_BACKEND", "console")
     with pytest.raises(ValidationError, match="EMAIL_BACKEND"):
         Settings()
+
+
+def test_email_key_is_private(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A short or exposed verification secret would weaken low-entropy proofs."""
+    monkeypatch.setenv("EMAIL_VERIFICATION_KEY", "short")
+    with pytest.raises(ValidationError):
+        Settings()
+    secret = "test-marker-" * 4
+    monkeypatch.setenv("EMAIL_VERIFICATION_KEY", secret)
+    config = Settings()
+    assert config.email_verification_key is not None
+    assert secret not in repr(config)
+    assert secret not in config.model_dump_json()

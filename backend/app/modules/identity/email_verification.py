@@ -1,20 +1,31 @@
 """Private email ownership proofs, independent of enrollment and operator recovery."""
 
+import hmac
 from dataclasses import dataclass
 from datetime import timedelta
-from secrets import compare_digest, token_urlsafe
+from secrets import compare_digest, randbelow, token_bytes
 from uuid import UUID
 
 from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.entities import Grant, PendingEmail, RecoveryNotice, VerifiedEmail
-from app.modules.identity.exceptions import AuthenticationFailed, EmailUnavailable, IdentityConflict
+from app.modules.identity.exceptions import (
+    AuthenticationFailed,
+    AuthenticationRateLimited,
+    EmailDeliveryFailed,
+    EmailUnavailable,
+    IdentityConflict,
+)
 from app.modules.identity.mail import send_verification
 from app.modules.identity.repositories import require_fresh, verify_session
-from app.modules.identity.secrets import digest, now
+from app.modules.identity.secrets import now
+from app.platform.config import settings
 from app.platform.database import transaction
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+
+_LOCAL_KEY = token_bytes(32)
+_MAX_FAILURES = 5
 
 
 @dataclass(frozen=True)
@@ -39,8 +50,28 @@ async def email_status(db: AsyncSession, token: str | None) -> EmailStatus:
         )
 
 
+def _key() -> bytes:
+    if settings.email_verification_key is not None:
+        return settings.email_verification_key.get_secret_value().encode()
+    if settings.environment in ("development", "test"):
+        return _LOCAL_KEY
+    raise EmailDeliveryFailed()
+
+
 def _proof(account_id: UUID, address: str, code: str) -> bytes:
-    return digest(f"profile-email:{account_id}:{address}:{code}")
+    message = f"profile-email:{account_id}:{address}:{code}".encode()
+    return hmac.digest(_key(), message, "sha256")
+
+
+def _new_code(account_id: UUID, pending: PendingEmail | None) -> str:
+    _key()  # Check deployment configuration before sending any mail.
+    while True:
+        code = f"{randbelow(100_000_000):08d}"
+        # A resend must invalidate the preceding digits even on a repeated draw.
+        if pending is None or not compare_digest(
+            pending.proof_digest, _proof(account_id, pending.address, code)
+        ):
+            return code
 
 
 async def issue_proof(db: AsyncSession, account_id: UUID, address: str, code: str) -> None:
@@ -53,24 +84,32 @@ async def issue_proof(db: AsyncSession, account_id: UUID, address: str, code: st
             account_id=account_id,
             address=address,
             proof_digest=_proof(account_id, address, code),
-            expires_at=now() + timedelta(minutes=15),
+            expires_at=now() + timedelta(minutes=10),
+            failed_attempts=0,
         )
     )
 
 
-async def redeem_proof(db: AsyncSession, account_id: UUID, code: str) -> None:
+async def redeem_proof(
+    db: AsyncSession, account_id: UUID, code: str
+) -> AuthenticationFailed | AuthenticationRateLimited | None:
     """Assign the mailbox, revoke stale recovery and queue a change notice.
 
     The caller holds the account lock. A competing claim on another account
     rolls back this entire transaction, including removal of the old address.
     """
     pending = await db.get(PendingEmail, account_id, with_for_update=True)
-    if (
-        pending is None
-        or pending.expires_at <= now()
-        or not compare_digest(pending.proof_digest, _proof(account_id, pending.address, code))
-    ):
-        raise AuthenticationFailed()
+    if pending is None or pending.expires_at <= now():
+        return AuthenticationFailed()
+    if pending.failed_attempts >= _MAX_FAILURES:
+        return AuthenticationRateLimited()
+    if not compare_digest(pending.proof_digest, _proof(account_id, pending.address, code)):
+        pending.failed_attempts += 1
+        return (
+            AuthenticationRateLimited()
+            if pending.failed_attempts >= _MAX_FAILURES
+            else AuthenticationFailed()
+        )
     previous = await db.scalar(
         delete(VerifiedEmail)
         .where(VerifiedEmail.account_id == account_id)
@@ -92,6 +131,7 @@ async def redeem_proof(db: AsyncSession, account_id: UUID, code: str) -> None:
             )
         )
     await db.delete(pending)
+    return None
 
 
 async def _check_owner(db: AsyncSession, token: str | None, expected: UUID) -> None:
@@ -105,7 +145,10 @@ async def confirm_email(db: AsyncSession, token: str | None, expected: UUID, cod
     """Verify ownership while holding the same account lock as operator recovery."""
     async with transaction(db):
         await _check_owner(db, token, expected)
-        await redeem_proof(db, expected, code)
+        failure = await redeem_proof(db, expected, code)
+    # Raising inside the transaction would roll back the failed guess.
+    if failure is not None:
+        raise failure
 
 
 async def request_email(db: AsyncSession, token: str | None, expected: UUID, address: str) -> None:
@@ -115,9 +158,10 @@ async def request_email(db: AsyncSession, token: str | None, expected: UUID, add
         current = await db.get(VerifiedEmail, expected)
         if current and current.address == address:
             raise EmailUnavailable()
+        pending = await db.get(PendingEmail, expected)
+        code = _new_code(expected, pending)
     await limit_attempts(db, "email-account", str(expected), limit=3)
     await limit_attempts(db, "email-recipient", address.casefold(), limit=5)
-    code = token_urlsafe(32)
     await send_verification(address, code)
     async with transaction(db):
         await _check_owner(db, token, expected)
