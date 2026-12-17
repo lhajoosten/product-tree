@@ -7,7 +7,13 @@ from secrets import compare_digest, randbelow, token_bytes
 from uuid import UUID
 
 from app.modules.identity.attempts import limit_attempts
-from app.modules.identity.entities import Grant, PendingEmail, RecoveryNotice, VerifiedEmail
+from app.modules.identity.entities import (
+    Grant,
+    PendingAuthenticator,
+    PendingEmail,
+    RecoveryNotice,
+    VerifiedEmail,
+)
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRateLimited,
@@ -110,6 +116,9 @@ async def redeem_proof(
             if pending.failed_attempts >= _MAX_FAILURES
             else AuthenticationFailed()
         )
+    await db.execute(
+        delete(PendingAuthenticator).where(PendingAuthenticator.account_id == account_id)
+    )
     previous = await db.scalar(
         delete(VerifiedEmail)
         .where(VerifiedEmail.account_id == account_id)

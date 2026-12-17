@@ -8,8 +8,12 @@ from app.modules.accounts.schemas import (
     PasskeyLabel,
     PasskeyOwner,
     PasskeyRegistration,
+    PasswordConfirmation,
+    PasswordRemoval,
+    PasswordSetup,
     ProfileUpdate,
     SessionOwner,
+    SetupReference,
 )
 from app.modules.identity.dependencies import Browser, Database, IdentityRoute, SessionToken, source
 from app.modules.identity.public import (
@@ -17,6 +21,8 @@ from app.modules.identity.public import (
     AuthenticationFailed,
     AuthenticationRateLimited,
     AuthenticationRequired,
+    AuthenticationUnavailable,
+    AuthenticatorSetup,
     EmailDeliveryFailed,
     EmailStatus,
     EmailUnavailable,
@@ -25,11 +31,18 @@ from app.modules.identity.public import (
     LastPasskeyRequired,
     Options,
     PasskeyList,
+    PasswordRejected,
+    PasswordStatus,
+    begin_setup,
+    cancel_setup,
     complete_passkey,
     confirm_email,
     email_status,
+    finish_setup,
     list_passkeys,
     list_sessions,
+    password_status,
+    remove_password,
     rename_current_account,
     rename_passkey,
     request_email,
@@ -95,6 +108,7 @@ def account_router() -> APIRouter:
 
     _passkey_routes(router)
     _session_routes(router)
+    _password_routes(router)
     return router
 
 
@@ -192,3 +206,56 @@ def _session_routes(router: APIRouter) -> None:
         await revoke_sessions(
             db, token, body.expected_account_id, body.expected_session_id, target=None
         )
+
+
+def _password_routes(router: APIRouter) -> None:
+    protected = (
+        AuthenticationRequired,
+        FreshAuthenticationRequired,
+        IdentityConflict,
+        AuthenticationUnavailable,
+    )
+
+    @router.get("/me/password", dependencies=[operation("account.password.read")])
+    @raises(AuthenticationRequired)
+    async def get_password(db: Database, token: SessionToken) -> PasswordStatus:
+        """Read password enrollment status."""
+        return await password_status(db, token)
+
+    @router.post("/me/password/setup", dependencies=[operation("account.password.setup")])
+    @raises(*protected)
+    async def start_password(
+        body: PasswordSetup, db: Database, token: SessionToken
+    ) -> AuthenticatorSetup:
+        """Return the single-display enrollment secret."""
+        return await begin_setup(db, token, body.expected_account_id, body.version)
+
+    @router.post(
+        "/me/password/confirm",
+        status_code=204,
+        dependencies=[operation("account.password.confirm")],
+    )
+    @raises(*protected, AuthenticationFailed, AuthenticationRateLimited, PasswordRejected)
+    async def confirm_password(
+        body: PasswordConfirmation, db: Database, token: SessionToken
+    ) -> None:
+        """Confirm an authenticator before replacing a sign-in method."""
+        await finish_setup(
+            db, token, body.expected_account_id, body.setup_id, body.password, body.code
+        )
+
+    @router.post(
+        "/me/password/cancel", status_code=204, dependencies=[operation("account.password.cancel")]
+    )
+    @raises(AuthenticationRequired, IdentityConflict)
+    async def cancel_password(body: SetupReference, db: Database, token: SessionToken) -> None:
+        """Discard the pending setup."""
+        await cancel_setup(db, token, body.expected_account_id, body.setup_id)
+
+    @router.post(
+        "/me/password/remove", status_code=204, dependencies=[operation("account.password.remove")]
+    )
+    @raises(*protected)
+    async def delete_password(body: PasswordRemoval, db: Database, token: SessionToken) -> None:
+        """Remove a confirmed pair only when another method remains."""
+        await remove_password(db, token, body.expected_account_id, body.version)

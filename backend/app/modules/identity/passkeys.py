@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.config import BrowserIdentity
 from app.modules.identity.contracts import Principal
+from app.modules.identity.enrollment import usable_password
 from app.modules.identity.entities import Account, Ceremony, Passkey, Session
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
@@ -146,6 +147,6 @@ async def revoke_passkey(
             .where(Passkey.account_id == expected, Passkey.management_id != identifier)
             .limit(1)
         )
-        if other is None:
+        if other is None and not await usable_password(db, expected):
             raise LastPasskeyRequired()
         await db.delete(key)

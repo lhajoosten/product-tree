@@ -147,3 +147,26 @@ class PendingEmail(Base):
     proof_digest: Mapped[bytes]
     failed_attempts: Mapped[int] = mapped_column(server_default="0")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PasswordMethod(Base):
+    """Only confirmed password and authenticator pairs can authenticate."""
+
+    __tablename__ = "password_methods"
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    version: Mapped[UUID]
+    password_hash: Mapped[str]
+    encrypted_seed: Mapped[bytes]
+    last_step: Mapped[int] = mapped_column(BigInteger)
+
+
+class PendingAuthenticator(Base):
+    """One replaceable setup per account, bound to the initiating browser."""
+
+    __tablename__ = "pending_authenticators"
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    setup_id: Mapped[UUID]
+    session_id: Mapped[UUID]
+    encrypted_seed: Mapped[bytes]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int]

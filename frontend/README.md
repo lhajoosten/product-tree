@@ -260,6 +260,12 @@ passkey and submit the change again. Revocation prevents future sign-ins with
 that passkey. It leaves existing browser sessions active and does not remove
 the saved credential from your device.
 
+When **Password and authenticator** is available, verify your address in
+**My profile** first. Enter a new password, scan the QR code in an
+authenticator app or enter the setup key manually, then enter its six-digit
+code. Keep the existing authenticator until a replacement is confirmed.
+Canceling leaves the current sign-in method in place.
+
 Under **Active sessions**, **This session** marks your current browser.
 Other sessions show when they were last active. Device names are approximate,
 and older sessions may just say **Browser**. Choose **Sign out** beside one

@@ -120,3 +120,11 @@ class LastPasskeyRequired(ConflictException, AccessRejected):
 
     code = "last_passkey_required"
     message = "Add another passkey before revoking this one."
+
+
+@final
+class PasswordRejected(InvalidException, AccessRejected):
+    """Reject weak passwords without echoing any submitted content."""
+
+    code = "password_rejected"
+    message = "Choose a longer password that is not commonly used or compromised."

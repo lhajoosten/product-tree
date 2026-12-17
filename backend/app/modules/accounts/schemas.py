@@ -48,3 +48,28 @@ class SessionOwner(BaseModel, extra="forbid"):
 
     expected_account_id: UUID
     expected_session_id: UUID
+
+
+class PasswordSetup(PasskeyOwner):
+    """Require the current version for replacement."""
+
+    version: UUID | None
+
+
+class SetupReference(PasskeyOwner):
+    """Bind the submitted proof or cancellation to one setup."""
+
+    setup_id: UUID
+
+
+class PasswordConfirmation(SetupReference):
+    """A password cannot be stored before the authenticator is proven."""
+
+    password: str = Field(min_length=1, max_length=256, repr=False)
+    code: str = Field(pattern=r"^[0-9]{6}$", repr=False)
+
+
+class PasswordRemoval(PasskeyOwner):
+    """Require the specific pair the user reviewed."""
+
+    version: UUID

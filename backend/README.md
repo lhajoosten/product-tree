@@ -630,6 +630,34 @@ Independent decisions exclude the responsible implementers or baseline proposer.
 Dependency override approval always excludes both requester and implementers.
 Product approval requires a human and grants no release authority.
 
+### Password and authenticator setup
+
+Enrollment stays disabled until paired sign-in and re-verification ship.
+Apply migration `0016_password_methods` first. Use a separate random
+`AUTHENTICATOR_KEY` (32 bytes, hex encoded, e.g. `openssl rand -hex 32`).
+Provision the same secret to all API workers through the deployment secret
+store. Keep an access-controlled backup separate from database backups.
+AES-256-GCM binds each seed to its account and credential version. Losing
+the key makes existing authenticators unusable. Do not change the key in
+place. For planned rotation, ensure every user has a working passkey, remove
+the pairs, stop enrollment, expire pending setups, change all workers together
+and have users enroll again. Restore the matching key after database restore.
+
+Mount a curated snapshot of common and compromised passwords read-only.
+Set `PASSWORD_BLOCKLIST` to an ASCII file of SHA-256 digests, one per line,
+of NFC-normalized UTF-8 passwords. Use a bounded set of frequent exposures
+that fits in memory per worker. Restart all workers after replacing it.
+Missing or malformed snapshots disable setup. No password leaves the API
+for screening. These digests are for membership tests only. Password storage
+uses Argon2id with independent 16-byte salts, 64 MiB, three iterations and one
+lane, at most two hashes per process at once. Budget 128 MiB extra per worker.
+
+Setup needs verified email and fresh verification. The setup secret is
+returned once. A pending seed expires in five minutes and is discarded on
+cancellation, five bad proofs, email change, recovery or a new setup.
+The current method stays valid until the replacement is confirmed.
+Run the existing identity prune command to delete expired setup rows.
+
 ### Account passkeys
 
 Migration `0014_passkeys` gives each credential a private management UUID

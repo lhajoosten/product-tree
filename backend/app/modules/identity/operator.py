@@ -13,6 +13,7 @@ from app.modules.identity.entities import (
     AttemptWindow,
     Ceremony,
     Grant,
+    PendingAuthenticator,
     PendingEmail,
     RecoveryNotice,
     Session,
@@ -120,6 +121,7 @@ async def _prune(db: AsyncSession) -> None:
     timestamp = now()
     for statement in (
         delete(Ceremony).where(Ceremony.expires_at <= timestamp),
+        delete(PendingAuthenticator).where(PendingAuthenticator.expires_at <= timestamp),
         delete(PendingEmail).where(PendingEmail.expires_at <= timestamp),
         delete(Grant).where(Grant.expires_at <= timestamp),
         delete(AttemptWindow).where(AttemptWindow.window_start < timestamp - timedelta(days=1)),

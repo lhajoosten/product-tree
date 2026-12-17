@@ -1,9 +1,10 @@
+import { PasswordMethod } from "./PasswordMethod";
 import { Sessions } from "./Sessions";
 import type { Devices } from "@/api/accounts";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { addPasskey, renamePasskey, revokePasskey } from "@/api/accounts";
-import type { PasskeyList, PasskeySummary } from "@/api/generated/types.gen";
+import type { PasswordStatus, PasskeyList, PasskeySummary } from "@/api/generated/types.gen";
 import { PageHeading } from "@/core/components/PageHeading";
 import { PasskeyIcon, Plus } from "@/core/icons";
 import { Button } from "@/core/ui/Button";
@@ -141,10 +142,12 @@ function PasskeyEdit({
 export function Security({
   keys,
   devices,
+  password,
   onClose,
 }: {
   keys: PasskeyList;
   devices: Devices;
+  password: PasswordStatus;
   onClose: () => void;
 }) {
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -160,7 +163,7 @@ export function Security({
       (previous.current?.isConnected ? previous.current : add.current)?.focus(),
     );
   }
-  const last = keys.passkeys.length === 1;
+  const last = keys.passkeys.length === 1 && !(password.available && password.version);
   // A refresh can remove or rename the credential under an open confirmation.
   if (
     edit &&
@@ -250,6 +253,13 @@ export function Security({
         </Button>
         {edit?.kind === "add" && editor}
       </section>
+      {password.available && (
+        <PasswordMethod
+          key={JSON.stringify([password.email, password.version, keys.passkeys.length > 0])}
+          status={password}
+          hasPasskey={keys.passkeys.length > 0}
+        />
+      )}
       <Sessions devices={devices} />
     </div>
   );
