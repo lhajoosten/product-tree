@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.7.1
+
+### 🐛 Fixes
+
+- compact mobile navigation and consolidate save feedback ([#348](https://github.com/lhajoosten/product-tree/pull/348)) by [@lhajoosten](https://github.com/lhajoosten)
+- keep control targets and focus rings within bounds ([#352](https://github.com/lhajoosten/product-tree/pull/352)) by [@lhajoosten](https://github.com/lhajoosten)
+- separate implemented sprint work from review ([#354](https://github.com/lhajoosten/product-tree/pull/354)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- separate account facts from session persistence ([#350](https://github.com/lhajoosten/product-tree/pull/350)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate workspace permission decisions ([#351](https://github.com/lhajoosten/product-tree/pull/351)) by [@lhajoosten](https://github.com/lhajoosten)
+- own browser sessions and verification ([#353](https://github.com/lhajoosten/product-tree/pull/353)) by [@lhajoosten](https://github.com/lhajoosten)
+- isolate credential verification and setup ([#355](https://github.com/lhajoosten/product-tree/pull/355)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.7.0...v0.7.1](https://github.com/lhajoosten/product-tree/compare/v0.7.0...v0.7.1)
+
 ## v0.7.0
 
 ### ✨ Features
