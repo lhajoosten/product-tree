@@ -18,3 +18,11 @@ export function notifyRefreshFailure(retry: () => Promise<boolean>) {
     },
   });
 }
+
+export function notifyUndo(message: string, reverse: () => void) {
+  toast.success(message, {
+    id: "undo-confirmation",
+    duration: 15000,
+    action: { label: "Undo", onClick: reverse },
+  });
+}

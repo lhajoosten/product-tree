@@ -16,11 +16,15 @@ export function WorkspaceRecovery(scope: RecoveryScope) {
   return (
     <>
       <button
-        className={actionButton({ tone: "secondary", class: "inline-flex items-center gap-2" })}
+        title="Archive & trash"
+        className={actionButton({
+          tone: "secondary",
+          class: "inline-flex items-center gap-2 max-[400px]:px-2.5",
+        })}
         onClick={() => setOpen(true)}
       >
         <Archive size={16} aria-hidden="true" />
-        Archive &amp; trash
+        <span className="max-[400px]:sr-only">Archive &amp; trash</span>
       </button>
       <dialog
         ref={dialog}
@@ -39,7 +43,7 @@ export function WorkspaceRecovery(scope: RecoveryScope) {
         >
           Close
         </button>
-        <DialogNotifications />
+        {open && <DialogNotifications />}
       </dialog>
     </>
   );

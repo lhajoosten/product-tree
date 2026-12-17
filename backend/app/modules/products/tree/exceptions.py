@@ -107,3 +107,11 @@ class RestoreConflict(ConflictException):
 
     code = "restore_conflict"
     message = "Review the current plan, criteria and execution before restoring this work."
+
+
+@final
+class UndoUnavailable(ConflictException):
+    """Undo is time-limited, actor-bound and never overwrites newer work."""
+
+    code = "undo_unavailable"
+    message = "Undo expired or the work changed. Review the current work or open Archive & trash."

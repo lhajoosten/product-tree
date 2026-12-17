@@ -454,6 +454,17 @@ async def _move_task(
         "tasks": [{**task, "criterion_ids": command["criterion_ids"]}],
     }
     assert (await owner.put(url, json=command)).status_code == 409
+    token = result.headers["x-undo-id"]
+    assert (await owner.post(f"{tree}/undo/{token}")).status_code == 204
+    restored = (await owner.get(source)).json()
+    assert restored["tasks"] == current["tasks"]
+    assert restored["revision"] == current["revision"] + 2
+    replay = {
+        **command,
+        "source": {**command["source"], "revision": restored["revision"]},
+        "destination": {**command["destination"], "revision": 3},
+    }
+    assert (await owner.put(url, json=replay)).status_code == 204
 
 
 async def _move_branches(
@@ -518,7 +529,8 @@ async def _move_pbi(owner: httpx.AsyncClient, tree: str) -> None:
         "sprint_id": sprint,
     }
     assert (await owner.put(f"{tree}/move", json={**change, "sprint_id": None})).status_code == 409
-    assert (await owner.put(f"{tree}/move", json=change)).status_code == 204
+    response = await owner.put(f"{tree}/move", json=change)
+    assert response.status_code == 204
     moved = (await owner.get(tree)).json()
     assert moved["pbis"] == [before["pbis"][0], {**item, "feature_id": target}]
     assert moved["tasks"] == before["tasks"]
@@ -526,6 +538,11 @@ async def _move_pbi(owner: httpx.AsyncClient, tree: str) -> None:
     assert next(f for f in moved["features"] if f["id"] == target)["release_ids"] == [
         item["release_id"]
     ]
+    token = response.headers["x-undo-id"]
+    assert (await owner.post(f"{tree}/undo/{token}")).status_code == 204
+    assert (await owner.get(tree)).json()["pbis"] == before["pbis"]
+    # Continue the branch scenario with both features populated.
+    assert (await owner.put(f"{tree}/move", json=change)).status_code == 204
 
 
 async def _rename(
@@ -891,6 +908,13 @@ async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> 
     assert (await viewer.put(endpoint, json=move)).status_code == 403
     assert (await owner.put(f"{other}/tree/order", json=move)).status_code == 409
     assert (await owner.put(endpoint, json={**move, "visible": visible[1:]})).status_code == 409
+    ordered = await owner.put(endpoint, json=move)
+    assert ordered.status_code == 204
+    undo = f"{tree}/undo/" + ordered.headers["x-undo-id"]
+    assert (await viewer.post(undo)).status_code == 403
+    assert (await owner.post(undo)).status_code == 204
+    assert await order() == final
+    assert (await owner.post(undo)).status_code == 409
     assert (await owner.put(endpoint, json=move)).status_code == 204
     assert (await owner.put(endpoint, json=move)).status_code == 409
     assert [row.name for row in await order()] == list("ACDB")
@@ -917,6 +941,13 @@ async def _concurrent_order(
     reordered = (await owner.get(url)).json()
     assert reordered["features"] == snapshot["features"][::-1]
     assert reordered["pbis"] == snapshot["pbis"]
+    winner, other = (editor, owner) if attempts[0].is_success else (owner, editor)
+    undo = url + "/undo/" + next(r for r in attempts if r.is_success).headers["x-undo-id"]
+    assert (await other.post(undo)).status_code == 409
+    change = {**move, "visible": expected[::-1], "expected": expected[::-1]}
+    assert (await other.put(url + "/order", json=change)).status_code == 204
+    assert (await winner.post(undo)).status_code == 409
+    assert (await owner.get(url)).json()["features"] == snapshot["features"]
 
 
 async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
@@ -1067,6 +1098,54 @@ async def _branch_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> N
     assert (await editor.get(url)).status_code == 404
     assert (await owner.get(f"{root}/products")).json() == []
     await _recover_branch(owner, editor, root, url, first, dest, sprint)
+    await _undo_retirements(owner, editor, root, url, first, second, product["id"], review)
+
+
+async def _undo_retirements(
+    owner: httpx.AsyncClient,
+    editor: httpx.AsyncClient,
+    root: str,
+    url: str,
+    first: str,
+    second: str,
+    product_id: str,
+    review: Callable[[str, str], Awaitable[dict[str, object]]],
+) -> None:
+    end = url + "/retire"
+    recover = url + "/recovery/"
+    restore = root + "/recovery"
+    request = await review("pbi", second)
+    result = await editor.put(end, json=request)
+    undo = url + "/undo/" + result.headers["x-undo-id"]
+    rename = {"kind": "pbi", "id": first, "name": "Other edit", "expected_name": "Same"}
+    assert (await owner.put(url + "/name", json=rename)).status_code == 204
+    assert (await editor.post(undo)).status_code == 204
+    assert (await editor.post(undo)).status_code == 409
+    assert {p["name"] for p in (await owner.get(url)).json()["pbis"]} == {"Same", "Other edit"}
+    result = await editor.put(end, json={**(await review("pbi", second)), "state": "archived"})
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE product_undos SET expires_at = now() - interval '1 minute'")
+        )
+    assert (await editor.post(url + "/undo/" + result.headers["x-undo-id"])).status_code == 409
+    assert (await editor.put(recover + result.json()["id"])).status_code == 204
+    assert (await owner.get(restore)).json() == []
+    product_request = await review("product", product_id)
+    archived = await owner.put(end, json={**product_request, "state": "archived"})
+    token = archived.headers["x-undo-id"]
+    assert (await editor.post(url + "/undo/" + token)).status_code == 409
+    assert (await owner.post(url + "/undo/" + token)).status_code == 204
+    assert (await owner.get(url)).status_code == 200
+    removed = await editor.put(end, json=await review("pbi", second))
+    token = removed.headers["x-undo-id"]
+    editor_id = (await editor.get("/api/auth/session")).json()["account"]["id"]
+    assert (
+        await owner.patch(
+            f"{root}/members/{editor_id}?expected_role=editor", json={"role": "viewer"}
+        )
+    ).status_code == 204
+    assert (await editor.post(url + "/undo/" + token)).status_code == 403
+    assert (await owner.put(recover + removed.json()["id"])).status_code == 204
 
 
 async def _recover_branch(

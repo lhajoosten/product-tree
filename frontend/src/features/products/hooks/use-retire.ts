@@ -1,3 +1,4 @@
+import { useUndo } from "./use-undo";
 import { useNavigate } from "@tanstack/react-router";
 import { productsQuery } from "../lib/product-query";
 import { useAppMutation } from "@/core/query/query";
@@ -12,15 +13,11 @@ export function useRetire(scope: MoveScope, whole: boolean, parent?: string | nu
   const { key, path } = retirementPath(scope);
   const navigate = useNavigate();
   const write = useTreeWrite(scope.accountId, scope.workspaceId, scope.productId);
+  const offer = useUndo(scope);
   return useAppMutation({
     ...(whole
       ? {
           mutationKey: write.mutationKey,
-          onSuccess: () =>
-            navigate({
-              to: "/workspaces/$workspaceId",
-              params: { workspaceId: scope.workspaceId },
-            }),
         }
       : write),
     invalidate: whole
@@ -40,13 +37,17 @@ export function useRetire(scope: MoveScope, whole: boolean, parent?: string | nu
             : []),
         ],
     mutationFn: (change: Retire) => retire(path, change),
-    meta: {
-      toast: {
-        success: (item) =>
-          item.state === "archived"
-            ? "Archived " + item.root.name + "."
-            : "Moved " + item.root.name + " to Trash.",
-      },
+    onSuccess: async (item) => {
+      if (whole)
+        await navigate({
+          to: "/workspaces/$workspaceId",
+          params: { workspaceId: scope.workspaceId },
+        });
+      const message =
+        item.state === "archived"
+          ? "Archived " + item.root.name + "."
+          : "Moved " + item.root.name + " to Trash.";
+      offer(item.undo, message + (item.note ? " " + item.note : ""));
     },
   });
 }
