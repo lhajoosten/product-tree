@@ -2,6 +2,13 @@ export { Glyph } from "./Glyph";
 export { PasskeyIcon } from "./PasskeyIcon";
 export { VisibilityIcon } from "./VisibilityIcon";
 export {
+  Circle,
+  CircleDot,
+  CircleDashed,
+  CircleCheck,
+  ListChecks,
+  List,
+  Plus,
   ArrowUp,
   ArrowDown,
   X,

@@ -1,6 +1,9 @@
-import type { Draft, TreeSnapshot } from "../../../api/generated/types.gen";
-import { stages } from "../lib/execution";
-import { ExecutionPanel } from "./ExecutionPanel";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import type { Draft, Stage, TaskSummary, TreeSnapshot } from "@/api/generated/types.gen";
+import { ListChecks } from "@/core/icons";
+import { WorkStatus } from "./WorkStatus";
+import { ExecutionActions, ExecutionPanel } from "./ExecutionPanel";
 
 type Props = {
   items: Draft[];
@@ -10,56 +13,234 @@ type Props = {
   productId: string;
 };
 
-export function SprintBoard({ items, tree, accountId, workspaceId, productId }: Props) {
-  const groups = new Map<string, NonNullable<TreeSnapshot["tasks"]>>();
+const lanes = ["todo", "in_progress", "in_review", "done", "cancelled"] as const;
+type Lane = (typeof lanes)[number];
+const laneFor: Record<Stage, Lane> = {
+  draft: "todo",
+  ready: "todo",
+  todo: "todo",
+  in_progress: "in_progress",
+  in_review: "in_review",
+  implemented: "in_review",
+  ready_for_test: "in_review",
+  approved_for_release: "in_review",
+  done: "done",
+  completed: "done",
+  cancelled: "cancelled",
+};
+type Card = { item: Draft; tasks: TaskSummary[]; task?: TaskSummary; stage: Stage };
+function tasksByParent(tree: TreeSnapshot) {
+  const groups = new Map<string, TaskSummary[]>();
   for (const task of tree.tasks ?? []) {
     const group = groups.get(task.pbi_id);
     if (group) group.push(task);
     else groups.set(task.pbi_id, [task]);
   }
-  const count = items.reduce((sum, item) => sum + (groups.get(item.id)?.length ?? 1), 0);
+  return groups;
+}
+
+function boardCards(items: Draft[], tree: TreeSnapshot, individual: boolean) {
+  const groups = tasksByParent(tree);
+  const cards: Card[] = [];
+  for (const item of items) {
+    const tasks = groups.get(item.id) ?? [];
+    if (individual && tasks.length) {
+      for (const task of tasks) cards.push({ item, tasks, task, stage: task.stage ?? "todo" });
+    } else cards.push({ item, tasks, stage: item.stage ?? "draft" });
+  }
+  return cards;
+}
+
+type TaskSelection = { selected?: string; select: (id: string | undefined) => void };
+
+function CardActions({
+  card,
+  context,
+  selection,
+}: {
+  card: Card;
+  context: Props;
+  selection: TaskSelection;
+}) {
+  const { item, task, tasks, stage } = card;
+  const { workspaceId, productId, tree, accountId } = context;
+  const path = { workspace_id: workspaceId, product_id: productId, pbi_id: item.id };
   return (
-    <section aria-label="Sprint work" className="mt-4">
-      <p className="text-sm text-muted">
-        {count} {count === 1 ? "work item" : "work items"}
-      </p>
-      <ul className="mt-3 grid gap-4 lg:grid-cols-2">
-        {items.map((item) => {
-          const tasks = groups.get(item.id);
-          const path = { workspace_id: workspaceId, product_id: productId, pbi_id: item.id };
-          return (
-            <li key={item.id} className="min-w-0 rounded-xl border border-divider bg-raised p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold wrap-anywhere">{item.name}</h3>
-                <span className="rounded-md bg-badge px-2 py-1 text-xs font-medium text-link">
-                  {stages[item.stage ?? "draft"]}
-                </span>
-              </div>
-              {(!tasks || item.stage === undefined || item.stage === "draft") && (
-                <ExecutionPanel accountId={accountId} path={path} tree={tree} />
-              )}
-              {tasks && (
-                <ul>
-                  {tasks.map((task) => (
-                    <li className="mt-3 border-t border-divider pt-3" key={task.id}>
-                      <div className="flex justify-between gap-2 text-sm">
-                        <span className="wrap-anywhere">{task.name}</span>
-                        <span className="shrink-0">{stages[task.stage ?? "todo"]}</span>
-                      </div>
-                      <ExecutionPanel
-                        accountId={accountId}
-                        path={path}
-                        tree={tree}
-                        taskId={task.id}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
+    <div className="mt-3 border-t border-divider">
+      {(task || !tasks.length || stage === "draft") && (
+        <ExecutionActions accountId={accountId} path={path} tree={tree} taskId={task?.id} />
+      )}
+      {!task && tasks.length > 0 && (
+        <ul aria-label={"Tasks for " + item.name}>
+          {tasks.map((child) => (
+            <li className="mt-3 grid gap-1 text-sm" key={child.id}>
+              <strong>{child.name}</strong>
+              <WorkStatus stage={child.stage ?? "todo"} />
+              <ExecutionPanel
+                accountId={accountId}
+                path={path}
+                tree={tree}
+                taskId={child.id}
+                disclosure={{
+                  open: selection.selected === child.id,
+                  toggle: () =>
+                    selection.select(selection.selected === child.id ? undefined : child.id),
+                }}
+              />
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function CardFooter({ card, feature }: { card: Card; feature?: string }) {
+  const { task, item, tasks, stage } = card;
+  const completed = tasks.filter((child) => child.stage === "completed").length;
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+      {task ? (
+        <Link
+          from="/workspaces/$workspaceId/products/$productId"
+          hash={"product/pbi/" + item.id}
+          search={({ sprint }) => ({ sprint, board: true })}
+          className="hover:underline"
+        >
+          PBI · {item.name}
+        </Link>
+      ) : (
+        <span>{feature}</span>
+      )}
+      {!tasks.length && <span className="sr-only">PBI without tasks</span>}
+      <span className="flex flex-wrap items-center gap-2">
+        {!task && tasks.length > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <ListChecks aria-hidden="true" size={16} />
+            {completed}/{tasks.length}
+          </span>
+        )}
+        <WorkStatus stage={stage} />
+      </span>
+    </div>
+  );
+}
+
+function WorkCard({
+  card,
+  context,
+  feature,
+  release,
+  expanded,
+  toggle,
+  selection,
+}: {
+  selection: TaskSelection;
+  card: Card;
+  context: Props;
+  feature?: string;
+  release?: string;
+  expanded: boolean;
+  toggle: () => void;
+}) {
+  const { item, task } = card;
+  const work = task ?? item;
+  return (
+    <article
+      aria-label={work.name}
+      className="relative min-w-0 rounded-lg border border-divider bg-raised p-3.5 hover:border-focus"
+    >
+      <div className="flex items-start justify-between gap-2 text-sm text-muted">
+        <Link
+          from="/workspaces/$workspaceId/products/$productId"
+          hash={(task ? "product/task/" : "product/pbi/") + work.id}
+          search={({ sprint }) => ({ sprint, board: true })}
+          className="identifier hover:underline"
+          aria-label={(task ? "Open task " : "Open full PBI ") + work.name}
+          title={work.id}
+        >
+          {work.id.slice(-8).toUpperCase()}
+        </Link>
+        <span>{release ?? "Unscheduled"}</span>
+      </div>
+      <h4 className="mt-3 font-semibold">
+        <button
+          className="w-full cursor-pointer text-left hover:underline"
+          aria-expanded={expanded}
+          onClick={toggle}
+          title="Actions and history"
+        >
+          {work.name}
+        </button>
+      </h4>
+      <CardFooter card={card} feature={feature} />
+      {expanded && <CardActions card={card} context={context} selection={selection} />}
+    </article>
+  );
+}
+
+export function SprintBoard(props: Props) {
+  const [individual, setIndividual] = useState(false);
+  // Lane changes remount a card. Keep its active task available after a transition.
+  const [opened, setOpened] = useState<string>();
+  const [selected, select] = useState<string>();
+  function open(id: string | undefined) {
+    setOpened(id);
+    select(undefined);
+  }
+  const cards = boardCards(props.items, props.tree, individual);
+  const features = new Map(props.tree.features.map((f) => [f.id, f.name]));
+  const releases = new Map(props.tree.releases.map((r) => [r.id, r.name]));
+  return (
+    <section aria-label="Sprint work" className="@container mt-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          className="flex items-center gap-2 rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
+          onClick={() => {
+            open(undefined);
+            setIndividual(!individual);
+          }}
+        >
+          <ListChecks size={18} aria-hidden="true" />
+          {individual ? "Group by PBI" : "Show individual tasks"}
+        </button>
+        <p className="text-sm text-muted">
+          {cards.length} {cards.length === 1 ? "work item" : "work items"}
+        </p>
+      </div>
+      {!cards.length ? (
+        <p className="mt-6 text-muted">No sprint work in this selection.</p>
+      ) : (
+        <div className="mt-3 grid gap-3 @min-[36rem]:grid-cols-2">
+          {lanes.map((lane) => {
+            const group = cards.filter((card) => laneFor[card.stage] === lane);
+            if (lane === "cancelled" && !group.length) return null;
+            return (
+              <section key={lane} className="min-w-0 space-y-3 rounded-xl bg-inset p-3 pb-5">
+                <h3 className="flex items-center justify-between gap-2 text-sm">
+                  {lane === "todo" ? "To do" : <WorkStatus stage={lane} />}
+                  <span className="text-muted">{group.length}</span>
+                </h3>
+                {group.map((card) => {
+                  const id = card.task?.id ?? card.item.id;
+                  return (
+                    <WorkCard
+                      key={id}
+                      card={card}
+                      context={props}
+                      feature={features.get(card.item.feature_id)}
+                      release={releases.get(card.item.release_id ?? "")}
+                      selection={{ selected, select }}
+                      expanded={opened === id}
+                      toggle={() => open(opened === id ? undefined : id)}
+                    />
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

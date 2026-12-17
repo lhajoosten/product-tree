@@ -1,0 +1,63 @@
+import type { Draft, Stage } from "@/api/generated/types.gen";
+import { distribution } from "../lib/progress";
+import { stageMarker } from "./ProgressBreakdown";
+
+const order: Stage[] = [
+  "done",
+  "completed",
+  "approved_for_release",
+  "ready_for_test",
+  "implemented",
+  "in_review",
+  "in_progress",
+  "ready",
+  "todo",
+  "draft",
+  "cancelled",
+];
+
+export function SprintProgress({
+  planned,
+  name,
+  outside,
+}: {
+  planned: Draft[];
+  name: string;
+  outside: number;
+}) {
+  const minutes = planned.reduce((sum, item) => sum + (item.estimate_minutes ?? 0), 0);
+  const { stages, estimated, count } = distribution(planned, "items");
+  const underway = planned.filter(
+    (item) => item.stage === "in_progress" || item.stage === "in_review",
+  ).length;
+  return (
+    <section aria-label="Sprint progress" className="mt-5">
+      <h2 className="text-xl font-semibold">{name}</h2>
+      <div aria-hidden="true" className="my-3 flex h-2 overflow-hidden rounded-full bg-inset">
+        {order
+          .filter((stage) => stages.has(stage))
+          .map((stage) => (
+            <span
+              key={stage}
+              className={stageMarker({ stage })}
+              style={{ flexGrow: stages.get(stage) }}
+            />
+          ))}
+      </div>
+      <div className="flex flex-wrap justify-between gap-2 text-sm text-muted" aria-live="polite">
+        <span>
+          {stages.get("done") ?? 0} of {count} done · {underway} underway
+        </span>
+        <span>
+          <span className="sr-only">In selection · </span>
+          {minutes} min estimated · {count - estimated} missing
+        </span>
+      </div>
+      {outside > 0 && (
+        <p className="mt-1 text-sm text-muted">
+          {outside} sprint {outside === 1 ? "PBI" : "PBIs"} outside this selection.
+        </p>
+      )}
+    </section>
+  );
+}

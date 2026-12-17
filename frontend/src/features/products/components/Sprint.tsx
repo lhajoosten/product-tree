@@ -1,12 +1,15 @@
+import { useSprintSelection } from "../hooks/use-sprint-selection";
 import { productBody } from "@/core/ui/product-layout";
 import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
 import { Button } from "@/core/ui/Button";
+import { List, Plus } from "@/core/icons";
+import { SprintProgress } from "./SprintProgress";
 import { SprintBoard } from "./SprintBoard";
 import { estimateLabel, needsPlanningEstimate } from "./Estimate";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { PageHeading } from "@/core/components/PageHeading";
 import type { Draft, SprintPlan, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 import { skipped } from "@/core/query/query";
@@ -34,7 +37,6 @@ type PickerProps = {
   plans: SprintPlan[];
   selected?: SprintPlan;
   choose: (id: string) => Promise<void>;
-  start?: () => void;
 };
 
 function NewSprint({
@@ -108,23 +110,19 @@ function NewSprint({
   );
 }
 
-function PlanPicker({ plans, selected, choose, start }: PickerProps) {
+function PlanPicker({ plans, selected, choose }: PickerProps) {
   if (!plans.length) return <p>No sprints yet.</p>;
   const options = plans.map((plan) => ({ value: plan.id, label: plan.name }));
   if (!selected) options.unshift({ value: "", label: "Choose a sprint" });
   return (
-    <div className="flex flex-wrap items-end gap-3">
+    <div className="inline-flex min-w-0 max-w-full rounded-lg border border-divider px-3 py-1">
       <Select
+        variant="compact"
         label="Selected sprint"
         value={selected?.id ?? ""}
         options={options}
         onValueChange={(id) => void choose(id)}
       />
-      {start && (
-        <button className={actionButton({ tone: "secondary" })} onClick={start}>
-          New sprint
-        </button>
-      )}
     </div>
   );
 }
@@ -201,31 +199,33 @@ function SprintModes({
   busy: boolean;
 }) {
   return (
-    <nav aria-label="Sprint mode" className="flex flex-wrap gap-1 rounded-lg bg-subtle p-1">
-      {(["List", "Planning", "Board"] as const).map((mode) =>
-        mode === "Planning" && !editable ? null : (
-          <button
-            key={mode}
-            disabled={busy}
-            aria-pressed={mode === current}
-            className="rounded-md px-3 py-2 text-sm font-medium hover:bg-hover aria-pressed:bg-raised aria-pressed:text-link aria-pressed:shadow-sm"
-            onClick={() => choose(mode)}
-          >
-            {mode}
-          </button>
-        ),
-      )}
+    <nav aria-label="Sprint mode" className="flex items-center gap-1">
+      <button
+        aria-label="List"
+        title="List"
+        aria-pressed={current === "List"}
+        className="rounded-lg p-2 text-muted hover:bg-hover aria-pressed:bg-badge"
+        disabled={busy}
+        onClick={() => choose("List")}
+      >
+        <List aria-hidden="true" size={16} />
+      </button>
+      <div className="flex rounded-lg border border-divider bg-inset p-1">
+        {(["Board", "Planning"] as const).map((mode) =>
+          mode === "Planning" && !editable ? null : (
+            <button
+              key={mode}
+              disabled={busy}
+              aria-pressed={mode === current}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-hover aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-sm"
+              onClick={() => choose(mode)}
+            >
+              {mode}
+            </button>
+          ),
+        )}
+      </div>
     </nav>
-  );
-}
-
-function Effort({ planned }: { planned: Draft[] }) {
-  const minutes = planned.reduce((sum, item) => sum + (item.estimate_minutes ?? 0), 0);
-  const missing = planned.filter((item) => item.estimate_minutes == null).length;
-  return (
-    <p className="mt-2 text-sm text-muted" aria-live="polite">
-      In selection · {minutes} min estimated · {missing} missing
-    </p>
   );
 }
 
@@ -292,30 +292,9 @@ function SprintList({
   );
 }
 
-function SprintScope({
-  name,
-  planned,
-  available,
-  total,
-}: {
-  name: string;
-  planned: number;
-  available: number;
-  total: number;
-}) {
-  return (
-    <div>
-      <h2 className="font-semibold">{name}</h2>
-      <p className="text-sm text-muted">
-        {planned} of {available} {available === 1 ? "PBI" : "PBIs"} in this sprint
-      </p>
-      {total > planned && (
-        <p className="mt-1 text-sm text-muted">
-          {total - planned} sprint {total - planned === 1 ? "PBI" : "PBIs"} outside this selection.
-        </p>
-      )}
-    </div>
-  );
+function selectedMode(planning: boolean, board: boolean): Mode {
+  if (planning) return "Planning";
+  return board ? "Board" : "List";
 }
 
 function SprintItems({
@@ -325,16 +304,17 @@ function SprintItems({
   workspace,
   productId,
   plan,
-}: Props & { scope: Branch; plan: SprintPlan }) {
+  choose,
+}: Props & { scope: Branch; plan: SprintPlan; choose: PickerProps["choose"] }) {
   const mutation = useSprintMembership(accountId, workspace.id, productId);
   const action = useIdentityAction();
-  const { board = false, planning = false } = useSearch({
+  const { board = true, planning = false } = useSearch({
     from: "/workspaces/$workspaceId_/products/$productId",
   });
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   function mode(value: Mode) {
     const settings = {
-      board: value === "Board" || undefined,
+      board: value !== "List",
       planning: value === "Planning" || undefined,
     };
     void navigate({
@@ -345,6 +325,7 @@ function SprintItems({
   }
   const editable = workspace.role !== "viewer";
   const showBacklog = editable && planning;
+  const current = selectedMode(showBacklog, board);
   const members = useMemo(() => sprintMemberships(tree.sprints), [tree.sprints]);
   const backlog = useMemo(() => backlogItems(tree, scope), [scope, tree]);
   const planned = backlog.filter((item) => members.get(item.id)?.id === plan.id);
@@ -361,27 +342,27 @@ function SprintItems({
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SprintScope
-          name={scope.name}
-          planned={planned.length}
-          available={backlog.length}
-          total={plan.pbi_ids.length}
-        />
-        <SprintModes
-          editable={editable}
-          current={showBacklog ? "Planning" : board ? "Board" : "List"}
-          choose={mode}
-          busy={busy}
-        />
+        <PlanPicker plans={tree.sprints ?? []} selected={plan} choose={choose} />
+        <SprintModes editable={editable} current={current} choose={mode} busy={busy} />
       </div>
-      <Effort planned={planned} />
+      <SprintProgress
+        planned={planned}
+        name={plan.name}
+        outside={plan.pbi_ids.length - planned.length}
+      />
+      {current !== "Board" && (
+        <p className="mt-3 text-sm text-muted">
+          {planned.length} of {backlog.length} {backlog.length === 1 ? "PBI" : "PBIs"} in this
+          sprint
+        </p>
+      )}
       {showBacklog && (
         <p className="mt-3 text-sm text-muted">
           Included work first, followed by backlog candidates and work in other sprints.
         </p>
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      {board && !showBacklog ? (
+      {current === "Board" ? (
         <SprintBoard
           items={planned}
           accountId={accountId}
@@ -409,10 +390,29 @@ function SprintItems({
   );
 }
 
-function SprintHeading({ requested, selected }: { requested?: string; selected?: SprintPlan }) {
+function SprintHeading({
+  requested,
+  selected,
+  start,
+}: {
+  requested?: string;
+  selected?: SprintPlan;
+  start?: () => void;
+}) {
   return (
     <>
-      <PageHeading focus>Sprint</PageHeading>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PageHeading focus>Sprints</PageHeading>
+        {start && (
+          <button
+            className="flex items-center gap-2 rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
+            onClick={start}
+          >
+            <Plus size={18} aria-hidden="true" />
+            New sprint
+          </button>
+        )}
+      </div>
       {requested && !selected && (
         <output>This sprint is unavailable. Choose another sprint or open Backlog.</output>
       )}
@@ -423,55 +423,36 @@ function SprintHeading({ requested, selected }: { requested?: string; selected?:
 
 export function Sprint(props: Props) {
   const { tree, workspace, productId, scope } = props;
-  const { sprint } = useSearch({ from: "/workspaces/$workspaceId_/products/$productId" });
-  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
-  const plans = tree.sprints ?? [];
-  const selected = sprint ? plans.find((p) => p.id === sprint) : plans[0];
-  // Pin the default plan so another planner creating an earlier name cannot switch it.
-  const selectedId = selected?.id;
-  useEffect(() => {
-    if (!sprint && selectedId)
-      void navigate({
-        search: (previous) => ({ ...previous, view: "sprint", sprint: selectedId }),
-        hash: true,
-        replace: true,
-        resetScroll: false,
-      });
-  }, [navigate, sprint, selectedId]);
   const [adding, setAdding] = useState(false);
+  const { sprint, selected, plans, choose } = useSprintSelection(tree, () => setAdding(false));
   const editable = workspace.role !== "viewer";
   const creating = editable && (adding || !plans.length);
-  async function choose(id: string) {
-    await navigate({
-      search: (previous) => ({ ...previous, view: "sprint", sprint: id }),
-      hash: true,
-      resetScroll: false,
-    });
-    setAdding(false);
-  }
   return (
     <div data-product-body className={productBody({ list: true })}>
-      <SprintHeading requested={sprint} selected={selected} />
-      <div className="mt-5 max-w-lg">
+      <SprintHeading
+        requested={sprint}
+        selected={selected}
+        start={editable && !creating ? () => setAdding(true) : undefined}
+      />
+      <div className="max-w-lg">
         {creating ? (
-          <NewSprint
-            accountId={props.accountId}
-            workspace={workspace}
-            productId={productId}
-            choose={choose}
-            cancel={plans.length ? () => setAdding(false) : undefined}
-          />
-        ) : (
-          <PlanPicker
-            plans={plans}
-            selected={selected}
-            choose={choose}
-            start={editable ? () => setAdding(true) : undefined}
-          />
-        )}
+          <div className="mt-5">
+            <NewSprint
+              accountId={props.accountId}
+              workspace={workspace}
+              productId={productId}
+              choose={choose}
+              cancel={plans.length ? () => setAdding(false) : undefined}
+            />
+          </div>
+        ) : !scope || !selected ? (
+          <div className="mt-5">
+            <PlanPicker plans={plans} selected={selected} choose={choose} />
+          </div>
+        ) : null}
       </div>
       {!creating && scope && selected && (
-        <SprintItems key={selected.id} {...props} scope={scope} plan={selected} />
+        <SprintItems key={selected.id} {...props} scope={scope} plan={selected} choose={choose} />
       )}
     </div>
   );
