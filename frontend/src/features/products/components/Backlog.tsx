@@ -151,7 +151,7 @@ export function Backlog({
           <BacklogFilters filters={filters} update={update} />
           {filters.progress && <ProgressBreakdown items={items} {...choice} />}
           <PbiList
-            ranked
+            planning={workspace}
             context={{ accountId, workspaceId: workspace.id, productId }}
             tree={tree}
             scope={scope}

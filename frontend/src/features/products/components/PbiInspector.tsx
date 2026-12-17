@@ -1,3 +1,4 @@
+import { InspectorPlanning } from "./InspectorPlanning";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
 import { useSpecification } from "@/features/products/hooks/use-specification";
 import { SpecificationSummary, TaskSummary } from "./SpecificationSummary";
@@ -8,9 +9,10 @@ import { stages } from "@/features/products/lib/execution";
 import { X } from "@/core/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
-import type { Draft, TreeSnapshot } from "@/api/generated/types.gen";
+import type { Draft, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 
 type Props = {
+  planning?: WorkspaceSummary;
   accountId: string;
   workspaceId: string;
   productId: string;
@@ -122,10 +124,17 @@ export function PbiInspector(props: Props) {
           <dt>Estimate</dt>
           <dd>{item.estimate_minutes ? item.estimate_minutes + " min" : estimateLabel(item)}</dd>
           <dt>List position</dt>
-          <dd>
-            {position} of {count}
-          </dd>
+          <dd>{position ? position + " of " + count : "Outside current filters"}</dd>
         </dl>
+        {props.planning && (
+          <InspectorPlanning
+            accountId={props.accountId}
+            productId={props.productId}
+            item={item}
+            tree={tree}
+            workspace={props.planning}
+          />
+        )}
       </div>
       <div className="sticky bottom-0 border-t border-divider bg-raised px-6 py-3">
         <button className={actionButton()} onClick={openFull}>

@@ -558,6 +558,7 @@ test("inspect an unscheduled PBI on mobile as a viewer and open the full item", 
   await row.click();
   const panel = page.getByRole("dialog", { name: "Refund" });
   await expect(panel).toContainText("Unscheduled");
+  await expect(panel.getByText("Edit planning")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(row).toBeFocused();
   await row.click();
@@ -1572,4 +1573,116 @@ test("backlog filters keep product rank, hidden slots and planning dimensions se
   await expect(page.getByText("No PBIs match these filters.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(titles(page)).toHaveCount(4);
+});
+
+test("plan in the backlog inspector, keep filtered feedback and confirm removal", async ({
+  page,
+}) => {
+  const { tree, item, api } = plan();
+  const priority = item.priority;
+  item.estimate_rule = "before_planning";
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: new Array<string>() };
+  tree.sprints = [sprint];
+  const path = "**/api" + url + "/tree/pbis/" + item.id;
+  await page.route(api, (route) => {
+    const body = zReleaseAssignment.parse(route.request().postDataJSON());
+    expect(body.expected_release_id).toBe(first.id);
+    item.release_id = body.release_id;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(path + "/estimate", (route) => {
+    const edit = zEstimateEdit.parse(route.request().postDataJSON());
+    expect(edit).toEqual({ expected_minutes: null, estimate_minutes: 45 });
+    item.estimate_minutes = edit.estimate_minutes;
+    return route.fulfill({ status: 204 });
+  });
+  let writes = 0;
+  await page.route(path + "/sprint", (route) => {
+    const body = zSprintAssignment.parse(route.request().postDataJSON());
+    expect(body.sprint_id).toBe(sprint.id);
+    sprint.pbi_ids = body.included ? [item.id] : [];
+    writes++;
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, tree, "?view=backlog#product");
+  await page.getByRole("searchbox").fill(item.name);
+  await page.getByRole("button", { name: "No sprint" }).click();
+  const row = titles(page).getByRole("button", { name: item.name });
+  await row.click();
+  const panel = page.getByRole("dialog", { name: item.name });
+  const button = (name: string) => panel.getByRole("button", { name, exact: true });
+  await panel.getByText("Edit planning").click();
+  const picker = panel.getByRole("combobox", { name: "Plan in sprint" });
+  await expect(picker).toBeDisabled();
+  await panel.getByRole("combobox", { name: "Move to" }).selectOption(second.id);
+  await button("Save assignment").click();
+  await expect(page.getByText("Release assignment saved.")).toBeVisible();
+  await panel.getByLabel("Estimate (minutes)").fill("45");
+  await button("Save estimate").click();
+  await expect(picker).toBeEnabled();
+  await picker.selectOption(sprint.id);
+  await button("Add to sprint").click();
+  await expect(panel).toContainText("Outside current filters");
+  await expect(row).toHaveCount(0);
+  await expect(picker).toHaveCount(0);
+  const remove = button("Remove from Delivery");
+  await expect(remove).toBeEnabled();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await remove.click();
+  expect(writes).toBe(1);
+  page.once("dialog", (dialog) => dialog.accept());
+  await remove.click();
+  await expect(row).toBeVisible();
+  await expect(picker).toBeEnabled();
+  expect(writes).toBe(2);
+  expect(item).toMatchObject({ priority, estimate_minutes: 45, release_id: second.id });
+  await button("Open full PBI").click();
+  await expect(page.getByLabel("Estimate (minutes)")).toHaveValue("45");
+  await expect(page.getByRole("combobox", { name: "Move to" })).toHaveValue(second.id);
+});
+
+test("inspector handles a conflicting sprint without replay or transfer", async ({ page }) => {
+  const { tree, item } = plan();
+  tree.sprints = ["First", "Second"].map((name) => ({
+    name,
+    id: crypto.randomUUID(),
+    pbi_ids: [],
+  }));
+  const [firstPlan, secondPlan] = tree.sprints;
+  let writes = 0;
+  await page.route("**/tree/pbis/*/sprint", (route) => {
+    writes++;
+    secondPlan.pbi_ids.push(item.id);
+    return problem(route, 409, "sprint_conflict");
+  });
+  await open(page, tree, "?view=backlog#product");
+  await titles(page).getByRole("button", { name: item.name }).click();
+  const panel = page.getByRole("dialog", { name: item.name });
+  await panel.getByText("Edit planning").click();
+  await panel.getByRole("combobox", { name: "Plan in sprint" }).selectOption(firstPlan.id);
+  await panel.getByRole("button", { name: "Add to sprint" }).click();
+  await expect(panel.getByRole("alert")).toContainText("another sprint");
+  await expect(panel.getByRole("button", { name: "Remove from Second" })).toBeEnabled();
+  await expect(panel.getByRole("combobox", { name: "Plan in sprint" })).toHaveCount(0);
+  expect(writes).toBe(1);
+});
+
+test("inspector keeps stale estimate feedback alongside the refreshed value", async ({ page }) => {
+  const { tree, item } = plan();
+  let writes = 0;
+  await page.route("**/tree/pbis/*/estimate", (route) => {
+    writes++;
+    item.estimate_minutes = 75;
+    return problem(route, 409, "estimate_changed");
+  });
+  await open(page, tree, "?view=backlog#product");
+  await titles(page).getByRole("button", { name: item.name }).click();
+  const panel = page.getByRole("dialog", { name: item.name });
+  await panel.getByText("Edit planning").click();
+  const minutes = panel.getByLabel("Estimate (minutes)");
+  await minutes.fill("60");
+  await panel.getByRole("button", { name: "Save estimate" }).click();
+  await expect(minutes).toHaveValue("75");
+  await expect(panel.getByRole("alert")).toContainText("estimate changed");
+  expect(writes).toBe(1);
 });
