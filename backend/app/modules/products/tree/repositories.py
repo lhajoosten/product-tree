@@ -300,29 +300,36 @@ class TreeReader(Reader):
 class TreeWriter(TreeReader, Writer):
     """Stage changes against the exclusively locked product."""
 
-    async def retire_feature(self, feature: Feature, snapshot: str) -> Retirement:
+    async def retire_branch(self, root: NamedItem | Task, state: str, snapshot: str) -> Retirement:
         """Mark active descendants together, retaining independent retirements."""
         record = Retirement(
             product_id=self.product.id,
             actor_id=self.operation.access.account_id,
-            state="archived",
+            state=state,
             snapshot=snapshot,
         )
         self._add(record)
         await self._flush()
-        feature.retirement_id = record.id
-        ids = await self._session.scalars(
-            update(Pbi)
-            .where(
-                Pbi.product_id == self.product.id,
-                Pbi.feature_id == feature.id,
-                Pbi.retirement_id.is_(None),
+        root.retirement_id = record.id
+        if isinstance(root, Pbi):
+            ids = [root.id]
+        elif isinstance(root, Feature):
+            ids = list(
+                await self._session.scalars(
+                    update(Pbi)
+                    .where(
+                        Pbi.product_id == self.product.id,
+                        Pbi.feature_id == root.id,
+                        Pbi.retirement_id.is_(None),
+                    )
+                    .values(retirement_id=record.id)
+                    .returning(Pbi.id)
+                )
             )
-            .values(retirement_id=record.id)
-            .returning(Pbi.id)
-        )
+        else:
+            return record
         specs = select(PbiSpecification.id).where(
-            PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id.in_(list(ids))
+            PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id.in_(ids)
         )
         await self._session.execute(
             update(Task)

@@ -7,6 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type ContextType, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Archive,
+  Trash2,
   Copy,
   ArrowLeftRight,
   Pencil,
@@ -223,8 +224,18 @@ export function ItemActions(props: Props) {
   commands.push(...positionCommands(props, move, order));
   const { kind, id } = props;
   if (copy) commands.push(copyCommand(copy));
-  if (retire && kind === "feature")
-    commands.push({ label: "Archive…", icon: Archive, run: () => retire({ kind, id }) });
+  if (retire && kind !== "unscheduled" && kind !== "release") {
+    commands.push({
+      label: "Archive…",
+      icon: Archive,
+      run: () => retire({ target: { kind, id }, state: "archived" }),
+    });
+    commands.push({
+      label: "Delete…",
+      icon: Trash2,
+      run: () => retire({ target: { kind, id }, state: "trashed" }),
+    });
+  }
   return <Actions name={props.name} commands={commands} />;
 }
 

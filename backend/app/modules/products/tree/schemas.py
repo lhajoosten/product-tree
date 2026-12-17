@@ -461,13 +461,13 @@ class RetirementTarget(BaseModel, extra="forbid"):
     """Identity scoped to the current product."""
 
     id: UUID
-    kind: Literal["feature"]
+    kind: Literal["epic", "feature", "pbi", "task"]
 
 
 class AffectedItem(Item):
     """One named record displayed in the preview."""
 
-    kind: Literal["feature", "pbi", "task"]
+    kind: Literal["epic", "feature", "pbi", "task", "sprint", "release", "criterion"]
     stage: Stage | None = None
 
 
@@ -476,6 +476,10 @@ class Impact(BaseModel):
 
     root: AffectedItem
     children: list[AffectedItem]
+    parent_id: UUID | None = None
+    links: list[AffectedItem] = Field(default_factory=list)
+    blocked: str | None = None
+    archive_blocked: str | None = None
     version: str
 
 
@@ -484,7 +488,7 @@ class Retire(BaseModel, extra="forbid"):
 
     target: RetirementTarget
     version: str
-    state: Literal["archived"]
+    state: Literal["archived", "trashed"]
 
 
 class RecoveryEntry(BaseModel):

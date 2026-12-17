@@ -57,6 +57,9 @@ function RetirementDialog(props: DialogProps) {
     return () => node?.close();
   }, []);
   const listing = target === "recovery";
+  const [alternative, setAlternative] = useState(false);
+  const trash = !listing && target.state === "trashed" && !alternative;
+  const verb = trash ? "Delete" : "Archive";
   return (
     <dialog
       ref={dialog}
@@ -69,12 +72,20 @@ function RetirementDialog(props: DialogProps) {
       className="fixed inset-0 m-auto max-h-[90dvh] w-[min(30rem,92vw)] space-y-4 overflow-auto rounded-xl border border-divider bg-raised p-5 text-sm wrap-anywhere text-foreground shadow-xl backdrop:bg-black/40"
     >
       <h2 id="retirement-title" className="text-xl font-semibold">
-        {listing ? "Archive & trash" : "Archive feature"}
+        {listing
+          ? "Archive & trash"
+          : verb + " " + (target.target.kind === "pbi" ? "PBI" : target.target.kind)}
       </h2>
       {listing ? (
         <Recovery scope={scope} />
       ) : (
-        <Preview {...props} target={target} action={action} />
+        <Preview
+          {...props}
+          target={target.target}
+          trash={trash}
+          alternative={() => setAlternative(true)}
+          action={action}
+        />
       )}
       <button
         type="button"
@@ -97,14 +108,15 @@ function Recovery({ scope }: { scope: MoveScope }) {
       </button>
     );
   if (query.isPending) return <output>Loading archive…</output>;
-  if (!query.data.length) return <p>No archived items.</p>;
+  if (!query.data.length) return <p>No archived or deleted items.</p>;
   return (
     <ul className="divide-y divide-divider">
       {query.data.map((row) => (
         <li key={row.id} className="py-2">
           <strong>{row.root.name}</strong>
           <p className="text-muted">
-            Archived {row.root.kind} · {row.count} nested {row.count === 1 ? "item" : "items"}
+            {row.state === "archived" ? "Archived" : "Trashed"} {row.root.kind} · {row.count} nested{" "}
+            {row.count === 1 ? "item" : "items"}
           </p>
         </li>
       ))}
@@ -112,16 +124,18 @@ function Recovery({ scope }: { scope: MoveScope }) {
   );
 }
 function ImpactList({ impact }: { impact: Impact }) {
+  const { root, children, links = [] } = impact;
   return (
     <>
+      <p className="font-semibold">{root.name}</p>
       <p>
-        <strong>{impact.root.name}</strong> and its {impact.children.length} nested{" "}
-        {impact.children.length === 1 ? "item" : "items"} will leave active views and plans. All
-        history and assignments are kept.
+        {children.length
+          ? children.length + " nested " + (children.length === 1 ? "item" : "items") + " affected."
+          : "No nested items."}
       </p>
-      {impact.children.length > 0 && (
-        <ul className="max-h-60 divide-y divide-divider overflow-auto rounded-lg bg-inset px-3">
-          {impact.children.map((item) => (
+      {children.length > 0 && (
+        <ul className="max-h-56 divide-y divide-divider overflow-auto rounded-lg bg-inset px-3">
+          {children.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-2 py-2">
               <span>{item.name}</span>
               {item.stage && <WorkStatus stage={item.stage} />}
@@ -129,18 +143,69 @@ function ImpactList({ impact }: { impact: Impact }) {
           ))}
         </ul>
       )}
-      <p className="text-muted">Find this branch in Archive &amp; trash.</p>
+      {links.length > 0 && (
+        <details open>
+          <summary>Linked work · {links.length}</summary>
+          <ul className="max-h-36 overflow-auto text-muted">
+            {links.map((link) => (
+              <li key={link.id}>
+                {link.kind} · {link.name}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+function Protection({
+  impact,
+  trash,
+  alternative,
+}: {
+  impact: Impact;
+  trash: boolean;
+  alternative: () => void;
+}) {
+  const reason = trash ? impact.blocked : impact.archive_blocked;
+  if (!reason)
+    return (
+      <p className="text-muted">
+        {trash
+          ? "This item leaves active work. It stays in Trash until restored."
+          : "Remove from active views and plans. All history and assignments are kept in Archive & trash."}
+      </p>
+    );
+  return (
+    <>
+      <output className="block">{reason}</output>
+      {trash && !impact.archive_blocked && (
+        <button className={actionButton({ tone: "secondary" })} onClick={alternative}>
+          Review archive
+        </button>
+      )}
     </>
   );
 }
 type PreviewProps = Context & {
+  trash: boolean;
+  alternative: () => void;
   target: RetirementTarget;
   close: () => void;
   action: ReturnType<typeof useIdentityAction>;
 };
-function Preview({ scope, target, action, selected, home, close }: PreviewProps) {
+function Preview({
+  scope,
+  target,
+  action,
+  selected,
+  home,
+  close,
+  trash,
+  alternative,
+}: PreviewProps) {
   const query = useImpact(scope, target);
-  const change = useRetire(scope);
+  const change = useRetire(scope, target.kind === "task" ? query.data?.parent_id : null);
   if (query.isError)
     return (
       <button className={actionButton()} onClick={() => void query.refetch()}>
@@ -149,26 +214,34 @@ function Preview({ scope, target, action, selected, home, close }: PreviewProps)
     );
   if (query.isPending) return <output>Checking affected work…</output>;
   const impact = query.data;
+  const blocked = trash ? impact.blocked : impact.archive_blocked;
   function confirm() {
     void action.run(async () => {
-      const result = await change.run({ target, state: "archived", version: impact.version });
+      const result = await change.run({
+        target,
+        state: trash ? "trashed" : "archived",
+        version: impact.version,
+      });
       if (result === skipped) return;
       if ([impact.root, ...impact.children].some((item) => selected.includes(item.id))) home();
       close();
-    }, "Could not archive this branch. Reopen to review changes.");
+    }, "Could not update this item. Reopen to review changes.");
   }
   return (
     <>
       <ImpactList impact={impact} />
+      <Protection impact={impact} trash={trash} alternative={alternative} />
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      <Button
-        className={actionButton()}
-        disabled={change.busy || action.busy || query.isFetching}
-        loading={action.busy}
-        onClick={confirm}
-      >
-        Archive
-      </Button>
+      {!blocked && (
+        <Button
+          className={actionButton({ tone: trash ? "danger" : "primary" })}
+          disabled={change.busy || action.busy || query.isFetching}
+          loading={action.busy}
+          onClick={confirm}
+        >
+          {trash ? "Move to trash" : "Archive"}
+        </Button>
+      )}
     </>
   );
 }
