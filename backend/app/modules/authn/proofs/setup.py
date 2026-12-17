@@ -107,27 +107,33 @@ class Setup:
                 if name:
                     row.name = name
                 return await self.status(grant, row), None, 0
-            binding, key = issue_secret()
-            pending = Enrollment(
-                grant_digest=grant.digest,
-                browser_digest=key,
-                id=uuid4(),
-                name=name or "",
-                # Only a successfully delivered, mailbox-specific link supplies proof.
-                email=grant.recipient,
-                verified_at=now() if grant.recipient else None,
-                bound_email=grant.recipient or (row.bound_email if row else None),
-                existing_id=row.existing_id if row else None,
-            )
-            if row:
-                await self.db.delete(row)
-                await self.db.flush()
-            self.db.add(pending)
-            return (
-                await self.status(grant, pending),
-                binding,
-                int((grant.expires_at - now()).total_seconds()),
-            )
+            return await self._bind_browser(grant, name, row)
+
+    async def _bind_browser(
+        self, grant: Grant, name: str | None, previous: Enrollment | None
+    ) -> tuple[SetupStatus, str, int]:
+        """Replace the old browser's authority while retaining any recipient restriction."""
+        binding, key = issue_secret()
+        pending = Enrollment(
+            grant_digest=grant.digest,
+            browser_digest=key,
+            id=uuid4(),
+            name=name or "",
+            # Only a successfully delivered, mailbox-specific link supplies proof.
+            email=grant.recipient,
+            verified_at=now() if grant.recipient else None,
+            bound_email=grant.recipient or (previous.bound_email if previous else None),
+            existing_id=previous.existing_id if previous else None,
+        )
+        if previous:
+            await self.db.delete(previous)
+            await self.db.flush()
+        self.db.add(pending)
+        return (
+            await self.status(grant, pending),
+            binding,
+            int((grant.expires_at - now()).total_seconds()),
+        )
 
     async def set_name(self, identifier: UUID, name: str) -> None:
         """Collect a name only for a new account after opening an addressed invitation."""
