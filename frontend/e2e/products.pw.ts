@@ -575,6 +575,29 @@ test("long product lists scroll below workspace navigation", async ({ page }) =>
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("the directory shows the configured icon and a single owner summary on demand", async ({
+  page,
+}) => {
+  const { state } = await products(page, [{ id: requestId, name, icon: "chef" }]);
+  state.role = "owner";
+  await page.route(`**/api${home}/members`, (r) =>
+    r.fulfill({ json: [{ id: state.account, name: "Alex", role: "owner" }] }),
+  );
+  await page.route(`**/api${detail}/roles`, (r) => r.fulfill({ json: [] }));
+  await open(page);
+  await expect(
+    page.getByRole("link", { name, exact: true }).locator('[data-icon="chef"]'),
+  ).toBeVisible();
+  await expect(page.getByText(/Resume backlog/)).toHaveCount(0);
+  const trigger = page.getByRole("button", { name: "Manage access for " + name });
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Access to " + name });
+  await expect(dialog.getByText(/All product responsibilities inherited/)).toHaveCount(1);
+  await expect(dialog.getByRole("table")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(trigger).toBeFocused();
+});
+
 async function roleDirectory(page: Page) {
   const { state } = await products(page, [{ id: requestId, name }]);
   state.role = "owner";
@@ -595,14 +618,17 @@ async function roleDirectory(page: Page) {
     return route.fulfill({ status: 204 });
   });
   await open(page);
-  await page.getByRole("button", { name: "Product roles for " + name }).click();
+  await page.getByRole("button", { name: "Manage access for " + name }).click();
   return { state, attempts };
 }
 
 test("loads roles inside the selected product without replacing the page", async ({ page }) => {
   await products(page, [{ id: requestId, name }]);
   await open(page);
-  const toggle = page.getByRole("button", { name: "Product roles for " + name });
+  const toggle = page.getByRole("button", {
+    name: "Manage access for " + name,
+    includeHidden: true,
+  });
   const placeholder = page.locator('[data-boneyard="roles"]');
   let top = 0;
   const skeleton = page.locator('[data-boneyard="roles"] [data-boneyard-bone]').first();
@@ -610,7 +636,9 @@ test("loads roles inside the selected product without replacing the page", async
     await expect(toggle).toHaveAttribute("aria-busy", "true");
     await expect(skeleton).toBeVisible();
     top = await placeholder.evaluate((el) => el.getBoundingClientRect().top);
-    await expect(page.getByRole("heading", { name: "Products", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Products", exact: true, includeHidden: true }),
+    ).toBeVisible();
     await route.fulfill({ json: [] });
   });
   await toggle.click();
@@ -668,7 +696,7 @@ test("Editors can see their combined roles without administration controls", asy
     route.fulfill({ json: ["technical_reviewer", "product_approver"] }),
   );
   await open(page);
-  await page.getByRole("button", { name: "Product roles for " + name }).click();
+  await page.getByRole("button", { name: "My access for " + name }).click();
   await expect(page.getByText("Technical reviewer")).toBeVisible();
   await expect(page.getByText("Product approver")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -689,6 +717,24 @@ test("a confirmed grant retries a failed roles read without repeating the write"
   expect(attempts).toEqual(["PUT developer"]);
 });
 
+test("closing access keeps the failed refresh actionable without replaying the grant", async ({
+  page,
+}) => {
+  const { attempts } = await roleDirectory(page);
+  await page.route(`**/api${detail}/roles`, (route) => route.abort(), { times: 1 });
+  await page.getByRole("checkbox", { name: "Developer" }).click();
+  const retry = page.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const read = page.waitForResponse(
+    (response) => response.url().endsWith(detail + "/roles") && response.ok(),
+  );
+  await retry.click();
+  await read;
+  expect(attempts).toEqual(["PUT developer"]);
+});
+
 test("a denied grant removes the directory after downgrade", async ({ page }) => {
   const { state, attempts } = await roleDirectory(page);
   const developer = page.getByRole("checkbox", { name: "Developer" });
@@ -700,7 +746,7 @@ test("a denied grant removes the directory after downgrade", async ({ page }) =>
   await page.route(`**/api${detail}/roles/me`, (route) => route.fulfill({ json: [] }));
   await developer.click();
   await expect(developer).toHaveCount(0);
-  await page.getByRole("button", { name: "Product roles for " + name }).click();
+  await page.getByRole("button", { name: "My access for " + name }).click();
   await expect(page.getByText("No additional responsibilities.")).toBeVisible();
   await expect(page.getByText("Leo Park")).toHaveCount(0);
   expect(attempts).toEqual([]);
@@ -723,12 +769,15 @@ test("opens product roles lazily and shares one recent member list", async ({ pa
     return route.fulfill({ json: [] });
   });
   await open(page);
-  const toggles = page.getByRole("button", { name: /Product roles for/ });
+  const toggles = page.getByRole("button", { name: /Manage access for/, includeHidden: true });
   await expect(toggles).toHaveCount(2);
   expect([members, grants]).toEqual([0, 0]);
   for (const toggle of await toggles.all()) {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
   }
   expect([members, grants]).toEqual([1, 2]);
 });
@@ -970,6 +1019,7 @@ test("restores a bookmarked branch, identifies removed scope and recovers from m
   const directory = () => page.getByRole("link", { name: "All products" }).click();
   const enter = () => page.getByRole("link", { name, exact: true }).click();
   await directory();
+  await expect(page.getByText("Resume backlog")).toBeVisible();
   await enter();
   await expect(page).toHaveURL(detail + "?view=backlog" + hash);
   await directory();

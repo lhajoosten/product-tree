@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from app.modules.products.contracts import CardBackground, ProductRole
+from app.modules.products.contracts import CardBackground, ProductIcon, ProductRole
 from app.modules.products.policy import PolicyVersion
 from pydantic import BaseModel, StringConstraints, model_validator
 
@@ -20,6 +20,7 @@ class ProductSummary(ProductName):
     """A product within the workspace identified by the request path."""
 
     id: UUID
+    icon: ProductIcon = "box"
 
 
 class ProductCreate(ProductName):

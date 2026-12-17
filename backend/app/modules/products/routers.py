@@ -35,14 +35,14 @@ def product_router() -> APIRouter:
     async def list_products(reader: ReadProducts) -> list[ProductSummary]:
         """List only products belonging to the authorized workspace."""
         rows = await reader.list_products()
-        return [ProductSummary(id=row.id, name=row.name) for row in rows]
+        return [ProductSummary.model_validate(row, from_attributes=True) for row in rows]
 
     @router.get("/{product_id}", dependencies=[operation("product.read")])
     @raises(WorkspaceResourceNotFound)
     async def get_product(product_id: UUID, reader: ReadProducts) -> ProductSummary:
         """Conceal a product outside the authorized workspace just like a missing product."""
         product = await reader.get_product(product_id)
-        return ProductSummary(id=product.id, name=product.name)
+        return ProductSummary.model_validate(product, from_attributes=True)
 
     @router.post(
         "",

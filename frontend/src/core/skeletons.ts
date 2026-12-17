@@ -75,7 +75,7 @@ const registry = {
         "features/products/components/ProductHome.tsx",
         "features/products/components/ProductRoles.tsx",
       ],
-      panel: { name: "roles", open: "button[aria-label^='Product roles for ']" },
+      panel: { name: "roles", open: "button[aria-label^='Manage access for ']" },
     },
     variants: [
       {

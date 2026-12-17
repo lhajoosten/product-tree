@@ -109,6 +109,8 @@ async def _background_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) 
     await _enroll(viewer, invite.json()["token"], "Viewer", key)
     assert (await _sign_in(viewer, key)).status_code == 204
     assert (await owner.post(plain, json={"kind": "icon", "icon": "chef"})).status_code == 200
+    directory = (await viewer.get(products)).json()
+    assert {row["name"]: row["icon"] for row in directory} == {"Plain": "chef", "Original": "box"}
     for preset in ("coast", "dunes", "blank"):
         body = {"kind": "background", "background": preset}
         assert (await viewer.post(plain, json=body)).status_code == 403
