@@ -52,7 +52,7 @@ class Authenticator:
         encoded = _encode(self.identifier)
         return {"id": encoded, "rawId": encoded, "type": "public-key"}
 
-    def attestation(self, options: dict[str, Any]) -> str:
+    def attestation(self, options: dict[str, Any], *, verified: bool = True) -> str:
         """Create a valid none-format registration attestation."""
         self.user_handle = options["user"]["id"]
         public = self.key.public_key().public_numbers()
@@ -60,7 +60,12 @@ class Authenticator:
             {1: 2, 3: -7, -1: 1, -2: public.x.to_bytes(32, "big"), -3: public.y.to_bytes(32, "big")}
         )
         attested = bytes(16) + len(self.identifier).to_bytes(2, "big") + self.identifier + cose
-        auth_data = sha256(RP_ID.encode()).digest() + b"\x45" + bytes(4) + attested
+        auth_data = (
+            sha256(RP_ID.encode()).digest()
+            + (b"\x45" if verified else b"\x41")
+            + bytes(4)
+            + attested
+        )
         attestation = cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": auth_data})
         client = _client_data("webauthn.create", options["challenge"], ORIGIN)
         return json.dumps(

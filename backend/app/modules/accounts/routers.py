@@ -1,7 +1,16 @@
 """Profile operations independent of workspace membership."""
 
-from app.modules.accounts.schemas import EmailConfirmation, EmailRequest, ProfileUpdate
-from app.modules.identity.dependencies import Database, IdentityRoute, SessionToken
+from uuid import UUID
+
+from app.modules.accounts.schemas import (
+    EmailConfirmation,
+    EmailRequest,
+    PasskeyLabel,
+    PasskeyOwner,
+    PasskeyRegistration,
+    ProfileUpdate,
+)
+from app.modules.identity.dependencies import Browser, Database, IdentityRoute, SessionToken, source
 from app.modules.identity.public import (
     AuthenticationFailed,
     AuthenticationRateLimited,
@@ -11,15 +20,23 @@ from app.modules.identity.public import (
     EmailUnavailable,
     FreshAuthenticationRequired,
     IdentityConflict,
+    LastPasskeyRequired,
+    Options,
+    PasskeyList,
+    complete_passkey,
     confirm_email,
     email_status,
+    list_passkeys,
     rename_current_account,
+    rename_passkey,
     request_email,
+    revoke_passkey,
+    start_passkey,
 )
 from app.platform.database import transaction
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 
 def account_router() -> APIRouter:
@@ -72,4 +89,65 @@ def account_router() -> APIRouter:
         """Send a new proof without reserving or revealing another account's address."""
         await request_email(db, token, body.expected_account_id, body.email)
 
+    _passkey_routes(router)
     return router
+
+
+def _passkey_routes(router: APIRouter) -> None:
+    protected = (AuthenticationRequired, FreshAuthenticationRequired, IdentityConflict)
+
+    @router.get("/me/passkeys", dependencies=[operation("account.passkeys.read")])
+    @raises(AuthenticationRequired)
+    async def get_passkeys(db: Database, token: SessionToken) -> PasskeyList:
+        """List private passkey labels and known dates."""
+        return await list_passkeys(db, token)
+
+    @router.post("/me/passkeys/options", dependencies=[operation("account.passkeys.start")])
+    @raises(*protected, AuthenticationRateLimited)
+    async def begin_passkey(
+        body: PasskeyOwner, request: Request, db: Database, config: Browser, token: SessionToken
+    ) -> Options:
+        """Start additional passkey registration without an enrollment grant."""
+        return await start_passkey(db, config, token, body.expected_account_id, source(request))
+
+    @router.post(
+        "/me/passkeys/verify", status_code=204, dependencies=[operation("account.passkeys.verify")]
+    )
+    @raises(*protected, AuthenticationFailed)
+    async def add_passkey(
+        body: PasskeyRegistration, db: Database, config: Browser, token: SessionToken
+    ) -> None:
+        """Verify and add a credential to the current account."""
+        await complete_passkey(
+            db,
+            config,
+            token,
+            body.expected_account_id,
+            body.ceremony_id,
+            body.credential_json,
+            body.label,
+        )
+
+    @router.patch(
+        "/me/passkeys/{identifier}",
+        status_code=204,
+        dependencies=[operation("account.passkeys.rename")],
+    )
+    @raises(*protected)
+    async def update_passkey(
+        identifier: UUID, body: PasskeyLabel, db: Database, token: SessionToken
+    ) -> None:
+        """Rename an existing passkey."""
+        await rename_passkey(db, token, body.expected_account_id, identifier, body.label)
+
+    @router.post(
+        "/me/passkeys/{identifier}/revoke",
+        status_code=204,
+        dependencies=[operation("account.passkeys.revoke")],
+    )
+    @raises(*protected, LastPasskeyRequired)
+    async def remove_passkey(
+        identifier: UUID, body: PasskeyOwner, db: Database, token: SessionToken
+    ) -> None:
+        """Prevent future use of a credential while preserving a sign-in method."""
+        await revoke_passkey(db, token, body.expected_account_id, identifier)

@@ -44,6 +44,8 @@ test("switches from Members and rechecks access on Back", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Security" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -125,6 +127,8 @@ test("offers both paths with no memberships and signs out from a new workspace",
   await page.getByRole("button", { name: /Account/ }).press("Enter");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Security" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "All workspaces" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -216,6 +220,8 @@ test("aligns workspace controls and keeps the current role with the account", as
   await account.press("Enter");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "My profile" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Security" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: /Cedar Collective/ })).toBeFocused();
   await page.keyboard.press("Tab");

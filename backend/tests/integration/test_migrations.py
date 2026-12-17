@@ -85,7 +85,7 @@ def test_startup_upgrades_and_rolls_back(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 def test_profile_migration_preserves_unverified_accounts() -> None:
-    """A past recovery recipient must never become a verified identity implicitly."""
+    """Existing accounts retain their credentials without inferring email or usage dates."""
 
     def upgrade(connection: Connection) -> None:
         connection.execute(text("CREATE SCHEMA profile_probe"))
@@ -102,7 +102,24 @@ def test_profile_migration_preserves_unverified_accounts() -> None:
                 "SELECT gen_random_uuid(), id, 'old@example.org', now() FROM accounts"
             )
         )
-        command.upgrade(config, "0012_profile_email")
+        command.upgrade(config, "0013_email_attempts")
+        connection.execute(
+            text(
+                "INSERT INTO passkeys (id, account_id, public_key, sign_count) "
+                "SELECT 'credential', id, 'key', 7 FROM accounts"
+            )
+        )
+        command.upgrade(config, "0014_passkeys")
+        assert (
+            connection.scalar(
+                text(
+                    "SELECT count(*) FROM passkeys WHERE management_id IS NOT NULL AND "
+                    "label = 'Passkey' AND created_at IS NULL AND last_used_at IS NULL "
+                    "AND id = 'credential' AND public_key = 'key' AND sign_count = 7"
+                )
+            )
+            == 1
+        )
         assert connection.scalar(text("SELECT name FROM accounts")) == "Owner"
         assert connection.scalar(text("SELECT count(*) FROM verified_emails")) == 0
         assert connection.scalar(text("SELECT count(*) FROM pending_emails")) == 0

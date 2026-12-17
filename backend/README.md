@@ -630,6 +630,22 @@ Independent decisions exclude the responsible implementers or baseline proposer.
 Dependency override approval always excludes both requester and implementers.
 Product approval requires a human and grants no release authority.
 
+### Account passkeys
+
+Migration `0014_passkeys` gives each credential a private management UUID
+and label. Older credentials start as **Passkey** without invented dates.
+Successful sign-in or reauthentication updates the last-use time.
+
+The account menu’s **Security** page uses `/api/accounts/me/passkeys`.
+Its list contains labels, management IDs and available dates. WebAuthn
+registration options exclude credentials already registered to the account.
+Registration requires a one-use challenge bound to the same account and
+session, a discoverable credential and user verification. Adding, renaming
+and revoking passkeys require a recent passkey check. Revocation and the
+last-passkey check share the account lock. A verified email alone cannot
+replace a passkey. Revoking a passkey leaves active sessions intact.
+Operator recovery still replaces every passkey and revokes all sessions.
+
 ### Private profile email
 
 Migration `0012_profile_email` starts every existing account without an email.

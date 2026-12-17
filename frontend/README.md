@@ -246,6 +246,20 @@ the previous view. Opening `/profile` directly returns you to the workspace pick
 when you finish. Unsaved edits are discarded when your session ends or you switch
 accounts.
 
+### Security
+
+Open **Security** in the account menu or visit `/security`. You can manage
+passkeys without a workspace membership. Choose **Add passkey**, enter a
+recognizable private name and choose **Create passkey**. Save the backup on
+a different device or in a different password manager. Cancel the prompt
+to leave the account unchanged.
+
+You can rename a passkey, see known creation and last-use dates, or confirm
+revocation if another passkey remains. When prompted, verify with an existing
+passkey and submit the change again. Revocation prevents future sign-ins with
+that passkey. It leaves existing browser sessions active and does not remove
+the saved credential from your device.
+
 ### Appearance
 
 Choose System, Light or Dark in the account menu. Sign-in, enrollment and

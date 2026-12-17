@@ -112,3 +112,11 @@ class EmailDeliveryFailed(DependencyException, AccessRejected):
 
     code = "email_delivery_failed"
     message = "Could not send email. Try again later."
+
+
+@final
+class LastPasskeyRequired(ConflictException, AccessRejected):
+    """The account needs at least one usable sign-in method."""
+
+    code = "last_passkey_required"
+    message = "Add another passkey before revoking this one."
