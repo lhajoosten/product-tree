@@ -44,10 +44,15 @@ running `task app-up` again.
 
 ## Local specification questions
 
-On Linux or WSL, start LM Studio on `127.0.0.1:1234` and run
-`task app-up AGENTS=true`. For Grafana and OpenLIT, use
-`task app-up-ai-telemetry AGENTS=true` instead. Open a PBI at
-[localhost:5173](http://localhost:5173) and select **Ask about this specification**.
+On Linux or WSL, start LM Studio on `127.0.0.1:1234`. Set `AGENTS=true` in
+the repository root `.env` to enable questions whenever you run `task app-up`,
+`task restart` or either telemetry variant. Use `task app-up-ai-telemetry`
+for Grafana and OpenLIT. Open a PBI at [localhost:5173](http://localhost:5173)
+and select **Ask about this specification**.
+
+The default is off. A shell variable overrides `.env`, and an explicit task
+argument takes precedence over both. For example, `task restart AGENTS=false`
+disables the relay for that run without editing `.env`.
 
 The optional [private relay](backend/README.md#in-the-browser) lets the Docker
 API reach the host model through a Unix socket. Leave LM Studio's network
