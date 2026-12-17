@@ -455,3 +455,42 @@ class Execution(BaseModel):
     parent: WorkStatus
     tasks: list[WorkStatus]
     history: list[HistoryEntry]
+
+
+class RetirementTarget(BaseModel, extra="forbid"):
+    """Identity scoped to the current product."""
+
+    id: UUID
+    kind: Literal["feature"]
+
+
+class AffectedItem(Item):
+    """One named record displayed in the preview."""
+
+    kind: Literal["feature", "pbi", "task"]
+    stage: Stage | None = None
+
+
+class Impact(BaseModel):
+    """The branch and reviewed version, safe to show to an editor."""
+
+    root: AffectedItem
+    children: list[AffectedItem]
+    version: str
+
+
+class Retire(BaseModel, extra="forbid"):
+    """Confirm a preview without allowing the client to name descendants."""
+
+    target: RetirementTarget
+    version: str
+    state: Literal["archived"]
+
+
+class RecoveryEntry(BaseModel):
+    """An independently recoverable branch."""
+
+    id: UUID
+    root: AffectedItem
+    count: int
+    state: Literal["archived", "trashed"]

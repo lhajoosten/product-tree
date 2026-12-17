@@ -1,10 +1,12 @@
+import { Retiring } from "../lib/retirement";
 import { Duplicating } from "../lib/duplicating";
 import { Ordering, orderable } from "../lib/ordering";
 import { Moving } from "../lib/moving";
 import { Renaming, type Named } from "../lib/renaming";
 import { useNavigate } from "@tanstack/react-router";
-import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ContextType, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import {
+  Archive,
   Copy,
   ArrowLeftRight,
   Pencil,
@@ -210,6 +212,7 @@ export function ItemActions(props: Props) {
   }
   const rename = useContext(Renaming)(props);
   const copy = useContext(Duplicating)(props);
+  const retire = useContext(Retiring);
   const order = useContext(Ordering);
   const move = useContext(Moving);
   const commands = addCommand(props);
@@ -217,6 +220,20 @@ export function ItemActions(props: Props) {
     commands.push({ label: "Open " + names[props.kind], icon: ChevronRight, run: open });
   commands.push({ label: "View backlog", icon: List, run: () => visit("backlog") });
   if (rename) commands.push(renameCommand(rename));
+  commands.push(...positionCommands(props, move, order));
+  const { kind, id } = props;
+  if (copy) commands.push(copyCommand(copy));
+  if (retire && kind === "feature")
+    commands.push({ label: "Archive…", icon: Archive, run: () => retire({ kind, id }) });
+  return <Actions name={props.name} commands={commands} />;
+}
+
+function positionCommands(
+  props: Props,
+  move: ContextType<typeof Moving>,
+  order: ContextType<typeof Ordering>,
+): Command[] {
+  const commands: Command[] = [];
   const { kind, id, name } = props;
   if (move && (kind === "feature" || kind === "pbi" || kind === "task"))
     commands.push({ label: "Move to…", icon: ArrowLeftRight, run: () => move({ kind, id, name }) });
@@ -226,8 +243,7 @@ export function ItemActions(props: Props) {
       icon: List,
       run: () => order.open(props, props.visibleIds),
     });
-  if (copy) commands.push(copyCommand(copy));
-  return <Actions name={props.name} commands={commands} />;
+  return commands;
 }
 
 function copyCommand(run: () => void): Command {

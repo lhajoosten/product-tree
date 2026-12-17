@@ -216,6 +216,44 @@ async def _specification_flow(
     await _move_task(owner, viewer, tree, pbi, sibling)
     await _move_branches(owner, viewer, tree, other)
     await _duplicate(owner, viewer, tree, other, sibling)
+    await _archive(owner, viewer, tree, other, sibling)
+
+
+async def _archive(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, other: str, pbi: str
+) -> None:
+    before = (await owner.get(tree)).json()
+    branch = next(item["feature_id"] for item in before["pbis"] if item["id"] == pbi)
+    target = {"kind": "feature", "id": branch}
+    assert (await viewer.post(f"{tree}/impact", json=target)).status_code == 403
+    assert (await owner.post(f"{other}/impact", json=target)).status_code == 404
+    assert (await viewer.get(f"{tree}/recovery")).status_code == 403
+    impact = (await owner.post(f"{tree}/impact", json=target)).json()
+    assert pbi in {item["id"] for item in impact["children"]}
+    request = {"target": target, "version": impact["version"], "state": "archived"}
+    url = f"{tree}/retire"
+    assert (await viewer.put(url, json=request)).status_code == 403
+    assert (await owner.put(url, json={**request, "version": "0" * 64})).status_code == 409
+    assert (await owner.get(tree)).json() == before
+    saved = await owner.put(url, json=request)
+    assert saved.status_code == 200, saved.text
+    assert (await owner.put(url, json=request)).status_code == 404
+    active = (await viewer.get(tree)).json()
+    assert branch not in {f["id"] for f in active["features"]}
+    assert pbi not in {item["id"] for item in active["pbis"]}
+    assert pbi not in {task["pbi_id"] for task in active["tasks"]}
+    assert all(pbi not in plan["pbi_ids"] for plan in active["sprints"])
+    assert (await owner.get(f"{tree}/pbis/{pbi}/specification")).status_code == 404
+    stale = {
+        "kind": "feature",
+        "id": branch,
+        "expected_name": impact["root"]["name"],
+        "name": "Hidden",
+    }
+    assert (await owner.put(f"{tree}/name", json=stale)).status_code == 404
+    assert (await owner.get(f"{tree}/recovery")).json() == [saved.json()]
+    assert saved.json()["state"] == "archived"
+    assert (await owner.get(f"{other}/recovery")).json() == []
 
 
 async def _duplicate(

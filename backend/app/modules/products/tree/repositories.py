@@ -25,6 +25,7 @@ from app.modules.products.tree.entities import (
     ReleaseChange,
     ReleaseEpic,
     ReleaseFeature,
+    Retirement,
     Sprint,
     SprintMembership,
     Task,
@@ -34,7 +35,7 @@ from app.modules.products.tree.exceptions import SprintNameTaken
 from app.modules.products.tree.lifecycle import Stage
 from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound
 from app.platform.persistence import Reader, Writer, translate_unique
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 
@@ -87,9 +88,26 @@ class TreeReader(Reader):
     async def require_item[T: NamedItem](self, model: type[T], item: UUID) -> T:
         """Reject missing and cross-product references alike."""
         row = await self._session.get(model, (self.product.id, item))
-        if row is None:
+        if row is None or row.retirement_id is not None:
             raise WorkspaceResourceNotFound()
         return row
+
+    async def recoverable(self) -> list[Retirement]:
+        """Only inside this locked product and only for recovery readers."""
+        return await self._list(
+            select(Retirement)
+            .where(Retirement.product_id == self.product.id, Retirement.restored_at.is_(None))
+            .order_by(Retirement.created_at.desc(), Retirement.id)
+        )
+
+    async def revisions(self, ids: list[UUID]) -> dict[UUID, int]:
+        """Bind the preview to the current specifications."""
+        rows = await self._session.execute(
+            select(PbiSpecification.pbi_id, PbiSpecification.revision).where(
+                PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id.in_(ids)
+            )
+        )
+        return dict(rows.tuples().all())
 
     async def history(self, pbi: UUID) -> list[ExecutionEvent]:
         """Read one ordered stream scoped to the locked product."""
@@ -102,7 +120,9 @@ class TreeReader(Reader):
     async def backlog(self) -> list[Pbi]:
         """Resolve the current global slots under the product lock."""
         return await self._list(
-            select(Pbi).where(Pbi.product_id == self.product.id).order_by(Pbi.priority.desc())
+            select(Pbi)
+            .where(Pbi.product_id == self.product.id, Pbi.retirement_id.is_(None))
+            .order_by(Pbi.priority.desc())
         )
 
     async def siblings(
@@ -114,14 +134,18 @@ class TreeReader(Reader):
                 raise WorkspaceResourceNotFound()
             return await self._list(
                 select(Epic)
-                .where(Epic.product_id == parent)
+                .where(Epic.product_id == parent, Epic.retirement_id.is_(None))
                 .order_by(Epic.sort_index, func.lower(Epic.name), Epic.id)
             )
         if kind == "feature":
             await self.require_item(Epic, parent)
             return await self._list(
                 select(Feature)
-                .where(Feature.product_id == self.product.id, Feature.epic_id == parent)
+                .where(
+                    Feature.product_id == self.product.id,
+                    Feature.epic_id == parent,
+                    Feature.retirement_id.is_(None),
+                )
                 .order_by(Feature.sort_index, func.lower(Feature.name), Feature.id)
             )
         spec = await self.read_specification(parent)
@@ -151,7 +175,9 @@ class TreeReader(Reader):
         """Fetch each collection once, including empty planned branches."""
 
         async def items[T: NamedItem](model: type[T]) -> list[T]:
-            query = select(model).where(model.product_id == self.product.id)
+            query = select(model).where(
+                model.product_id == self.product.id, model.retirement_id.is_(None)
+            )
             if issubclass(model, (Epic, Feature)):
                 query = query.order_by(model.sort_index)
             return await self._list(query.order_by(func.lower(model.name), model.id))
@@ -169,12 +195,19 @@ class TreeReader(Reader):
         tasks = await self._session.execute(
             select(Task.id, Task.name, PbiSpecification.pbi_id)
             .join(PbiSpecification)
-            .where(PbiSpecification.product_id == self.product.id)
+            .where(PbiSpecification.product_id == self.product.id, Task.retirement_id.is_(None))
             .order_by(Task.sort_index, func.lower(Task.name), Task.id)
         )
         memberships = await self._session.scalars(
             select(SprintMembership)
-            .where(SprintMembership.product_id == self.product.id)
+            .where(
+                SprintMembership.product_id == self.product.id,
+                SprintMembership.pbi_id.in_(
+                    select(Pbi.id).where(
+                        Pbi.product_id == self.product.id, Pbi.retirement_id.is_(None)
+                    )
+                ),
+            )
             .order_by(SprintMembership.pbi_id)
         )
         members: dict[UUID, list[UUID]] = {}
@@ -229,14 +262,15 @@ class TreeReader(Reader):
             links.setdefault(link.task_id, []).append(link.criterion_id)
         tasks = await self._session.scalars(
             select(Task)
-            .where(Task.spec_id == spec.id)
+            .where(Task.spec_id == spec.id, Task.retirement_id.is_(None))
             .order_by(Task.sort_index, func.lower(Task.name), Task.id)
         )
         return SpecificationRows(spec, await self.criteria(spec.id), list(tasks), links)
 
     async def find_task(self, spec: UUID, identifier: UUID) -> Task | None:
         """Look up a task only within the reviewed draft."""
-        return await self._session.get(Task, (spec, identifier))
+        row = await self._session.get(Task, (spec, identifier))
+        return row if row and row.retirement_id is None else None
 
     async def feature_releases(self, feature: UUID) -> set[UUID]:
         """Include explicit scope even when there are no scheduled descendants."""
@@ -265,6 +299,37 @@ class TreeReader(Reader):
 
 class TreeWriter(TreeReader, Writer):
     """Stage changes against the exclusively locked product."""
+
+    async def retire_feature(self, feature: Feature, snapshot: str) -> Retirement:
+        """Mark active descendants together, retaining independent retirements."""
+        record = Retirement(
+            product_id=self.product.id,
+            actor_id=self.operation.access.account_id,
+            state="archived",
+            snapshot=snapshot,
+        )
+        self._add(record)
+        await self._flush()
+        feature.retirement_id = record.id
+        ids = await self._session.scalars(
+            update(Pbi)
+            .where(
+                Pbi.product_id == self.product.id,
+                Pbi.feature_id == feature.id,
+                Pbi.retirement_id.is_(None),
+            )
+            .values(retirement_id=record.id)
+            .returning(Pbi.id)
+        )
+        specs = select(PbiSpecification.id).where(
+            PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id.in_(list(ids))
+        )
+        await self._session.execute(
+            update(Task)
+            .where(Task.spec_id.in_(specs), Task.retirement_id.is_(None))
+            .values(retirement_id=record.id)
+        )
+        return record
 
     async def append_event(self, event: ExecutionEvent) -> None:
         """Flush the server timestamp before returning history."""
@@ -398,7 +463,7 @@ class TreeWriter(TreeReader, Writer):
 async def start_facts(op: WorkspaceOperation, product_id: UUID, pbi_id: UUID) -> tuple[bool, bool]:
     """Resolve the parent estimate and criteria even for task execution."""
     pbi = await op.db.get(Pbi, (product_id, pbi_id))
-    if pbi is None:
+    if pbi is None or pbi.retirement_id is not None:
         raise WorkspaceResourceNotFound()
     criteria = (
         select(Criterion)

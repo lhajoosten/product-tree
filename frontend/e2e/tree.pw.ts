@@ -3059,7 +3059,7 @@ test("completed tasks keep their reviewed title and do not offer rename or editi
   await content.getByRole("button", { name: "Actions for Check receipt" }).click();
   await expect(
     content.getByRole("group", { name: "Actions for Check receipt" }).getByRole("button"),
-  ).toHaveText(["View backlog", "Move to…", "Reorder…", "Duplicate…"]);
+  ).toHaveText(["View backlog", "Move to…", "Reorder…", "Duplicate…", "Archive…"]);
   await page.getByRole("button", { name: "Move to…", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Move Check receipt" })).toContainText(
     "Started or reviewed tasks",
@@ -3438,5 +3438,88 @@ test.describe("touch duplicate", () => {
     await expect(modal.getByLabel("Name", { exact: true })).toHaveValue("Quick checkout");
     await page.keyboard.press("Escape");
     await expect(modal).toHaveCount(0);
+  });
+});
+
+test("archive a feature by keyboard, return home and find it after reload", async ({ page }) => {
+  const { tree } = plan();
+  const hash = "#product/feature/" + checkout.id;
+  await open(page, tree, hash);
+  const target = { kind: "feature", id: checkout.id };
+  const root = { ...target, name: checkout.name };
+  const children = tree.pbis.map((p) => ({ id: p.id, name: p.name, kind: "pbi", stage: "draft" }));
+  const entry = { id: crypto.randomUUID(), root, count: children.length, state: "archived" };
+  let saves = 0;
+  await page.route("**/tree/impact", (route) => {
+    expect(route.request().postDataJSON()).toEqual(target);
+    return route.fulfill({ json: { root, children, version: "reviewed" } });
+  });
+  await page.route("**/tree/retire", (route) => {
+    saves++;
+    expect(route.request().postDataJSON()).toEqual({
+      target,
+      state: "archived",
+      version: "reviewed",
+    });
+    tree.features = [];
+    tree.pbis = [];
+    return route.fulfill({ json: entry });
+  });
+  await page.route("**/tree/recovery", (route) => route.fulfill({ json: [entry] }));
+  const launch = async () => {
+    await page
+      .locator("[data-product-body]")
+      .getByRole("button", { name: "Actions for Checkout" })
+      .press("Enter");
+    await page.getByRole("button", { name: "Archive…", exact: true }).press("Enter");
+  };
+  await launch();
+  const modal = page.getByRole("dialog", { name: "Archive feature" });
+  await expect(modal).toContainText("3 nested items");
+  await expect(modal).toContainText("Invoice");
+  await page.keyboard.press("Escape");
+  expect(saves).toBe(0);
+  await launch();
+  await modal.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page).toHaveURL(/#product$/);
+  await page.reload();
+  const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  await expect(nav.getByRole("button", { name: "Checkout" })).toHaveCount(0);
+  await nav.getByRole("button", { name: "Archive & trash" }).click();
+  const list = page.getByRole("dialog", { name: "Archive & trash" });
+  await expect(list).toContainText("Checkout");
+  await expect(list).toContainText("Archived feature");
+  expect(saves).toBe(1);
+});
+
+test.describe("touch archive", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("loss of edit access rejects a stale preview and hides recovery on reload", async ({
+    page,
+  }) => {
+    const { tree } = plan();
+    const state = await open(page, tree, "#product/feature/" + checkout.id);
+    const root = { kind: "feature", id: checkout.id, name: checkout.name };
+    await page.route("**/tree/impact", (route) =>
+      route.fulfill({ json: { root, children: [], version: "old" } }),
+    );
+    await page.route("**/tree/retire", (route) =>
+      route.fulfill({ status: 403, json: { code: "permission_denied" } }),
+    );
+    await page
+      .locator("[data-product-body]")
+      .getByRole("button", { name: "Actions for Checkout" })
+      .tap();
+    await page.getByRole("button", { name: "Archive…", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Archive feature" });
+    await dialog.getByRole("button", { name: "Archive", exact: true }).tap();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    state.role = "viewer";
+    await page.reload();
+    await page.getByRole("button", { name: "Explorer", exact: true }).tap();
+    const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+    await expect(nav.getByRole("button", { name: "Checkout", exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Archive & trash" })).toHaveCount(0);
   });
 });

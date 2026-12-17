@@ -13,6 +13,7 @@ from app.modules.products.tree import (
     moving,
     ordering,
     renaming,
+    retirement,
     services,
 )
 from app.modules.products.tree.dependencies import EditTree, ReadTree
@@ -22,6 +23,7 @@ from app.modules.products.tree.exceptions import (
     EstimateChanged,
     EstimateRequired,
     ExecutionChanged,
+    ImpactChanged,
     MoveChanged,
     NameChanged,
     SpecificationChanged,
@@ -35,6 +37,7 @@ from app.modules.products.tree.schemas import (
     Execution,
     ExecutionEdit,
     GoalEdit,
+    Impact,
     Item,
     MoveFeature,
     MovePbi,
@@ -47,9 +50,12 @@ from app.modules.products.tree.schemas import (
     PlanEpic,
     PlanFeature,
     PriorityOrder,
+    RecoveryEntry,
     ReleaseAssignment,
     RenameItem,
     RenameTask,
+    Retire,
+    RetirementTarget,
     SetBackground,
     SetIcon,
     SiblingOrder,
@@ -113,6 +119,24 @@ def tree_router() -> APIRouter:
             case _:
                 assert_never(body)
         return Item.model_validate(row)
+
+    @router.post("/impact", dependencies=[operation("tree.impact")])
+    @raises(WorkspaceResourceNotFound)
+    async def review_impact(body: RetirementTarget, tree: EditTree) -> Impact:
+        """Review the effect before archiving a branch."""
+        return await retirement.preview(tree, body)
+
+    @router.put("/retire", dependencies=[operation("tree.retire")])
+    @raises(WorkspaceResourceNotFound, ImpactChanged)
+    async def retire_item(body: Retire, tree: EditTree) -> RecoveryEntry:
+        """Recheck the reviewed branch under the same product lock."""
+        return await retirement.retire(tree, body)
+
+    @router.get("/recovery", dependencies=[operation("tree.recovery")])
+    @raises(WorkspaceResourceNotFound)
+    async def recovery_items(tree: EditTree) -> list[RecoveryEntry]:
+        """List retired branches only for people allowed to manage them."""
+        return [retirement.entry(row) for row in await tree.recoverable()]
 
     @router.post("/duplicate", dependencies=[operation("tree.duplicate")])
     @raises(WorkspaceResourceNotFound, NameChanged, SpecificationChanged, SprintNameTaken)
