@@ -302,7 +302,7 @@ function plan() {
   return { tree, item, link, api };
 }
 
-for (const width of [739, 740, 750, 768, 820, 1366, 1440, 1728, 1920]) {
+for (const width of [320, 390, 739, 740, 750, 768, 820, 1366, 1440, 1728, 1920]) {
   test("aligns the explorer banner at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, plan().tree);
@@ -507,6 +507,31 @@ test("swaps visible priorities, keeping hidden slots, selection and release memb
   await expect(titles(page)).toHaveText(["Refund"]);
   await page.getByRole("button", { name: "Structure" }).click();
   await expect(page.getByRole("heading", { name: "Unscheduled" })).toBeVisible();
+});
+
+test("priority retry and subsequent saves share one confirmation", async ({ page }) => {
+  const { tree } = plan();
+  let writes = 0;
+  await page.route(backlogApi, (route) => {
+    if (++writes === 1) return problem(route, 409, "backlog_changed");
+    const [a, b] = tree.pbis;
+    [a.priority, b.priority] = [b.priority, a.priority];
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, tree, "?view=backlog");
+  const move = (direction: string) =>
+    page.getByRole("button", { name: "Move Card " + direction }).press("Enter");
+  await move("down");
+  await expect(page.getByRole("alert")).toContainText("backlog changed");
+  await move("down");
+  const notice = page.getByText("Backlog priority updated.");
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(/backlog changed/)).toBeHidden();
+  await move("up");
+  await expect(titles(page)).toHaveText(["Card", "Cash", "Invoice"]);
+  await expect(page.getByRole("button", { name: "Move Card down" })).toBeEnabled();
+  expect(writes).toBe(3);
+  await expect(notice).toHaveCount(1);
 });
 
 test("rejected priority changes refresh the saved order without widening the scope", async ({
@@ -1404,6 +1429,13 @@ test("mobile explorer starts folded and restores keyboard focus on Escape", asyn
   await open(page, backlog(), "?view=backlog");
   const toggle = page.getByRole("button", { name: "Explorer", exact: true });
   const nav = page.getByRole("navigation", { name: "Product hierarchy" });
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+  const products = page.getByRole("link", { name: "All products" });
+  await expect(crumbs).toBeVisible();
+  await expect(products).toBeVisible();
+  expect(await products.evaluate((el) => el.getBoundingClientRect().top)).toEqual(
+    await toggle.evaluate((el) => el.getBoundingClientRect().top),
+  );
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(nav).toBeHidden();
   await toggle.press("Enter");
@@ -1413,6 +1445,7 @@ test("mobile explorer starts folded and restores keyboard focus on Escape", asyn
   await expect(nav).toBeHidden();
   await toggle.press("Space");
   await nav.getByRole("button", { name: "Ordering", exact: true }).press("Enter");
+  await expect(crumbs).toHaveText("Ordering");
   await expect(nav).toBeHidden();
   await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
 });

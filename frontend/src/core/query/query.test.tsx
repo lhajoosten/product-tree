@@ -168,7 +168,10 @@ test("mutation metadata announces a confirmed result only once after refresh", a
     await result.current.run(4);
     await expect(save).resolves.toEqual({ total: 3 });
   });
-  expect(success).toHaveBeenCalledExactlyOnceWith("Added 2, total 3");
+  expect(success).toHaveBeenCalledExactlyOnceWith("Added 2, total 3", {
+    id: "save-confirmation",
+    duration: 2500,
+  });
 });
 
 test("unconfirmed and rejected writes stay silent without an error message", async () => {

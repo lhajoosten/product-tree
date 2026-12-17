@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 export function notifySuccess(message: string | undefined) {
-  if (message) toast.success(message);
+  if (message) toast.success(message, { id: "save-confirmation", duration: 2500 });
 }
 
 export function notifyError(message: string | undefined) {

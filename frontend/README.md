@@ -88,7 +88,9 @@ on the host. Restore the heading and verify the original JSON returns.
 
 ### Action feedback
 
-Keep existing content mounted during local saves.
+Keep existing content mounted during local saves. Routine success messages
+share one 2.5-second confirmation so consecutive saves leave the next action
+reachable. Keep errors and refresh retries separate from this confirmation.
 Use `Button` with `loading` for the initiating control. When controls share an
 action, give each request a `target` and compare it with `action.pending`.
 
@@ -644,7 +646,9 @@ The explorer starts **By product**. Changing the grouping only changes
 what you browse. Select an item to filter the current view. In Backlog and
 Sprint, clear the branch or release separately, or choose **Show whole
 product**. Widening keeps your sprint and board or planning mode.
-Below 740 px, open **Explorer** to browse. Escape closes it and returns
+Below 740 px, the caller supplies `mobileContext` with the current branch and
+**All products** alongside **Explorer**. The folded toolbar also provides the
+navigation loading skeleton. Open **Explorer** to browse. Escape closes it and returns
 focus to the button. Selecting an item closes it and opens the selection.
 
 Owners and Editors can choose a **Card background** when creating a product.
