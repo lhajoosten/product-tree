@@ -142,6 +142,13 @@ class DraftChange:
 
 
 @dataclass(frozen=True)
+class GoalChange:
+    """A single goal, independent of other specification fields."""
+
+    goal: str
+
+
+@dataclass(frozen=True)
 class TaskChange:
     """A proposed task and the criterion IDs it addresses."""
 
@@ -187,7 +194,7 @@ async def _edit_task(
 
 
 async def save_specification(
-    tree: repo.TreeWriter, pbi: UUID, revision: int, edit: DraftChange | TaskChange
+    tree: repo.TreeWriter, pbi: UUID, revision: int, edit: DraftChange | TaskChange | GoalChange
 ) -> repo.SpecificationRows:
     """Compare and advance one revision for the PBI, criteria and all tasks."""
     spec = await tree.find_specification(pbi)
@@ -199,6 +206,8 @@ async def save_specification(
     criteria = await tree.criteria(spec.id)
     if isinstance(edit, TaskChange):
         await _edit_task(tree, spec.id, criteria, edit)
+    elif isinstance(edit, GoalChange):
+        spec.goal = edit.goal
     else:
         _edit_context(tree, spec, criteria, edit)
     spec.revision += 1
@@ -275,7 +284,7 @@ async def pin_for_start(
 
 
 async def _require_editable(
-    tree: repo.TreeWriter, pbi: UUID, edit: DraftChange | TaskChange
+    tree: repo.TreeWriter, pbi: UUID, edit: DraftChange | TaskChange | GoalChange
 ) -> None:
     """Preserve reviewed evidence until affected work is explicitly reopened."""
     history = await tree.history(pbi)

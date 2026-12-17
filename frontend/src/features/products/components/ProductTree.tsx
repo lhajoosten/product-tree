@@ -39,6 +39,7 @@ import { AccessFeedback, ActionFeedback } from "@/features/identity/components/c
 import { BranchActions } from "./ItemActions";
 import { Explorer, SplitPane } from "./Explorer";
 import { Glyph } from "@/core/icons";
+import { canEditGoal } from "./Goal";
 import { DraftPanel } from "./DraftPanel";
 import { Sprint } from "./Sprint";
 import { Backlog, initialFilters } from "./Backlog";
@@ -312,6 +313,7 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
       <div className="grid items-start gap-6 @min-[54rem]:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <DraftPanel
+            goalEditable={canEditGoal(tree, pbi)}
             accountId={accountId}
             key={pbi}
             path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}

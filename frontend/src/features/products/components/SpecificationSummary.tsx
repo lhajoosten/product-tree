@@ -1,5 +1,7 @@
 import type { Specification, TaskDetail, TreeSnapshot } from "@/api/generated/types.gen";
 import { stages } from "@/features/products/lib/execution";
+import { useState, type ReactNode } from "react";
+import { Goal, type GoalContext } from "./Goal";
 import { sections } from "./DraftForms";
 function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) {
   const links = new Set(task?.criterion_ids);
@@ -33,11 +35,16 @@ export function SpecificationSummary({
   draft,
   task,
   compact = false,
+  goal,
+  children,
 }: {
   draft: Specification;
   task?: TaskDetail;
   compact?: boolean;
+  goal?: GoalContext;
+  children?: ReactNode;
 }) {
+  const [editing, setEditing] = useState<Specification>();
   const fields = task
     ? [
         ["PBI goal", draft.goal],
@@ -50,8 +57,9 @@ export function SpecificationSummary({
   return (
     <>
       <dl className="grid gap-4 text-sm">
+        {goal && <Goal context={goal} draft={draft} editing={editing} setEditing={setEditing} />}
         {fields
-          .filter(([label, value]) => label === "Goal" || value.trim())
+          .filter(([label, value]) => (label === "Goal" ? !goal : value.trim()))
           .map(([label, value]) => (
             <div key={label}>
               <dt className="font-semibold">{label}</dt>
@@ -62,6 +70,7 @@ export function SpecificationSummary({
           ))}
       </dl>
       <Criteria draft={draft} task={task} />
+      {(!goal || !editing) && children}
     </>
   );
 }

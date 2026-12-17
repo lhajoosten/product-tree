@@ -2,6 +2,7 @@ import { SpecificationQuestion } from "./SpecificationQuestion";
 import { useSearch } from "@tanstack/react-router";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { SavedVersion } from "./SavedVersion";
+import type { GoalContext } from "./Goal";
 import { SpecificationSummary } from "./SpecificationSummary";
 import { actionButton } from "@/core/ui/controls";
 import { LoadingPanel } from "@/core/components/LoadingPage";
@@ -16,7 +17,13 @@ import { useIdentityAction } from "@/features/identity/hooks/use-identity-action
 import { ActionFeedback } from "@/features/identity/components/controls";
 import { SpecificationForm, TaskForm } from "./DraftForms";
 
-type Props = { accountId: string; path: DraftPath; taskId?: string; editable: boolean };
+type Props = {
+  accountId: string;
+  path: DraftPath;
+  taskId?: string;
+  goalEditable: boolean;
+  editable: boolean;
+};
 
 type Mode = "specification" | "task";
 
@@ -25,16 +32,17 @@ function Overview({
   task,
   editable,
   edit,
+  goal,
 }: {
   draft: Specification;
   task?: TaskDetail;
   editable: boolean;
+  goal?: GoalContext;
   edit: (mode: Mode) => void;
 }) {
   const add = useCreateFocus<HTMLButtonElement>("task");
   return (
-    <>
-      <SpecificationSummary draft={draft} task={task} />
+    <SpecificationSummary draft={draft} task={task} goal={goal}>
       {editable && (
         <button
           className={actionButton({ tone: "secondary", className: "mt-5" })}
@@ -62,7 +70,7 @@ function Overview({
           )}
         </>
       )}
-    </>
+    </SpecificationSummary>
   );
 }
 
@@ -113,6 +121,7 @@ function DraftBody({
   path,
   editable,
   reload,
+  goalEditable,
 }: { draft: Specification; reload: () => void } & Props) {
   // An earlier save can settle after this editor opens. Keep field values and
   // their concurrency precondition bound to the same reviewed snapshot.
@@ -161,6 +170,7 @@ function DraftBody({
             reload={reload}
           />
           <Overview
+            goal={goalEditable && editable && !selected ? { accountId, path } : undefined}
             draft={draft}
             task={selected}
             editable={editable}

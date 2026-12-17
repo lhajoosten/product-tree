@@ -4,11 +4,11 @@ import {
   getSpecificationApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSpecificationGet as read,
   editSpecificationApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSpecificationPut as edit,
 } from "./generated/sdk.gen";
-import type { SpecificationEdit, TaskEdit } from "./generated/types.gen";
+import type { SpecificationEdit, TaskEdit, GoalEdit } from "./generated/types.gen";
 import { zAnswer, zSpecification } from "./generated/zod.gen";
 
 export type DraftPath = { workspace_id: string; product_id: string; pbi_id: string };
-export type DraftEdit = SpecificationEdit | TaskEdit;
+export type DraftEdit = SpecificationEdit | TaskEdit | GoalEdit;
 
 export async function readSpecification(path: DraftPath, signal: AbortSignal) {
   const result = await read({ path, signal });

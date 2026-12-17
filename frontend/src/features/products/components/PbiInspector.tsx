@@ -1,6 +1,7 @@
 import { ItemTitle } from "./Rename";
 import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
+import { canEditGoal } from "./Goal";
 import { DraftEditor } from "./DraftPanel";
 import { InspectorPlanning } from "./InspectorPlanning";
 import { useInspectorNavigation } from "../hooks/use-inspector-navigation";
@@ -111,26 +112,32 @@ function Inspection(props: Props) {
         draft={result.data}
         reload={() => void result.refetch()}
       />
-      <SpecificationSummary draft={result.data} compact />
-      {editable && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-          <button
-            className="rounded-md bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
-            onClick={() => setEdit({ mode: "specification", draft: result.data })}
-          >
-            Edit specification
-          </button>
-          <button
-            className="rounded-md border border-divider px-3 py-2 font-semibold hover:bg-hover"
-            onClick={() => setEdit({ mode: "task", draft: result.data })}
-          >
-            Add task
-          </button>
-        </div>
-      )}
-      {editable && edit && (
-        <InspectorEditor edit={edit} finish={() => setEdit(undefined)} props={props} />
-      )}
+      <SpecificationSummary
+        key={item.id}
+        draft={result.data}
+        compact
+        goal={editable && canEditGoal(tree, item.id) ? { accountId, path } : undefined}
+      >
+        {editable && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+            <button
+              className="rounded-md bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
+              onClick={() => setEdit({ mode: "specification", draft: result.data })}
+            >
+              Edit specification
+            </button>
+            <button
+              className="rounded-md border border-divider px-3 py-2 font-semibold hover:bg-hover"
+              onClick={() => setEdit({ mode: "task", draft: result.data })}
+            >
+              Add task
+            </button>
+          </div>
+        )}
+        {editable && edit && (
+          <InspectorEditor edit={edit} finish={() => setEdit(undefined)} props={props} />
+        )}
+      </SpecificationSummary>
       <TaskSummary draft={result.data} tree={tree} />
       <p className="mt-4 metadata">Revision {result.data.revision}</p>
     </>

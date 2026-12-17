@@ -24,6 +24,7 @@ from app.modules.products.tree.schemas import (
     EstimateEdit,
     Execution,
     ExecutionEdit,
+    GoalEdit,
     Item,
     NewEpic,
     NewFeature,
@@ -151,7 +152,7 @@ def tree_router() -> APIRouter:
     )
     @raises(WorkspaceResourceNotFound, SpecificationChanged)
     async def edit_specification(
-        pbi_id: UUID, body: SpecificationEdit | TaskEdit, tree: EditTree
+        pbi_id: UUID, body: SpecificationEdit | TaskEdit | GoalEdit, tree: EditTree
     ) -> Specification:
         """Edit the specification or one task at the reviewed revision."""
         rows = await services.save_specification(

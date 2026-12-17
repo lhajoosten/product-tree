@@ -369,6 +369,10 @@ async def _execution(r: Roles) -> None:
             view = response.json()
     assert view["parent"]["stage"] == "implemented"
     assert view["version"] == 8
+    reviewed = (await r.owner.get(spec)).json()
+    goal = {"kind": "goal", "revision": reviewed["revision"], "goal": "Change"}
+    assert (await r.owner.put(spec, json=goal)).status_code == 409
+    assert (await r.owner.get(spec)).json() == reviewed
     rename_url = f"{r.root}/products/{r.first}/tree/name"
     for target in (
         {"kind": "pbi", "id": str(pbi), "expected_name": "pbi"},
