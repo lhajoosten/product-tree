@@ -2529,3 +2529,27 @@ test("the sprint board follows available width at desktop, tablet and phone size
       .toBe(columns);
   }
 });
+
+test("compact actions keep focus and padding within the intended control", async ({ page }) => {
+  const { tree } = plan();
+  await open(page, tree, "?view=backlog");
+  const filters = page.getByRole("group", { name: "Backlog filters" });
+  const openFilter = filters.getByRole("button", { name: "Open", exact: true });
+  await filters.getByRole("button").first().press("Tab");
+  await expect(openFilter).toBeFocused();
+  const ring = await openFilter.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+  });
+  expect(ring).toBeLessThanOrEqual(0);
+  await openFilter.click({ position: { x: 3, y: 12 } });
+  await expect(openFilter).toHaveAttribute("aria-pressed", "true");
+  await filters.click({ position: { x: 2, y: 12 } });
+  await expect(openFilter).toHaveAttribute("aria-pressed", "true");
+  const disabled = page.getByRole("button", { name: "Move Card up" });
+  await disabled.hover();
+  await expect(disabled).toHaveAttribute("aria-disabled", "true");
+  await disabled.press("Enter");
+  await expect(titles(page)).toHaveText(["Card", "Cash", "Invoice"]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

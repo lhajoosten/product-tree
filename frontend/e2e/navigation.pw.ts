@@ -202,6 +202,12 @@ test("aligns workspace controls and keeps the current role with the account", as
       (await row.evaluate((el) => el.closest("ul")?.getBoundingClientRect().top ?? 0)) -
       headingRow.bottom;
     expect(gapBelow).toBe(gapAbove);
+    const members = tabs.getByRole("link", { name: "Members" });
+    await members.hover();
+    await expect(members).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(
+      await members.evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineStart)),
+    ).toBeGreaterThanOrEqual(4);
     const bounds = await tabs.evaluate((el) => el.getBoundingClientRect());
     expect(Math.abs(bounds.left + bounds.width / 2 - width / 2)).toBeLessThan(1);
     const gutter = width < 640 ? 16 : 32;
