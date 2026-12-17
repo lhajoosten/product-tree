@@ -122,3 +122,7 @@ export function backlogItems(tree: TreeSnapshot, scope: Branch | undefined) {
   collect(scope);
   return tree.pbis.filter((item) => visible.has(item.id)).sort((a, b) => b.priority - a.priority);
 }
+
+export function itemScope(byProduct: boolean, releaseId: string | null | undefined) {
+  return byProduct ? "product" : (releaseId ?? "unscheduled");
+}

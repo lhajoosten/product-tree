@@ -40,12 +40,14 @@ function Summary({ roles }: { roles: ProductRole[] }) {
 }
 
 export function ProductRoles({
+  settings = false,
   accountId,
   product,
   workspace,
 }: {
   accountId: string;
   product: ProductSummary;
+  settings?: boolean;
   workspace: WorkspaceSummary;
 }) {
   const action = useIdentityAction();
@@ -83,6 +85,7 @@ export function ProductRoles({
         />
       )}
       <AccessActions
+        settings={settings}
         rename={() => setRenaming(true)}
         name={product.name}
         owner={owner}

@@ -1,3 +1,4 @@
+import { itemScope } from "../lib/hierarchy";
 import { ItemTitle } from "./Rename";
 import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
@@ -132,19 +133,19 @@ function Inspection(props: Props) {
             >
               Edit specification
             </button>
-            <button
-              className="rounded-md border border-divider px-3 py-2 font-semibold hover:bg-hover"
-              onClick={() => setEdit({ mode: "task", draft: result.data })}
-            >
-              Add task
-            </button>
           </div>
         )}
         {editable && edit && (
           <InspectorEditor edit={edit} finish={() => setEdit(undefined)} props={props} />
         )}
+        <TaskSummary
+          draft={result.data}
+          tree={tree}
+          scope={itemScope(props.byProduct, item.release_id)}
+          dismiss={props.onDismiss}
+          add={editable ? () => setEdit({ mode: "task", draft: result.data }) : undefined}
+        />
       </SpecificationSummary>
-      <TaskSummary draft={result.data} tree={tree} />
       <p className="mt-4 metadata">Revision {result.data.revision}</p>
     </>
   );
@@ -184,7 +185,7 @@ export function PbiInspector(props: Props) {
           </IconButton>
         </div>
       </div>
-      <div className="p-6 wrap-anywhere">
+      <div className="p-4 sm:p-6 wrap-anywhere">
         <span className="rounded-md bg-badge px-2 py-1 text-xs font-medium text-link">
           {stages[item.stage ?? "draft"]}
         </span>

@@ -110,6 +110,7 @@ function Actions({ name, commands, busy }: TriggerProps) {
 }
 
 export function AccessActions({
+  settings,
   name,
   owner,
   rename,
@@ -118,18 +119,29 @@ export function AccessActions({
 }: {
   name: string;
   owner: boolean;
+  settings: boolean;
   rename: () => void;
   open: () => void;
   busy: boolean;
 }) {
+  const label = owner ? "Manage access" : "My access";
+  if (settings)
+    return (
+      <button
+        className="min-h-10 rounded-lg border border-divider px-3 text-sm font-medium hover:bg-hover"
+        type="button"
+        aria-haspopup="dialog"
+        disabled={busy}
+        onClick={open}
+      >
+        {label}
+      </button>
+    );
   return (
     <Actions
       name={name}
       busy={busy}
-      commands={[
-        { label: owner ? "Manage access" : "My access", icon: Users, run: open },
-        renameCommand(rename),
-      ]}
+      commands={[{ label, icon: Users, run: open }, renameCommand(rename)]}
     />
   );
 }

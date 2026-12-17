@@ -12,7 +12,7 @@ const select = tv({
   slots: {
     root: "min-w-0",
     label: "",
-    control: "min-w-0 appearance-none rounded-md",
+    control: "min-w-0 appearance-none rounded-md focus-visible:outline-offset-0",
     indicator: "pointer-events-none absolute",
   },
   variants: {
@@ -21,6 +21,13 @@ const select = tv({
         root: "block flex-auto text-sm font-medium",
         label: "mb-2 block",
         control: "w-full border border-input bg-surface py-2 pr-9 pl-3 text-sm disabled:opacity-60",
+        indicator: "right-3",
+      },
+      picker: {
+        root: "inline-flex max-w-full",
+        label: "sr-only",
+        control:
+          "min-h-10 max-w-full truncate cursor-pointer rounded-lg border border-divider bg-surface py-2 pl-3 pr-9 text-sm hover:bg-hover",
         indicator: "right-3",
       },
       compact: {
@@ -42,7 +49,7 @@ type SelectProps<T extends string> = Pick<
   options: readonly SelectOption<T>[];
   value: NoInfer<T>;
   onValueChange: (value: NoInfer<T>) => void;
-  variant?: "field" | "compact";
+  variant?: "field" | "compact" | "picker";
 };
 
 // Resolve the DOM string against the supplied options to preserve literal value types.
@@ -71,7 +78,12 @@ export function Select<const T extends string>({
           className={control()}
         >
           {options.map((option) => (
-            <option key={option.value} value={option.value} disabled={option.disabled}>
+            <option
+              className="bg-surface text-foreground"
+              key={option.value}
+              value={option.value}
+              disabled={option.disabled}
+            >
               {option.label}
             </option>
           ))}

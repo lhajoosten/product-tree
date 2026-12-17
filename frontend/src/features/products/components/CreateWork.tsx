@@ -314,7 +314,10 @@ function CreateWork(props: Props) {
           }}
         >
           <fieldset disabled={busy} className="space-y-5 min-w-0">
-            <h2 className="text-xl font-semibold">New {label}</h2>
+            <div>
+              <h2 className="text-xl font-semibold">New {label}</h2>
+              <p className="mt-1 text-muted">{product.name}</p>
+            </div>
             <div>
               <label className="block font-medium mb-2" htmlFor={id}>
                 {kind === "pbi" ? "PBI title" : "New " + kind + " name"}

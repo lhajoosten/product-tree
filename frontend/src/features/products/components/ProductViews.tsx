@@ -1,5 +1,5 @@
 import { useNavigate, useSearch, useRouterState } from "@tanstack/react-router";
-import { Compass, ListOrdered, Package, Columns3, Plus } from "@/core/icons";
+import { Compass, ListOrdered, Package, Columns3, Plus, ChevronDown } from "@/core/icons";
 import { Dropdown } from "@/core/ui/Dropdown";
 import { CreationMenu } from "./CreationMenu";
 
@@ -50,6 +50,7 @@ export function CreateWorkMenu({ workspaceId }: { workspaceId: string }) {
         <>
           <Plus className="text-link" size={18} aria-hidden="true" />
           <span className="hidden sm:inline lg:max-xl:hidden">Create</span>
+          <ChevronDown className="hidden sm:inline lg:max-xl:hidden" size={14} aria-hidden="true" />
         </>
       }
       panelClassName="w-[min(22rem,calc(100%-2rem))] top-15 sm:top-16 right-4 sm:right-8"

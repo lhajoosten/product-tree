@@ -40,7 +40,9 @@ import { useIdentityAction } from "@/features/identity/hooks/use-identity-action
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
 import { BranchActions } from "./ItemActions";
 import { SplitPane } from "./Explorer";
-import { Glyph } from "@/core/icons";
+import { NewWorkButton } from "./NewWorkButton";
+import { ProductRoles } from "./ProductRoles";
+import { Glyph, SlidersHorizontal } from "@/core/icons";
 import { canEditGoal } from "./Goal";
 import { DraftPanel } from "./DraftPanel";
 import { Sprint } from "./Sprint";
@@ -54,13 +56,11 @@ const icons: ProductIcon[] = ["box", "chef", "book", "leaf", "code", "star"];
 type Save = (change: TreeChange) => Promise<void>;
 type Props = { workspace: WorkspaceSummary; product: Item; tree: TreeSnapshot };
 
-function child(parent: Branch, name: string, rootKind: "epic" | "release"): TreeChange {
+function child(parent: Branch, name: string): TreeChange {
   const release_id = parent.release;
   switch (parent.kind) {
     case "product":
-      return rootKind === "epic"
-        ? { kind: "epic", release_id: null, name }
-        : { kind: "release", name };
+      return { kind: "release", name };
     case "release":
     case "unscheduled":
       return { kind: "epic", release_id, name };
@@ -83,13 +83,11 @@ function options(parent: Branch, tree: TreeSnapshot) {
 }
 
 function AddItem({
-  rootKind = "release",
   pending,
   parent,
   save,
   tree,
 }: {
-  rootKind?: "epic" | "release";
   pending?: string;
   parent: Branch;
   save: Save;
@@ -98,7 +96,7 @@ function AddItem({
   const create = useAppForm({
     defaultValues: { name: "" },
     onSubmit: async ({ value: { name } }) => {
-      if (name.trim()) await save(child(parent, name.trim(), rootKind));
+      if (name.trim()) await save(child(parent, name.trim()));
     },
   });
   const name = useStore(create.store, (state) => state.values.name);
@@ -116,7 +114,7 @@ function AddItem({
   const existing = useStore(plan.store, (state) => state.values.existing);
 
   const choices = options(parent, tree);
-  const kind = child(parent, "", rootKind).kind;
+  const kind = child(parent, "").kind;
   const focus = useCreateFocus<HTMLInputElement>(kind);
   const label = kind === "pbi" ? "draft PBI" : kind;
   return (
@@ -190,8 +188,7 @@ function BranchEditor({
   current,
   select,
   appearance = false,
-  releaseOnly = false,
-}: DetailProps & { appearance?: boolean; releaseOnly?: boolean }) {
+}: DetailProps & { appearance?: boolean }) {
   const router = useRouter();
   const mutation = useTreeChange(accountId, workspace.id, product.id);
   const action = useIdentityAction();
@@ -227,20 +224,7 @@ function BranchEditor({
   }
   return (
     <fieldset disabled={action.busy || mutation.busy} className="mt-7 min-w-0 space-y-5">
-      {!appearance && (
-        <>
-          {current.kind === "product" && !releaseOnly && (
-            <AddItem
-              pending={action.pending}
-              parent={current}
-              rootKind="epic"
-              save={save}
-              tree={tree}
-            />
-          )}
-          <AddItem pending={action.pending} parent={current} save={save} tree={tree} />
-        </>
-      )}
+      {!appearance && <AddItem pending={action.pending} parent={current} save={save} tree={tree} />}
       {appearance && (
         <fieldset aria-label="Product icon">
           <p className="mb-2 text-sm font-medium">Product icon</p>
@@ -396,11 +380,27 @@ function workLabel(current: Branch, tree: TreeSnapshot) {
 function ProductSettings(props: DetailProps) {
   const { workspace, tree } = props;
   return (
-    <details className="mt-6 border-t border-divider py-4">
-      <summary data-settings-trigger className="cursor-pointer font-semibold text-link">
-        Product settings
-      </summary>
-      {workspace.role !== "viewer" && <BranchEditor {...props} appearance />}
+    <div data-product-body data-product-settings className={productBody({ work: true })}>
+      <PageHeading focus>Product settings</PageHeading>
+      <p className="mt-1 text-sm text-muted">{props.product.name}</p>
+      {workspace.role !== "viewer" && (
+        <>
+          <section className="mt-6 border-t border-divider pt-5">
+            <h2 className="section-title">Appearance</h2>
+            <BranchEditor {...props} appearance />
+          </section>
+          <section className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-5">
+            <h2 className="section-title">Access</h2>
+            <ProductRoles
+              settings
+              accountId={props.accountId}
+              key={workspace.role}
+              product={props.product}
+              workspace={workspace}
+            />
+          </section>
+        </>
+      )}
       <PolicyPanel
         accountId={props.accountId}
         key={props.product.id}
@@ -408,7 +408,7 @@ function ProductSettings(props: DetailProps) {
         owner={workspace.role === "owner"}
         pbis={tree.pbis}
       />
-    </details>
+    </div>
   );
 }
 
@@ -477,12 +477,7 @@ function BranchCreation(props: DetailProps) {
   const { current, workspace } = props;
   const { create } = useSearch({ from: productRoute });
   if (workspace.role === "viewer") return null;
-  const label =
-    current.kind === "product"
-      ? "Create epic or release"
-      : current.kind === "feature"
-        ? "New PBI"
-        : "Add to " + current.name;
+  const label = current.kind === "feature" ? "New PBI" : "Add to " + current.name;
   return (
     <details key={current.key} open={create ? true : undefined} className="mt-4">
       <summary className="cursor-pointer text-sm font-semibold text-link">{label}</summary>
@@ -550,21 +545,22 @@ function BranchDetails(props: OverviewProps) {
       {root && !tree.epics.length && workspace.role !== "viewer" && (
         <p className="mt-5 text-muted">Start with an epic. You can plan a release later.</p>
       )}
-      <BranchCreation {...props} />
+      {!root && <BranchCreation {...props} />}
       {root && !tree.releases.length && (
         <p className="mt-5 text-sm text-muted">This product has no releases yet</p>
       )}
-      {root && <ProductSettings {...props} />}
     </>
   );
 }
 
-function StructureOrRelease({ releases, ...props }: OverviewProps & { releases: boolean }) {
-  if (!releases) return <Details {...props} />;
+function StructureOrRelease(props: OverviewProps) {
+  const { view } = useSearch({ from: productRoute });
+  if (view === "settings") return <ProductSettings {...props} />;
+  if (view !== "releases") return <Details {...props} />;
   return (
     <Releases
       {...props}
-      editor={props.workspace.role !== "viewer" && <BranchEditor releaseOnly {...props} />}
+      editor={props.workspace.role !== "viewer" && <BranchEditor {...props} />}
     />
   );
 }
@@ -582,21 +578,21 @@ function Details(props: OverviewProps) {
         </p>
       )}
       <div className={productHeading()}>
-        <PageHeading focus content={<ItemTitle item={current} />}>
-          {current.name}
-        </PageHeading>
-        <BranchActions
-          item={current}
-          detail
-          create={props.workspace.role === "viewer" ? undefined : open}
-        />
+        <div className="flex min-w-0 items-center gap-2">
+          <PageHeading focus content={<ItemTitle item={current} />}>
+            {current.name}
+          </PageHeading>
+          <BranchActions
+            item={current}
+            detail
+            create={props.workspace.role === "viewer" ? undefined : open}
+          />
+        </div>
         {current.kind === "product" && props.workspace.role !== "viewer" && (
-          <button
-            className="rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
-            onClick={() => open("epic")}
-          >
-            + New epic
-          </button>
+          <div className="flex max-w-full flex-wrap gap-2">
+            <NewWorkButton label="New epic" onClick={() => open("epic")} />
+            <NewWorkButton label="New release" onClick={() => open("release")} />
+          </div>
         )}
       </div>
       <AccessFeedback />
@@ -641,7 +637,9 @@ function Breadcrumb({ path, select }: { path: Branch[]; select: (key: string) =>
 
 const scopeStyle = tv({
   base: "flex flex-wrap gap-2",
-  variants: { inline: { true: "min-w-0 max-w-full", false: "mt-3 items-center text-sm" } },
+  variants: {
+    inline: { true: "min-w-0 max-w-full [&>button]:min-h-10", false: "mt-3 items-center text-sm" },
+  },
 });
 
 function Scope({
@@ -713,8 +711,8 @@ export function ProductTree({
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
-  const { root, path, current, opened, grouping, group, toggle, select, collapse } =
-    useTreeSelection(product, tree);
+  const { root, path, current, opened, grouping, group, toggle, select, collapse, activeKey } =
+    useTreeSelection(product, tree, view === "settings");
   useProductEntry(accountId, product.id, tree, path.length > 0, workspace.role !== "viewer");
   const release = tree.releases.find((item) => item.id === current.release);
   const allProducts = (
@@ -757,7 +755,23 @@ export function ProductTree({
             contentKey={view ? view + "/" + current.key : detailKey}
             explorer={
               <OrderedExplorer
-                footer={<RecoveryButton />}
+                renderFooter={(close) => (
+                  <div className="mt-4 border-t border-divider pt-2">
+                    <Link
+                      to="/workspaces/$workspaceId/products/$productId"
+                      params={{ workspaceId: workspace.id, productId }}
+                      search={{ view: "settings" }}
+                      hash="product"
+                      onClick={close}
+                      aria-current={view === "settings" ? "page" : undefined}
+                      className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-sm text-muted hover:bg-explorer-hover hover:text-foreground aria-current:bg-selection aria-current:text-link"
+                    >
+                      <SlidersHorizontal size={16} aria-hidden="true" />
+                      Product settings
+                    </Link>
+                    <RecoveryButton />
+                  </div>
+                )}
                 renderProductChoices={(close) => (
                   <ProductChoices
                     workspaceName={workspace.name}
@@ -789,7 +803,7 @@ export function ProductTree({
                 root={root}
                 releases={explorerReleases(tree)}
                 onCreate={workspace.role === "viewer" ? undefined : open}
-                activeKey={path.at(-1)?.key ?? null}
+                activeKey={activeKey}
                 expandedKeys={opened}
                 grouping={grouping}
                 onGroupChange={group}
@@ -835,7 +849,6 @@ export function ProductTree({
             ) : (
               path.length > 0 && (
                 <StructureOrRelease
-                  releases={view === "releases"}
                   choice={{ measure, setMeasure }}
                   accountId={accountId}
                   workspace={workspace}

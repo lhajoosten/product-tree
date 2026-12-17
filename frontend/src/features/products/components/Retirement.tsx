@@ -39,7 +39,7 @@ export function RecoveryButton() {
   const open = useContext(Retiring);
   return open ? (
     <button
-      className="mt-4 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-sm text-muted hover:bg-explorer-hover hover:text-foreground"
+      className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-sm text-muted hover:bg-explorer-hover hover:text-foreground"
       onClick={() => open("recovery")}
     >
       <Archive size={16} aria-hidden="true" />

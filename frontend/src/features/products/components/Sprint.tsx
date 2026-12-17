@@ -1,10 +1,11 @@
+import { NewWorkButton } from "./NewWorkButton";
 import { useSprintSelection } from "../hooks/use-sprint-selection";
 import { productBody, productHeading } from "@/core/ui/product-layout";
 import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
 import { Button } from "@/core/ui/Button";
-import { List, Plus } from "@/core/icons";
+import { List } from "@/core/icons";
 import { SprintProgress } from "./SprintProgress";
 import { SprintBoard } from "./SprintBoard";
 import { estimateLabel, needsPlanningEstimate } from "./Estimate";
@@ -115,15 +116,13 @@ function PlanPicker({ plans, selected, choose }: PickerProps) {
   const options = plans.map((plan) => ({ value: plan.id, label: plan.name }));
   if (!selected) options.unshift({ value: "", label: "Choose a sprint" });
   return (
-    <div className="inline-flex min-w-0 max-w-full rounded-lg border border-divider px-3 py-1">
-      <Select
-        variant="compact"
-        label="Selected sprint"
-        value={selected?.id ?? ""}
-        options={options}
-        onValueChange={(id) => void choose(id)}
-      />
-    </div>
+    <Select
+      variant="picker"
+      label="Selected sprint"
+      value={selected?.id ?? ""}
+      options={options}
+      onValueChange={(id) => void choose(id)}
+    />
   );
 }
 
@@ -401,15 +400,7 @@ function SprintHeading({
     <>
       <div className={productHeading()}>
         <PageHeading focus>Sprints</PageHeading>
-        {start && (
-          <button
-            className="flex min-h-11 items-center gap-2 rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
-            onClick={start}
-          >
-            <Plus size={18} aria-hidden="true" />
-            New sprint
-          </button>
-        )}
+        {start && <NewWorkButton label="New sprint" onClick={start} />}
       </div>
       {requested && !selected && (
         <output>This sprint is unavailable. Choose another sprint or open Backlog.</output>

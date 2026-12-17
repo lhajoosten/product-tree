@@ -627,8 +627,9 @@ a restored draft still requires an explicit save.
 
 ## Product policy
 
-Select the product in **Overview** and open **Product settings** for the
-icon, card background and **Product policy**. Members can
+Open **Product settings** in the Explorer footer (`?view=settings`) for
+appearance, product access and **Product policy**. Returning from the directory
+resumes the last work view. Selecting a branch leaves settings. Members can
 inspect the rules. Owners can change them after recent passkey verification.
 **New work only** leaves started PBIs and their tasks on their existing rules.
 To change unfinished work too, enter a reason, preview the affected PBIs and
@@ -652,7 +653,8 @@ different keys in each path. The component treats keys as opaque.
 
 Supply PBI counts per occurrence and release shortcuts with opaque keys.
 Pass `renderProductChoices` to populate the card switcher on demand.
-Call its close callback when choosing a product on mobile.
+Call its close callback when choosing a product on mobile. Use `renderFooter`
+for Product settings and recovery. Close the mobile pane on navigation.
 **All work** clears the branch selection. Product grouping lists releases
 under the tree. Release grouping shows expandable release branches instead.
 Pass `onCreate` for editors and owners to offer creation beside a parent.
@@ -690,8 +692,12 @@ focus to the button. Selecting an item closes it and opens the selection.
 
 Owners and Editors can choose a **Card background** when creating a product.
 Choose Mountains (the default), Coast, Dunes or Blank for a plain card.
-Use **Product settings** in Overview to change the icon or background for everyone.
+Use **Product settings** in Explorer to change the icon or background for everyone.
 Changes save immediately. Changing the background leaves the icon unchanged.
+
+Use **New epic** and **New release** at the top of Overview. The header
+**Create** menu offers shortcuts across views. In the PBI drawer, **Add task**
+sits beside the count. Use each task’s menu to open it or manage eligible work.
 
 Overview groups features under each epic. Use the adjacent actions to add work.
 Open **Progress details** to switch between counts and estimated effort.

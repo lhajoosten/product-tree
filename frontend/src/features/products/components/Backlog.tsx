@@ -1,3 +1,4 @@
+import { NewWorkButton } from "./NewWorkButton";
 import { workReferences } from "../lib/work-reference";
 import { useNavigate } from "@tanstack/react-router";
 import { Creation } from "../lib/creation";
@@ -7,7 +8,7 @@ import { useReleaseAssignment } from "../hooks/use-release-assignment";
 
 import { productBody, productHeading } from "@/core/ui/product-layout";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
-import { ArrowDown, ArrowUp, Plus, CalendarDays, ChartNoAxesColumn } from "@/core/icons";
+import { X, ArrowDown, ArrowUp, CalendarDays, ChartNoAxesColumn } from "@/core/icons";
 import { skipped } from "@/core/query/query";
 import { Button } from "@/core/ui/Button";
 import { useContext, useMemo } from "react";
@@ -36,18 +37,18 @@ function BacklogFilters({
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const clear = () => update({ ...initialFilters, progress: filters.progress });
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-sm">
+    <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
       <div className="flex min-w-0 flex-wrap items-center gap-1">
         {scopeControls}
         <fieldset
           aria-label="Backlog filters"
-          className="flex flex-wrap rounded-lg border border-divider bg-inset p-1"
+          className="flex min-h-10 flex-wrap rounded-lg border border-divider bg-inset p-1"
         >
           {(["all", "open", "outside"] as const).map((field) => (
             <button
               key={field}
               aria-pressed={field === "all" ? !filters.open && !filters.outside : filters[field]}
-              className="rounded-md px-2 py-1.5 font-medium text-muted hover:bg-hover aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-sm sm:px-2.5"
+              className="rounded-md px-2 py-1 font-medium text-muted hover:bg-hover aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-sm sm:px-2.5"
               onClick={() =>
                 update(
                   field === "all"
@@ -64,24 +65,34 @@ function BacklogFilters({
           aria-pressed={filters.progress}
           aria-label="Progress"
           title="Progress"
-          className="rounded-lg p-2 text-muted hover:bg-hover aria-pressed:bg-selection aria-pressed:text-link"
+          className="grid size-10 place-items-center rounded-lg text-muted hover:bg-hover aria-pressed:bg-selection aria-pressed:text-link"
           onClick={() => update({ ...filters, progress: !filters.progress })}
         >
           <ChartNoAxesColumn size={17} aria-hidden="true" />
         </button>
+        <button
+          aria-label="Clear filters"
+          title="Clear filters"
+          className="grid min-h-10 min-w-8 place-items-center px-1 text-link hover:underline disabled:invisible"
+          disabled={!filters.text && !filters.open && !filters.outside}
+          onClick={clear}
+        >
+          <span className="hidden @min-[21rem]:inline">Clear filters</span>
+          <X size={16} aria-hidden="true" className="@min-[21rem]:hidden" />
+        </button>
       </div>
-      <div className="flex max-w-full flex-wrap items-center gap-2">
+      <div className="ml-auto flex w-full @min-[42rem]:w-76 max-w-full flex-wrap items-center justify-end gap-2">
         <input
           type="search"
           aria-label="Search backlog"
           placeholder="Find work…"
-          className="min-w-0 w-40 flex-1 rounded-lg border border-divider bg-surface px-3 py-2 placeholder:text-muted"
+          className="min-h-10 min-w-0 w-40 flex-1 rounded-lg border border-divider bg-surface px-3 py-2 placeholder:text-muted"
           value={filters.text}
           onChange={(event) => update({ ...filters, text: event.target.value })}
         />
         {editable && (
           <button
-            className="flex items-center gap-2 rounded-lg bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
+            className="flex min-h-10 items-center gap-2 rounded-lg bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
             onClick={() =>
               void navigate({
                 search: ({ sprint }) => ({ view: "sprint", sprint, planning: true }),
@@ -94,11 +105,6 @@ function BacklogFilters({
           </button>
         )}
       </div>
-      {(filters.text || filters.open || filters.outside) && (
-        <button className="text-link underline" onClick={clear}>
-          Clear filters
-        </button>
-      )}
     </div>
   );
 }
@@ -195,20 +201,10 @@ export function Backlog({
     );
   }
   return (
-    <div data-product-body className={productBody()}>
+    <div data-product-body className={productBody({ className: "@container" })}>
       <div className={productHeading()}>
         <PageHeading focus>Product backlog</PageHeading>
-        {editable && (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className="flex items-center gap-2 min-h-11 rounded-lg border border-divider px-3 font-semibold hover:bg-hover"
-            onClick={() => open("pbi")}
-          >
-            <Plus size={18} aria-hidden="true" />
-            New PBI
-          </button>
-        )}
+        {editable && <NewWorkButton label="New PBI" onClick={() => open("pbi")} />}
       </div>
       <AccessFeedback />
       {action.feedback && (
