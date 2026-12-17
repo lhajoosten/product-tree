@@ -76,45 +76,59 @@ function sprintOptions(plans: SprintPlan[], blocked: boolean, current?: SprintPl
   }));
 }
 
-function SprintCell({ item, tree, current, busy, edit }: Props) {
-  const [target, setTarget] = useState<SprintPlan>();
-  const blocked = needsPlanningEstimate(item);
+function SprintCell(props: Props) {
+  const { tree, current, edit } = props;
   const plans = tree.sprints ?? [];
   return (
     <div className="col-start-3 min-w-0 text-sm @min-[41rem]:col-auto">
       {edit && plans.length > 0 ? (
-        <>
-          <Select
-            variant="compact"
-            label={"Sprint for " + item.name}
-            value={current?.id ?? ""}
-            options={[{ value: "", label: "No sprint" }, ...sprintOptions(plans, blocked, current)]}
-            disabled={busy || (blocked && !current)}
-            onValueChange={(value) =>
-              changeSprint(
-                item,
-                current,
-                plans.find((plan) => plan.id === value),
-                edit.sprint,
-                setTarget,
-              )
-            }
-          />
-          {current && target && (
-            <TransferConfirmation
-              item={item}
-              transfer={{ source: current, destination: target }}
-              change={edit.sprint}
-              close={() => setTarget(undefined)}
-              busy={busy}
-            />
-          )}
-          {blocked && <p className="text-xs text-warning">Open PBI to estimate first.</p>}
-        </>
+        <SprintPicker {...props} plans={plans} edit={edit} />
       ) : (
         (current?.name ?? "No sprint")
       )}
     </div>
+  );
+}
+
+function SprintPicker({
+  item,
+  plans,
+  current,
+  busy,
+  edit,
+}: Props & { plans: SprintPlan[]; edit: Planning }) {
+  const [target, setTarget] = useState<SprintPlan>();
+  const blocked = needsPlanningEstimate(item);
+  return (
+    <>
+      {" "}
+      <Select
+        variant="compact"
+        label={"Sprint for " + item.name}
+        value={current?.id ?? ""}
+        options={[{ value: "", label: "No sprint" }, ...sprintOptions(plans, blocked, current)]}
+        disabled={busy || (blocked && !current)}
+        onValueChange={(value) =>
+          changeSprint(
+            item,
+            current,
+            plans.find((plan) => plan.id === value),
+            edit.sprint,
+            setTarget,
+          )
+        }
+      />
+      {current && target && (
+        <TransferConfirmation
+          item={item}
+          transfer={{ source: current, destination: target }}
+          change={edit.sprint}
+          close={() => setTarget(undefined)}
+          busy={busy}
+        />
+      )}
+      {blocked && <p className="text-xs text-warning">Open PBI to estimate first.</p>}
+    </>
   );
 }
 
