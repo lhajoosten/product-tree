@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 type Role = Literal["owner", "editor", "viewer"]
 type GrantKind = Literal["bootstrap", "invite", "recovery"]
 type RegistrationPurpose = Literal["enrollment", "recovery"]
-type CeremonyKind = Literal["register", "sign_in", "reauthenticate"]
+type CeremonyKind = Literal["register", "sign_in", "reauthenticate", "add_passkey"]
 
 ROLES: tuple[Role, ...] = get_args(Role.__value__)
 

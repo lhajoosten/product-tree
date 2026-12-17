@@ -58,6 +58,12 @@ tasks:
     cmds:
       - '{{.OPENLIT_COMPOSE}} ps'
 
+  agents:smoke:
+    desc: Run a real local LM Studio agent with a read-only Meal Picker tool
+    dir: backend
+    cmds:
+      - uv run --no-sync python -m scripts.agents_smoke
+
   openlit-smoke:
     desc: Send a synthetic LangGraph trace to running Grafana and OpenLIT
     dir: backend

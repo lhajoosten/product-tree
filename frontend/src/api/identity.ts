@@ -39,6 +39,7 @@ const creationOptions = z.object({
   challenge: z.string(),
   rp: z.object({ id: z.string(), name: z.string() }),
   user: z.object({ id: z.string(), name: z.string(), displayName: z.string() }),
+  excludeCredentials: z.array(descriptor).optional(),
   pubKeyCredParams: z.array(z.object({ type: z.literal("public-key"), alg: z.number() })),
   timeout: z.number().optional(),
   attestation: z.literal("none").optional(),
@@ -73,6 +74,27 @@ function requireBrowserPasskeys() {
   }
 }
 
+export class PasskeyAlreadyRegistered extends Error {}
+
+export async function createPasskeyResponse(data: unknown) {
+  requireBrowserPasskeys();
+  const options = zOptions.parse(data);
+  const json: unknown = JSON.parse(options.public_key_json);
+  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(creationOptions.parse(json));
+  try {
+    return credentialResponse(options, await navigator.credentials.create({ publicKey }));
+  } catch (error) {
+    if (
+      publicKey.excludeCredentials?.length &&
+      error instanceof DOMException &&
+      error.name === "InvalidStateError"
+    ) {
+      throw new PasskeyAlreadyRegistered("Passkey already registered", { cause: error });
+    }
+    throw error;
+  }
+}
+
 type Registration =
   | { purpose: "enrollment"; token: string; name: string }
   | { purpose: "recovery"; token: string };
@@ -81,13 +103,10 @@ export async function registerPasskey(body: Registration) {
   requireBrowserPasskeys();
   const start = await startRegistrationApiAuthRegistrationOptionsPost({ body });
   requireSuccess(start);
-  const options = zOptions.parse(start.data);
-  const json: unknown = JSON.parse(options.public_key_json);
-  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(creationOptions.parse(json));
-  const credential = await navigator.credentials.create({ publicKey });
+  const response = await createPasskeyResponse(start.data);
   requireSuccess(
     await completeRegistrationApiAuthRegistrationVerifyPost({
-      body: credentialResponse(options, credential),
+      body: response,
     }),
   );
 }

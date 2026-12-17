@@ -3,6 +3,7 @@ import { tv } from "tailwind-variants";
 import type { ReactNode } from "react";
 import {
   UserRound,
+  Lock,
   LogOut,
   Layers,
   Box,
@@ -96,6 +97,14 @@ function Account({
         >
           <UserRound aria-hidden="true" size={16} />
           My profile
+        </Link>
+        <Link
+          to="/security"
+          state={{ fromAccountMenu: true }}
+          className="flex items-center gap-2 min-h-11 rounded-lg px-2 hover:bg-hover aria-[current=page]:hidden"
+        >
+          <Lock aria-hidden="true" size={16} />
+          Security
         </Link>
         {workspace && (
           <section aria-label="Workspace actions" className="border-y border-divider py-2">

@@ -1,0 +1,141 @@
+import { randomBytes } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import type { PasskeySummary } from "../src/api/generated/types.gen";
+import { fixture, problem, requestId, secondAccount, workspaceId } from "./identity";
+
+test("manage a backup passkey without workspace membership", async ({ page }) => {
+  const state = await fixture(page);
+  state.member = false;
+  await page
+    .context()
+    .addCookies([{ url: "http://localhost:4179", name: "pt_session", value: "browser" }]);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const owner = { expected_account_id: state.account };
+  const path = "**/api/accounts/me/passkeys";
+  const original: PasskeySummary = {
+    id: workspaceId,
+    label: "Laptop",
+    created_at: null,
+    last_used_at: "2026-01-21T12:00:00Z",
+  };
+  let keys = [original];
+  await page.route(path, (route) =>
+    route.fulfill({ json: { account_id: state.account, passkeys: keys } }),
+  );
+  await page.route(path + "/options", (route) => {
+    expect(route.request().postDataJSON()).toEqual(owner);
+    return route.fulfill({
+      json: {
+        ceremony_id: requestId,
+        public_key_json: JSON.stringify({
+          challenge: randomBytes(32).toString("base64url"),
+          rp: { id: "localhost", name: "Product Tree" },
+          user: { id: randomBytes(16).toString("base64url"), name: "Owner", displayName: "Owner" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          excludeCredentials: [{ type: "public-key", id: randomBytes(32).toString("base64url") }],
+          authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        }),
+      },
+    });
+  });
+  await page.route(path + "/verify", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      ...owner,
+      label: "Phone",
+      ceremony_id: requestId,
+      credential_json: expect.any(String),
+    });
+    keys.push({
+      id: requestId,
+      label: "Phone",
+      created_at: "2026-02-20T12:00:00Z",
+      last_used_at: null,
+    });
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(path + "/" + requestId, (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    expect(route.request().postDataJSON()).toEqual({ ...owner, label: "New phone" });
+    if (!state.freshlyVerified) return problem(route, 403, "fresh_authentication_required");
+    keys = keys.map((item) => (item.id === requestId ? { ...item, label: "New phone" } : item));
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(path + "/" + requestId + "/revoke", (route) => {
+    expect(route.request().postDataJSON()).toEqual(owner);
+    keys = [original];
+    return route.fulfill({ status: 204 });
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Account,/ }).click();
+  await page.getByRole("link", { name: "Security" }).click();
+  await expect(page.getByRole("heading", { name: "Security" })).toBeFocused();
+  await expect(page.getByText(/Last used/)).toBeVisible();
+  await expect(button("Revoke Laptop")).toHaveCount(0);
+  await button("Add passkey").click();
+  const field = page.getByRole("textbox", { name: "Passkey name" });
+  await expect(field).toBeFocused();
+  await field.fill("Phone");
+  await button("Create passkey").click();
+  await expect(button("Rename Phone")).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  state.freshlyVerified = false;
+  await button("Rename Phone").click();
+  await field.fill("New phone");
+  await button("Save name").click();
+  await button("Verify with a passkey").click();
+  await expect(page.getByText(/Passkey verified/)).toBeVisible();
+  await expect(field).toHaveValue("New phone");
+  await button("Save name").click();
+  await button("Revoke New phone").click();
+  await button("Cancel").click();
+  await expect(button("Revoke New phone")).toBeFocused();
+  await button("Revoke New phone").click();
+  await button("Revoke passkey").click();
+  await expect(page.getByText(/your only sign-in method/)).toBeVisible();
+  expect(keys).toEqual([original]);
+  await button("Done").click();
+  await expect(page).toHaveURL("http://localhost:4179/");
+});
+
+test("cancel the platform prompt and discard the draft on account switch", async ({ page }) => {
+  const state = await fixture(page);
+  await page
+    .context()
+    .addCookies([{ url: "http://localhost:4179", name: "pt_session", value: "browser" }]);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.credentials, "create", {
+      value: () => Promise.reject(new DOMException("Canceled", "NotAllowedError")),
+    });
+  });
+  await page.route("**/api/accounts/me/passkeys/options", (route) =>
+    route.fulfill({
+      json: {
+        ceremony_id: requestId,
+        public_key_json: JSON.stringify({
+          challenge: "YWJjZA",
+          rp: { id: "localhost", name: "Product Tree" },
+          user: { id: "YWJjZA", name: "Owner", displayName: "Owner" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        }),
+      },
+    }),
+  );
+  let attempts = 0;
+  await page.route("**/api/accounts/me/passkeys/verify", (route) => {
+    attempts++;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/security");
+  await page.getByRole("button", { name: "Add passkey" }).click();
+  await page.getByRole("textbox", { name: "Passkey name" }).fill("Private device");
+  await page.getByRole("button", { name: "Create passkey" }).click();
+  await expect(page.getByText(/canceled or timed out/)).toBeVisible();
+  expect(attempts).toBe(0);
+  state.account = secondAccount;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("textbox", { name: "Passkey name" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add passkey" })).toBeEnabled();
+});

@@ -51,6 +51,7 @@ from webauthn.helpers import (
 from webauthn.helpers.exceptions import WebAuthnException
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
+    PublicKeyCredentialCreationOptions,
     PublicKeyCredentialDescriptor,
     ResidentKeyRequirement,
     UserVerificationRequirement,
@@ -65,6 +66,55 @@ class Options:
 
     ceremony_id: UUID
     public_key_json: str
+
+
+def creation_options(
+    config: BrowserIdentity, account_id: UUID, name: str, *, exclude: list[bytes] | None = None
+) -> PublicKeyCredentialCreationOptions:
+    """Require a discoverable credential and user verification for every registration."""
+    return generate_registration_options(
+        exclude_credentials=[PublicKeyCredentialDescriptor(id=key) for key in exclude or []],
+        rp_id=config.rp_id,
+        rp_name="Product Tree",
+        user_id=account_id.bytes,
+        user_name=name,
+        user_display_name=name,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
+        ),
+        timeout=int(CEREMONY_LIMIT.total_seconds() * 1000),
+    )
+
+
+async def verified_passkey(
+    db: AsyncSession, config: BrowserIdentity, ceremony: Ceremony, credential_json: str
+) -> Passkey:
+    """Verify an attestation against a consumed challenge before persisting a credential."""
+    if ceremony.account_id is None:
+        raise AuthenticationFailed()
+    try:
+        credential = parse_registration_credential_json(credential_json)
+        _check_top_level(credential.response.client_data_json)
+        verified = verify_registration_response(
+            credential=credential,
+            expected_challenge=ceremony.challenge,
+            expected_rp_id=config.rp_id,
+            expected_origin=config.origin,
+            require_user_verification=True,
+        )
+    except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
+        raise AuthenticationFailed() from exc
+
+    if await IdentityReader(db).credential(verified.credential_id) is not None:
+        raise IdentityConflict()
+    return Passkey(
+        id=verified.credential_id,
+        account_id=ceremony.account_id,
+        public_key=verified.credential_public_key,
+        sign_count=verified.sign_count,
+        created_at=now(),
+    )
 
 
 async def registration_options(
@@ -90,18 +140,7 @@ async def registration_options(
     if name is None:
         raise AuthenticationFailed()
 
-    options = generate_registration_options(
-        rp_id=config.rp_id,
-        rp_name="Product Tree",
-        user_id=account_id.bytes,
-        user_name=name,
-        user_display_name=name,
-        authenticator_selection=AuthenticatorSelectionCriteria(
-            resident_key=ResidentKeyRequirement.REQUIRED,
-            user_verification=UserVerificationRequirement.REQUIRED,
-        ),
-        timeout=int(CEREMONY_LIMIT.total_seconds() * 1000),
-    )
+    options = creation_options(config, account_id, name)
     ceremony_id = uuid4()
     IdentityWriter(db).stage(
         Ceremony(
@@ -173,36 +212,14 @@ async def finish_registration(
         or ceremony.account_name is None
     ):
         raise AuthenticationFailed()
-    try:
-        credential = parse_registration_credential_json(credential_json)
-        _check_top_level(credential.response.client_data_json)
-        verified = verify_registration_response(
-            credential=credential,
-            expected_challenge=ceremony.challenge,
-            expected_rp_id=config.rp_id,
-            expected_origin=config.origin,
-            require_user_verification=True,
-        )
-    except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
-        raise AuthenticationFailed() from exc
-
+    passkey = await verified_passkey(db, config, ceremony, credential_json)
     grant = await current_grant(db, ceremony.grant_digest, workspaces)
-    if await IdentityReader(db).credential(verified.credential_id) is not None:
-        raise IdentityConflict()
-
     if grant.kind == "recovery":
         await _replace_credentials(db, grant, ceremony.account_id)
     else:
         await _enroll_account(db, grant, ceremony.account_id, ceremony.account_name, workspaces)
 
-    IdentityWriter(db).stage(
-        Passkey(
-            id=verified.credential_id,
-            account_id=ceremony.account_id,
-            public_key=verified.credential_public_key,
-            sign_count=verified.sign_count,
-        )
-    )
+    IdentityWriter(db).stage(passkey)
     await IdentityWriter(db).discard(grant)
 
 
@@ -253,7 +270,7 @@ async def finish_assertion(
     except AuthenticationRequired as exc:
         raise AuthenticationFailed() from exc
     passkey = await IdentityReader(db).credential(credential.raw_id)
-    if passkey is None:
+    if passkey is None or passkey.account_id != account_id:
         raise AuthenticationFailed()
     try:
         verified = verify_authentication_response(
@@ -270,6 +287,7 @@ async def finish_assertion(
 
     record_authenticated_user(account_id, "passkey")
     passkey.sign_count = verified.new_sign_count
+    passkey.last_used_at = now()
     if session is not None:
         # Keep the original absolute lifetime when renewing proof of presence.
         token = await _rotate_session(db, session)
