@@ -110,6 +110,23 @@ def test_profile_migration_preserves_unverified_accounts() -> None:
             )
         )
         command.upgrade(config, "0014_passkeys")
+        connection.execute(
+            text(
+                "INSERT INTO browser_sessions "
+                "(digest, account_id, created_at, last_seen_at, verified_at) "
+                "SELECT 'existing', id, now(), now(), now() FROM accounts"
+            )
+        )
+        command.upgrade(config, "0015_sessions")
+        assert (
+            connection.scalar(
+                text(
+                    "SELECT device FROM browser_sessions "
+                    "WHERE digest = 'existing' AND management_id IS NOT NULL"
+                )
+            )
+            == "Browser"
+        )
         assert (
             connection.scalar(
                 text(

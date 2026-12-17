@@ -148,13 +148,14 @@ def require_fresh(session: Principal) -> None:
         raise FreshAuthenticationRequired()
 
 
-def create_session(db: AsyncSession, account_id: UUID) -> str:
+def create_session(db: AsyncSession, account_id: UUID, device: str) -> str:
     """Issue a new browser session after a valid assertion."""
     token, key = issue_secret()
     timestamp = now()
     IdentityWriter(db).stage(
         Session(
             digest=key,
+            device=device,
             account_id=account_id,
             created_at=timestamp,
             last_seen_at=timestamp,

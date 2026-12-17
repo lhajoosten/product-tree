@@ -37,4 +37,7 @@ from app.modules.identity.repositories import check_issuer as check_issuer
 from app.modules.identity.repositories import rename_current_account as rename_current_account
 from app.modules.identity.repositories import require_fresh as require_fresh
 from app.modules.identity.repositories import verify_session as verify_session
+from app.modules.identity.sessions import ActiveSessions as ActiveSessions
+from app.modules.identity.sessions import list_sessions as list_sessions
+from app.modules.identity.sessions import revoke_sessions as revoke_sessions
 from app.modules.identity.webauthn import Options as Options

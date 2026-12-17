@@ -9,9 +9,11 @@ from app.modules.accounts.schemas import (
     PasskeyOwner,
     PasskeyRegistration,
     ProfileUpdate,
+    SessionOwner,
 )
 from app.modules.identity.dependencies import Browser, Database, IdentityRoute, SessionToken, source
 from app.modules.identity.public import (
+    ActiveSessions,
     AuthenticationFailed,
     AuthenticationRateLimited,
     AuthenticationRequired,
@@ -27,10 +29,12 @@ from app.modules.identity.public import (
     confirm_email,
     email_status,
     list_passkeys,
+    list_sessions,
     rename_current_account,
     rename_passkey,
     request_email,
     revoke_passkey,
+    revoke_sessions,
     start_passkey,
 )
 from app.platform.database import transaction
@@ -90,6 +94,7 @@ def account_router() -> APIRouter:
         await request_email(db, token, body.expected_account_id, body.email)
 
     _passkey_routes(router)
+    _session_routes(router)
     return router
 
 
@@ -151,3 +156,39 @@ def _passkey_routes(router: APIRouter) -> None:
     ) -> None:
         """Prevent future use of a credential while preserving a sign-in method."""
         await revoke_passkey(db, token, body.expected_account_id, identifier)
+
+
+def _session_routes(router: APIRouter) -> None:
+    protected = (AuthenticationRequired, FreshAuthenticationRequired, IdentityConflict)
+
+    @router.get("/me/sessions", dependencies=[operation("account.sessions.read")])
+    @raises(AuthenticationRequired)
+    async def get_sessions(db: Database, token: SessionToken) -> ActiveSessions:
+        """Show active browsers without exposing their authentication secrets."""
+        return await list_sessions(db, token)
+
+    @router.post(
+        "/me/sessions/{identifier}/revoke",
+        status_code=204,
+        dependencies=[operation("account.sessions.revoke")],
+    )
+    @raises(*protected)
+    async def remove_session(
+        identifier: UUID, body: SessionOwner, db: Database, token: SessionToken
+    ) -> None:
+        """End one other session, including when it has already signed out."""
+        await revoke_sessions(
+            db, token, body.expected_account_id, body.expected_session_id, target=identifier
+        )
+
+    @router.post(
+        "/me/sessions/revoke-others",
+        status_code=204,
+        dependencies=[operation("account.sessions.revoke_others")],
+    )
+    @raises(*protected)
+    async def remove_other_sessions(body: SessionOwner, db: Database, token: SessionToken) -> None:
+        """End every session except the verified browser."""
+        await revoke_sessions(
+            db, token, body.expected_account_id, body.expected_session_id, target=None
+        )

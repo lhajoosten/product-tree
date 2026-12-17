@@ -115,6 +115,22 @@ export async function fixture(page: Page, existing = true) {
     return new Headers(headers).get("cookie")?.includes("pt_session=browser") ?? false;
   }
 
+  await page.route("**/api/accounts/me/sessions", (route) =>
+    route.fulfill({
+      json: {
+        account_id: state.account,
+        sessions: [
+          {
+            id: state.account === secondAccount ? secondAccount : requestId,
+            device: "Chrome on Linux",
+            current: true,
+            created_at: "2026-01-21T11:00:00Z",
+            last_seen_at: "2026-01-21T12:00:00Z",
+          },
+        ],
+      },
+    }),
+  );
   await page.route("**/api/accounts/me/passkeys", (route) =>
     route.fulfill({
       json: {

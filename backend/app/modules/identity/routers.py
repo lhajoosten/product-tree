@@ -25,6 +25,7 @@ from app.modules.identity.schemas import (
     SessionSummary,
     WorkspaceSummary,
 )
+from app.modules.identity.sessions import device_label
 from app.modules.identity.webauthn import Options
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
@@ -127,7 +128,13 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     ) -> None:
         """Issue a fresh session after the current passkey has been verified."""
         token = await services.complete_sign_in(
-            db, config, source(request), body.ceremony_id, body.credential_json, previous
+            db,
+            config,
+            source(request),
+            body.ceremony_id,
+            body.credential_json,
+            previous,
+            device_label(request.headers.get("user-agent", "")),
         )
         set_session(response, config, token)
 

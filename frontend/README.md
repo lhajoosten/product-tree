@@ -260,6 +260,14 @@ passkey and submit the change again. Revocation prevents future sign-ins with
 that passkey. It leaves existing browser sessions active and does not remove
 the saved credential from your device.
 
+Under **Active sessions**, **This session** marks your current browser.
+Other sessions show when they were last active. Device names are approximate,
+and older sessions may just say **Browser**. Choose **Sign out** beside one
+session or **Sign out other devices** to end all other sessions. Confirm the
+action and, if prompted, verify with a passkey and confirm again. Your current
+session stays signed in. To leave this browser, use **Sign out** in the account
+menu. Refreshing the page drops expired sessions from the list.
+
 ### Appearance
 
 Choose System, Light or Dark in the account menu. Sign-in, enrollment and

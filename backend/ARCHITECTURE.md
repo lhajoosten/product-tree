@@ -128,6 +128,12 @@ management UUID projection and the last-method check under the account lock.
 Enrollment and recovery still require a grant and cannot consume an additional
 passkey challenge.
 
+Session management uses a separate UUID that survives token rotation. Identity
+checks the expected account and current session under the account lock before
+deleting other sessions. The management UUID cannot authenticate requests.
+Only coarse display labels and timestamps accompany these IDs. Expiry uses
+the same idle and absolute limits as request authentication.
+
 ## Typed persistence
 
 Product endpoints receive `ReadProducts` or `WriteProducts`. Their explicit
