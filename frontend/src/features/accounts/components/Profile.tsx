@@ -1,8 +1,9 @@
+import { ProfileEmail } from "./ProfileEmail";
 import { useRouter } from "@tanstack/react-router";
 import { z } from "zod";
 import { updateDisplayName } from "@/api/accounts";
 import { ApiRequestError } from "@/api/failure";
-import type { AccountSummary } from "@/api/generated/types.gen";
+import type { AccountSummary, EmailStatus } from "@/api/generated/types.gen";
 import { PageHeading } from "@/core/components/PageHeading";
 import { FormTextField } from "@/core/form/fields";
 import { useAppForm } from "@/core/form/use-app-form";
@@ -22,7 +23,15 @@ const profile = z.object({
     .refine((name) => Array.from(name).length <= 120, "Use at most 120 characters."),
 });
 
-export function Profile({ account, onClose }: { account: AccountSummary; onClose: () => void }) {
+export function Profile({
+  account,
+  email,
+  onClose,
+}: {
+  email: EmailStatus;
+  account: AccountSummary;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const { busy, feedback, run } = useIdentityAction();
   const mutation = useAppMutation({
@@ -89,6 +98,10 @@ export function Profile({ account, onClose }: { account: AccountSummary; onClose
           </div>
         </form>
       </form.AppForm>
+      <ProfileEmail
+        status={email}
+        key={email.pending ? "pending:" + email.pending : (email.verified ?? "empty")}
+      />
     </div>
   );
 }

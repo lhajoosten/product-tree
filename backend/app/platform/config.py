@@ -3,8 +3,10 @@
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    EmailStr,
     Field,
     HttpUrl,
+    SecretStr,
     StringConstraints,
     ValidationInfo,
     field_validator,
@@ -41,6 +43,11 @@ class Settings(BaseSettings):
 
     auth_origin: NonBlank | None = None
     auth_rp_id: NonBlank | None = None
+    smtp_host: NonBlank | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: NonBlank | None = Field(default=None, repr=False)
+    smtp_password: SecretStr | None = None
+    smtp_sender: EmailStr | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

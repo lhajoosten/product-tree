@@ -96,3 +96,19 @@ class AuthenticationUnavailable(DependencyException, AccessRejected):
 
     code = "authentication_unavailable"
     message = "Browser authentication is unavailable."
+
+
+@final
+class EmailUnavailable(ConflictException, AccessRejected):
+    """The proven address cannot be assigned to this account."""
+
+    code = "email_unavailable"
+    message = "Choose a different email address."
+
+
+@final
+class EmailDeliveryFailed(DependencyException, AccessRejected):
+    """The mail transport is missing or could not accept this message."""
+
+    code = "email_delivery_failed"
+    message = "Could not send email. Try again later."

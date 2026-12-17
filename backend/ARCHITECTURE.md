@@ -118,6 +118,9 @@ enrollment name constraint and calls `identity.public.rename_current_account`
 inside one transaction. Identity verifies and locks the session owner before
 comparing the expected account ID. The name on the existing account remains
 the source for sessions and workspace member lists.
+Private email has a separate account-scoped response. Identity owns proofs,
+verified uniqueness, delivery and recovery eligibility. Only a successful
+confirmation changes the recovery address and revokes older recovery grants.
 
 ## Typed persistence
 

@@ -594,6 +594,43 @@ Independent decisions exclude the responsible implementers or baseline proposer.
 Dependency override approval always excludes both requester and implementers.
 Product approval requires a human and grants no release authority.
 
+### Private profile email
+
+Migration `0012_profile_email` starts every existing account without an email.
+Past recovery notices are never proof of ownership. Passkey sign-in works
+without email and during mail outages. Keep verification optional until every
+owner has a working mailbox or an independently verified recovery path. Check
+delivery, outstanding accounts and support procedures before any enforcement.
+
+Set `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD`
+and an authorized `SMTP_SENDER` on the API and notification worker. Supply
+credentials through the deployment secret store. The relay must support
+authenticated SMTP after STARTTLS with a trusted certificate. Missing settings
+or a relay rejection leave existing addresses and pending codes intact.
+Test delivery to a controlled mailbox before enabling the feature for users.
+Schedule the following command regularly with the same database and SMTP
+configuration. It sends up to 100 queued changes to previous addresses per
+run. Monitor nonzero exits and retry after correcting transport failures.
+Keep the separate sendmail job below for passkey notices.
+
+```sh
+uv run python -m app.operator deliver-email-changes
+```
+
+After passkey sign-in, choose **My profile** and **Add email** or **Change
+email**. Paste the latest single-use code into the profile within 15 minutes.
+Both sending and confirming require a passkey check within five minutes.
+A successful resend replaces the previous code. Requests are limited to
+three per account and five per destination in fixed five-minute windows.
+Only a digest is stored. Keep messages, codes and SMTP credentials out of logs.
+
+Email validation trims surrounding whitespace, normalizes Unicode and
+lowercases the domain. The local part retains case, dots and plus tags.
+Only verified addresses are unique. A pending claim reserves nothing and
+the old address remains current until confirmation. A competing claim
+cannot merge accounts or displace an existing owner. Addresses stay out
+of workspace membership lists and session summaries.
+
 ### Operator recovery and suspension
 
 Before enrollment, establish an independently trusted contact or identity
@@ -602,6 +639,11 @@ session response or the owner's workspace membership view through the API. For
 recovery, use that existing record to verify the requester out of band. An
 email request or contact supplied during recovery is insufficient. Verify the
 notification address against the existing record before issuing the token.
+If the account has a verified profile email, the supplied address must also
+match that current address. A pending address is ineligible. Confirmation
+revokes any outstanding recovery grant, including one issued before the
+first verification. Owners without a verified email retain the independent
+operator procedure. A mailbox alone never authorizes recovery.
 
 ```sh
 uv run python -m app.operator recover ACCOUNT_ID --verified-address OWNER_ADDRESS
