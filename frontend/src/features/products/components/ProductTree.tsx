@@ -1,5 +1,6 @@
 import { tv } from "tailwind-variants";
-import { useExplorerCreate } from "../hooks/use-explorer-create";
+import { Creation } from "../lib/creation";
+import { CreationDialog } from "./CreateWork";
 import { Releases } from "./Releases";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
@@ -24,7 +25,7 @@ import { BackgroundPicker } from "./CardBackground";
 import { Estimate } from "./Estimate";
 import { PolicyPanel } from "./PolicyPanel";
 import { Link, useRouter, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Select } from "@/core/ui/Select";
 import { PageHeading } from "@/core/components/PageHeading";
 import type { TreeChange } from "@/api/tree";
@@ -584,7 +585,7 @@ export function ProductTree({
   productId,
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
   const listOrigin = useListNavigation();
-  const create = useExplorerCreate(workspace);
+  const { open } = useContext(Creation);
   const [filters, update] = useState(initialFilters);
   const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
@@ -598,13 +599,20 @@ export function ProductTree({
   const detailKey = current.kind === "pbi" ? current.id : current.key;
   return (
     <ListContext value={listOrigin}>
+      <CreationDialog
+        accountId={accountId}
+        workspace={workspace}
+        product={product}
+        tree={tree}
+        current={current}
+      />
       <SplitPane
         contentKey={view ? view + "/" + current.key : detailKey}
         explorer={
           <Explorer
             root={root}
             releases={explorerReleases(tree)}
-            onCreate={create}
+            onCreate={workspace.role === "viewer" ? undefined : open}
             activeKey={path.at(-1)?.key ?? null}
             expandedKeys={opened}
             grouping={grouping}

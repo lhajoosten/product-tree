@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Dropdown } from "@/core/ui/Dropdown";
-import { CreationMenu } from "./CreationMenu";
+import { Creation } from "../lib/creation";
 import { BacklogAssignments } from "./BacklogAssignments";
 import { useSprintMembership } from "../hooks/use-sprint-membership";
 import { useReleaseAssignment } from "../hooks/use-release-assignment";
@@ -10,7 +9,7 @@ import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { ArrowDown, ArrowUp, Plus, CalendarDays, ChartNoAxesColumn } from "@/core/icons";
 import { skipped } from "@/core/query/query";
 import { Button } from "@/core/ui/Button";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { PbiList } from "./PbiList";
 import { PageHeading } from "@/core/components/PageHeading";
 import type { Draft, TreeSnapshot, WorkspaceSummary, Item } from "@/api/generated/types.gen";
@@ -167,6 +166,7 @@ export function Backlog({
   filters,
   update,
 }: Props) {
+  const { open } = useContext(Creation);
   const productId = product.id;
   const editable = workspace.role !== "viewer";
   const membership = useSprintMembership(accountId, workspace.id, productId);
@@ -188,25 +188,15 @@ export function Backlog({
       <div className={productHeading()}>
         <PageHeading focus>Product backlog</PageHeading>
         {editable && (
-          <div className="rounded-lg border border-divider font-semibold">
-            <Dropdown
-              label="New PBI"
-              trigger={
-                <>
-                  <Plus size={18} aria-hidden="true" />
-                  New PBI
-                </>
-              }
-              panelClassName="w-[min(22rem,calc(100%-2rem))] top-40 right-5 min-[1200px]:right-10"
-            >
-              <CreationMenu
-                accountId={accountId}
-                product={product}
-                workspaceId={workspace.id}
-                initial="pbi"
-              />
-            </Dropdown>
-          </div>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className="flex items-center gap-2 min-h-11 rounded-lg border border-divider px-3 font-semibold hover:bg-hover"
+            onClick={() => open("pbi")}
+          >
+            <Plus size={18} aria-hidden="true" />
+            New PBI
+          </button>
         )}
       </div>
       <AccessFeedback />
