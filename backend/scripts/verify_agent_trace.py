@@ -34,7 +34,7 @@ def _openlit(trace_id: str) -> list[tuple[str, str]]:
     return [(span_id, name) for span_id, name in (line.split("\t") for line in rows.splitlines())]
 
 
-def verify_trace(trace_id: str) -> None:
+def verify_trace(trace_id: str, root: str = "agents-smoke") -> None:
     """Wait for ingestion, then require matching agent spans and a Grafana-only root."""
     url = f"http://127.0.0.1:3000/api/datasources/proxy/uid/tempo/api/traces/{trace_id}"
     with httpx.Client(trust_env=False, headers={"Accept": "application/json"}) as client:
@@ -44,19 +44,23 @@ def verify_trace(trace_id: str) -> None:
             if response.status_code == 404:
                 continue
             spans = [
-                (base64.b64decode(span["spanId"]).hex(), span["name"])
+                (base64.b64decode(span["spanId"]).hex(), span["name"], scope["scope"]["name"])
                 for batch in response.raise_for_status().json()["batches"]
                 for scope in batch["scopeSpans"]
                 for span in scope["spans"]
             ]
-            names = [name for _, name in spans]
+            agents = sorted(
+                (key, name) for key, name, scope in spans if scope == "product_tree.agents"
+            )
             if (
-                names.count("agents-smoke") != 1
-                or names.count("chat") < 2
-                or "execute_tool" not in names
+                _complete(agents)
+                and sum(name == root for _, name, _ in spans) == 1
+                and agents == sorted(_openlit(trace_id))
             ):
-                continue
-            agents = sorted(pair for pair in spans if pair[1] != "agents-smoke")
-            if agents == sorted(_openlit(trace_id)):
                 return
     raise RuntimeError(f"Missing or mismatched agent spans in Tempo and OpenLIT for {trace_id}")
+
+
+def _complete(agents: list[tuple[str, str]]) -> bool:
+    names = [name for _, name in agents]
+    return names.count("chat") >= 2 and "execute_tool" in names

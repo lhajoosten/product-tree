@@ -28,11 +28,11 @@ def test_tool_round_trip(monkeypatch: pytest.MonkeyPatch) -> None:
         assert data["model"] == "google/gemma-4-12b-qat"
         last = data["messages"][-1]
         if last["role"] == "user":
-            name = data["tools"][0]["function"]["name"]
+            assert "read_section" in {tool["function"]["name"] for tool in data["tools"]}
             call = {
                 "id": "lookup",
                 "type": "function",
-                "function": {"name": name, "arguments": "{}"},
+                "function": {"name": "read_section", "arguments": '{"section":"rules"}'},
             }
             message = {"role": "assistant", "content": None, "tool_calls": [call]}
             reason = "tool_calls"

@@ -65,6 +65,13 @@ tasks:
     cmds:
       - '{{.OPENLIT_COMPOSE}} ps'
 
+  agents:ask:
+    desc: Ask the local model about a saved PBI specification with a development session
+    dir: backend
+    interactive: true
+    cmds:
+      - uv run --no-sync python -m scripts.ask_specification
+
   agents:smoke:
     desc: Run a real local LM Studio agent with a read-only Meal Picker tool
     dir: backend
