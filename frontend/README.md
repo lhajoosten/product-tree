@@ -813,6 +813,12 @@ fresh criteria and no tasks or assignments. A task copies its change and
 limits within the same editable PBI. Epics, features and plans start empty.
 History, approvals and evidence always stay with the original.
 
+Owners and Editors can choose **Archive…** on a feature. Review the
+affected PBIs and tasks before confirming. The branch leaves active views,
+search results and planning totals together. Its execution status and history
+are preserved. Cancelled work remains in **All** until separately retired.
+Find archived branches in **Archive & trash** in the Explorer.
+
 ## Releases
 
 Choose **Releases** for separate progress, estimate and sprint summaries.

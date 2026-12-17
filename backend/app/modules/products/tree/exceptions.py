@@ -83,3 +83,11 @@ class NameChanged(ConflictException):
 
     code = "name_changed"
     message = "Review the current name before renaming this item."
+
+
+@final
+class ImpactChanged(ConflictException):
+    """The reviewed set of work or its state has changed."""
+
+    code = "impact_changed"
+    message = "This work changed. Review the impact again before continuing."

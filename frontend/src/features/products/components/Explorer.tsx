@@ -75,6 +75,7 @@ type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) 
 type Shortcut = Pick<ExplorerNode, "id" | "key" | "name" | "count">;
 export type ExplorerProps = {
   connectDrag?: (item: ExplorerNode) => TreeViewDrag | undefined;
+  footer?: React.ReactNode;
   mobileContext?: React.ReactNode;
   renderProductChoices: (close: () => void) => React.ReactNode;
   renderActions?: (
@@ -241,6 +242,7 @@ export function Explorer({
   onCollapse,
   releases,
   onCreate,
+  footer,
   mobileContext,
   renderProductChoices,
   renderActions,
@@ -372,6 +374,7 @@ export function Explorer({
               {...nav}
             />
           )}
+          {footer}
         </nav>
       </div>
     </aside>

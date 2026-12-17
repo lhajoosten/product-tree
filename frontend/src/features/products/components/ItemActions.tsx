@@ -1,3 +1,4 @@
+import { Retiring } from "../lib/retirement";
 import { Duplicating } from "../lib/duplicating";
 import { Ordering, orderable } from "../lib/ordering";
 import { Moving } from "../lib/moving";
@@ -5,6 +6,7 @@ import { Renaming, type Named } from "../lib/renaming";
 import { useNavigate } from "@tanstack/react-router";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import {
+  Archive,
   Copy,
   ArrowLeftRight,
   Pencil,
@@ -210,6 +212,7 @@ export function ItemActions(props: Props) {
   }
   const rename = useContext(Renaming)(props);
   const copy = useContext(Duplicating)(props);
+  const retire = useContext(Retiring);
   const order = useContext(Ordering);
   const move = useContext(Moving);
   const commands = addCommand(props);
@@ -227,6 +230,8 @@ export function ItemActions(props: Props) {
       run: () => order.open(props, props.visibleIds),
     });
   if (copy) commands.push(copyCommand(copy));
+  if (retire && kind === "feature")
+    commands.push({ label: "Archive…", icon: Archive, run: () => retire({ kind, id }) });
   return <Actions name={props.name} commands={commands} />;
 }
 

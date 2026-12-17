@@ -20,8 +20,26 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 
+class Retirement(Base):
+    """The root and all active descendants share a single recovery identity."""
+
+    __tablename__ = "retirements"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), index=True)
+    actor_id: Mapped[UUID]
+    state: Mapped[str] = mapped_column(String(10))
+    snapshot: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    restored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        CheckConstraint("state IN ('archived', 'trashed')", name="ck_retirement_state"),
+    )
+
+
 class NamedItem:
     """Composite keys keep every parent reference inside the product."""
+
+    retirement_id: Mapped[UUID | None] = mapped_column(ForeignKey(Retirement.id))
 
     product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), primary_key=True)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -157,6 +175,7 @@ class Task(Base):
     """An optional decomposition that inherits its parent's release."""
 
     __tablename__ = "pbi_tasks"
+    retirement_id: Mapped[UUID | None] = mapped_column(ForeignKey(Retirement.id))
     sort_index: Mapped[int | None]
     spec_id: Mapped[UUID] = mapped_column(ForeignKey(PbiSpecification.id), primary_key=True)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

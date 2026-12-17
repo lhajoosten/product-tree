@@ -1,6 +1,6 @@
 import { Renaming } from "../lib/renaming";
+import { RecoveryButton, RetirementProvider } from "./Retirement";
 import { OrderedExplorer } from "./Reorder";
-import { MoveProvider } from "./Move";
 import { RenameProvider, ItemTitle } from "./Rename";
 import { tv } from "tailwind-variants";
 import { ProductChoices } from "./ProductChoices";
@@ -730,13 +730,13 @@ export function ProductTree({
   const detailKey = current.kind === "pbi" ? current.id : current.key;
   return (
     <ListContext value={listOrigin}>
-      <MoveProvider
-        key={product.id}
+      <RetirementProvider
         tree={tree}
-        accountId={accountId}
-        productId={product.id}
-        workspaceId={workspace.id}
+        key={product.id}
         enabled={workspace.role !== "viewer"}
+        scope={{ accountId, workspaceId: workspace.id, productId: product.id }}
+        selected={path.map((item) => item.id)}
+        home={() => select("product")}
       >
         <RenameProvider
           key={product.id}
@@ -756,6 +756,7 @@ export function ProductTree({
             contentKey={view ? view + "/" + current.key : detailKey}
             explorer={
               <OrderedExplorer
+                footer={<RecoveryButton />}
                 renderProductChoices={(close) => (
                   <ProductChoices
                     workspaceName={workspace.name}
@@ -846,7 +847,7 @@ export function ProductTree({
             )}
           </SplitPane>
         </RenameProvider>
-      </MoveProvider>
+      </RetirementProvider>
     </ListContext>
   );
 }
