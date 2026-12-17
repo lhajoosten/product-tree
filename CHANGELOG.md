@@ -1,5 +1,59 @@
 # Changelog
 
+## v0.7.0
+
+### ✨ Features
+
+- add persistent system, light and dark themes ([#243](https://github.com/lhajoosten/product-tree/pull/243)) by [@lhajoosten](https://github.com/lhajoosten)
+- promote product views into the application header ([#247](https://github.com/lhajoosten/product-tree/pull/247)) by [@lhajoosten](https://github.com/lhajoosten)
+- keep product scope visible across planning views ([#248](https://github.com/lhajoosten/product-tree/pull/248)) by [@lhajoosten](https://github.com/lhajoosten)
+- resume the last valid product view ([#251](https://github.com/lhajoosten/product-tree/pull/251)) by [@lhajoosten](https://github.com/lhajoosten)
+- show specifications and tasks in the inspector ([#258](https://github.com/lhajoosten/product-tree/pull/258)) by [@lhajoosten](https://github.com/lhajoosten)
+- lead work item details with the specification ([#259](https://github.com/lhajoosten/product-tree/pull/259)) by [@lhajoosten](https://github.com/lhajoosten)
+- protect draft edits and compare saved revisions ([#261](https://github.com/lhajoosten/product-tree/pull/261)) by [@lhajoosten](https://github.com/lhajoosten)
+- lead Structure with scope and epic creation ([#262](https://github.com/lhajoosten/product-tree/pull/262)) by [@lhajoosten](https://github.com/lhajoosten)
+- guide work creation from the product header ([#267](https://github.com/lhajoosten/product-tree/pull/267)) by [@lhajoosten](https://github.com/lhajoosten)
+- filter backlog work while preserving product rank ([#279](https://github.com/lhajoosten/product-tree/pull/279)) by [@lhajoosten](https://github.com/lhajoosten)
+- edit planning from the backlog inspector ([#281](https://github.com/lhajoosten/product-tree/pull/281)) by [@lhajoosten](https://github.com/lhajoosten)
+- let users edit their profile display name ([#282](https://github.com/lhajoosten/product-tree/pull/282)) by [@lhajoosten](https://github.com/lhajoosten)
+- add a scoped Releases view ([#283](https://github.com/lhajoosten/product-tree/pull/283)) by [@lhajoosten](https://github.com/lhajoosten)
+- add explicit sprint planning and board modes ([#285](https://github.com/lhajoosten/product-tree/pull/285)) by [@lhajoosten](https://github.com/lhajoosten)
+- transfer PBIs between sprints atomically ([#287](https://github.com/lhajoosten/product-tree/pull/287)) by [@lhajoosten](https://github.com/lhajoosten)
+- trace local agent runs in OpenLIT and Grafana ([#288](https://github.com/lhajoosten/product-tree/pull/288)) by [@lhajoosten](https://github.com/lhajoosten)
+- group sprint work by stage and show individual tasks ([#289](https://github.com/lhajoosten/product-tree/pull/289)) by [@lhajoosten](https://github.com/lhajoosten)
+- plan releases and sprints from compact backlog rows ([#290](https://github.com/lhajoosten/product-tree/pull/290)) by [@lhajoosten](https://github.com/lhajoosten)
+- verify private profile email and bind operator recovery ([#291](https://github.com/lhajoosten/product-tree/pull/291)) by [@lhajoosten](https://github.com/lhajoosten)
+- center navigation and group workspace actions by account ([#292](https://github.com/lhajoosten/product-tree/pull/292)) by [@lhajoosten](https://github.com/lhajoosten)
+- add development console delivery for transactional email ([#295](https://github.com/lhajoosten/product-tree/pull/295)) by [@lhajoosten](https://github.com/lhajoosten)
+- render profile emails from typed React Email templates ([#298](https://github.com/lhajoosten/product-tree/pull/298)) by [@lhajoosten](https://github.com/lhajoosten)
+- **Breaking:** verify profile email with eight-digit codes ([#300](https://github.com/lhajoosten/product-tree/pull/300)) by [@lhajoosten](https://github.com/lhajoosten)
+- verify LM Studio tool calls in Grafana and OpenLIT ([#311](https://github.com/lhajoosten/product-tree/pull/311)) by [@lhajoosten](https://github.com/lhajoosten)
+- manage passkeys from security settings ([#312](https://github.com/lhajoosten/product-tree/pull/312)) by [@lhajoosten](https://github.com/lhajoosten)
+- manage active sessions from security settings ([#315](https://github.com/lhajoosten/product-tree/pull/315)) by [@lhajoosten](https://github.com/lhajoosten)
+- show Explorer scope counts and inline backlog filters ([#317](https://github.com/lhajoosten/product-tree/pull/317)) by [@lhajoosten](https://github.com/lhajoosten)
+- bootstrap a local OpenLIT login from .env ([#319](https://github.com/lhajoosten/product-tree/pull/319)) by [@lhajoosten](https://github.com/lhajoosten)
+- pair password setup with an authenticator ([#320](https://github.com/lhajoosten/product-tree/pull/320)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- reuse authorized snapshots and align loading views ([#240](https://github.com/lhajoosten/product-tree/pull/240)) by [@lhajoosten](https://github.com/lhajoosten)
+- simplify sign-in and theme the interactive tree ([#252](https://github.com/lhajoosten/product-tree/pull/252)) by [@lhajoosten](https://github.com/lhajoosten)
+- simplify enrollment and recovery headers ([#260](https://github.com/lhajoosten/product-tree/pull/260)) by [@lhajoosten](https://github.com/lhajoosten)
+- honor task shortcuts in an open PBI editor ([#280](https://github.com/lhajoosten/product-tree/pull/280)) by [@lhajoosten](https://github.com/lhajoosten)
+- keep workspace access recovery keyboard accessible ([#294](https://github.com/lhajoosten/product-tree/pull/294)) by [@lhajoosten](https://github.com/lhajoosten)
+- stabilize the explorer and simplify workspace actions ([#297](https://github.com/lhajoosten/product-tree/pull/297)) by [@lhajoosten](https://github.com/lhajoosten)
+- use the available product pane for planning views ([#313](https://github.com/lhajoosten/product-tree/pull/313)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- define shared product surface and type tokens ([#241](https://github.com/lhajoosten/product-tree/pull/241)) by [@lhajoosten](https://github.com/lhajoosten)
+- apply shared palettes to controls and feedback ([#242](https://github.com/lhajoosten/product-tree/pull/242)) by [@lhajoosten](https://github.com/lhajoosten)
+- fall back to ECR Public for PostgreSQL pulls ([#246](https://github.com/lhajoosten/product-tree/pull/246)) by [@lhajoosten](https://github.com/lhajoosten)
+- define the product explorer contract ([#250](https://github.com/lhajoosten/product-tree/pull/250)) by [@lhajoosten](https://github.com/lhajoosten)
+- extract a typed tree view and item connector ([#256](https://github.com/lhajoosten/product-tree/pull/256)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.6.1...v0.7.0](https://github.com/lhajoosten/product-tree/compare/v0.6.1...v0.7.0)
+
 ## v0.6.1
 
 ### 🐛 Fixes
