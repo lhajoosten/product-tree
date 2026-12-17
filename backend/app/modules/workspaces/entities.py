@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid4
 
-from app.modules.identity.public import ROLES, Role
+from app.modules.authz.public import ROLES, Role
 from app.platform.database import Base
 from sqlalchemy import CheckConstraint, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column

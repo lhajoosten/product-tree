@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.modules.identity.public import Role
+from app.modules.authz.public import Role
 from app.modules.workspaces.entities import Membership
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select

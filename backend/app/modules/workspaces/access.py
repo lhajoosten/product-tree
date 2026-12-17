@@ -4,15 +4,13 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
+from app.modules.authz.public import Role, WorkspacePermission, allows
 from app.modules.identity.public import (
-    ROLES,
     PermissionDenied,
-    Role,
     WorkspaceResourceNotFound,
     require_fresh,
     verify_session,
 )
-from app.modules.workspaces.contracts import WorkspacePermission
 from app.modules.workspaces.entities import Membership, Workspace
 from app.modules.workspaces.events import observe_authorization, record_workspace
 from app.modules.workspaces.public import WorkspaceAccess
@@ -20,22 +18,10 @@ from app.platform.database import transaction
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_ALLOWED_ROLES: dict[WorkspacePermission, tuple[Role, ...]] = {
-    "read_content": ("owner", "editor", "viewer"),
-    "edit_content": ("owner", "editor"),
-    "list_members": ("owner",),
-    "manage_members": ("owner",),
-}
-
-
-def permission_can_be_denied(permission: WorkspacePermission) -> bool:
-    """Whether a current workspace member can lack this permission."""
-    return any(role not in _ALLOWED_ROLES[permission] for role in ROLES)
-
 
 def require_permission(role: Role, permission: WorkspacePermission) -> None:
     """Reject any role without an explicit grant for the requested capability."""
-    if role not in _ALLOWED_ROLES.get(permission, ()):
+    if not allows(role, permission):
         raise PermissionDenied()
 
 

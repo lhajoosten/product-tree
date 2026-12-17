@@ -3,7 +3,8 @@
 from datetime import timedelta
 from uuid import UUID
 
-from app.modules.identity.contracts import GrantKind, Invitation, Role, WorkspaceOperations
+from app.modules.authz.public import Role
+from app.modules.identity.contracts import GrantKind, Invitation, WorkspaceOperations
 from app.modules.identity.directory import (
     active_account,
     has_accounts,

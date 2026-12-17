@@ -2,13 +2,13 @@
 
 from uuid import UUID
 
+from app.modules.authz.public import Role
 from app.modules.identity.dependencies import IdentityRoute
 from app.modules.identity.public import (
     AuthenticationFailed,
     IdentityConflict,
     LastOwnerRequired,
     PermissionDenied,
-    Role,
     WorkspaceResourceNotFound,
 )
 from app.modules.identity.schemas import (

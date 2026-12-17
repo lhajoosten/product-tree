@@ -1,6 +1,6 @@
 """Workspace requests and membership summaries."""
 
-from app.modules.identity.public import Role
+from app.modules.authz.public import Role
 from app.modules.identity.schemas import AccountSummary, Name
 from pydantic import BaseModel
 

@@ -4,7 +4,8 @@ from datetime import datetime
 from typing import get_args
 from uuid import UUID, uuid4
 
-from app.modules.identity.contracts import ROLES, CeremonyKind, GrantKind, Role
+from app.modules.authz.public import ROLES, Role
+from app.modules.identity.contracts import CeremonyKind, GrantKind
 from app.platform.database import Base
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, String, text
 from sqlalchemy.orm import Mapped, mapped_column
