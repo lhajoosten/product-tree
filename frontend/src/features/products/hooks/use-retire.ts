@@ -1,3 +1,5 @@
+import { useNavigate } from "@tanstack/react-router";
+import { productsQuery } from "../lib/product-query";
 import { useAppMutation } from "@/core/query/query";
 import { retire } from "@/api/retirement";
 import type { Retire } from "@/api/generated/types.gen";
@@ -6,19 +8,37 @@ import type { MoveScope } from "../lib/moving";
 import { retirementPath } from "../lib/retirement";
 import { specification } from "../lib/specification-query";
 import { execution } from "../lib/execution";
-export function useRetire(scope: MoveScope, parent?: string | null) {
+export function useRetire(scope: MoveScope, whole: boolean, parent?: string | null) {
   const { key, path } = retirementPath(scope);
+  const navigate = useNavigate();
+  const write = useTreeWrite(scope.accountId, scope.workspaceId, scope.productId);
   return useAppMutation({
-    ...useTreeWrite(scope.accountId, scope.workspaceId, scope.productId),
-    invalidate: [
-      { queryKey: [...key, "recovery"] },
-      ...(parent
-        ? [specification, execution].map((query) => ({
-            queryKey: query(scope.accountId, { ...path, pbi_id: parent }).queryKey,
+    ...(whole
+      ? {
+          mutationKey: write.mutationKey,
+          onSuccess: () =>
+            navigate({
+              to: "/workspaces/$workspaceId",
+              params: { workspaceId: scope.workspaceId },
+            }),
+        }
+      : write),
+    invalidate: whole
+      ? [
+          {
+            queryKey: productsQuery(scope.accountId, scope.workspaceId).options.queryKey,
             exact: true,
-          }))
-        : []),
-    ],
+          },
+        ]
+      : [
+          { queryKey: [...key, "recovery"] },
+          ...(parent
+            ? [specification, execution].map((query) => ({
+                queryKey: query(scope.accountId, { ...path, pbi_id: parent }).queryKey,
+                exact: true,
+              }))
+            : []),
+        ],
     mutationFn: (change: Retire) => retire(path, change),
     meta: {
       toast: {

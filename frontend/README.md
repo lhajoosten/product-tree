@@ -813,7 +813,7 @@ fresh criteria and no tasks or assignments. A task copies its change and
 limits within the same editable PBI. Epics, features and plans start empty.
 History, approvals and evidence always stay with the original.
 
-Owners and Editors can choose **Archive…** on a feature. Review the
+Owners and Editors can choose **Archive…** on eligible work. Review the
 affected PBIs and tasks before confirming. The branch leaves active views,
 search results and planning totals together. Its execution status and history
 are preserved. Cancelled work remains in **All** until separately retired.
@@ -823,6 +823,13 @@ Find archived branches in **Archive & trash** in the Explorer.
 Only eligible unused items can move to Trash. A protected preview explains
 why and offers Archive where safe. Confirmation checks the current branch
 and execution history again. No records are permanently deleted.
+
+When deleting an epic or feature, choose a destination to keep its children
+active under another parent. A PBI can move unlinked tasks together. Move
+linked tasks individually first to review their criterion links. Removing a
+plan clears its active assignments and keeps the PBIs. Plans with started
+or independently hidden members stay protected. Only Owners can retire a
+whole product. Its name stays reserved for recovery.
 
 ## Releases
 

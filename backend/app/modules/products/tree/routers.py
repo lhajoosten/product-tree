@@ -121,13 +121,20 @@ def tree_router() -> APIRouter:
         return Item.model_validate(row)
 
     @router.post("/impact", dependencies=[operation("tree.impact")])
-    @raises(WorkspaceResourceNotFound)
+    @raises(WorkspaceResourceNotFound, PermissionDenied)
     async def review_impact(body: RetirementTarget, tree: EditTree) -> Impact:
         """Review the effect before archiving a branch."""
         return await retirement.preview(tree, body)
 
     @router.put("/retire", dependencies=[operation("tree.retire")])
-    @raises(WorkspaceResourceNotFound, ImpactChanged)
+    @raises(
+        WorkspaceResourceNotFound,
+        ImpactChanged,
+        PermissionDenied,
+        MoveChanged,
+        AssignmentChanged,
+        SprintConflict,
+    )
     async def retire_item(body: Retire, tree: EditTree) -> RecoveryEntry:
         """Recheck the reviewed branch under the same product lock."""
         return await retirement.retire(tree, body)

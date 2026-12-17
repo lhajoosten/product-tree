@@ -3,18 +3,34 @@
 from hashlib import sha256
 from uuid import UUID
 
-from app.modules.products.tree import mapping
-from app.modules.products.tree.entities import Epic, Feature, NamedItem, Pbi, Retirement, Task
+from app.modules.authz.public import PermissionDenied
+from app.modules.products.tree import mapping, moving, services
+from app.modules.products.tree.entities import (
+    Epic,
+    Feature,
+    NamedItem,
+    Pbi,
+    Release,
+    Retirement,
+    Sprint,
+    Task,
+)
 from app.modules.products.tree.exceptions import ImpactChanged
 from app.modules.products.tree.repositories import TreeReader, TreeWriter
 from app.modules.products.tree.schemas import (
     AffectedItem,
     Draft,
     Impact,
+    MoveFeature,
+    MovePbi,
+    MoveTask,
     RecoveryEntry,
     Retire,
     RetirementTarget,
+    ScopedEpic,
+    ScopedFeature,
     SprintPlan,
+    TaskParent,
     TaskSummary,
     TreeSnapshot,
 )
@@ -25,6 +41,11 @@ from pydantic import BaseModel, Field
 class Branch(BaseModel):
     """Compare just the affected branch, tolerating unrelated activity."""
 
+    parents: list[TaskParent] = Field(default_factory=list)
+    epics: list[ScopedEpic] = Field(default_factory=list)
+    features: list[ScopedFeature] = Field(default_factory=list)
+    destinations: list[AffectedItem] = Field(default_factory=list)
+    hidden: bool = False
     parent: UUID
     links: list[AffectedItem] = Field(default_factory=list)
     events: int = 0
@@ -62,6 +83,39 @@ def _source(target: RetirementTarget, data: TreeSnapshot) -> tuple[TaskSummary |
     return task, pbi
 
 
+async def _task_destinations(
+    tree: TreeReader, branch: Branch, data: TreeSnapshot, source: Draft
+) -> None:
+    spec = await tree.read_specification(source.id)
+    if not spec:
+        return
+    linked = {link for task in branch.tasks for link in spec.links.get(task.id, [])}
+    if linked:
+        branch.links = [
+            AffectedItem(id=c.id, name=c.text, kind="criterion")
+            for c in spec.criteria
+            if c.id in linked
+        ]
+        return
+    candidates = [p for p in data.pbis if p.id != source.id and p.stage in ("draft", "ready")]
+    revisions = await tree.revisions([p.id for p in candidates])
+    sprints = {p: s.id for s in data.sprints for p in s.pbi_ids}
+    names = {f.id: f.name for f in data.features}
+    branch.destinations = [
+        AffectedItem(id=p.id, kind="pbi", name=f"{names[p.feature_id]} / {p.name}")
+        for p in candidates
+    ]
+    branch.parents = [
+        TaskParent(
+            id=p.id,
+            revision=revisions.get(p.id, 0),
+            release_id=p.release_id,
+            sprint_id=sprints.get(p.id),
+        )
+        for p in candidates
+    ]
+
+
 async def _work(
     tree: TreeReader, target: RetirementTarget, data: TreeSnapshot
 ) -> tuple[AffectedItem, Branch]:
@@ -78,6 +132,8 @@ async def _work(
         events=len(history),
         protected=any(event.action != "ready" for event in history),
     )
+    if not task and tasks and not branch.protected and pbi.stage in ("draft", "ready"):
+        await _task_destinations(tree, branch, data, pbi)
     if task:
         spec = await tree.read_specification(pbi.id)
         if not spec:
@@ -91,49 +147,109 @@ async def _work(
     return _affected(task or pbi), branch
 
 
+def _feature(row: ScopedFeature) -> AffectedItem:
+    return AffectedItem(id=row.id, name=row.name, kind="feature")
+
+
+def _epic(row: ScopedEpic) -> AffectedItem:
+    return AffectedItem(id=row.id, name=row.name, kind="epic")
+
+
+async def _scope(
+    tree: TreeReader, target: RetirementTarget, data: TreeSnapshot
+) -> tuple[AffectedItem, Branch]:
+    branch = Branch(
+        parent=tree.product.id, releases=[], drafts=[], tasks=[], plans=[], revisions={}
+    )
+    if target.kind == "product":
+        if target.id != tree.product.id:
+            raise WorkspaceResourceNotFound()
+        branch.epics = data.epics
+        branch.features = data.features
+        branch.drafts = data.pbis
+        branch.plans = data.sprints
+        branch.releases = [r.id for r in data.releases]
+        return AffectedItem(id=target.id, name=tree.product.name, kind="product"), branch
+    if target.kind == "epic":
+        epic = await tree.require_item(Epic, target.id)
+        branch.features = [f for f in data.features if f.epic_id == epic.id]
+        branch.releases = sorted(next(e.release_ids for e in data.epics if e.id == epic.id))
+        branch.destinations = [_epic(e) for e in data.epics if e.id != epic.id]
+        return AffectedItem(id=epic.id, name=epic.name, kind="epic"), branch
+    feature = await tree.require_item(Feature, target.id)
+    branch.parent = feature.epic_id
+    branch.releases = sorted(await tree.feature_releases(feature.id))
+    names = {e.id: e.name for e in data.epics}
+    branch.destinations = [
+        AffectedItem(id=f.id, kind="feature", name=f"{names[f.epic_id]} / {f.name}")
+        for f in data.features
+        if f.id != feature.id
+    ]
+    return _feature(next(f for f in data.features if f.id == feature.id)), branch
+
+
+async def _plan(
+    tree: TreeReader, target: RetirementTarget, data: TreeSnapshot
+) -> tuple[AffectedItem, Branch]:
+    sprint = target.kind == "sprint"
+    row = await tree.require_item(Sprint if sprint else Release, target.id)
+    branch = Branch(
+        parent=tree.product.id,
+        releases=[],
+        drafts=[],
+        tasks=[],
+        plans=[],
+        revisions={},
+        hidden=await tree.hidden_members(row.id, sprint=sprint),
+    )
+    if sprint:
+        members = set(next(s.pbi_ids for s in data.sprints if s.id == row.id))
+        branch.drafts = [p for p in data.pbis if p.id in members]
+    else:
+        branch.drafts = [p for p in data.pbis if p.release_id == row.id]
+        branch.links = [_epic(e) for e in data.epics if row.id in e.release_ids] + [
+            _feature(f) for f in data.features if row.id in f.release_ids
+        ]
+    branch.links.extend(_affected(p) for p in branch.drafts)
+    return AffectedItem(id=row.id, name=row.name, kind=target.kind), branch
+
+
 async def _structure(
     tree: TreeReader, target: RetirementTarget, data: TreeSnapshot
 ) -> tuple[AffectedItem, Branch]:
-    if target.kind == "epic":
-        epic = await tree.require_item(Epic, target.id)
-        root = AffectedItem(id=epic.id, name=epic.name, kind="epic")
-        features = [f for f in data.features if f.epic_id == epic.id]
-        children = [AffectedItem(id=f.id, name=f.name, kind="feature") for f in features]
-        return root, Branch(
-            parent=tree.product.id,
-            releases=sorted(next(e.release_ids for e in data.epics if e.id == epic.id)),
-            drafts=[],
-            tasks=[],
-            plans=[],
-            revisions={},
-            links=children,
-        )
-    feature = await tree.require_item(Feature, target.id)
-    drafts = [p for p in data.pbis if p.feature_id == feature.id]
-    ids = {p.id for p in drafts}
-    tasks = [t for t in data.tasks if t.pbi_id in ids]
-    root = AffectedItem(id=feature.id, name=feature.name, kind="feature")
-    return root, Branch(
-        parent=feature.epic_id,
-        releases=sorted(await tree.feature_releases(feature.id)),
-        drafts=drafts,
-        tasks=tasks,
-        plans=_affected_plans(data.sprints, ids),
-        revisions=await tree.revisions(list(ids)),
+    if target.kind in ("release", "sprint"):
+        root, branch = await _plan(tree, target, data)
+    else:
+        root, branch = await _scope(tree, target, data)
+        if root.kind != "product":
+            ids = {f.id for f in branch.features} if root.kind == "epic" else {root.id}
+            branch.drafts = [p for p in data.pbis if p.feature_id in ids]
+    pbis = {p.id for p in branch.drafts}
+    branch.tasks = [t for t in data.tasks if t.pbi_id in pbis]
+    if root.kind != "product":
+        branch.plans = _affected_plans(data.sprints, pbis)
+    branch.revisions = await tree.revisions(list(pbis))
+    branch.events = await tree.protected_events(pbis)
+    branch.protected = bool(branch.events) or any(
+        p.stage not in ("draft", "ready") for p in branch.drafts
     )
+    return root, branch
 
 
 def _children(root: AffectedItem, branch: Branch) -> list[AffectedItem]:
-    if root.kind == "epic":
-        return branch.links
-    if root.kind == "task":
+    if root.kind in ("task", "release", "sprint"):
         return []
-    children = [_affected(p) for p in branch.drafts] if root.kind == "feature" else []
-    return [*children, *(_affected(t) for t in branch.tasks)]
+    children = [_epic(e) for e in branch.epics] + [_feature(f) for f in branch.features]
+    if root.kind != "pbi":
+        children.extend(_affected(p) for p in branch.drafts)
+    children.extend(_affected(t) for t in branch.tasks)
+    return children
 
 
 def _links(branch: Branch, data: TreeSnapshot) -> list[AffectedItem]:
     releases = set(branch.releases)
+    for feature in branch.features:
+        releases.update(feature.release_ids)
     releases.update(p.release_id for p in branch.drafts if p.release_id)
     links = [x for x in branch.links if x.kind == "criterion"]
     links.extend(
@@ -145,9 +261,7 @@ def _links(branch: Branch, data: TreeSnapshot) -> list[AffectedItem]:
     return links
 
 
-def _protection(
-    root: AffectedItem, branch: Branch, children: list[AffectedItem]
-) -> tuple[str | None, str | None]:
+def _protection(root: AffectedItem, branch: Branch) -> tuple[str | None, str | None]:
     if root.kind == "task" and (
         root.stage != "todo" or branch.protected or branch.drafts[0].stage not in ("draft", "ready")
     ):
@@ -158,27 +272,43 @@ def _protection(
             "This work has started or has protected history. Archive it to keep its record.",
             None,
         )
-    if children:
-        return (
-            "Move nested work first or archive this branch together.",
-            "Move the features first." if root.kind == "epic" else None,
+    return _branch_protection(root, branch)
+
+
+def _branch_protection(root: AffectedItem, branch: Branch) -> tuple[str | None, str | None]:
+    if root.kind in ("sprint", "release") and (branch.protected or branch.hidden):
+        reason = (
+            "Restore linked work first."
+            if branch.hidden
+            else "Keep this plan with its started or reviewed work."
         )
+        return reason, reason
+    if branch.protected:
+        return "This branch includes protected work. Archive to preserve its history.", None
     return None, None
 
 
 async def preview(tree: TreeReader, target: RetirementTarget) -> Impact:
     """Compare only affected records including execution and specification versions."""
+    if target.kind == "product" and tree.operation.access.role != "owner":
+        raise PermissionDenied()
     data = mapping.snapshot(tree.product, await tree.snapshot())
     if target.kind in ("pbi", "task"):
         root, branch = await _work(tree, target, data)
     else:
         root, branch = await _structure(tree, target, data)
     children = _children(root, branch)
-    links = _links(branch, data)
-    blocked, archive_blocked = _protection(root, branch, children)
+    links = branch.links if root.kind in ("sprint", "release") else _links(branch, data)
+    if root.kind == "product":
+        children.extend(links)
+        links = []
+    if not children:
+        branch.destinations = []
+    blocked, archive_blocked = _protection(root, branch)
     branch.revisions = dict(sorted(branch.revisions.items()))
     impact = Impact(
         root=root,
+        destinations=branch.destinations,
         children=children,
         parent_id=branch.parent,
         links=links,
@@ -196,16 +326,26 @@ def entry(row: Retirement) -> RecoveryEntry:
     """Use the archived label even when the original path has disappeared."""
     saved = Impact.model_validate_json(row.snapshot)
     return RecoveryEntry.model_validate(
-        {"id": row.id, "root": saved.root, "count": len(saved.children), "state": row.state}
+        {
+            "id": row.id,
+            "root": saved.root,
+            "count": 0 if saved.destination_id else len(saved.children),
+            "state": row.state,
+        }
     )
 
 
 async def _root(
     tree: TreeWriter, target: RetirementTarget, parent: UUID | None
-) -> NamedItem | Task:
+) -> NamedItem | Task | None:
+    if target.kind == "product":
+        return None
     if target.kind != "task":
         return await tree.require_item(
-            {"pbi": Pbi, "feature": Feature, "epic": Epic}[target.kind], target.id
+            {"release": Release, "sprint": Sprint, "pbi": Pbi, "feature": Feature, "epic": Epic}[
+                target.kind
+            ],
+            target.id,
         )
     if not parent:
         raise WorkspaceResourceNotFound()
@@ -216,12 +356,83 @@ async def _root(
     return row
 
 
+async def _parent(tree: TreeWriter, identifier: UUID) -> TaskParent:
+    row = await tree.require_item(Pbi, identifier)
+    plan = await tree.sprint_membership(identifier)
+    spec = await tree.find_specification(identifier)
+    return TaskParent(
+        id=row.id,
+        revision=spec.revision if spec else 0,
+        release_id=row.release_id,
+        sprint_id=plan.sprint_id if plan else None,
+    )
+
+
+async def _relocate(tree: TreeWriter, impact: Impact, destination: UUID) -> None:
+    if not any(d.id == destination for d in impact.destinations):
+        raise ImpactChanged()
+    for child in impact.children:
+        if impact.root.kind == "pbi":
+            await moving.move(
+                tree,
+                MoveTask(
+                    kind="task",
+                    id=child.id,
+                    source=await _parent(tree, impact.root.id),
+                    destination=await _parent(tree, destination),
+                    criterion_ids=[],
+                ),
+            )
+        elif child.kind == "feature" and impact.root.kind == "epic":
+            await moving.move(
+                tree,
+                MoveFeature(
+                    kind="feature",
+                    id=child.id,
+                    source_id=impact.root.id,
+                    destination_id=destination,
+                    release_ids=list(await tree.feature_releases(child.id)),
+                ),
+            )
+        elif child.kind == "pbi" and impact.root.kind == "feature":
+            item = await tree.require_item(Pbi, child.id)
+            plan = await tree.sprint_membership(child.id)
+            await moving.move(
+                tree,
+                MovePbi(
+                    kind="pbi",
+                    id=child.id,
+                    source_id=impact.root.id,
+                    destination_id=destination,
+                    release_id=item.release_id,
+                    sprint_id=plan.sprint_id if plan else None,
+                ),
+            )
+    impact.destination_id = destination
+
+
+async def _detach(tree: TreeWriter, impact: Impact) -> None:
+    for link in impact.links:
+        if link.kind != "pbi":
+            continue
+        if impact.root.kind == "sprint":
+            await services.assign_sprint(tree, link.id, impact.root.id, False)
+        elif impact.root.kind == "release":
+            await services.assign_release(tree, link.id, impact.root.id, None)
+
+
 async def retire(tree: TreeWriter, request: Retire) -> RecoveryEntry:
     """Never rely on a caller-supplied list of affected work."""
     impact = await preview(tree, request.target)
     if request.version != impact.version:
         raise ImpactChanged()
-    if impact.archive_blocked or (request.state == "trashed" and impact.blocked):
+    if request.destination_id is not None:
+        if request.state != "trashed":
+            raise ImpactChanged()
+        await _relocate(tree, impact, request.destination_id)
+    elif impact.archive_blocked or (request.state == "trashed" and impact.blocked):
         raise ImpactChanged()
+    await _detach(tree, impact)
+    impact.destinations = []
     root = await _root(tree, request.target, impact.parent_id)
     return entry(await tree.retire_branch(root, request.state, impact.model_dump_json()))

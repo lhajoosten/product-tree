@@ -3589,3 +3589,35 @@ test.describe("touch trash", () => {
     await expect(archive).toHaveCount(0);
   });
 });
+
+test("relocate nested work by keyboard before trashing only the parent", async ({ page }) => {
+  const { tree } = plan();
+  await open(page, tree, "#product/feature/" + checkout.id);
+  const root = { kind: "feature", id: checkout.id, name: checkout.name };
+  const destination = { ...root, id: crypto.randomUUID(), name: "Delivery" };
+  const children = tree.pbis.map((p) => ({ ...p, kind: "pbi" }));
+  await page.route("**/tree/impact", (route) =>
+    route.fulfill({ json: { root, children, destinations: [destination], version: "current" } }),
+  );
+  await page.route("**/tree/retire", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      target: { kind: "feature", id: checkout.id },
+      state: "trashed",
+      version: "current",
+      destination_id: destination.id,
+    });
+    return route.fulfill({ status: 409, json: { code: "impact_changed" } });
+  });
+  await page
+    .locator("[data-product-body]")
+    .getByRole("button", { name: "Actions for Checkout" })
+    .press("Enter");
+  await page.getByRole("button", { name: "Delete…", exact: true }).press("Enter");
+  const modal = page.getByRole("dialog", { name: "Delete feature" });
+  await expect(modal.getByRole("button", { name: "Move to trash" })).toBeVisible();
+  await modal.getByLabel("Nested work").selectOption(destination.id);
+  await expect(modal).toContainText("Only Checkout goes to Trash");
+  await modal.getByRole("button", { name: "Move work and trash parent" }).press("Enter");
+  await expect(modal.getByRole("alert")).toBeVisible();
+  await expect(modal.getByLabel("Nested work")).toHaveValue(destination.id);
+});

@@ -3,6 +3,7 @@ import type { RetirementTarget } from "@/api/generated/types.gen";
 export type RetirementAction =
   | { target: RetirementTarget; state: "archived" | "trashed" }
   | "recovery";
+export const CanRetireProduct = createContext(false);
 export const Retiring = createContext<((action: RetirementAction) => void) | undefined>(undefined);
 import { productKey } from "@/core/query/query";
 import type { MoveScope } from "./moving";

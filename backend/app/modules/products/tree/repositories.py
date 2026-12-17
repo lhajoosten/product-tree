@@ -10,6 +10,7 @@ from app.modules.products.public import (
     ProductIcon,
     ProductView,
     estimate_rules,
+    retire_product,
     set_background,
     set_icon,
 )
@@ -35,7 +36,7 @@ from app.modules.products.tree.exceptions import SprintNameTaken
 from app.modules.products.tree.lifecycle import Stage
 from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound
 from app.platform.persistence import Reader, Writer, translate_unique
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 
@@ -108,6 +109,44 @@ class TreeReader(Reader):
             )
         )
         return dict(rows.tuples().all())
+
+    def _active_releases(self) -> Select[tuple[UUID]]:
+        return select(Release.id).where(
+            Release.product_id == self.product.id, Release.retirement_id.is_(None)
+        )
+
+    async def protected_events(self, ids: set[UUID]) -> int:
+        """Count irreversible events, even when the displayed stage has changed back."""
+        return (
+            await self._session.scalar(
+                select(func.count())
+                .select_from(ExecutionEvent)
+                .where(
+                    ExecutionEvent.product_id == self.product.id,
+                    ExecutionEvent.pbi_id.in_(ids),
+                    ExecutionEvent.action != "ready",
+                )
+            )
+            or 0
+        )
+
+    async def hidden_members(self, plan: UUID, *, sprint: bool) -> bool:
+        """A hidden member must retain a valid assignment for its own recovery."""
+        member = (
+            Pbi.id.in_(
+                select(SprintMembership.pbi_id).where(
+                    SprintMembership.product_id == self.product.id,
+                    SprintMembership.sprint_id == plan,
+                )
+            )
+            if sprint
+            else Pbi.release_id == plan
+        )
+        return await self._exists(
+            select(Pbi.id).where(
+                Pbi.product_id == self.product.id, Pbi.retirement_id.is_not(None), member
+            )
+        )
 
     async def history(self, pbi: UUID) -> list[ExecutionEvent]:
         """Read one ordered stream scoped to the locked product."""
@@ -184,12 +223,18 @@ class TreeReader(Reader):
 
         epic_scope: dict[UUID, list[UUID]] = {}
         for link in await self._session.scalars(
-            select(ReleaseEpic).where(ReleaseEpic.product_id == self.product.id)
+            select(ReleaseEpic).where(
+                ReleaseEpic.release_id.in_(self._active_releases()),
+                ReleaseEpic.product_id == self.product.id,
+            )
         ):
             epic_scope.setdefault(link.epic_id, []).append(link.release_id)
         feature_scope: dict[UUID, list[UUID]] = {}
         for scope in await self._session.scalars(
-            select(ReleaseFeature).where(ReleaseFeature.product_id == self.product.id)
+            select(ReleaseFeature).where(
+                ReleaseFeature.release_id.in_(self._active_releases()),
+                ReleaseFeature.product_id == self.product.id,
+            )
         ):
             feature_scope.setdefault(scope.feature_id, []).append(scope.release_id)
         tasks = await self._session.execute(
@@ -277,6 +322,7 @@ class TreeReader(Reader):
         return set(
             await self._session.scalars(
                 select(ReleaseFeature.release_id).where(
+                    ReleaseFeature.release_id.in_(self._active_releases()),
                     ReleaseFeature.product_id == self.product.id,
                     ReleaseFeature.feature_id == feature,
                 )
@@ -300,7 +346,9 @@ class TreeReader(Reader):
 class TreeWriter(TreeReader, Writer):
     """Stage changes against the exclusively locked product."""
 
-    async def retire_branch(self, root: NamedItem | Task, state: str, snapshot: str) -> Retirement:
+    async def retire_branch(
+        self, root: NamedItem | Task | None, state: str, snapshot: str
+    ) -> Retirement:
         """Mark active descendants together, retaining independent retirements."""
         record = Retirement(
             product_id=self.product.id,
@@ -310,24 +358,43 @@ class TreeWriter(TreeReader, Writer):
         )
         self._add(record)
         await self._flush()
+        if root is None:
+            await retire_product(self.operation, self.product.id, record.id)
+            return record
         root.retirement_id = record.id
+        if not isinstance(root, (Epic, Feature, Pbi)):
+            return record
         if isinstance(root, Pbi):
             ids = [root.id]
-        elif isinstance(root, Feature):
+        else:
+            features = (
+                [root.id]
+                if isinstance(root, Feature)
+                else list(
+                    await self._session.scalars(
+                        update(Feature)
+                        .where(
+                            Feature.product_id == self.product.id,
+                            Feature.epic_id == root.id,
+                            Feature.retirement_id.is_(None),
+                        )
+                        .values(retirement_id=record.id)
+                        .returning(Feature.id)
+                    )
+                )
+            )
             ids = list(
                 await self._session.scalars(
                     update(Pbi)
                     .where(
                         Pbi.product_id == self.product.id,
-                        Pbi.feature_id == root.id,
+                        Pbi.feature_id.in_(features),
                         Pbi.retirement_id.is_(None),
                     )
                     .values(retirement_id=record.id)
                     .returning(Pbi.id)
                 )
             )
-        else:
-            return record
         specs = select(PbiSpecification.id).where(
             PbiSpecification.product_id == self.product.id, PbiSpecification.pbi_id.in_(ids)
         )

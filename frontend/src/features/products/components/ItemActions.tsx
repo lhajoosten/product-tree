@@ -1,4 +1,4 @@
-import { Retiring } from "../lib/retirement";
+import { CanRetireProduct, Retiring } from "../lib/retirement";
 import { Duplicating } from "../lib/duplicating";
 import { Ordering, orderable } from "../lib/ordering";
 import { Moving } from "../lib/moving";
@@ -224,18 +224,7 @@ export function ItemActions(props: Props) {
   commands.push(...positionCommands(props, move, order));
   const { kind, id } = props;
   if (copy) commands.push(copyCommand(copy));
-  if (retire && kind !== "unscheduled" && kind !== "release") {
-    commands.push({
-      label: "Archive…",
-      icon: Archive,
-      run: () => retire({ target: { kind, id }, state: "archived" }),
-    });
-    commands.push({
-      label: "Delete…",
-      icon: Trash2,
-      run: () => retire({ target: { kind, id }, state: "trashed" }),
-    });
-  }
+  addRetirement(commands, retire, { kind, id, name: props.name });
   return <Actions name={props.name} commands={commands} />;
 }
 
@@ -261,6 +250,24 @@ function copyCommand(run: () => void): Command {
   return { label: "Duplicate…", icon: Copy, run };
 }
 
+function addRetirement(
+  commands: Command[],
+  retire: ContextType<typeof Retiring>,
+  { kind, id }: Named,
+) {
+  if (retire && kind !== "unscheduled") {
+    commands.push({
+      label: "Archive…",
+      icon: Archive,
+      run: () => retire({ target: { kind, id }, state: "archived" }),
+    });
+    commands.push({
+      label: "Delete…",
+      icon: Trash2,
+      run: () => retire({ target: { kind, id }, state: "trashed" }),
+    });
+  }
+}
 function renameCommand(run: () => void): Command {
   return { label: "Rename", icon: Pencil, run };
 }
@@ -269,5 +276,9 @@ export function NameActions({ item }: { item: Named }) {
   const copy = useContext(Duplicating)(item);
   const commands = rename ? [renameCommand(rename)] : [];
   if (copy) commands.push(copyCommand(copy));
+  const owner = useContext(CanRetireProduct);
+  const retire = useContext(Retiring);
+  if (item.kind === "sprint" || (item.kind === "product" && owner))
+    addRetirement(commands, retire, item);
   return commands.length ? <Actions name={item.name} commands={commands} /> : null;
 }

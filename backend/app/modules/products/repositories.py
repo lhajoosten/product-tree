@@ -38,7 +38,7 @@ class ProductReader(Reader):
         """Order names case-insensitively with a stable tie breaker."""
         return await self._list(
             select(Product)
-            .where(Product.workspace_id == self._workspace)
+            .where(Product.retirement_id.is_(None), Product.workspace_id == self._workspace)
             .order_by(func.lower(Product.name), Product.id)
         )
 
@@ -46,7 +46,9 @@ class ProductReader(Reader):
         """Conceal mismatched IDs using the same failure as an absent product."""
         return await self._required(
             select(Product).where(
-                Product.workspace_id == self._workspace, Product.id == product_id
+                Product.retirement_id.is_(None),
+                Product.workspace_id == self._workspace,
+                Product.id == product_id,
             ),
             WorkspaceResourceNotFound,
         )
@@ -55,7 +57,11 @@ class ProductReader(Reader):
         """Return an immutable snapshot while retaining the root lock."""
         product = await self._required(
             select(Product)
-            .where(Product.workspace_id == self._workspace, Product.id == product_id)
+            .where(
+                Product.retirement_id.is_(None),
+                Product.workspace_id == self._workspace,
+                Product.id == product_id,
+            )
             .with_for_update(read=read),
             WorkspaceResourceNotFound,
         )
@@ -89,6 +95,17 @@ class ProductWriter(Writer):
 async def lock_product(op: WorkspaceOperation, product_id: UUID, *, read: bool) -> ProductView:
     """Hold the root lock until the explorer operation completes."""
     return await ProductReader(op).lock(product_id, read=read)
+
+
+async def retire_product(op: WorkspaceOperation, product_id: UUID, record: UUID) -> None:
+    """Hide the locked root without modifying independent descendant retirements."""
+    if op.access.role != "owner":
+        raise PermissionDenied()
+    await op.db.execute(
+        update(Product)
+        .where(Product.workspace_id == op.access.workspace_id, Product.id == product_id)
+        .values(retirement_id=record)
+    )
 
 
 async def rename_product(op: WorkspaceOperation, product_id: UUID, name: str) -> None:

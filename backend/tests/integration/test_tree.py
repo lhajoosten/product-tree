@@ -973,9 +973,88 @@ async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClien
     assert updated == {**rows, drafts[0]: {**rows[drafts[0]], "release_id": destination}}
 
 
+async def _branch_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
+    """Relocate atomically, detach plans and protect the product boundary."""
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
+    key = Authenticator()
+    await _enroll(editor, invite.json()["token"], "Editor", key)
+    assert (await _sign_in(editor, key)).status_code == 204
+    product = (await owner.post(f"{root}/products", json={"name": "Shop"})).json()
+    url = f"{root}/products/{product['id']}/tree"
+
+    async def create(client: httpx.AsyncClient, kind: str, **fields: str | None) -> str:
+        result = await client.post(url, json={"kind": kind, "name": "Same", **fields})
+        assert result.status_code == 200, result.text
+        return result.json()["id"]
+
+    release = await create(owner, "release")
+    epic = await create(owner, "epic", release_id=release)
+    source = await create(owner, "feature", epic_id=epic, release_id=release)
+    dest = await create(owner, "feature", epic_id=epic, release_id=None)
+    first = await create(owner, "pbi", feature_id=source, release_id=release)
+
+    async def review(kind: str, item: str) -> dict[str, object]:
+        target = {"kind": kind, "id": item}
+        response = await owner.post(url + "/impact", json=target)
+        assert response.status_code == 200, response.text
+        return {"target": target, "version": response.json()["version"], "state": "trashed"}
+
+    end = url + "/retire"
+    stale = await review("feature", source)
+    second = await create(owner, "pbi", feature_id=source, release_id=None)
+    assert (await editor.put(end, json={**stale, "destination_id": dest})).status_code == 409
+    current = await review("feature", source)
+    assert (await editor.put(end, json={**current, "destination_id": epic})).status_code == 409
+    assert {p["feature_id"] for p in (await owner.get(url)).json()["pbis"]} == {source}
+    moved = await editor.put(end, json={**current, "destination_id": dest})
+    assert moved.status_code == 200, moved.text
+    data = (await owner.get(url)).json()
+    assert {p["id"] for p in data["pbis"] if p["feature_id"] == dest} == {first, second}
+    assert data["features"][0]["release_ids"] == [release]
+    sprint = (await owner.post(url + "/sprints", json={"name": "Next"})).json()["id"]
+    assert (
+        await owner.put(f"{url}/pbis/{first}/sprint", json={"sprint_id": sprint, "included": True})
+    ).status_code == 204
+    for kind, plan in (("sprint", sprint), ("release", release)):
+        result = await editor.put(end, json=await review(kind, plan))
+        assert result.status_code == 200, result.text
+    data = (await owner.get(url)).json()
+    assert not data["sprints"]
+    assert not data["releases"]
+    assert not data["features"][0]["release_ids"]
+    assert not data["epics"][0]["release_ids"]
+    assert len(data["pbis"]) == 2
+    assert all(p["release_id"] is None for p in data["pbis"])
+    task = {
+        "kind": "task",
+        "id": None,
+        "revision": 0,
+        "name": "Reserve",
+        "change": "Verify",
+        "limits": "",
+        "criterion_ids": [],
+    }
+    assert (await editor.put(f"{url}/pbis/{second}/specification", json=task)).status_code == 200
+    request = await review("pbi", second)
+    assert (await editor.put(end, json={**request, "destination_id": first})).status_code == 200
+    assert (await editor.get(url)).json()["tasks"][0]["pbi_id"] == first
+    removed = await editor.put(end, json=await review("epic", epic))
+    assert removed.json()["count"] == 3
+    assert not (await owner.get(url)).json()["pbis"]
+    whole = await review("product", product["id"])
+    assert (await editor.post(url + "/impact", json=whole["target"])).status_code == 403
+    assert (await editor.put(end, json=whole)).status_code == 403
+    assert (await owner.put(end, json={**whole, "state": "archived"})).status_code == 200
+    assert (await editor.get(url)).status_code == 404
+    assert (await owner.get(f"{root}/products")).json() == []
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    "flow", [_tree_flow, _assignment_flow, _sprint_flow, _backlog_flow, _concurrent_changes]
+    "flow",
+    [_tree_flow, _assignment_flow, _sprint_flow, _backlog_flow, _concurrent_changes, _branch_flow],
 )
 def test_tree(flow: Callable[[httpx.AsyncClient, httpx.AsyncClient], Awaitable[None]]) -> None:
     """Exercise the explorer through authenticated requests."""

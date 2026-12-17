@@ -12,21 +12,22 @@ import { useImpact } from "../hooks/use-impact";
 import { useRecovery } from "../hooks/use-recovery";
 import { useRetire } from "../hooks/use-retire";
 import type { MoveScope } from "../lib/moving";
-import { Retiring, type RetirementAction } from "../lib/retirement";
+import { CanRetireProduct, Retiring, type RetirementAction } from "../lib/retirement";
 import { WorkStatus } from "./WorkStatus";
 
 type Context = { scope: MoveScope; selected: string[]; home: () => void };
 export function RetirementProvider({
   children,
+  owner,
   enabled,
   tree,
   ...context
-}: Context & { tree: TreeSnapshot; children: ReactNode; enabled: boolean }) {
+}: Context & { tree: TreeSnapshot; children: ReactNode; enabled: boolean; owner: boolean }) {
   const [target, set] = useState<RetirementAction>();
   return (
     <Retiring value={enabled ? set : undefined}>
       <MoveProvider {...context.scope} tree={tree} enabled={enabled}>
-        {children}
+        <CanRetireProduct value={owner}>{children}</CanRetireProduct>
       </MoveProvider>
       {enabled && target && (
         <RetirementDialog {...context} target={target} close={() => set(undefined)} />
@@ -87,14 +88,16 @@ function RetirementDialog(props: DialogProps) {
           action={action}
         />
       )}
-      <button
-        type="button"
-        className={actionButton({ tone: "secondary", class: "ml-2" })}
-        disabled={action.busy}
-        onClick={close}
-      >
-        {listing ? "Close" : "Cancel"}
-      </button>
+      {listing && (
+        <button
+          type="button"
+          className={actionButton({ tone: "secondary", class: "ml-2" })}
+          disabled={action.busy}
+          onClick={close}
+        >
+          Close
+        </button>
+      )}
       <DialogNotifications />
     </dialog>
   );
@@ -103,9 +106,11 @@ function Recovery({ scope }: { scope: MoveScope }) {
   const query = useRecovery(scope);
   if (query.isError)
     return (
-      <button className={actionButton()} onClick={() => void query.refetch()}>
-        Retry loading archive
-      </button>
+      <>
+        <button className={actionButton()} onClick={() => void query.refetch()}>
+          Retry loading archive
+        </button>
+      </>
     );
   if (query.isPending) return <output>Loading archive…</output>;
   if (!query.data.length) return <p>No archived or deleted items.</p>;
@@ -167,6 +172,13 @@ function Protection({
   trash: boolean;
   alternative: () => void;
 }) {
+  if ((impact.root.kind === "sprint" || impact.root.kind === "release") && !impact.archive_blocked)
+    return (
+      <p>
+        Linked PBIs stay in the backlog. They lose this {impact.root.kind} assignment. Other plans
+        stay unchanged.
+      </p>
+    );
   const reason = trash ? impact.blocked : impact.archive_blocked;
   if (!reason)
     return (
@@ -205,42 +217,149 @@ function Preview({
   alternative,
 }: PreviewProps) {
   const query = useImpact(scope, target);
-  const change = useRetire(scope, target.kind === "task" ? query.data?.parent_id : null);
+  const [choice, choose] = useState("");
+  const change = useRetire(
+    scope,
+    target.kind === "product",
+    target.kind === "task" ? query.data?.parent_id : target.kind === "pbi" && trash ? choice : null,
+  );
   if (query.isError)
     return (
-      <button className={actionButton()} onClick={() => void query.refetch()}>
-        Retry loading impact
-      </button>
+      <>
+        <button className={actionButton()} onClick={() => void query.refetch()}>
+          Retry loading impact
+        </button>
+        <button className={actionButton({ tone: "secondary" })} onClick={close}>
+          Cancel
+        </button>
+      </>
     );
   if (query.isPending) return <output>Checking affected work…</output>;
   const impact = query.data;
-  const blocked = trash ? impact.blocked : impact.archive_blocked;
+  const options = trash ? (impact.destinations ?? []) : [];
+  const destination = options.find((item) => item.id === choice);
+  const blocked = destination ? null : trash ? impact.blocked : impact.archive_blocked;
   function confirm() {
     void action.run(async () => {
       const result = await change.run({
         target,
         state: trash ? "trashed" : "archived",
         version: impact.version,
+        ...(destination && { destination_id: destination.id }),
       });
       if (result === skipped) return;
-      if ([impact.root, ...impact.children].some((item) => selected.includes(item.id))) home();
+      if (
+        target.kind !== "product" &&
+        [impact.root, ...impact.children].some((item) => selected.includes(item.id))
+      )
+        home();
       close();
     }, "Could not update this item. Reopen to review changes.");
   }
   return (
     <>
       <ImpactList impact={impact} />
-      <Protection impact={impact} trash={trash} alternative={alternative} />
+      <BranchChoice
+        impact={impact}
+        options={options}
+        destination={destination}
+        choose={choose}
+        busy={action.busy}
+        trash={trash}
+        alternative={alternative}
+      />
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      {!blocked && (
-        <Button
-          className={actionButton({ tone: trash ? "danger" : "primary" })}
-          disabled={change.busy || action.busy || query.isFetching}
-          loading={action.busy}
-          onClick={confirm}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          className={actionButton({ tone: "secondary" })}
+          disabled={action.busy}
+          onClick={close}
         >
-          {trash ? "Move to trash" : "Archive"}
-        </Button>
+          Cancel
+        </button>
+        {!blocked && (
+          <Button
+            className={actionButton({ tone: trash ? "danger" : "primary" })}
+            disabled={change.busy || action.busy || query.isFetching}
+            loading={action.busy}
+            onClick={confirm}
+          >
+            {destination ? "Move work and trash parent" : trash ? "Move to trash" : "Archive"}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+function BranchChoice({
+  impact,
+  options,
+  destination,
+  choose,
+  busy,
+  trash,
+  alternative,
+}: {
+  impact: Impact;
+  options: Impact["children"];
+  destination: Impact["root"] | undefined;
+  choose: (id: string) => void;
+  busy: boolean;
+  trash: boolean;
+  alternative: () => void;
+}) {
+  return (
+    <>
+      {options.length > 0 && (
+        <label className="grid gap-2 font-semibold">
+          Nested work
+          <select
+            className="min-h-11 min-w-0 w-full rounded-md border border-divider bg-raised px-3"
+            value={destination?.id ?? ""}
+            onChange={(event) => choose(event.target.value)}
+            disabled={busy}
+          >
+            <option value="">
+              {impact.blocked ? "Choose a destination" : "Move the whole branch to Trash"}
+            </option>
+            {options.map((item) => (
+              <option key={item.id} value={item.id}>
+                Move to {item.name}
+                {options.some((other) => other.id !== item.id && other.name === item.name)
+                  ? " · " + item.id.slice(-8)
+                  : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {destination ? (
+        <p>
+          Move nested work to <strong>{destination.name}</strong>.{" "}
+          {destination.kind === "pbi"
+            ? "Tasks will follow the new PBI’s plans without criterion links."
+            : "Keep current assignments and history."}{" "}
+          Only {impact.root.name} goes to Trash.
+        </p>
+      ) : (
+        <Protection impact={impact} trash={trash} alternative={alternative} />
+      )}
+      {trash && !impact.blocked && impact.children.length > 0 && (
+        <button
+          className={actionButton({ tone: "secondary" })}
+          onClick={alternative}
+          disabled={busy}
+        >
+          Review archive
+        </button>
+      )}
+
+      {impact.root.kind === "pbi" && impact.links?.some((link) => link.kind === "criterion") && (
+        <p>
+          Move linked tasks individually first if you want to keep them active and review their
+          criterion links.
+        </p>
       )}
     </>
   );
