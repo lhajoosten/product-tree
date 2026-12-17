@@ -2,6 +2,15 @@ export { Glyph } from "./Glyph";
 export { PasskeyIcon } from "./PasskeyIcon";
 export { VisibilityIcon } from "./VisibilityIcon";
 export {
+  ChartNoAxesColumn,
+  CalendarDays,
+  Circle,
+  CircleDot,
+  CircleDashed,
+  CircleCheck,
+  ListChecks,
+  List,
+  Plus,
   ArrowUp,
   ArrowDown,
   X,
@@ -12,6 +21,9 @@ export {
   Ticket,
   Copy,
   Users,
+  UserRound,
+  LogOut,
+  Layers,
   SlidersHorizontal,
   CircleHelp,
   ChevronDown,

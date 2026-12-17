@@ -58,7 +58,7 @@ test("recovers an expired session without replaying the unfinished write", async
 
   await page.getByRole("button", { name: "Rename workspace" }).click();
   await expect(
-    page.getByRole("button", { name: /Switch workspace, Unsaved workspace name/ }),
+    page.getByRole("button", { name: /^Account, .* in Unsaved workspace name/ }),
   ).toBeVisible();
   expect(state.renames).toEqual(["Unsaved workspace name", "Unsaved workspace name"]);
 });

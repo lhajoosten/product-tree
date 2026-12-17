@@ -111,6 +111,17 @@ Rate limits and challenge consumption commit separately so a rejected proof
 cannot reuse a challenge. The operator entry point is
 `python -m app.operator`.
 
+## Accounts
+
+`app/modules/accounts` owns the current user's profile API. It reuses the
+enrollment name constraint and calls `identity.public.rename_current_account`
+inside one transaction. Identity verifies and locks the session owner before
+comparing the expected account ID. The name on the existing account remains
+the source for sessions and workspace member lists.
+Private email has a separate account-scoped response. Identity owns proofs,
+verified uniqueness, delivery and recovery eligibility. Only a successful
+confirmation changes the recovery address and revokes older recovery grants.
+
 ## Typed persistence
 
 Product endpoints receive `ReadProducts` or `WriteProducts`. Their explicit

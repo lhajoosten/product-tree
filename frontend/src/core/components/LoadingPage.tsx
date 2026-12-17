@@ -50,13 +50,13 @@ function PageBones({ name }: { name: Layout }) {
   const bones = layouts[name];
   if ("breakpoints" in bones)
     return (
-      <div className="mx-auto max-w-6xl">
+      <div className="w-full">
         <Bones name={name} bones={bones} />
       </div>
     );
   return (
     <div className="grid h-full grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">
-      <div className="mx-auto w-full max-w-6xl">
+      <div className="w-full">
         <Bones name={name + "-header"} bones={bones.header} />
       </div>
       <div className={productSplit()} style={paneColumns()}>
@@ -69,7 +69,7 @@ function PageBones({ name }: { name: Layout }) {
           <div
             className={productBody({
               work: name === "detail",
-              list: name === "backlog" || name === "sprint",
+              list: name === "releases" || name === "backlog" || name === "sprint",
             })}
           >
             <Bones name={name} bones={bones.body} />

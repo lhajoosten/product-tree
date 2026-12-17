@@ -4,7 +4,7 @@ from datetime import timedelta
 from uuid import UUID
 
 from app.modules.identity.contracts import GrantKind, Invitation, Role, WorkspaceOperations
-from app.modules.identity.entities import Grant
+from app.modules.identity.entities import Grant, PendingEmail, VerifiedEmail
 from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRateLimited,
@@ -61,6 +61,9 @@ def invite(db: AsyncSession, workspace_id: UUID, issuer_id: UUID, role: Role) ->
 async def issue_recovery(db: AsyncSession, account_id: UUID, notification_address: str) -> str:
     """Issue a replacement grant after the operator has verified the account owner."""
     await active_account(db, account_id)
+    verified = await db.get(VerifiedEmail, account_id)
+    if verified and verified.address != notification_address:
+        raise AuthenticationFailed()
     await db.execute(delete(Grant).where(Grant.account_id == account_id, Grant.kind == "recovery"))
     return _grant(
         db,
@@ -126,6 +129,7 @@ async def deactivate(db: AsyncSession, account_id: UUID) -> None:
     """Disable the account without removing workspace ownership or work."""
     account = await active_account(db, account_id)
     account.disabled_at = now()
+    await db.execute(delete(PendingEmail).where(PendingEmail.account_id == account_id))
     await IdentityWriter(db).revoke_sessions(account_id)
     await db.execute(
         delete(Grant).where(or_(Grant.account_id == account_id, Grant.issuer_id == account_id))

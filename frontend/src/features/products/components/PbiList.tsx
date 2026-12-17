@@ -1,7 +1,8 @@
+import { tv } from "tailwind-variants";
 import { stages } from "../lib/execution";
 import { useRestoreRow } from "@/features/products/hooks/use-restore-row";
 import { useMemo, type ReactNode } from "react";
-import type { Draft, TreeSnapshot } from "@/api/generated/types.gen";
+import type { Draft, TreeSnapshot, WorkspaceSummary, SprintPlan } from "@/api/generated/types.gen";
 import type { Branch } from "@/features/products/lib/hierarchy";
 import { PbiInspector } from "./PbiInspector";
 import { usePbiInspection } from "@/features/products/hooks/use-pbi-inspection";
@@ -12,15 +13,34 @@ function locations(tree: TreeSnapshot) {
     tree.features.map((item) => [item.id, epics.get(item.epic_id) + " / " + item.name]),
   );
   const releases = new Map(tree.releases.map((item) => [item.id, item.name]));
-  const sprints = new Map<string, string>();
-  for (const plan of tree.sprints ?? []) for (const id of plan.pbi_ids) sprints.set(id, plan.name);
+  const sprints = new Map<string, SprintPlan>();
+  for (const plan of tree.sprints ?? []) for (const id of plan.pbi_ids) sprints.set(id, plan);
   const ranks = new Map(
     [...tree.pbis]
       .sort((a, b) => b.priority - a.priority)
       .map((item, index) => [item.id, index + 1]),
   );
-  return { features, releases, sprints, ranks };
+  const featureNames = new Map(tree.features.map((f) => [f.id, f.name]));
+  return { features, featureNames, releases, sprints, ranks };
 }
+
+const layout = tv({
+  slots: {
+    line: "grid items-center gap-x-2 gap-y-1.5",
+    rank: "relative min-w-5 text-center text-sm font-medium text-muted tabular-nums",
+    title: "min-w-0 flex-1",
+  },
+  variants: {
+    table: {
+      true: {
+        line: "grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)] @min-[46rem]:grid-cols-[1.25rem_minmax(0,1fr)_8.5rem_6rem_6rem_4.75rem] @min-[53rem]:grid-cols-[1.25rem_minmax(0,1fr)_9rem_7rem_7rem_5rem]",
+        rank: "row-start-1 @min-[46rem]:row-auto",
+        title: "col-span-2 @min-[46rem]:col-span-1",
+      },
+      false: { line: "grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2 sm:flex", rank: "row-span-2" },
+    },
+  },
+});
 
 type Props = {
   context: { accountId: string; workspaceId: string; productId: string };
@@ -28,14 +48,53 @@ type Props = {
   scope: Branch;
   items: Draft[];
   busy: boolean;
-  ranked?: boolean;
+  planning?: WorkspaceSummary;
   label: string;
   empty: string;
+  renderAssignments?: (item: Draft, current?: SprintPlan) => ReactNode;
   renderActions: (item: Draft, index: number) => ReactNode;
 };
 
-export function PbiList({
+function RowDescription({
+  item,
+  details,
+  table,
   ranked,
+}: {
+  item: Draft;
+  details: ReturnType<typeof locations>;
+  table: boolean;
+  ranked: boolean;
+}) {
+  const { features, featureNames, sprints } = details;
+  return (
+    <>
+      {table ? (
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
+          <span className="identifier" title={item.id}>
+            {item.id.slice(-8).toUpperCase()}
+          </span>
+          <span title={features.get(item.feature_id)}>{featureNames.get(item.feature_id)}</span>
+          <span className="sr-only">
+            {item.estimate_minutes ? item.estimate_minutes + " min" : "No estimate"}
+          </span>
+        </p>
+      ) : (
+        <p className="mt-1 metadata">{features.get(item.feature_id)}</p>
+      )}
+      {ranked && !table && (
+        <p className="mt-1 text-xs text-muted">
+          <strong className="font-medium text-foreground">{stages[item.stage ?? "draft"]}</strong> ·{" "}
+          {sprints.get(item.id)?.name ?? "No sprint"} ·{" "}
+          {item.estimate_minutes ? item.estimate_minutes + " min" : "No estimate"}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function PbiList({
+  planning,
   context,
   tree,
   scope,
@@ -44,76 +103,102 @@ export function PbiList({
   label,
   empty,
   renderActions,
+  renderAssignments,
 }: Props) {
+  const { line, rank, title } = layout({ table: Boolean(renderAssignments) });
+  const ranked = Boolean(planning);
   const list = useRestoreRow();
-  const { features, releases, sprints, ranks } = useMemo(() => locations(tree), [tree]);
-  const { select, inspection } = usePbiInspection(items);
-  if (!items.length)
-    return (
-      <p className="mt-6 rounded-xl border border-dashed border-divider p-6 text-center text-sm text-muted">
-        {empty}
-      </p>
-    );
+  const details = useMemo(() => locations(tree), [tree]);
+  const { releases, sprints, ranks } = details;
+  const { select, inspection } = usePbiInspection(items, planning ? tree.pbis : undefined);
   return (
     <>
-      <ol
-        ref={list}
-        aria-label={label}
-        aria-busy={busy}
-        className="mt-5 divide-y divide-divider border-y border-divider"
-      >
-        {items.map((item, index) => (
-          <li
-            key={item.id}
-            className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 py-4 has-[button[aria-expanded=true]]:bg-hover sm:flex"
-          >
-            <span className="relative row-span-2 min-w-5 text-center text-sm font-medium text-muted tabular-nums">
-              {ranked ? (
-                <>
-                  <span className="sr-only">Product rank </span>
-                  {ranks.get(item.id)}
-                </>
-              ) : (
-                index + 1
-              )}
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="font-semibold">
-                <button
-                  className="cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
-                  data-row-id={item.id}
-                  aria-haspopup="dialog"
-                  aria-expanded={inspection?.item.id === item.id}
-                  onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
-                >
-                  {item.name}
-                </button>
-              </h2>
-              <p className="mt-1 metadata">{features.get(item.feature_id)}</p>
-              {ranked && (
-                <p className="mt-1 text-xs text-muted">
-                  <strong className="font-medium text-foreground">
-                    {stages[item.stage ?? "draft"]}
-                  </strong>{" "}
-                  · {sprints.get(item.id) ?? "No sprint"}
-                </p>
-              )}
+      {!items.length ? (
+        <p className="mt-6 rounded-xl border border-dashed border-divider p-6 text-center text-sm text-muted">
+          {empty}
+        </p>
+      ) : (
+        <div className="@container relative mt-4">
+          {renderAssignments && (
+            <div
+              aria-hidden="true"
+              className={line({
+                className:
+                  "hidden rounded-t-lg bg-inset px-1 py-2.5 text-xs text-muted @min-[46rem]:grid",
+              })}
+            >
+              <span className="text-center">#</span>
+              <span>Backlog item</span>
+              <span>Status</span>
+              <span>Release</span>
+              <span>Sprint</span>
+              <span className="text-center">Priority</span>
             </div>
-            <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-badge px-2 py-1 text-xs font-medium text-link">
-              {item.release_id
-                ? releases.get(item.release_id)
-                : ranked
-                  ? "No release"
-                  : "Unscheduled"}
-            </span>
-            {renderActions(item, index)}
-          </li>
-        ))}
-      </ol>
+          )}
+          <ol
+            ref={list}
+            aria-label={label}
+            aria-busy={busy}
+            className="divide-y divide-divider border-y border-divider"
+          >
+            {items.map((item, index) => (
+              <li
+                key={item.id}
+                className={line({
+                  className: "px-1 py-3.5 has-[button[aria-expanded=true]]:bg-hover",
+                })}
+              >
+                <span className={rank()}>
+                  {ranked ? (
+                    <>
+                      <span className="sr-only">Product rank </span>
+                      {ranks.get(item.id)}
+                    </>
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <div className={title()}>
+                  <h2 className="font-semibold">
+                    <button
+                      className="cursor-pointer rounded-sm text-left wrap-anywhere hover:text-action hover:underline aria-expanded:text-action"
+                      data-row-id={item.id}
+                      aria-haspopup="dialog"
+                      aria-expanded={inspection?.item.id === item.id}
+                      onClick={(event) => select({ id: item.id, opener: event.currentTarget })}
+                    >
+                      {item.name}
+                    </button>
+                  </h2>
+                  <RowDescription
+                    item={item}
+                    details={details}
+                    table={Boolean(renderAssignments)}
+                    ranked={ranked}
+                  />
+                </div>
+                {renderAssignments ? (
+                  renderAssignments(item, sprints.get(item.id))
+                ) : (
+                  <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-badge px-2 py-1 text-xs font-medium text-link">
+                    {item.release_id
+                      ? releases.get(item.release_id)
+                      : ranked
+                        ? "No release"
+                        : "Unscheduled"}
+                  </span>
+                )}
+                {renderActions(item, index)}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {inspection && (
         <PbiInspector
           key={inspection.item.id}
           {...inspection}
+          planning={planning}
           {...context}
           tree={tree}
           byProduct={scope.key.split("/")[0] === "product"}

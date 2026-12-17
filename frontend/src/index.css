@@ -7,6 +7,7 @@
   --color-link: var(--color-teal-900);
   --color-hover: var(--color-emerald-50);
   --color-subtle: #f0f5f0;
+  --color-inset: #f2f6f5;
   --color-badge: #e8f3ec;
   --color-input: var(--color-stone-500);
   --color-error: var(--color-red-800);
@@ -102,6 +103,7 @@
     --color-link: #75e7d3;
     --color-hover: #20394c;
     --color-subtle: #1c3045;
+    --color-inset: #0e1623;
     --color-badge: #16383e;
     --color-input: #849ab1;
     --color-error: #ffa9af;
@@ -157,5 +159,14 @@
 @media (prefers-reduced-motion: reduce) {
   [data-boneyard-bone] {
     animation: none !important;
+  }
+}
+
+/* Captured positions scale between breakpoints, but the header logo has a fixed gutter. */
+[data-boneyard$="-header"] [data-boneyard-bone]:first-child {
+  left: 1rem !important;
+  width: 30px !important;
+  @media (width >= 40rem) {
+    left: 2rem !important;
   }
 }

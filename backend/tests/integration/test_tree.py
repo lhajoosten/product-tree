@@ -7,6 +7,9 @@ from uuid import UUID
 
 import httpx
 import pytest
+from app.modules.products.tree import services
+from app.modules.products.tree.exceptions import SprintConflict
+from app.modules.products.tree.repositories import TreeWriter
 from app.modules.products.tree.schemas import Draft, TreeSnapshot
 from app.platform.config import settings
 from sqlalchemy import text
@@ -270,14 +273,25 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
     a = await work("Orders")
     b = await work("Payments")
     detail = f"{tree}/pbis/{a}/specification"
+    spec = {
+        "kind": "specification",
+        "revision": 0,
+        "goal": "Reserve stock",
+        "scope": "",
+        "rules": "",
+        "examples": "",
+        "questions": "",
+        "criteria": [{"id": None, "text": "Hold one portion"}],
+    }
+    criterion = (await owner.put(detail, json=spec)).json()["criteria"][0]
     task = {
         "kind": "task",
         "id": None,
-        "revision": 0,
+        "revision": 1,
         "name": "Reserve",
         "change": "Hold one portion",
         "limits": "No billing",
-        "criterion_ids": [],
+        "criterion_ids": [criterion["id"]],
     }
     saved = (await owner.put(detail, json=task)).json()
     assert saved["tasks"][0]["change"] == task["change"]
@@ -339,6 +353,61 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
         )
     ).status_code == 204
     assert (await owner.get(tree)).json()["sprints"] == after["sprints"]
+    await _transfer_checks(owner, viewer, tree, a, second["id"], sprint["id"], foreign["id"])
+
+
+async def _transfer_checks(
+    owner: httpx.AsyncClient,
+    viewer: httpx.AsyncClient,
+    tree: str,
+    pbi: str,
+    source: str,
+    destination: str,
+    foreign: str,
+) -> None:
+    path = f"{tree}/pbis/{pbi}/sprint/transfer"
+    move = {"source_id": source, "destination_id": destination}
+    assert (await viewer.put(path, json=move)).status_code == 403
+    for field in move:
+        assert (await owner.put(path, json={**move, field: foreign})).status_code == 404
+    assert (await owner.put(path, json={**move, "destination_id": source})).status_code == 422
+    third = (await owner.post(tree + "/sprints", json={"name": "Third"})).json()["id"]
+    before = (await owner.get(tree)).json()
+    detail = f"{tree}/pbis/{pbi}/specification"
+    specification = (await owner.get(detail)).json()
+    transfer = services.transfer_sprint
+
+    async def interrupt(writer: TreeWriter, item: UUID, old: UUID, new: UUID) -> None:
+        await transfer(writer, item, old, new)
+        # Force the UPDATE to reach PostgreSQL before the transaction aborts.
+        await writer.flush_specification()
+        raise SprintConflict()
+
+    with patch.object(services, "transfer_sprint", interrupt):
+        assert (await owner.put(path, json=move)).status_code == 409
+    assert (await owner.get(tree)).json() == before
+
+    async with _client() as rival:
+        rival.cookies.update(owner.cookies)
+        requests = await asyncio.gather(
+            owner.put(path, json=move), rival.put(path, json={**move, "destination_id": third})
+        )
+    assert sorted(response.status_code for response in requests) == [204, 409]
+    winner = destination if requests[0].status_code == 204 else third
+    retry = {**move, "destination_id": winner}
+    assert (await owner.put(path, json=retry)).status_code == 204
+    after = (await viewer.get(tree)).json()
+    assert [plan["id"] for plan in after["sprints"] if pbi in plan["pbi_ids"]] == [winner]
+    assert after["pbis"] == before["pbis"]
+    assert after["tasks"] == before["tasks"]
+    assert (await viewer.get(detail)).json() == specification
+    assert (
+        await owner.put(
+            path.removesuffix("/transfer"), json={"sprint_id": winner, "included": False}
+        )
+    ).status_code == 204
+    assert (await owner.put(path, json=retry)).status_code == 409
+    assert all(pbi not in plan["pbi_ids"] for plan in (await owner.get(tree)).json()["sprints"])
 
 
 async def _backlog_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
@@ -479,6 +548,23 @@ async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClien
     assert rows[drafts[0]]["release_id"] == winner
     assert rows[drafts[1]]["feature_id"] == features[1]
     assert rows[drafts[1]]["release_id"] is None
+
+    # Release and sprint are independent even when two users update the same PBI.
+    sprint = await owner.post(f"{url}/sprints", json={"name": "Delivery"})
+    assert sprint.status_code == 200
+    sprint_id = sprint.json()["id"]
+    destination = next(release for release in releases if release != winner)
+    reschedule, plan = await asyncio.gather(
+        owner.put(target, json={"expected_release_id": winner, "release_id": destination}),
+        editor.put(
+            f"{url}/pbis/{drafts[0]}/sprint", json={"sprint_id": sprint_id, "included": True}
+        ),
+    )
+    assert (reschedule.status_code, plan.status_code) == (204, 204)
+    current = (await editor.get(url)).json()
+    assert current["sprints"] == [{**sprint.json(), "pbi_ids": [drafts[0]]}]
+    updated = {row["id"]: row for row in current["pbis"]}
+    assert updated == {**rows, drafts[0]: {**rows[drafts[0]], "release_id": destination}}
 
 
 @pytest.mark.integration

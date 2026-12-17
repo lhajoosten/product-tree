@@ -23,6 +23,15 @@ export type SkeletonRoute = {
 const registry = {
   "/enroll": null,
   "/recover": null,
+  "/profile": {
+    message: "Loading profile…",
+    defaultView: {
+      name: "profile",
+      ready: '[data-view="profile"]',
+      sources: ["features/accounts/components/Profile.tsx"],
+    },
+    variants: [],
+  },
   "/": {
     message: "Loading account…",
     defaultView: {
@@ -88,12 +97,24 @@ const registry = {
     },
     variants: [
       {
+        name: "releases",
+        example: "?view=releases#product",
+        matches: (search) => search.get("view") === "releases",
+        ready: "[data-release-view]",
+        sources: [
+          "features/products/components/Releases.tsx",
+          "features/products/components/PbiList.tsx",
+        ],
+      },
+      {
         name: "backlog",
         example: "?view=backlog#product",
         matches: (search) => search.get("view") === "backlog",
         ready: '[aria-label="Prioritized PBIs"]',
         sources: [
           "features/products/components/Backlog.tsx",
+          "features/products/components/BacklogAssignments.tsx",
+          "features/products/components/WorkStatus.tsx",
           "features/products/components/PbiList.tsx",
         ],
       },
@@ -101,9 +122,11 @@ const registry = {
         name: "sprint",
         example: "?view=sprint#product",
         matches: (search) => search.get("view") === "sprint",
-        ready: '[aria-label="Sprint PBIs"]',
+        ready: '[aria-label="Sprint work"]',
         sources: [
           "features/products/components/Sprint.tsx",
+          "features/products/components/SprintBoard.tsx",
+          "features/products/components/WorkStatus.tsx",
           "features/products/components/PbiList.tsx",
         ],
       },

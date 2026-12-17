@@ -24,10 +24,10 @@ const select = tv({
         indicator: "right-3",
       },
       compact: {
-        root: "inline-flex",
+        root: "inline-flex max-w-full",
         label: "sr-only",
         control:
-          "min-h-[30px] cursor-pointer bg-transparent text-[13px] py-1 pr-5 pl-1 hover:bg-hover",
+          "min-h-[30px] max-w-full truncate cursor-pointer bg-transparent text-[13px] py-1 pr-5 pl-1 hover:bg-hover",
         indicator: "right-0",
       },
     },

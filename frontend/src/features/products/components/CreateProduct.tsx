@@ -69,7 +69,7 @@ export function CreateProduct(
         event.preventDefault();
         dismiss();
       }}
-      className="m-auto w-[calc(100%-28px)] max-w-[438px] rounded-2xl bg-raised p-5 text-foreground shadow-2xl backdrop:bg-scrim sm:p-7"
+      className="m-auto w-[calc(100%-28px)] max-w-[438px] rounded-2xl border border-divider bg-raised p-5 text-foreground shadow-xl backdrop:bg-scrim sm:p-7"
     >
       <form
         onSubmit={(event) => {

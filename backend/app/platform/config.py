@@ -3,8 +3,10 @@
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    EmailStr,
     Field,
     HttpUrl,
+    SecretStr,
     StringConstraints,
     ValidationInfo,
     field_validator,
@@ -41,6 +43,12 @@ class Settings(BaseSettings):
 
     auth_origin: NonBlank | None = None
     auth_rp_id: NonBlank | None = None
+    email_backend: Literal["smtp", "console"] = "smtp"
+    smtp_host: NonBlank | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: NonBlank | None = Field(default=None, repr=False)
+    smtp_password: SecretStr | None = None
+    smtp_sender: EmailStr | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -88,6 +96,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_deployment(self) -> Self:
         """Prevent local defaults from silently configuring a deployed service."""
+        if self.email_backend == "console" and self.environment != "development":
+            raise ValueError("EMAIL_BACKEND=console requires ENVIRONMENT=development")
         if self.openlit_endpoint and not self.telemetry_endpoint:
             raise ValueError("OPENLIT_ENDPOINT requires TELEMETRY_ENDPOINT")
         if self.environment in ("staging", "production"):

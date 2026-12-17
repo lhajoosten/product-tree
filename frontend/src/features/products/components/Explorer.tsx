@@ -31,10 +31,10 @@ const explorerStyles = tv({
     explorer:
       " min-w-0 bg-explorer pt-2 pr-3 pb-6 pl-4 text-[14px] text-explorer-ink max-[740px]:max-h-[40%] max-[740px]:pr-4 max-[740px]:py-0",
     banner:
-      "relative isolate mx-0.5 mt-0.5 mb-[13px] flex h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] has-[[aria-current]]:outline-2 has-[[aria-current]]:outline-offset-1 has-[[aria-current]]:outline-focus",
+      "relative isolate mx-0.5 mt-0.5 mb-[13px] grid grid-cols-[minmax(0,1fr)_2.5rem] h-[108px] overflow-hidden rounded-[10px] bg-[#164d43] has-[[aria-current]]:outline-2 has-[[aria-current]]:outline-offset-1 has-[[aria-current]]:outline-focus",
 
-    title: "flex-1 pb-2.5 text-[16px] tracking-[-0.015em] [&>svg]:mb-[19px]",
-    toggle: "w-6 flex-none justify-center [&[aria-expanded=true]>svg]:rotate-90 pb-[22px]",
+    title: "pl-3 pr-0 pb-2.5 text-[16px] tracking-[-0.015em] [&>svg]:mb-[19px]",
+    toggle: "justify-center [&[aria-expanded=true]>svg]:rotate-90 pb-[22px]",
     collapse: "p-1 items-center hover:bg-explorer-hover",
   },
   compoundSlots: [
@@ -45,7 +45,7 @@ const explorerStyles = tv({
     {
       slots: ["title", "toggle"],
       class:
-        "items-end self-stretch px-3.5 leading-[1.35] text-white [text-shadow:0_1px_5px_#06182885] hover:bg-[#ffffff12] focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-white",
+        "items-end self-stretch leading-[1.35] text-white [text-shadow:0_1px_5px_#06182885] hover:bg-[#ffffff12] focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-white",
     },
 
     {
@@ -174,7 +174,12 @@ export function Explorer({
         </div>
         <nav aria-label="Product hierarchy">
           <div data-slot="product-banner" className={banner()}>
-            <Artwork background={background} />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 -z-10 overflow-hidden [&>img]:aspect-[5/2] [&>img]:min-w-[270px] [&>img]:h-auto [&>img]:left-2/3 [&>img]:-translate-x-2/3 [&>img]:top-1/4 [&>img]:-translate-y-1/4 after:absolute after:inset-0 after:-z-10 after:bg-linear-to-t after:from-black/70 after:to-transparent after:to-70%"
+            >
+              <Artwork background={background} />
+            </div>
             <button
               aria-current={nav.activeKey === root.key || undefined}
               className={title()}

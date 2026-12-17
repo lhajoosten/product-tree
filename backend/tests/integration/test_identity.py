@@ -49,6 +49,43 @@ from .browser import (
 from .database import engine
 
 
+async def _profile_flow(owner: httpx.AsyncClient, other: httpx.AsyncClient) -> None:
+    key, account_id, first, _ = await _bootstrap(owner)
+    second = (await owner.post("/api/workspaces/", json={"name": "Second"})).json()["id"]
+    path = "/api/accounts/me"
+    body = {"name": "  New name  ", "expected_account_id": str(account_id)}
+    assert (await other.patch(path, json=body)).status_code == 401
+    assert (
+        await owner.patch(path, json=body, headers={"Origin": "https://other.example.test"})
+    ).status_code == 403
+    invitation = await owner.post(f"/api/workspaces/{first}/invitations", json={"role": "viewer"})
+    viewer = Authenticator()
+    await _enroll(other, invitation.json()["token"], "Viewer", viewer)
+    assert (await _sign_in(other, viewer)).status_code == 204
+    assert (await other.patch(path, json=body)).status_code == 409
+    current = (await other.get("/api/auth/session")).json()["account"]
+    assert current["name"] == "Viewer"
+    removed = await owner.delete(f"/api/workspaces/{first}/members/{current['id']}")
+    assert removed.status_code == 204
+    own = {"name": "Former viewer", "expected_account_id": current["id"]}
+    assert (await other.patch(path, json=own)).status_code == 204
+    session = (await other.get("/api/auth/session")).json()
+    assert session["account"]["name"] == "Former viewer"
+    assert session["workspaces"] == []
+    assert (await other.delete("/api/auth/session")).status_code == 204
+    assert (await owner.get("/api/auth/session")).json()["account"]["name"] == "Owner"
+    saved = await owner.patch(path, json=body)
+    assert saved.status_code == 204
+    assert saved.headers["Cache-Control"] == "no-store"
+    assert (await _sign_in(other, key)).status_code == 204
+    expected = {"id": str(account_id), "name": "New name"}
+    assert (await other.get("/api/auth/session")).json()["account"] == expected
+    for workspace in (first, second):
+        assert (await owner.get(f"/api/workspaces/{workspace}/members")).json() == [
+            {**expected, "role": "owner"}
+        ]
+
+
 async def _workspace_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
     _, account_id, workspace, _ = await _bootstrap(owner)
     initial = (await owner.get("/api/auth/session")).json()
@@ -466,6 +503,7 @@ def test_operator_enrollment_rollback() -> None:
 @pytest.mark.parametrize(
     "flow",
     [
+        "profile",
         "workspace",
         "roles",
         "canonical_values",
@@ -482,6 +520,8 @@ def test_identity_boundary(flow: str) -> None:
         try:
             async with _client() as first, _client() as second:
                 match flow:
+                    case "profile":
+                        await _profile_flow(first, second)
                     case "workspace":
                         await _workspace_flow(first, second)
                     case "roles":

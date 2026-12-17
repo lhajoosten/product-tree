@@ -54,7 +54,7 @@ export function WorkspacePage({
 }) {
   if (result.kind === "unavailable") {
     return (
-      <Page layout="account">
+      <Page layout="account" brandOnly>
         <AccountLayout illustrated={false}>
           <div className="space-y-5">
             <span

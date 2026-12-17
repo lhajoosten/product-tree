@@ -166,14 +166,14 @@ export function InvitationDialog(props: InvitationProps) {
         close();
       }}
       aria-labelledby="invite-title"
-      className="m-auto w-[calc(100%-28px)] max-w-[438px] space-y-4 rounded-2xl bg-raised p-5 text-sm wrap-anywhere text-foreground shadow-xl backdrop:bg-scrim sm:p-7"
+      className="m-auto w-[calc(100%-28px)] max-w-[438px] space-y-4 rounded-2xl border border-divider bg-raised p-5 text-sm wrap-anywhere text-foreground shadow-xl backdrop:bg-scrim sm:p-7"
     >
       <div className="flex items-center justify-between gap-2">
         <h2
           tabIndex={-1}
           ref={heading}
           id="invite-title"
-          className="text-[22px] leading-tight font-semibold tracking-tight"
+          className="text-2xl font-semibold tracking-tight"
         >
           {title}
         </h2>

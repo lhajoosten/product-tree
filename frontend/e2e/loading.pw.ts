@@ -13,6 +13,7 @@ for (const [view, width] of [
   ["tree", 414],
   ["detail", 320],
   ["backlog", 820],
+  ["releases", 820],
   ["sprint", 750],
   ["detail", 1728],
 ] as const) {

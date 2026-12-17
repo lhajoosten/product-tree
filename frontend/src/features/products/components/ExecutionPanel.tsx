@@ -129,7 +129,7 @@ function CheckStatus({ work, view }: { work: WorkStatus; view: Execution }) {
   ) : null;
 }
 
-function Actions({ accountId, path, tree, taskId }: Props) {
+export function ExecutionActions({ accountId, path, tree, taskId }: Props) {
   const { query, mutation } = useExecution(accountId, path);
   const action = useIdentityAction();
   if (query.isError)
@@ -172,18 +172,20 @@ function Actions({ accountId, path, tree, taskId }: Props) {
   );
 }
 
-export function ExecutionPanel(props: Props) {
-  const [open, setOpen] = useState(false);
+export function ExecutionPanel({
+  disclosure,
+  ...props
+}: Props & {
+  disclosure?: { open: boolean; toggle: () => void };
+}) {
+  const [local, setLocal] = useState(false);
+  const { open, toggle } = disclosure ?? { open: local, toggle: () => setLocal(!local) };
   return (
     <div className="mt-3">
-      <Button
-        className={actionButton({ tone: "secondary" })}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
+      <Button className={actionButton({ tone: "secondary" })} aria-expanded={open} onClick={toggle}>
         {open ? "Hide actions" : "Actions and history"}
       </Button>
-      {open && <Actions {...props} />}
+      {open && <ExecutionActions {...props} />}
     </div>
   );
 }

@@ -6,9 +6,10 @@ from shutil import copyfile
 from unittest.mock import patch
 
 import pytest
+from alembic import command
 from app.hooks import migration_lifespan
 from app.migrations import runner
-from sqlalchemy import text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -78,5 +79,43 @@ def test_startup_upgrades_and_rolls_back(tmp_path: Path) -> None:
                 await _check_upgrade(tmp_path, database)
         finally:
             await database.dispose()
+
+    asyncio.run(run())
+
+
+@pytest.mark.integration
+def test_profile_migration_preserves_unverified_accounts() -> None:
+    """A past recovery recipient must never become a verified identity implicitly."""
+
+    def upgrade(connection: Connection) -> None:
+        connection.execute(text("CREATE SCHEMA profile_probe"))
+        connection.execute(text("SET LOCAL search_path TO profile_probe"))
+        config = runner.migration_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0011_execution")
+        connection.execute(
+            text("INSERT INTO accounts (id, name) VALUES (gen_random_uuid(), 'Owner')")
+        )
+        connection.execute(
+            text(
+                "INSERT INTO recovery_notices (id, account_id, recipient, created_at) "
+                "SELECT gen_random_uuid(), id, 'old@example.org', now() FROM accounts"
+            )
+        )
+        command.upgrade(config, "0012_profile_email")
+        assert connection.scalar(text("SELECT name FROM accounts")) == "Owner"
+        assert connection.scalar(text("SELECT count(*) FROM verified_emails")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM pending_emails")) == 0
+        assert (
+            connection.scalar(text("SELECT recipient FROM recovery_notices")) == "old@example.org"
+        )
+
+    async def run() -> None:
+        try:
+            async with engine.connect() as connection:
+                # The connection rolls the entire isolated schema back on exit.
+                await connection.run_sync(upgrade)
+        finally:
+            await engine.dispose()
 
     asyncio.run(run())

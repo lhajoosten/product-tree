@@ -551,6 +551,15 @@ Use `enrollment` for setup and invitations and `recovery` for replacement.
 A mismatch returns the same rejection as an invalid grant before the device
 prompt opens. Older clients that omit the field retain grant-based behavior.
 
+### Account profile
+
+Read the current account from `GET /api/auth/session`. Send `name` and
+`expected_account_id` to `PATCH /api/accounts/me` with the browser session
+and configured origin. The name uses the enrollment limit of 1–120 characters
+after trimming. The server updates only the session owner and returns 204.
+A changed account returns 409 (`identity_conflict`). Reload the session and
+discard the previous account's edits. No workspace membership is required.
+
 ### Workspace products
 
 Use `GET /api/workspaces/{workspace_id}/products` for the name-sorted list
@@ -585,6 +594,80 @@ Independent decisions exclude the responsible implementers or baseline proposer.
 Dependency override approval always excludes both requester and implementers.
 Product approval requires a human and grants no release authority.
 
+### Private profile email
+
+Migration `0012_profile_email` starts every existing account without an email.
+Past recovery notices are never proof of ownership. Passkey sign-in works
+without email and during mail outages. Keep verification optional until every
+owner has a working mailbox or an independently verified recovery path. Check
+delivery, outstanding accounts and support procedures before any enforcement.
+
+#### Editing profile emails
+
+Edit the typed React Email components in `frontend/emails/account.tsx`.
+From `frontend/`, run `pnpm generate:emails` and commit the HTML and text
+files in `backend/app/modules/identity/templates/` with the source change.
+Run `pnpm check:emails` to check for stale output, as CI does. Open a generated
+HTML file in a browser to preview its layout.
+
+The Python package includes these files. Only the build tools need Node.
+Keep `{{verification_code}}` in text content, outside attributes and links.
+Python substitutes the actual code just before delivery and escapes it in
+HTML. SMTP includes both alternatives. The local terminal uses plain text.
+
+#### Local terminal delivery
+
+From `backend/`, run the API in a private interactive terminal on Linux, WSL
+or macOS. No SMTP settings are needed.
+
+```sh
+ENVIRONMENT=development EMAIL_BACKEND=console uv run fastapi dev
+```
+
+Sign in, open **My profile → Add email**, enter a test address such as
+`tester@example.org` and paste the code from the API terminal. No email
+leaves the process. To inspect an address change notice, run
+`ENVIRONMENT=development EMAIL_BACKEND=console uv run python -m app.operator deliver-email-changes`
+against the same local database. This consumes queued notices, so use a
+development database only.
+
+You can also set both variables in `backend/.env` and restart the API.
+Console delivery writes to `/dev/tty` directly. Avoid recorded or shared
+terminals. Without a controlling terminal, delivery fails without printing
+to logs or falling back to SMTP. Test, staging and production configurations
+reject console delivery.
+
+#### SMTP delivery
+
+`EMAIL_BACKEND=smtp` is the default. Set `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD`
+and an authorized `SMTP_SENDER` on the API and notification worker. Supply
+credentials through the deployment secret store. The relay must support
+authenticated SMTP after STARTTLS with a trusted certificate. Missing settings
+or a relay rejection leave existing addresses and pending codes intact.
+Test delivery to a controlled mailbox before enabling the feature for users.
+Schedule the following command regularly with the same database and SMTP
+configuration. It sends up to 100 queued changes to previous addresses per
+run. Monitor nonzero exits and retry after correcting transport failures.
+Keep the separate sendmail job below for passkey notices.
+
+```sh
+uv run python -m app.operator deliver-email-changes
+```
+
+After passkey sign-in, choose **My profile** and **Add email** or **Change
+email**. Paste the latest single-use code into the profile within 15 minutes.
+Both sending and confirming require a passkey check within five minutes.
+A successful resend replaces the previous code. Requests are limited to
+three per account and five per destination in fixed five-minute windows.
+Only a digest is stored. Keep messages, codes and SMTP credentials out of logs.
+
+Email validation trims surrounding whitespace, normalizes Unicode and
+lowercases the domain. The local part retains case, dots and plus tags.
+Only verified addresses are unique. A pending claim reserves nothing and
+the old address remains current until confirmation. A competing claim
+cannot merge accounts or displace an existing owner. Addresses stay out
+of workspace membership lists and session summaries.
+
 ### Operator recovery and suspension
 
 Before enrollment, establish an independently trusted contact or identity
@@ -593,6 +676,11 @@ session response or the owner's workspace membership view through the API. For
 recovery, use that existing record to verify the requester out of band. An
 email request or contact supplied during recovery is insufficient. Verify the
 notification address against the existing record before issuing the token.
+If the account has a verified profile email, the supplied address must also
+match that current address. A pending address is ineligible. Confirmation
+revokes any outstanding recovery grant, including one issued before the
+first verification. Owners without a verified email retain the independent
+operator procedure. A mailbox alone never authorizes recovery.
 
 ```sh
 uv run python -m app.operator recover ACCOUNT_ID --verified-address OWNER_ADDRESS
@@ -729,5 +817,11 @@ A duplicate returns 409 with `sprint_name_taken`.
 Send `sprint_id` and an `included` boolean to
 `PUT /api/workspaces/{workspace_id}/products/{product_id}/tree/pbis/{pbi_id}/sprint`.
 Repeat additions or removals return 204. A PBI in a different sprint returns
-409 with `sprint_conflict`. Remove it from that sprint explicitly before adding
-it elsewhere. Membership survives release changes and backlog reordering.
+409 with `sprint_conflict`. Membership survives release changes and backlog reordering.
+
+To move work, send the reviewed `source_id` and a distinct `destination_id`
+to `PUT /api/workspaces/{workspace_id}/products/{product_id}/tree/pbis/{pbi_id}/sprint/transfer`.
+The product lock covers both the membership check and the update. A replay
+already at the destination succeeds with 204. Missing or unexpected membership
+returns 409. Both plans must belong to this product. The same estimate rule
+applies as for a new addition.

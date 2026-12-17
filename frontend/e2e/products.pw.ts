@@ -209,7 +209,7 @@ test("viewers see read-only states and can open long names at 320px", async ({ p
   await expect(page.getByText(/Members|administration/i)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await link.click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("P".repeat(120));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   state.member = false;
@@ -319,17 +319,17 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
     if (url.pathname.startsWith("/api/")) reads.push(url.pathname.slice(4));
   });
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
   reads.length = 0;
-  await page.getByRole("button", { name: /Switch workspace/ }).click();
+  await page.getByRole("button", { name: /^Account,/ }).click();
   await page.getByRole("link", { name: "Products", exact: true }).click();
   await expect(page.getByRole("link", { name })).toBeVisible();
   expect(reads).toEqual(["/auth/session", home]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail]);
   state.account = secondAccount;
@@ -339,7 +339,7 @@ test("reuses recent snapshots only after fresh access checks on Back", async ({ 
   expect(reads).toEqual(["/auth/session", home, path]);
   reads.length = 0;
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(reads).toEqual(["/auth/session", home, detail, detail + "/tree"]);
 });
@@ -351,7 +351,7 @@ for (const outcome of ["success", "offline", "denied", "expired session"] as con
     await products(page, [{ id: requestId, name }]);
     await open(page);
     await page.getByRole("link", { name }).click();
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
     await page.clock.setFixedTime(now + 16_000);
     const cached = page.getByRole("link", { name });
@@ -401,7 +401,7 @@ test("active product views and workspace tabs do not start a new load", async ({
   });
   await page.getByRole("link", { name: "Products", exact: true }).click();
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   expect(calls).toHaveLength(4);
   calls.length = 0;
@@ -477,7 +477,9 @@ test("rechecks the product before reusing a tree when product access is lost", a
   items.length = 0;
   await page.route("**/api" + detail, async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toHaveCount(
+      0,
+    );
     await route.fallback();
   });
   await page.goBack();
@@ -491,7 +493,7 @@ test("waits for current authorization before showing a previously opened tree", 
   const { state } = await products(page, [{ id: requestId, name }]);
   await open(page);
   await page.getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(name);
   const loaded = page.waitForResponse((response) => response.url().endsWith(home));
   await page.getByRole("link", { name: "All products" }).click();
@@ -500,7 +502,9 @@ test("waits for current authorization before showing a previously opened tree", 
   state.member = false;
   await page.route(`**/api/workspaces/${workspaceId}`, async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toHaveCount(
+      0,
+    );
     await route.fallback();
   });
   await page.getByRole("link", { name }).click();
@@ -757,7 +761,9 @@ test("back navigation checks the session before restoring private data", async (
   await page.context().clearCookies();
   await page.route("**/api/auth/session", async (route) => {
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Product backlog", exact: true })).toHaveCount(
+      0,
+    );
     await route.fallback();
   });
   await page.goBack();
@@ -836,9 +842,17 @@ test("keeps product navigation in the header and switches products with the keyb
   await backlog.click();
   await expect(backlog).toHaveAttribute("aria-pressed", "true");
   await expect(header.getByRole("link", { name: "Members" })).toHaveCount(0);
-  const workspace = header.getByRole("button", { name: /Switch workspace/ });
+  const workspace = header.getByRole("button", { name: /^Account,/ });
   await workspace.click();
   await expect(header.getByRole("link", { name: "Members" })).toBeVisible();
+  const menu = header.getByRole("navigation", { name: "Workspace" });
+  await expect(menu.locator("[aria-current]")).toHaveCount(0);
+  const rows = await menu
+    .getByRole("link")
+    .evaluateAll((links) => links.map((el) => el.getBoundingClientRect()));
+  expect(rows).toHaveLength(3);
+  expect(rows[1].top).toBeGreaterThanOrEqual(rows[0].bottom);
+  expect(rows[2].top).toBeGreaterThanOrEqual(rows[1].bottom);
   await page.keyboard.press("Escape");
   const picker = header.getByRole("button", { name: /Switch product,/ });
   await picker.press("Enter");
@@ -887,15 +901,16 @@ test("directory remembers sprint mode separately per account and product and hon
   await button("Sprint").click();
   const picker = page.getByLabel("Selected sprint");
   await picker.selectOption(sprint.id);
-  await button("Work board").click();
-  await button("Plan from backlog").click();
+  await button("Board").click();
+  await button("Planning").click();
   await directory();
   await page.getByRole("link", { name: "Field notes" }).click();
   await expect(page).toHaveURL(path + "/" + secondAccount + "?view=backlog");
   await directory();
   await enter();
   await expect(picker).toHaveValue(sprint.id);
-  await button("View sprint").click();
+  await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
+  await button("Board").click();
   await expect(page.getByRole("region", { name: "Sprint work" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("region", { name: "Sprint work" })).toBeVisible();
@@ -963,7 +978,7 @@ test("restores a bookmarked branch, identifies removed scope and recovers from m
   await enter();
   await expect(page.getByText(/That path is unavailable/)).toBeVisible();
   await page.getByRole("button", { name: "Show whole product" }).click();
-  await expect(page.getByRole("heading", { name: "Backlog" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product backlog" })).toBeVisible();
   await directory();
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((candidate) =>
@@ -992,4 +1007,83 @@ test("the product header opens the existing creation dialog and respects cancell
   await expect(page.getByRole("button", { name: "New product" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+test("the directory restores Releases and narrow product controls remain distinct", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  const enter = () => page.getByRole("link", { name, exact: true }).click();
+  await enter();
+  const tab = page.getByRole("button", { name: "Releases", exact: true });
+  await tab.click();
+  await page.getByRole("link", { name: "All products" }).click();
+  await enter();
+  await expect(tab).toHaveAttribute("aria-pressed", "true");
+  const switcher = page.getByRole("button", { name: /Switch product,/ });
+  const first = page.getByRole("button", { name: "Structure", exact: true });
+  expect(await switcher.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
+    await first.evaluate((el) => el.getBoundingClientRect().left),
+  );
+  await expect(page.getByRole("button", { name: "Create work" })).toBeInViewport({ ratio: 1 });
+});
+
+test("keeps product navigation centered between long names", async ({ page, baseURL }) => {
+  const { state } = await products(page, [{ id: requestId, name: "P".repeat(120) }]);
+  state.name = "W".repeat(120);
+  state.displayName = "A".repeat(120);
+  await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+  await page.goto(detail + "?view=backlog");
+  const views = page.getByRole("navigation", { name: "Product views" });
+  await expect(views).toBeVisible();
+  for (const width of [320, 640, 1024, 1200, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    const bounds = await views.evaluate((el) => el.getBoundingClientRect());
+    const brand = await page
+      .getByRole("link", { name: "Home", exact: true })
+      .evaluate((el) => el.getBoundingClientRect());
+    const account = await page
+      .getByRole("button", { name: /^Account,/ })
+      .evaluate((el) => el.getBoundingClientRect());
+    expect(account.width).toBeGreaterThan(180);
+    expect(brand.right).toBeLessThan(account.left);
+    expect(Math.abs(bounds.left + bounds.width / 2 - width / 2)).toBeLessThan(1);
+    if (width >= 1024) {
+      expect(bounds.left).toBeGreaterThan(brand.right);
+      expect(bounds.right).toBeLessThan(account.left);
+    } else {
+      expect(bounds.top).toBeGreaterThanOrEqual(account.bottom);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+test("keeps the explorer card height and controls stable while resizing", async ({
+  page,
+  baseURL,
+}) => {
+  await products(page, [{ id: requestId, name: "P".repeat(120) }]);
+  await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+  await page.goto(detail);
+  const divider = page.getByRole("slider", { name: "Explorer width" });
+  const banner = page.locator("[data-slot=product-banner]");
+  for (const key of ["Home", "End"]) {
+    await divider.press(key);
+    const bounds = await banner.evaluate((el) => el.getBoundingClientRect());
+    expect(bounds.right).toBeLessThan(
+      await divider.evaluate((el) => el.getBoundingClientRect().left),
+    );
+    expect(bounds.height).toBe(108);
+    const toggle = await banner
+      .getByRole("button")
+      .last()
+      .evaluate((el) => el.getBoundingClientRect());
+    expect(toggle.right).toBeCloseTo(bounds.right);
+    expect(toggle.width).toBeGreaterThanOrEqual(40);
+    expect(await banner.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
+      Math.ceil(bounds.width),
+    );
+  }
 });

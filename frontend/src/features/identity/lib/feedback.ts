@@ -10,6 +10,11 @@ export type IdentityFeedback = {
 };
 
 const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "requestId">>> = {
+  email_unavailable: { kind: "error", message: "Choose a different email address." },
+  email_delivery_failed: {
+    kind: "error",
+    message: "Couldn’t send the email. Try again later or contact your operator.",
+  },
   authentication_required: { kind: "sign-in", message: "Your session ended. Sign in again." },
   fresh_authentication_required: {
     kind: "verify",
@@ -31,7 +36,7 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
   estimate_required: { kind: "error", message: "Estimate this PBI before adding it to a sprint." },
   estimate_changed: {
     kind: "error",
-    message: "The estimate changed. Reload the PBI before editing.",
+    message: "The estimate changed. Review the current value before saving again.",
   },
   policy_changed: {
     kind: "error",
@@ -44,7 +49,8 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
   },
   sprint_conflict: {
     kind: "error",
-    message: "This PBI belongs to another sprint. Remove it there first.",
+    message:
+      "Sprint membership changed. This PBI may be in another sprint or unassigned. Review the current plan and try again.",
   },
   backlog_changed: {
     kind: "error",

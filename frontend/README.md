@@ -57,7 +57,7 @@ the browser once with `pnpm exec playwright install --only-shell chromium`.
 Vite captures the registered views on startup and after a 500 ms pause in edits.
 Shared and unfamiliar files trigger a full capture. Changes to known view-specific
 modules only recapture those views. Captures include the 740px explorer
-breakpoint and 1152px content limit. Product views capture the header,
+breakpoint and the full-width header through 1920px. Product views capture the header,
 explorer, navigation and body separately up to 1920px. Each region uses
 the viewport breakpoint with the same width constraints as its loaded view.
 The browser uses local fixtures and blocks unmatched API calls. It needs no
@@ -237,6 +237,14 @@ The explorer has its own background, text, hover and selection roles.
 Use `page-title` for responsive page headings, `section-title` for sections,
 `metadata` for supporting text and `identifier` for compact codes. Shared form
 controls use `px-control-x py-control-y`. Keep layout-specific sizing local.
+
+### My profile
+
+Open **My profile** from the account menu, even if you have no workspace memberships.
+Your display name is shared across workspaces. Save changes or cancel to return to
+the previous view. Opening `/profile` directly returns you to the workspace picker
+when you finish. Unsaved edits are discarded when your session ends or you switch
+accounts.
 
 ### Appearance
 
@@ -452,6 +460,10 @@ const increment = useAppMutation({
 
 ## Sign-in and workspace access
 
+If a workspace check fails, **Try again** rechecks the same link. **Back to
+workspaces** returns to the workspace picker. A denied link shows no workspace
+or product details.
+
 Sign in at http://localhost:5173 to choose a workspace, or open a workspace
 link to sign in and continue there. If a session ends during a save, signing
 in with the same account restores pending edits in the current page. Review
@@ -476,10 +488,10 @@ identity requests through the existing `/api` proxy.
 
 Choose a workspace by name and role or use **Join with a code** or
 **New workspace**. The account menu includes **Sign out**. The Product Tree
-mark returns to Home. Select the current workspace name to switch directly
-to another workspace’s Products. Escape closes the switcher.
+mark returns to Home. Open the account menu and select another workspace to switch directly
+to its Products. Escape closes the menu and restores focus.
 The pill beside the account name shows your role in the active workspace.
-On narrow screens it appears beside the avatar.
+The active workspace appears below your name.
 
 **Members** is available to Owners. **Settings** lets Owners and Editors
 rename the workspace. The current role determines the available destinations
@@ -567,8 +579,10 @@ are only used to build those links. Bookmarks, refresh, Back and Forward
 use the URL directly. A bare product URL still opens Structure, including
 the link used to set up a newly created product.
 
-Use the header to switch products or move between Structure, Backlog and
-Sprint. Open the workspace menu for Products and available administration.
+The header keeps the brand on the left, navigation centered and the account with the active workspace on the right. Open the account menu to switch workspaces, manage your profile, choose an appearance or sign out. Below 1024px the navigation moves to a second row.
+
+Use the header to switch products or move between Structure, Backlog, Releases and
+Sprint. Open the account menu for Products and available administration.
 The explorer starts **By product**. Changing the grouping only changes
 what you browse. Select an item to filter the current view. In Backlog and
 Sprint, clear the branch or release separately, or choose **Show whole
@@ -597,6 +611,7 @@ yet. Bookmark a specific selection using the URL, including its fragment.
 Use Tab and Enter or Space on the separate disclosure and selection buttons.
 Choose an ancestor in the breadcrumb to return to it. Drag the divider or
 focus it and use the arrow keys to resize the explorer on larger screens.
+The card keeps its height so the tree stays in place as you resize.
 
 Open a PBI to see its **Planned release**. Owners and Editors can choose a
 release or **Unscheduled** under **Move to**, then **Save assignment**.
@@ -638,8 +653,13 @@ authority.
 Switch between **Structure** and **Backlog** to keep the current selection.
 Choose the product to see all PBIs, including unscheduled work. New items
 start at the top. Row numbers show product rank even when filters hide other work.
-Search by title or feature. **Open work** excludes done and cancelled items.
-**No sprint** includes work with and without a release. **Clear filters**
+Choose **New PBI** to create work under a feature, or **Plan sprint** to open
+Planning in the same scope. The short identifier is the end of the PBI ID.
+Confirm a release or sprint change in its row. Transfers name both plans.
+A conflict refreshes the current membership and requires a fresh selection.
+
+Search by title or feature. **Open** excludes done and cancelled items.
+**Unplanned** finds work without a sprint, regardless of release. **Clear filters**
 keeps the selected branch. **Progress** shows the filtered distribution.
 Filters stay in memory while this product is open.
 
@@ -647,11 +667,28 @@ Select a PBI title to inspect its details without leaving the list. Press
 Escape or use **Close details** to return focus to that title. **Open full
 PBI** switches to the item in Structure.
 
+Owners and Editors can expand **Edit planning** in the backlog inspector.
+Save the release and estimate independently. Choose a sprint and confirm
+the addition, or confirm removal from the current sprint. If the change
+places the item outside the filter, its inspector stays open for review.
+For scheduled work, choose **Transfer to** and confirm **Move**. Check both
+sprint names. If another planner changed the assignment, review the refreshed
+membership and choose again.
+
 Owners and Editors can move an item up or down by one visible row. Hidden
 items keep their positions in the product order. A move never assigns a
 release. The list and inspector show the new order immediately. Further moves
 are disabled while saving. If a save fails, review the refreshed list before
 retrying.
+
+## Releases
+
+Choose **Releases** to see how work is distributed across draft releases and
+Unscheduled. Selecting a release keeps the current epic or feature when
+planned there. Clear the branch to see the whole release. Include an existing
+epic, then select it to include a feature. Planned branches stay visible
+before any work is assigned. Open a PBI and choose **Edit planning** to move
+it or return it to Unscheduled. Its priority and sprint stay independent.
 
 ## Sprint planning
 
@@ -665,11 +702,16 @@ Choose the product to include every release and unscheduled work. Switch
 between Structure, Backlog and Sprint without losing the branch or selected
 sprint. Viewers can inspect the plan.
 
-Owners and Editors can create a named sprint and choose **Plan from backlog**.
-Use **Add** or **Remove** on a row, then **View sprint** to see planned work
-only. A PBI already planned elsewhere shows that sprint's name. Open that
-sprint and remove the PBI before adding it to another one. Removal preserves
-the PBI, its tasks, specification, release and priority.
+The **Board** opens first. Use the **List** icon for included work. The estimate total
+and missing count apply to the current selection. The sprint also reports
+how many included PBIs are outside that selection.
+
+Owners and Editors can create a named sprint and choose **Planning** to
+see included work, backlog candidates and items in other sprints. Confirm
+**Add** or **Remove** to change membership. To bring work from another
+sprint into the selected plan, confirm **Move**. This changes both plans
+together and applies the same estimate rule as an addition. Removal preserves the PBI, its
+tasks, specification, release and priority.
 
 ## Generate the API client
 
@@ -728,10 +770,17 @@ sign-in, session expiry, account changes, and workspace permissions through the 
 
 ### Sprint execution
 
-Select **Sprint → Work board** to see work under the current branch. A PBI
-without tasks counts once. When it has tasks, only those tasks count. Mark
-the parent ready before starting its tasks. **Actions and history** reads the
-same current decisions in the board and full item details. Submit code for
+Select **Sprint → Board** for the selected branch. The default view groups
+cards by PBI status. Choose **Show individual tasks** to group tasks by
+their own status. PBIs without tasks stay visible. Lane counts and the work
+total refer to visible cards. Progress and estimates always refer to PBIs.
+
+Expand a title for actions and history. The short identifier opens the full
+item. The board keeps the exact status on each card. Implemented work stays
+in the In review lane. Done includes completed tasks and done PBIs. Cancelled
+work has its own lane. Mark the parent ready before starting its tasks.
+
+The board and full item use the same server decisions. Submit code for
 review or provide versioned evidence for an eligible non-code deliverable.
 Reviewing work never accepts the PBI or publishes a release.
 

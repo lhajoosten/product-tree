@@ -40,6 +40,7 @@ from app.modules.products.tree.schemas import (
     Specification,
     SpecificationEdit,
     SprintAssignment,
+    SprintTransfer,
     TaskEdit,
     TreeChange,
     TreeSnapshot,
@@ -163,6 +164,16 @@ def tree_router() -> APIRouter:
     async def plan_pbi(pbi_id: UUID, body: SprintAssignment, tree: EditTree) -> None:
         """Include or remove one PBI without changing release or backlog position."""
         await services.assign_sprint(tree, pbi_id, body.sprint_id, body.included)
+
+    @router.put(
+        "/pbis/{pbi_id}/sprint/transfer",
+        status_code=204,
+        dependencies=[operation("tree.transfer_sprint")],
+    )
+    @raises(WorkspaceResourceNotFound, SprintConflict, EstimateRequired)
+    async def transfer_pbi(pbi_id: UUID, body: SprintTransfer, tree: EditTree) -> None:
+        """Move one PBI from its reviewed sprint without an unassigned interval."""
+        await services.transfer_sprint(tree, pbi_id, body.source_id, body.destination_id)
 
     @router.put(
         "/pbis/{pbi_id}/estimate", status_code=204, dependencies=[operation("tree.estimate")]

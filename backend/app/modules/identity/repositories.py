@@ -8,6 +8,7 @@ from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRequired,
     FreshAuthenticationRequired,
+    IdentityConflict,
 )
 from app.modules.identity.secrets import (
     FRESH_LIMIT,
@@ -129,6 +130,16 @@ async def browser_session(db: AsyncSession, token: str | None) -> tuple[Account,
     record_authenticated_user(account.id, "session")
     session.last_seen_at = timestamp
     return account, session
+
+
+async def rename_current_account(
+    db: AsyncSession, token: str | None, expected_account_id: UUID, name: str
+) -> None:
+    """Use the locked session owner as the sole write target, even across tab switches."""
+    account, _ = await browser_session(db, token)
+    if account.id != expected_account_id:
+        raise IdentityConflict()
+    account.name = name
 
 
 def require_fresh(session: Principal) -> None:

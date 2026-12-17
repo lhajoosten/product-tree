@@ -94,13 +94,14 @@ class Ceremony(Base):
 
 
 class RecoveryNotice(Base):
-    """A delivery record committed with successful credential replacement."""
+    """A queued notification for a passkey or verified address change."""
 
     __tablename__ = "recovery_notices"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
     recipient: Mapped[str] = mapped_column(String(254))
+    email_changed: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -114,3 +115,24 @@ class AttemptWindow(Base):
     peer: Mapped[bytes] = mapped_column(primary_key=True)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     count: Mapped[int]
+
+
+class VerifiedEmail(Base):
+    """Only proven addresses participate in global uniqueness."""
+
+    __tablename__ = "verified_emails"
+
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    address: Mapped[str] = mapped_column(String(254), unique=True)
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PendingEmail(Base):
+    """One replaceable verification per account. Pending claims reserve no address."""
+
+    __tablename__ = "pending_emails"
+
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    address: Mapped[str] = mapped_column(String(254))
+    proof_digest: Mapped[bytes]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

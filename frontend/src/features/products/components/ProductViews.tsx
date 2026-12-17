@@ -54,7 +54,7 @@ export function ProductViews({
   return (
     <nav
       aria-label="Product views"
-      className="flex items-center gap-1 min-w-0 max-lg:row-start-2 max-lg:col-span-full lg:justify-center"
+      className="flex items-center gap-1 min-w-0 max-lg:row-start-2 max-lg:col-span-full lg:max-w-[50vw] lg:justify-center"
     >
       <div className="min-w-0 max-lg:mr-auto lg:max-w-40">
         <Dropdown
@@ -62,11 +62,14 @@ export function ProductViews({
           trigger={
             <>
               <Box aria-hidden="true" className="size-4 shrink-0 text-link" />
-              <span className="hidden min-[460px]:block truncate">{product.name}</span>
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+              <span className="hidden min-[540px]:block truncate">{product.name}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="hidden min-[400px]:block size-4 shrink-0"
+              />
             </>
           }
-          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 left-4 lg:top-16 lg:left-1/3"
+          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 left-4 lg:top-16 lg:left-[calc(50%-18rem)]"
         >
           <ProductChoices accountId={accountId} workspaceId={workspaceId} productId={productId} />
         </Dropdown>
@@ -75,17 +78,18 @@ export function ProductViews({
         [
           ["Structure", undefined],
           ["Backlog", "backlog"],
+          ["Releases", "releases"],
           ["Sprint", "sprint"],
         ] as const
       ).map(([name, value]) => (
         <button
           key={name}
-          className="min-h-11 shrink-0 border-b-2 border-transparent px-1.5 sm:px-3 text-muted hover:text-action aria-pressed:border-focus aria-pressed:text-selection-ink aria-pressed:font-semibold"
+          className="min-h-11 shrink-0 max-sm:text-xs border-b-2 border-transparent px-1 sm:px-2 text-muted hover:text-action aria-pressed:border-focus aria-pressed:text-selection-ink aria-pressed:font-semibold"
           aria-pressed={view === value}
           onClick={() => {
             if (view === value) return;
             void navigate({
-              search: ({ sprint }) => ({ view: value, sprint }),
+              search: ({ sprint, planning, board }) => ({ view: value, sprint, planning, board }),
               hash: true,
               resetScroll: false,
             });
@@ -105,7 +109,7 @@ export function ProductViews({
               <span className="hidden sm:inline">Create</span>
             </>
           }
-          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 right-4 lg:top-16 lg:right-1/4"
+          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 right-4 lg:top-16 lg:right-[calc(50%-18rem)]"
         >
           <CreationMenu accountId={accountId} workspaceId={workspaceId} product={product} />
         </Dropdown>
