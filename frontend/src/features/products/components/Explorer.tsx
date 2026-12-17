@@ -6,7 +6,8 @@ import {
   productContent,
 } from "@/core/ui/product-layout";
 import { tv } from "tailwind-variants";
-import { Glyph, Plus, Layers, Box } from "@/core/icons";
+import { Dropdown } from "@/core/ui/Dropdown";
+import { Glyph, Plus, Layers, Box, ArrowLeftRight } from "@/core/icons";
 import { Select } from "@/core/ui/Select";
 import { useId, useState } from "react";
 import { Artwork } from "./CardBackground";
@@ -69,6 +70,7 @@ type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) 
 type Shortcut = Pick<ExplorerNode, "id" | "key" | "name" | "count">;
 export type ExplorerProps = {
   mobileContext?: React.ReactNode;
+  renderProductChoices: (close: () => void) => React.ReactNode;
   renderActions?: (
     item: Pick<ExplorerNode, "id" | "kind" | "key" | "name">,
     leave?: () => void,
@@ -231,6 +233,7 @@ export function Explorer({
   releases,
   onCreate,
   mobileContext,
+  renderProductChoices,
   renderActions,
   ...navigation
 }: ExplorerProps) {
@@ -317,15 +320,30 @@ export function Explorer({
             >
               <Artwork background={background} />
             </div>
-            <button className={title()} title={root.name} onClick={() => nav.onSelect(root.key)}>
-              <Glyph icon={icon} />
-              <span className="min-w-0">
-                <strong className="block truncate">{root.name}</strong>
-                <small className="block truncate text-[12px] tracking-normal text-[#dbf8ed]">
-                  {subtitle}
-                </small>
-              </span>
-            </button>
+
+            <Dropdown
+              label={"Switch product, " + root.name}
+              triggerClassName={title()}
+              trigger={
+                <>
+                  <Glyph icon={icon} />
+                  <span className="min-w-0">
+                    <strong className="flex items-center gap-1">
+                      <span className="truncate">{root.name}</span>
+                      <ArrowLeftRight className="shrink-0" size={14} aria-hidden="true" />
+                    </strong>
+                    <small className="block truncate text-[12px] tracking-normal text-[#dbf8ed]">
+                      {subtitle}
+                    </small>
+                  </span>
+                </>
+              }
+              panelClassName="fixed top-[min(14rem,40dvh)] left-4 m-0 max-h-[50dvh] w-[min(18rem,calc(100vw-2.5rem))] text-foreground supports-[position-area:bottom]:[position-area:bottom_span-right] supports-[position-area:bottom]:inset-auto supports-[position-area:bottom]:mt-1 supports-[position-area:bottom]:justify-self-start [position-try-fallbacks:flip-block]"
+            >
+              {renderProductChoices(() => {
+                if (visible) dismiss();
+              })}
+            </Dropdown>
             <TreeDisclosure
               item={{ key: root.key, label: root.name }}
               expandedKeys={nav.expandedKeys}

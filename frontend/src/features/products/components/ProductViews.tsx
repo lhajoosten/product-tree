@@ -1,119 +1,60 @@
-import { CreationMenu } from "./CreationMenu";
-import { productEntry } from "@/features/products/lib/product-entry";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Box, ChevronDown } from "@/core/icons";
+import { useNavigate, useSearch, useRouterState } from "@tanstack/react-router";
+import { Compass, ListOrdered, Package, Columns3, Plus } from "@/core/icons";
 import { Dropdown } from "@/core/ui/Dropdown";
-import { useAppQuery, useRouteQuery } from "@/core/query/query";
-import { productQuery, productsQuery } from "@/features/products/lib/product-query";
+import { CreationMenu } from "./CreationMenu";
 
-type Props = { accountId: string; workspaceId: string; productId: string };
+const destinations = [
+  ["Overview", undefined, Compass],
+  ["Backlog", "backlog", ListOrdered],
+  ["Releases", "releases", Package],
+  ["Sprints", "sprint", Columns3],
+] as const;
 
-function ProductChoices({ accountId, workspaceId, productId }: Props) {
-  // A directory cached before an access change must not appear while reopening.
-  const directory = useAppQuery({
-    ...productsQuery(accountId, workspaceId).options,
-    refetchOnMount: "always",
-  });
-  if (directory.isFetching || directory.isPending) return <output>Loading products…</output>;
-  if (directory.isError)
-    return (
-      <button type="button" className="text-link" onClick={() => void directory.refetch()}>
-        Could not load products. Retry
-      </button>
-    );
-  return (
-    <ul aria-label="Products">
-      {directory.data.map((item) => (
-        <li key={item.id}>
-          <Link
-            to="/workspaces/$workspaceId/products/$productId"
-            {...productEntry(accountId, item.id)}
-            params={{ workspaceId, productId: item.id }}
-            aria-current={item.id === productId ? "page" : undefined}
-            className="block rounded-md p-2 wrap-anywhere hover:bg-hover aria-[current=page]:bg-selection"
-          >
-            {item.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const productRoute = "/workspaces/$workspaceId_/products/$productId";
-export function ProductViews({
-  accountId,
-  workspaceId,
-  productId,
-  editable,
-}: Props & { editable: boolean }) {
+export function ProductViews() {
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
-  const { view } = useSearch({ from: productRoute });
-
-  const product = useRouteQuery(productQuery(accountId, workspaceId, productId));
+  const { view } = useSearch({ from: "/workspaces/$workspaceId_/products/$productId" });
+  const hash = useRouterState({ select: (state) => state.location.hash });
   return (
     <nav
       aria-label="Product views"
-      className="flex items-center gap-1 min-w-0 max-lg:row-start-2 max-lg:col-span-full lg:max-w-[50vw] lg:justify-center"
+      className="flex items-stretch justify-center gap-1 self-stretch max-lg:col-span-full max-lg:row-start-2 sm:gap-2"
     >
-      <div className="min-w-0 max-lg:mr-auto lg:max-w-40">
-        <Dropdown
-          label={`Switch product, ${product.name}`}
-          trigger={
-            <>
-              <Box aria-hidden="true" className="size-4 shrink-0 text-link" />
-              <span className="hidden min-[540px]:block truncate">{product.name}</span>
-              <ChevronDown
-                aria-hidden="true"
-                className="hidden min-[400px]:block size-4 shrink-0"
-              />
-            </>
-          }
-          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 left-4 lg:top-16 lg:left-[calc(50%-18rem)]"
-        >
-          <ProductChoices accountId={accountId} workspaceId={workspaceId} productId={productId} />
-        </Dropdown>
-      </div>
-      {(
-        [
-          ["Overview", undefined],
-          ["Backlog", "backlog"],
-          ["Releases", "releases"],
-          ["Sprint", "sprint"],
-        ] as const
-      ).map(([name, value]) => (
+      {destinations.map(([name, value, Icon]) => (
         <button
           key={name}
-          className="min-h-11 shrink-0 max-sm:text-xs border-b-2 border-transparent px-1 sm:px-2 text-muted hover:text-action aria-pressed:border-focus aria-pressed:text-selection-ink aria-pressed:font-semibold"
+          type="button"
+          className="flex min-h-11 items-center justify-center gap-1.5 border-b-2 border-transparent px-1 text-[13px] text-muted hover:text-action aria-pressed:border-focus aria-pressed:text-selection-ink aria-pressed:font-semibold max-[540px]:flex-col max-[540px]:gap-1 max-[540px]:px-2 max-[540px]:py-2 max-[540px]:text-xs sm:px-2 sm:text-sm xl:px-3"
           aria-pressed={view === value}
           onClick={() => {
-            if (view === value) return;
+            if (view === value && (value !== undefined || !hash || hash === "product")) return;
             void navigate({
               search: ({ sprint, planning, board }) => ({ view: value, sprint, planning, board }),
-              hash: true,
+              hash: value === undefined ? "product" : true,
               resetScroll: false,
             });
           }}
         >
+          <Icon size={16} aria-hidden="true" />
           {name}
         </button>
       ))}
-      {editable && (
-        <Dropdown
-          label="Create work"
-          trigger={
-            <>
-              <span aria-hidden="true" className="text-xl text-link">
-                +
-              </span>
-              <span className="hidden sm:inline">Create</span>
-            </>
-          }
-          panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 right-4 lg:top-16 lg:right-[calc(50%-18rem)]"
-        >
-          <CreationMenu workspaceId={workspaceId} />
-        </Dropdown>
-      )}
     </nav>
+  );
+}
+
+export function CreateWorkMenu({ workspaceId }: { workspaceId: string }) {
+  return (
+    <Dropdown
+      label="Create work"
+      trigger={
+        <>
+          <Plus className="text-link" size={18} aria-hidden="true" />
+          <span className="hidden sm:inline lg:max-xl:hidden">Create</span>
+        </>
+      }
+      panelClassName="w-[min(22rem,calc(100%-2rem))] top-15 sm:top-16 right-4 sm:right-8"
+    >
+      <CreationMenu workspaceId={workspaceId} />
+    </Dropdown>
   );
 }

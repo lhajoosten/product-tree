@@ -625,7 +625,7 @@ a restored draft still requires an explicit save.
 
 ## Product policy
 
-Select the product in **Structure** and open **Product settings** for the
+Select the product in **Overview** and open **Product settings** for the
 icon, card background and **Product policy**. Members can
 inspect the rules. Owners can change them after recent passkey verification.
 **New work only** leaves started PBIs and their tasks on their existing rules.
@@ -638,7 +638,7 @@ confirm. Only changed settings apply to those PBIs. Completed work is excluded.
 
 `ExplorerProps` in `features/products/components/Explorer.tsx` describes
 a controlled product explorer. Pass a read-only `ExplorerNode` hierarchy
-with a stable key per occurrence. A feature shared by two releases has
+with a stable key per occurrence and an item ID shared across occurrences. A feature shared by two releases has
 different keys in each path. The component treats keys as opaque.
 `useTreeSelection` owns bookmark translation and selection.
 
@@ -649,6 +649,8 @@ different keys in each path. The component treats keys as opaque.
 | `activeKey`    | `onSelect(key)`                         | Select a path. Pass `null` when unavailable so no row appears selected. |
 
 Supply PBI counts per occurrence and release shortcuts with opaque keys.
+Pass `renderProductChoices` to populate the card switcher on demand.
+Call its close callback when choosing a product on mobile.
 **All work** clears the branch selection. Product grouping lists releases
 under the tree. Release grouping shows expandable release branches instead.
 Pass `onCreate` for editors and owners to offer creation beside a parent.
@@ -658,22 +660,26 @@ use separate native buttons for expanding and selecting with Enter or Space.
 
 ### Using the explorer
 
-Opening a product from the directory or product switcher starts in Backlog.
+Opening a product from the directory or product switcher starts in Overview.
 This browser remembers the last valid view, scope and sprint mode for each
 account and product when local storage is available. The saved identifiers
 are only used to build those links. Bookmarks, refresh, Back and Forward
-use the URL directly. A bare product URL still opens Structure, including
+use the URL directly. A bare product URL opens Overview, including
 the link used to set up a newly created product.
 
-Backlog, Structure, Releases and Sprints use the full working pane. Full work items retain a reading width limit. The breadcrumb shows the path inside a product. At the root, the product switcher already identifies the product on larger screens.
+Backlog, Overview, Releases and Sprints use the full working pane. Full work items retain a reading width limit. The breadcrumb shows the path inside a product. At the root, the product switcher already identifies the product on larger screens.
 
 The header keeps the brand on the left, navigation centered and the account with the active workspace on the right. Open the account menu to switch workspaces, manage your profile, choose an appearance or sign out. Below 1024px the navigation moves to a second row.
 
-Use the header to switch products or move between Structure, Backlog, Releases and
-Sprint. Open the account menu for Products and available administration.
+Use the four centered destinations for Overview, Backlog, Releases and
+Sprints. Overview returns to the product root, including from item details.
+Back restores the previous location. The separate Create control is available
+to editors and owners. Select the product name in the Explorer card to switch
+products. The adjacent chevron folds the tree. On phones, open Explorer first.
+Open the account menu for Products and available administration.
 The explorer starts **By product**. Changing the grouping only changes
 what you browse. Select an item to filter the current view. In Backlog and
-Sprint, clear the branch or release separately, or choose **Show whole
+Sprints, clear the branch or release separately, or choose **Show whole
 product**. Widening keeps your sprint and board or planning mode.
 Below 740 px, the caller supplies `mobileContext` with the current branch and
 **All products** alongside **Explorer**. The folded toolbar also provides the
@@ -682,10 +688,10 @@ focus to the button. Selecting an item closes it and opens the selection.
 
 Owners and Editors can choose a **Card background** when creating a product.
 Choose Mountains (the default), Coast, Dunes or Blank for a plain card.
-Use **Product settings** in Structure to change the icon or background for everyone.
+Use **Product settings** in Overview to change the icon or background for everyone.
 Changes save immediately. Changing the background leaves the icon unchanged.
 
-Structure groups features under each epic. Use the adjacent actions to add work.
+Overview groups features under each epic. Use the adjacent actions to add work.
 Open **Progress details** to switch between counts and estimated effort.
 Choose **Create work** for a new PBI, epic, feature, release, sprint or product.
 **New PBI** focuses the title and uses the selected feature when available.

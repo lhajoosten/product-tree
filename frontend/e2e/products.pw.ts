@@ -406,7 +406,7 @@ test("active product views and workspace tabs do not start a new load", async ({
   expect(calls).toHaveLength(4);
   calls.length = 0;
   const tabs = page.getByRole("navigation", { name: "Product views" });
-  for (const tab of ["Overview", "Backlog", "Sprint", "Overview"]) {
+  for (const tab of ["Overview", "Backlog", "Sprints", "Overview"]) {
     const button = tabs.getByRole("button", { name: tab, exact: true });
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -909,9 +909,11 @@ test("keeps product navigation in the header and switches products with the keyb
   expect(rows[1].top).toBeGreaterThanOrEqual(rows[0].bottom);
   expect(rows[2].top).toBeGreaterThanOrEqual(rows[1].bottom);
   await page.keyboard.press("Escape");
-  const picker = header.getByRole("button", { name: /Switch product,/ });
+  await expect(header.getByRole("button", { name: /Switch product,/ })).toHaveCount(0);
+  const card = page.locator("[data-slot=product-banner]");
+  const picker = card.getByRole("button", { name: /Switch product,/ });
   await picker.press("Enter");
-  await header.getByRole("link", { name: "Field notes" }).press("Enter");
+  await card.getByRole("link", { name: "Field notes" }).press("Enter");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Field notes");
   await expect(header.getByRole("button", { name: "Overview", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -958,7 +960,7 @@ test("directory remembers sprint mode separately per account and product and hon
   await expect(page).toHaveURL(detail);
   await expect(button("Overview")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Overview");
-  await button("Sprint").click();
+  await button("Sprints").click();
   const picker = page.getByLabel("Selected sprint");
   await picker.selectOption(sprint.id);
   await button("Board").click();
@@ -992,7 +994,7 @@ test("directory remembers sprint mode separately per account and product and hon
   await expect(page).toHaveURL(detail);
   await expect(button("Overview")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Overview");
-  await button("Sprint").click();
+  await button("Sprints").click();
   await picker.selectOption(sprint.id);
   await directory();
   sprints.pop();
@@ -1089,10 +1091,22 @@ test("the directory restores Releases and narrow product controls remain distinc
   await enter();
   await expect(tab).toHaveAttribute("aria-pressed", "true");
   const switcher = page.getByRole("button", { name: /Switch product,/ });
-  const first = page.getByRole("button", { name: "Overview", exact: true });
-  expect(await switcher.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
-    await first.evaluate((el) => el.getBoundingClientRect().left),
-  );
+  const views = page.getByRole("navigation", { name: "Product views" });
+  await expect(views.getByRole("button")).toHaveText([
+    "Overview",
+    "Backlog",
+    "Releases",
+    "Sprints",
+  ]);
+  await expect(switcher).toBeHidden();
+  await page.getByRole("button", { name: "Explorer", exact: true }).click();
+  await expect(switcher).toBeInViewport({ ratio: 1 });
+  await switcher.click();
+  await expect(page.getByRole("list", { name: "Products" })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(switcher).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(switcher).toBeHidden();
   await expect(page.getByRole("button", { name: "Create work" })).toBeInViewport({ ratio: 1 });
 });
 

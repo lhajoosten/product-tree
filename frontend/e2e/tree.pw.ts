@@ -506,7 +506,9 @@ test("swaps visible priorities, keeping hidden slots, selection and release memb
   await nav.getByRole("button", { name: "Unscheduled", exact: true }).click();
   await expect(titles(page)).toHaveText(["Refund"]);
   await page.getByRole("button", { name: "Overview" }).click();
-  await expect(page.getByRole("heading", { name: "Unscheduled" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: product.name, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(titles(page)).toHaveText(["Refund"]);
 });
 
 test("priority retry and subsequent saves share one confirmation", async ({ page }) => {
@@ -978,7 +980,7 @@ test("plan a sprint across releases and keep the selected feature across views",
   });
   const state = await open(page, tree);
   const click = async (name: string) => page.getByRole("button", { name, exact: true }).click();
-  await click("Sprint");
+  await click("Sprints");
   await page.getByLabel("Sprint name").fill(sprint.name);
   await click("Create sprint");
   await expect(page.getByRole("combobox", { name: "Selected sprint" })).toHaveValue(sprint.id);
@@ -1001,8 +1003,11 @@ test("plan a sprint across releases and keep the selected feature across views",
   await click("Backlog");
   await expect(titles(page)).toHaveText(["Card", "Invoice"]);
   await click("Overview");
-  await expect(page.getByRole("heading", { level: 1, name: "Checkout" })).toBeVisible();
-  await click("Sprint");
+  await expect(page.getByRole("heading", { level: 1, name: product.name })).toBeVisible();
+  await page.goBack();
+  await expect(titles(page)).toHaveText(["Card", "Invoice"]);
+  await expect(page.getByRole("button", { name: "Clear branch Checkout" })).toBeVisible();
+  await click("Sprints");
   await page.reload();
   await expect(planned).toHaveText(["Card"]);
   page.once("dialog", (dialog) => dialog.accept());
@@ -1119,7 +1124,7 @@ test("requires a planning estimate only for an unestimated addition", async ({ p
   });
   const click = async (name: string) => page.getByRole("button", { name, exact: true }).click();
   await open(page, tree);
-  await click("Sprint");
+  await click("Sprints");
   await click("Planning");
   const add = page.getByRole("button", { name: "Add Invoice to Now" });
   await expect(add).toBeDisabled();
@@ -1131,7 +1136,7 @@ test("requires a planning estimate only for an unestimated addition", async ({ p
   await click("Save estimate");
   await expect(page.getByText("Estimate saved.")).toBeVisible();
   await expect(page.getByText(/planning · 35 min/)).toBeVisible();
-  await click("Sprint");
+  await click("Sprints");
   await click("Planning");
   await expect(add).toBeEnabled();
 });
@@ -1324,7 +1329,7 @@ test("explorer shows the active path and scrolls independently at the split brea
   await expect(active).toHaveAttribute("aria-current", "true");
   await expect(active).toHaveCSS("background-color", "rgb(214, 238, 227)");
   await expect(nav.getByRole("button", { name: "Collect information", exact: true })).toBeVisible();
-  const banner = nav.getByRole("button", { name: /^Meal Picker/ });
+  const banner = nav.getByRole("button", { name: /^Switch product, Meal Picker/ });
   await banner.press("Tab");
   const twist = nav.getByRole("button", { name: "Collapse Meal Picker" });
   await expect(twist).toBeFocused();
@@ -1406,7 +1411,7 @@ test("the sprint board shares confirmed progress with details and groups tasks u
     });
   });
   await open(page, tree);
-  await page.getByRole("button", { name: "Sprint", exact: true }).click();
+  await page.getByRole("button", { name: "Sprints", exact: true }).click();
   await page.getByRole("button", { name: "Board" }).click();
   const board = page.getByRole("region", { name: "Sprint work" });
   await expect(board.getByText("2 work items")).toBeVisible();
@@ -1477,7 +1482,7 @@ test("reopening a required task updates the parent and removing it from the spri
   });
   await open(page, tree);
   const click = async (name: string) => page.getByRole("button", { name, exact: true }).click();
-  await click("Sprint");
+  await click("Sprints");
   await click("Board");
   await click(item.name);
   await click("Actions and history");
@@ -2105,7 +2110,7 @@ test("planning totals respect selection and cancelled membership retains mode an
   });
   await button("Remove Card from Mixed").click();
   await button("Backlog").click();
-  await button("Sprint").click();
+  await button("Sprints").click();
   await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
   await button("Ordering").click();
   await expect(page.getByText("1 sprint PBI outside this selection.")).toBeVisible();
@@ -2465,7 +2470,7 @@ test("the product backlog confirms inline release and sprint choices and recover
   await page.setViewportSize({ width: 375, height: 800 });
   await page
     .getByRole("navigation", { name: "Product views" })
-    .getByRole("button", { name: "Sprint", exact: true })
+    .getByRole("button", { name: "Sprints", exact: true })
     .press("Enter");
   const selected = page.getByLabel("Selected sprint");
   await selected.selectOption(b.id);
@@ -2526,7 +2531,7 @@ test("Explorer counts unique work, switches scope, resets and starts creation on
   await expect(button("All work")).toHaveAttribute("aria-current", "true");
   await button("Checkout").click();
   await expect(button("Checkout")).toHaveAttribute("aria-current", "true");
-  await page.getByRole("button", { name: "Sprint", exact: true }).click();
+  await page.getByRole("button", { name: "Sprints", exact: true }).click();
   await expect(button("Checkout")).toHaveAttribute("aria-current", "true");
   await button("All work").click();
   await expect(button("All work")).toHaveAttribute("aria-current", "true");
@@ -2940,4 +2945,20 @@ test("completed tasks keep their reviewed title and do not offer rename or editi
   await expect(
     content.getByRole("group", { name: "Actions for Check receipt" }).getByRole("button"),
   ).toHaveText(["View backlog"]);
+});
+
+test("Overview returns from a selected detail and Back restores its path", async ({ page }) => {
+  const hash = "#product/feature/" + checkout.id;
+  await open(page, backlog(), hash);
+  const nav = page.getByRole("navigation", { name: "Product views" });
+  await expect(nav.getByRole("button")).toHaveText(["Overview", "Backlog", "Releases", "Sprints"]);
+  await expect(nav.locator("button svg")).toHaveCount(4);
+  const overview = nav.getByRole("button", { name: "Overview" });
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
+  await overview.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(product.name);
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Overview");
+  await page.goBack();
+  await expect(page).toHaveURL(url + hash);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checkout");
 });

@@ -12,7 +12,7 @@ import { RequestReference } from "@/features/identity/components/controls";
 import { IdentityRecovery } from "@/features/identity/components/IdentityRecovery";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 import { CreationProvider } from "./CreationMenu";
-import { ProductViews } from "./ProductViews";
+import { ProductViews, CreateWorkMenu } from "./ProductViews";
 import { ProductTree } from "./ProductTree";
 import { ProductHome } from "./ProductHome";
 import { loadContent, loadWorkspacePage } from "@/features/products/lib/workspace-page";
@@ -83,46 +83,48 @@ export function WorkspacePage({
   return (
     <IdentityRecovery accountId={result.kind === "ready" ? result.session.account.id : null}>
       {result.kind === "ready" ? (
-        <CreationProvider
-          key={result.session.account.id}
-          productId={
-            result.data.kind === "tree" && result.data.workspace.role !== "viewer"
-              ? result.data.productId
-              : undefined
-          }
-        >
-          <Page
-            layout={result.data.kind === "tree" ? "full" : "workspace"}
-            header={
-              <Navigation
-                session={result.session}
-                productViews={
-                  result.data.kind === "tree" ? (
-                    <ProductViews
-                      editable={result.data.workspace.role !== "viewer"}
-                      accountId={result.session.account.id}
-                      workspaceId={result.data.workspace.id}
-                      productId={result.data.productId}
-                    />
-                  ) : undefined
-                }
-                selection={{
-                  workspace: result.data.workspace,
-                  active: result.data.kind === "tree" ? "products" : result.data.kind,
-                }}
-              />
-            }
-          >
-            <div data-view="workspace" className={workspace({ tree: result.data.kind === "tree" })}>
-              <Content accountId={result.session.account.id} data={result.data} />
-            </div>
-          </Page>
-        </CreationProvider>
+        <WorkspaceContent result={result} />
       ) : (
         <Page layout="account" brandOnly>
           <SignIn />
         </Page>
       )}
     </IdentityRecovery>
+  );
+}
+
+function WorkspaceContent({
+  result,
+}: {
+  result: Extract<Awaited<ReturnType<typeof loadWorkspacePage>>, { kind: "ready" }>;
+}) {
+  const isTree = result.data.kind === "tree";
+  const canCreate = isTree && result.data.workspace.role !== "viewer";
+  return (
+    <CreationProvider
+      key={result.session.account.id}
+      productId={canCreate ? result.data.productId : undefined}
+    >
+      <Page
+        layout={isTree ? "full" : "workspace"}
+        header={
+          <Navigation
+            session={result.session}
+            productViews={isTree ? <ProductViews /> : undefined}
+            productAction={
+              canCreate ? <CreateWorkMenu workspaceId={result.data.workspace.id} /> : undefined
+            }
+            selection={{
+              workspace: result.data.workspace,
+              active: result.data.kind === "tree" ? "products" : result.data.kind,
+            }}
+          />
+        }
+      >
+        <div data-view="workspace" className={workspace({ tree: isTree })}>
+          <Content accountId={result.session.account.id} data={result.data} />
+        </div>
+      </Page>
+    </CreationProvider>
   );
 }

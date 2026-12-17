@@ -63,7 +63,7 @@ function Account({
   const alternatives = session.workspaces.filter((item) => item.id !== workspace?.id);
   const { busy, feedback, run } = useIdentityAction();
   return (
-    <div className="ml-auto min-w-0 max-w-full">
+    <div className="min-w-0 max-w-full">
       <Dropdown
         panelClassName="top-15 sm:top-16 right-4 sm:right-8 w-[min(22rem,calc(100%-2rem))]"
         label={
@@ -223,8 +223,10 @@ export function Navigation({
   session,
   selection,
   productViews,
+  productAction,
 }: {
   productViews?: ReactNode;
+  productAction?: ReactNode;
   session: SessionSummary;
   selection?: Selection;
 }) {
@@ -244,7 +246,10 @@ export function Navigation({
           </Link>
         </div>
         {productViews ?? (selection && <Destinations {...selection} />)}
-        <Account session={session} workspace={workspace} inProduct={!!productViews} />
+        <div className="ml-auto flex min-w-0 max-w-full items-center gap-1 sm:gap-2">
+          {productAction}
+          <Account session={session} workspace={workspace} inProduct={!!productViews} />
+        </div>
       </div>
     </header>
   );

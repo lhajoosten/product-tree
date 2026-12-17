@@ -2,6 +2,12 @@ export { Glyph } from "./Glyph";
 export { PasskeyIcon } from "./PasskeyIcon";
 export { VisibilityIcon } from "./VisibilityIcon";
 export {
+  Check,
+  Compass,
+  ListOrdered,
+  Package,
+  Columns3,
+  ArrowLeftRight,
   Ellipsis,
   Pencil,
   ChartNoAxesColumn,
