@@ -292,14 +292,19 @@ function LinkedTasks({ current, tree, select }: Pick<DetailProps, "current" | "t
   );
 }
 
+function workTarget(current: Branch, tree: TreeSnapshot) {
+  if (current.kind === "pbi") return { pbi: current.id, taskId: undefined };
+  const task = tree.tasks?.find((t) => t.id === current.id);
+  return { pbi: task?.pbi_id, taskId: task?.id };
+}
+
 function WorkDetails({ accountId, current, tree, workspace, product, select }: DetailProps) {
   const editable = workspace.role !== "viewer";
   const canEditTask = useContext(Renaming)(current) !== undefined;
-  const pbi =
-    current.kind === "pbi" ? current.id : tree.tasks?.find((t) => t.id === current.id)?.pbi_id;
+  const { pbi, taskId } = workTarget(current, tree);
   if (!pbi) return null;
   const item = tree.pbis.find((row) => row.id === pbi);
-  const taskId = current.kind === "task" ? current.id : undefined;
+
   const plan = tree.sprints?.find((sprint) => sprint.pbi_ids.includes(pbi));
   return (
     <div className="@container">
