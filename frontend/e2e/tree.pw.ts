@@ -2297,3 +2297,25 @@ test("creation keeps a rejected title and a later planning conflict cannot repea
   expect(attempts).toBe(2);
   expect(tree.pbis.filter((item) => item.name === "Try again")).toHaveLength(1);
 });
+
+test("Escape dismisses only the innermost parent dialog and preserves the draft", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  await open(page, tree, "?view=backlog#product");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("New PBI").click();
+  await page.getByLabel("PBI title").fill("Keep this draft");
+  await button("+ New feature").click();
+  await page.getByLabel("New feature name").fill("Keep this feature");
+  await button("+ New epic").click();
+  await expect(page.getByLabel("New epic name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("+ New epic")).toBeFocused();
+  await expect(page.getByLabel("New feature name")).toHaveValue("Keep this feature");
+  await page.keyboard.press("Escape");
+  await expect(button("+ New feature")).toBeFocused();
+  await expect(page.getByLabel("PBI title")).toHaveValue("Keep this draft");
+  await page.keyboard.press("Escape");
+  await expect(button("New PBI")).toBeFocused();
+});

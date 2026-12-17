@@ -297,6 +297,7 @@ function CreateWork(props: Props) {
       ref={dialog}
       aria-label={"New " + label}
       onCancel={(event) => {
+        event.stopPropagation();
         event.preventDefault();
         dismiss();
       }}
