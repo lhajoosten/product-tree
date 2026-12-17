@@ -1530,28 +1530,27 @@ test("header guides an empty backlog through real parents to a PBI and optional 
   const state = await open(page, tree, "?view=backlog#product");
   const menu = page.getByRole("button", { name: "Create work" });
   await menu.click();
-  await page.getByLabel("Create in Structure").selectOption("pbi");
-  await expect(page.getByText("Start by creating an epic for this work.")).toBeVisible();
-  await page.getByRole("button", { name: "Continue to Epic" }).click();
-  await expect(page.getByLabel("New epic name")).toBeFocused();
-  for (const [label, name] of [
-    ["New epic name", "Ordering"],
-    ["New feature name", "Checkout"],
-  ]) {
-    const input = page.getByLabel(label);
-    await input.fill(name);
-    await input.press("Enter");
-    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  }
-  await page.getByRole("button", { name: "Backlog", exact: true }).click();
-  await menu.click();
-  await expect(
-    page.getByRole("combobox", { name: "Parent", exact: true }).locator("option:checked"),
-  ).toContainText("Ordering / Checkout");
-  await page.getByRole("button", { name: "Continue to PBI" }).click();
+  const dialog = page.getByRole("dialog");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("New PBI").first().click();
   await expect(page.getByLabel("PBI title")).toBeFocused();
   await page.getByLabel("PBI title").fill("Prevent overselling");
-  await page.getByRole("button", { name: "Create draft PBI" }).dblclick();
+  await expect(button("Create draft PBI")).toBeDisabled();
+  await button("+ New feature").click();
+  await page.getByLabel("New feature name").fill("Checkout");
+  await button("+ New epic").click();
+  await page.getByLabel("New epic name").fill("Ordering");
+  await button("Create epic").click();
+  await expect(page.getByLabel("New feature name")).toHaveValue("Checkout");
+  await button("Create feature").click();
+  await expect(page.getByLabel("PBI title")).toHaveValue("Prevent overselling");
+  await expect(
+    dialog.getByRole("combobox", { name: "Feature" }).locator("option:checked"),
+  ).toContainText("Ordering / Checkout");
+  await button("Create draft PBI").dblclick();
+  await expect(dialog).toContainText("Created Prevent overselling");
+  await expect(page).toHaveURL(url + "?view=backlog#product");
+  await button("Open PBI").click();
   await expect(page.getByRole("heading", { name: "Prevent overselling", level: 1 })).toBeVisible();
   expect(tree.pbis).toHaveLength(1);
   expect(tree.pbis[0]).toMatchObject({ feature_id: tree.features[0].id, release_id: null });
@@ -2185,11 +2184,12 @@ test("backlog shortcuts keep the selected feature for creation and sprint planni
   const hash = "#product/feature/" + checkout.id;
   await open(page, tree, "?view=backlog" + hash);
   await page.getByRole("button", { name: "New PBI", exact: true }).click();
-  await expect(page.getByLabel("Create in Structure")).toHaveValue("pbi");
-  await expect(page.getByRole("combobox", { name: "Parent", exact: true })).toHaveValue(
-    hash.slice(1),
+  await expect(page.getByLabel("PBI title")).toBeFocused();
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Feature" })).toHaveValue(
+    checkout.id,
   );
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "New PBI", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Plan sprint", exact: true }).click();
   await expect(page.getByRole("button", { name: "Planning", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -2232,9 +2232,68 @@ test("Explorer counts unique work, switches scope, resets and starts creation on
   await page.getByLabel("Group tree").selectOption("product");
   await button("Add PBI to Checkout").press("Enter");
   await expect(page.getByLabel("PBI title")).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Checkout", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Feature" })).toHaveValue(
+    checkout.id,
+  );
+  await page.keyboard.press("Escape");
   state.role = "viewer";
   await page.reload();
+  await page.getByLabel("Group tree").selectOption("product");
+  await button("Expand Ordering").click();
   await expect(button("Checkout")).toBeVisible();
   await expect(nav.getByRole("button", { name: /^Add / })).toHaveCount(0);
+});
+
+test("New PBI requires an explicit feature and keeps the filtered backlog on save", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  await open(page, tree, "?view=backlog#product");
+  await page.getByLabel("Search backlog").fill("Card");
+  await page.getByRole("button", { name: "New PBI", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const submit = dialog.getByRole("button", { name: "Create draft PBI" });
+  await expect(page.getByLabel("PBI title")).toBeFocused();
+  await page.getByLabel("PBI title").fill("Refund");
+  await expect(submit).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "Feature", exact: true }).selectOption(checkout.id);
+  await submit.click();
+  await expect(dialog).toContainText("Created Refund");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByLabel("Search backlog")).toHaveValue("Card");
+  await expect(titles(page)).toHaveText(["Card"]);
+  expect(tree.pbis.at(-1)?.name).toBe("Refund");
+});
+
+test("creation keeps a rejected title and a later planning conflict cannot repeat the PBI write", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [] };
+  tree.sprints = [sprint];
+  await open(page, tree, "?view=backlog#product/feature/" + checkout.id);
+  let attempts = 0;
+  await page.route("**/api" + url + "/tree", (route) => {
+    if (route.request().method() === "POST" && ++attempts === 1)
+      return problem(route, 409, "assignment_changed");
+    return route.fallback();
+  });
+  await page.route("**/tree/pbis/*/sprint", (route) => problem(route, 409, "sprint_conflict"));
+  await page.getByRole("button", { name: "New PBI", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const submit = dialog.getByRole("button", { name: "Create draft PBI" });
+  await dialog.getByLabel("PBI title").fill("Try again");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByLabel("PBI title")).toHaveValue("Try again");
+  await expect(dialog.getByRole("combobox", { name: "Feature" })).toHaveValue(checkout.id);
+  await submit.click();
+  await expect(dialog).toContainText("Created Try again");
+  const picker = dialog.getByRole("combobox", { name: "Add to sprint (optional)" });
+  await picker.selectOption(sprint.id);
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(picker).toHaveValue("");
+  await expect(submit).toHaveCount(0);
+  expect(attempts).toBe(2);
+  expect(tree.pbis.filter((item) => item.name === "Try again")).toHaveLength(1);
 });

@@ -111,7 +111,7 @@ export function ProductViews({
           }
           panelClassName="w-[min(22rem,calc(100%-2rem))] top-28 right-4 lg:top-16 lg:right-[calc(50%-18rem)]"
         >
-          <CreationMenu accountId={accountId} workspaceId={workspaceId} product={product} />
+          <CreationMenu workspaceId={workspaceId} />
         </Dropdown>
       )}
     </nav>
