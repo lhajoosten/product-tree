@@ -21,7 +21,7 @@ permissions:
 jobs:
   proposal-check:
     if: github.event_name == 'pull_request'
-    uses: lhajoosten/rolling-release/.github/workflows/release-quality.yaml@2025fccdfb5e2d3ed5f9fbaad7d7798ce9042cc8 # v0.13.0
+    uses: lhajoosten/rolling-release/.github/workflows/release-quality.yaml@8fd6dd3415abab17e325693770e640edfa1b2268 # v1.0.0
     with:
       bot: 'rolling-release-log[bot]'
 
@@ -35,7 +35,7 @@ jobs:
       contents: write
       pull-requests: write
       packages: write
-    uses: lhajoosten/rolling-release/.github/workflows/release-cycle.yaml@2025fccdfb5e2d3ed5f9fbaad7d7798ce9042cc8 # v0.13.0
+    uses: lhajoosten/rolling-release/.github/workflows/release-cycle.yaml@8fd6dd3415abab17e325693770e640edfa1b2268 # v1.0.0
     with:
       retry-pr: ${{ inputs.retry-pr }}
       write-enabled: ${{ (github.event_name == 'push' || inputs.retry-pr != '') && 'true' || 'false' }}
