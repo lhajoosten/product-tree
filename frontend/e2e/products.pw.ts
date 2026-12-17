@@ -993,3 +993,24 @@ test("the product header opens the existing creation dialog and respects cancell
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toEqual([]);
 });
+
+test("the directory restores Releases and narrow product controls remain distinct", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await products(page, [{ id: requestId, name }]);
+  await open(page);
+  const enter = () => page.getByRole("link", { name, exact: true }).click();
+  await enter();
+  const tab = page.getByRole("button", { name: "Releases", exact: true });
+  await tab.click();
+  await page.getByRole("link", { name: "All products" }).click();
+  await enter();
+  await expect(tab).toHaveAttribute("aria-pressed", "true");
+  const switcher = page.getByRole("button", { name: /Switch product,/ });
+  const first = page.getByRole("button", { name: "Structure", exact: true });
+  expect(await switcher.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
+    await first.evaluate((el) => el.getBoundingClientRect().left),
+  );
+  await expect(page.getByRole("button", { name: "Create work" })).toBeInViewport({ ratio: 1 });
+});

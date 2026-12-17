@@ -62,6 +62,18 @@ async function open(page: Page, tree: TreeSnapshot, hash = "", draft = emptySpec
           release_id: body.release_id,
         });
         break;
+      case "plan_epic": {
+        const epic = tree.epics.find((e) => e.id === body.epic_id);
+        if (!epic) throw new Error("Missing epic");
+        epic.release_ids.push(body.release_id);
+        return route.fulfill({ json: { id: epic.id, name: epic.name } });
+      }
+      case "plan_feature": {
+        const feature = tree.features.find((f) => f.id === body.feature_id);
+        if (!feature) throw new Error("Missing feature");
+        feature.release_ids.push(body.release_id);
+        return route.fulfill({ json: { id: feature.id, name: feature.name } });
+      }
       case "background":
         tree.background = body.background;
         break;
@@ -1685,4 +1697,80 @@ test("inspector keeps stale estimate feedback alongside the refreshed value", as
   await expect(minutes).toHaveValue("75");
   await expect(panel.getByRole("alert")).toContainText("estimate changed");
   expect(writes).toBe(1);
+});
+
+test("Releases preserves shared scope and includes existing empty branches", async ({ page }) => {
+  const { tree, item } = plan();
+  tree.epics = structuredClone(tree.epics);
+  tree.features = structuredClone(tree.features);
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] }];
+  await open(page, tree, "?view=backlog#product");
+  await page.getByRole("button", { name: "Releases", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Release PBIs" }).getByRole("heading")).toHaveCount(
+    3,
+  );
+  await expect(page.getByRole("list", { name: "Sprint distribution" })).toContainText(
+    "Delivery · 1",
+  );
+  await page.getByText("New release", { exact: true }).click();
+  await page.getByLabel("New release name").fill("Autumn");
+  await page.getByRole("button", { name: "Create release" }).click();
+  await page.getByText("Add epic", { exact: true }).click();
+  await page.getByLabel("Existing epic").selectOption(ordering.id);
+  await page.getByRole("button", { name: "Include epic" }).click();
+  await page.getByText("Add feature", { exact: true }).click();
+  await page.getByLabel("Existing feature").selectOption(checkout.id);
+  await page.getByRole("button", { name: "Include feature" }).click();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+    "AutumnOrderingCheckout",
+  );
+  await page.reload();
+  await expect(page.getByText("No PBIs in this release scope.")).toBeVisible();
+  await page.getByRole("button", { name: first.name + " · 3" }).click();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+    first.name + "OrderingCheckout",
+  );
+  await page.goBack();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+    "AutumnOrderingCheckout",
+  );
+  expect(tree.features).toHaveLength(1);
+});
+
+test("Releases keeps a moved PBI visible for review without changing its sprint", async ({
+  page,
+}) => {
+  const { tree, item, api } = plan();
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] }];
+  let writes = 0;
+  await page.route(api, (route) => {
+    const body = zReleaseAssignment.parse(route.request().postDataJSON());
+    expect(body.expected_release_id).toBe(item.release_id);
+    if (++writes === 1) {
+      item.release_id = second.id;
+      return problem(route, 409, "assignment_changed");
+    }
+    item.release_id = body.release_id;
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, tree, "?view=releases#" + first.id);
+  await page
+    .getByRole("list", { name: "Release PBIs" })
+    .getByRole("button", { name: item.name })
+    .click();
+  const panel = page.getByRole("dialog");
+  await panel.getByText("Edit planning").click();
+  const picker = panel.getByRole("combobox", { name: "Move to" });
+  const save = panel.getByRole("button", { name: "Save assignment" });
+  await picker.selectOption("");
+  await save.click();
+  await expect(panel.getByRole("alert")).toContainText("planned release changed");
+  await expect(picker).toHaveValue(second.id);
+  await picker.selectOption("");
+  await save.click();
+  await expect(page.getByText("Release assignment saved.")).toBeVisible();
+  await expect(panel).toContainText("Outside current filters");
+  expect(writes).toBe(2);
+  expect(item.release_id).toBeNull();
+  expect(tree.sprints[0].pbi_ids).toEqual([item.id]);
 });

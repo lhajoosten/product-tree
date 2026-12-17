@@ -17,7 +17,7 @@ const bookmark = z.string().refine((value) => {
 const destination = z.object({
   hash: bookmark,
   search: z.object({
-    view: z.enum(["backlog", "sprint"]).optional(),
+    view: z.enum(["backlog", "sprint", "releases"]).optional(),
     sprint: z.uuid().optional(),
     board: z.boolean().optional(),
     planning: z.boolean().optional(),

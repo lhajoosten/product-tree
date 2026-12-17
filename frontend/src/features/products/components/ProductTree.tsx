@@ -1,3 +1,4 @@
+import { Releases } from "./Releases";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { backlogItems } from "../lib/hierarchy";
@@ -178,7 +179,8 @@ function BranchEditor({
   current,
   select,
   appearance = false,
-}: DetailProps & { appearance?: boolean }) {
+  releaseOnly = false,
+}: DetailProps & { appearance?: boolean; releaseOnly?: boolean }) {
   const router = useRouter();
   const mutation = useTreeChange(accountId, workspace.id, product.id);
   const action = useIdentityAction();
@@ -216,7 +218,7 @@ function BranchEditor({
     <fieldset disabled={action.busy || mutation.busy} className="mt-7 min-w-0 space-y-5">
       {!appearance && (
         <>
-          {current.kind === "product" && (
+          {current.kind === "product" && !releaseOnly && (
             <AddItem
               pending={action.pending}
               parent={current}
@@ -349,7 +351,11 @@ function ReturnToList() {
   return (
     <button className="mb-4 text-sm font-medium text-link hover:underline" onClick={back}>
       <span aria-hidden="true">← </span>
-      {origin.search.view === "backlog" ? "Back to backlog" : "Back to sprint"}
+      {origin.search.view === "backlog"
+        ? "Back to backlog"
+        : origin.search.view === "releases"
+          ? "Back to releases"
+          : "Back to sprint"}
     </button>
   );
 }
@@ -450,6 +456,16 @@ function BranchDetails(props: OverviewProps) {
       )}
       {root && <ProductSettings {...props} />}
     </>
+  );
+}
+
+function StructureOrRelease({ releases, ...props }: OverviewProps & { releases: boolean }) {
+  if (!releases) return <Details {...props} />;
+  return (
+    <Releases
+      {...props}
+      editor={props.workspace.role !== "viewer" && <BranchEditor releaseOnly {...props} />}
+    />
   );
 }
 
@@ -591,7 +607,8 @@ export function ProductTree({
           />
         ) : (
           path.length > 0 && (
-            <Details
+            <StructureOrRelease
+              releases={view === "releases"}
               choice={{ measure, setMeasure }}
               accountId={accountId}
               workspace={workspace}

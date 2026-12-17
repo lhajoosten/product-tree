@@ -575,7 +575,7 @@ are only used to build those links. Bookmarks, refresh, Back and Forward
 use the URL directly. A bare product URL still opens Structure, including
 the link used to set up a newly created product.
 
-Use the header to switch products or move between Structure, Backlog and
+Use the header to switch products or move between Structure, Backlog, Releases and
 Sprint. Open the workspace menu for Products and available administration.
 The explorer starts **By product**. Changing the grouping only changes
 what you browse. Select an item to filter the current view. In Backlog and
@@ -666,6 +666,15 @@ items keep their positions in the product order. A move never assigns a
 release. The list and inspector show the new order immediately. Further moves
 are disabled while saving. If a save fails, review the refreshed list before
 retrying.
+
+## Releases
+
+Choose **Releases** to see how work is distributed across draft releases and
+Unscheduled. Selecting a release keeps the current epic or feature when
+planned there. Clear the branch to see the whole release. Include an existing
+epic, then select it to include a feature. Planned branches stay visible
+before any work is assigned. Open a PBI and choose **Edit planning** to move
+it or return it to Unscheduled. Its priority and sprint stay independent.
 
 ## Sprint planning
 
