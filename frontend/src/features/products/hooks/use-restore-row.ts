@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouterState, useSearch } from "@tanstack/react-router";
 import { useListOrigin } from "./use-list-origin";
 export function useRestoreRow() {
-  const list = useRef<HTMLOListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const { origin: source, clear } = useListOrigin();
   // Only restore on a fresh list mount, never while opening its inspector.
   const [origin] = useState(source);

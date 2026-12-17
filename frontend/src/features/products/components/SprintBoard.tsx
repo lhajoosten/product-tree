@@ -216,7 +216,7 @@ export function SprintBoard(props: Props) {
       {!cards.length ? (
         <p className="mt-6 text-muted">No sprint work in this selection.</p>
       ) : (
-        <div className="mt-3 grid gap-3 @min-[36rem]:grid-cols-2">
+        <div className="mt-3 grid gap-3 @min-[34rem]:grid-cols-2 @min-[60rem]:grid-cols-4">
           {lanes.map((lane) => {
             const group = cards.filter((card) => laneFor[card.stage] === lane);
             if (lane === "cancelled" && !group.length) return null;
