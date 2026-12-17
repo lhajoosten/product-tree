@@ -357,8 +357,44 @@ provider. Avoid global SDK initialization or automatic instrumentation, which
 could duplicate spans or capture prompts. Grafana gets the full trace.
 OpenLIT receives only agent spans with matching IDs, operation type, timing,
 error status and available chat token counts. The callback omits inputs,
-outputs, tool arguments and exception text. The smoke script disables
-LangSmith tracing and uses a fake chat model.
+outputs, tool arguments and exception text. Both smoke scripts disable
+LangSmith tracing.
+
+### Real LM Studio tool call
+
+Start LM Studio on the host. Load a tool-capable model and start its local
+server. For example, with the model downloaded and a suitable runtime selected,
+run these commands in the terminal where the LM Studio CLI is installed.
+
+```sh
+lms load google/gemma-4-12b-qat --context-length 4096 --parallel 1
+lms server start --bind 127.0.0.1 --port 1234
+```
+
+From the repository root, run the following. Only the telemetry stacks
+and LM Studio are needed. The application and PostgreSQL can stay stopped.
+
+```sh
+task backend:sync
+task grafana-up
+task openlit-up
+task agents:smoke
+```
+
+The host command uses the loopback Chat Completions endpoint. In WSL, check
+that `http://127.0.0.1:1234/v1/models` reaches the Windows server.
+Set `LMSTUDIO_MODEL` to the loaded identifier if different, `LMSTUDIO_PORT`
+for a custom port and `LMSTUDIO_TOKEN` if authentication is enabled.
+`LMSTUDIO_TIMEOUT_SECONDS` bounds inference (default 120). These settings
+are read from the environment or `backend/.env`. There is no cloud fallback.
+
+The agent reads a synthetic Meal Picker rule and must repeat the deadline
+and a fresh reference from the tool. The command prints a trace ID, then
+compares agent span IDs and names via the local Grafana Tempo proxy and
+OpenLIT ClickHouse through Docker Compose. It exits unsuccessfully if the
+agent skips the tool, gives an ungrounded answer or the stores disagree.
+The callback adds the configured model ID and provider to chat spans.
+Use `task openlit-smoke` for the offline model alternative.
 
 ## HTTP wide events
 
