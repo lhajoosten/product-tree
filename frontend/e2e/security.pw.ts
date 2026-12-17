@@ -265,3 +265,61 @@ test("set up, cancel, and remove a password and authenticator as one method", as
   await expect(setup).toBeVisible();
   await expect(button("Revoke Passkey")).toHaveCount(0);
 });
+
+test("manage a configured password when setup is unavailable", async ({ page, baseURL }) => {
+  const state = await fixture(page);
+  state.freshlyVerified = false;
+  await page.context().addCookies([{ url: baseURL, name: "pt_session", value: "browser" }]);
+  const path = "**/api/accounts/me/password";
+  let version: string | null = workspaceId;
+  await page.route(path, (route) =>
+    route.fulfill({
+      json: {
+        account_id: state.account,
+        email: "owner@example.org",
+        available: false,
+        version,
+      },
+    }),
+  );
+  await page.route(path + "/remove", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      expected_account_id: state.account,
+      version: workspaceId,
+    });
+    if (!state.freshlyVerified) return problem(route, 403, "fresh_authentication_required");
+    version = null;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(
+    "**/api/accounts/me/passkeys",
+    (route) =>
+      route.fulfill({
+        json: { account_id: state.account, passkeys: [] },
+      }),
+    { times: 1 },
+  );
+  await page.goto("/security");
+  const section = page.getByRole("region", { name: "Password and authenticator" });
+  const remove = section.getByRole("button", { name: "Remove", exact: true });
+  await expect(section).toBeVisible();
+  await expect(section.getByText(/replacement is temporarily unavailable/i)).toBeVisible();
+  await expect(
+    section.getByRole("button", { name: "Replace password and authenticator" }),
+  ).toBeDisabled();
+  await expect(section.getByText(/Add a passkey before removing/)).toBeVisible();
+  await expect(remove).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText(/your only sign-in method/)).toHaveCount(0);
+  await remove.click();
+  const confirm = section.getByRole("button", { name: "Confirm removal" });
+  await confirm.click();
+  await section.getByRole("button", { name: "Verify with a passkey" }).click();
+  await expect(section.getByText(/Passkey verified/)).toBeVisible();
+  expect(version).toBe(workspaceId);
+  await confirm.click();
+  await expect(section).toHaveCount(0);
+  expect(version).toBeNull();
+  await expect(page.getByRole("button", { name: "Revoke Passkey" })).toHaveCount(0);
+});

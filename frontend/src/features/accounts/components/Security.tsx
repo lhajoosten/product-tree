@@ -248,7 +248,9 @@ export function Security({
         </ul>
         {last && (
           <p className="text-sm text-muted">
-            Add another passkey before revoking your only sign-in method.
+            {password.version
+              ? "Keep this passkey while password setup is unavailable, or add another passkey before revoking it."
+              : "Add another passkey before revoking your only sign-in method."}
           </p>
         )}
         <Button
@@ -263,9 +265,14 @@ export function Security({
         </Button>
         {edit?.kind === "add" && editor}
       </section>
-      {password.available && (
+      {(password.available || password.version) && (
         <PasswordMethod
-          key={JSON.stringify([password.email, password.version, keys.passkeys.length > 0])}
+          key={JSON.stringify([
+            password.email,
+            password.version,
+            password.available,
+            keys.passkeys.length > 0,
+          ])}
           status={password}
           hasPasskey={keys.passkeys.length > 0}
         />

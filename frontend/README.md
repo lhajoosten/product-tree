@@ -276,7 +276,9 @@ When **Password and authenticator** is available, verify your address in
 **My profile** first. Enter a new password, scan the QR code in an
 authenticator app or enter the setup key manually, then enter its six-digit
 code. Keep the existing authenticator until a replacement is confirmed.
-Canceling leaves the current sign-in method in place.
+Canceling leaves the current sign-in method in place. If setup is temporarily
+unavailable, an existing password and authenticator stay visible. You can
+still remove the pair after verifying your identity if you have a passkey.
 
 Choose **Generate recovery codes** and copy or download the set. Save it
 separately from your authenticator and confirm that you saved it. Only the
