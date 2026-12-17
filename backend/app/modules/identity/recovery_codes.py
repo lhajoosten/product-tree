@@ -65,16 +65,19 @@ async def issue_codes(
         if principal.id != expected or (await _status(db, expected)).generation != generation:
             raise IdentityConflict()
         await db.execute(delete(RecoveryCode).where(RecoveryCode.account_id == expected))
-        receipt = IssuedCodes(uuid4(), [_new_code() for _ in range(10)])
-        db.add_all(
-            [
-                RecoveryCode(
-                    digest=_digest(code), account_id=expected, generation=receipt.generation
-                )
-                for code in receipt.codes
-            ]
-        )
-        return receipt
+        return stage_codes(db, expected)
+
+
+def stage_codes(db: AsyncSession, expected: UUID) -> IssuedCodes:
+    """Create the replacement set after deleting previous codes under the account lock."""
+    receipt = IssuedCodes(uuid4(), [_new_code() for _ in range(10)])
+    db.add_all(
+        [
+            RecoveryCode(digest=_digest(code), account_id=expected, generation=receipt.generation)
+            for code in receipt.codes
+        ]
+    )
+    return receipt
 
 
 async def redeem_code(db: AsyncSession, account: UUID, code: str) -> None:

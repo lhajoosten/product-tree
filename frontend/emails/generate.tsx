@@ -1,7 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import * as React from "react";
 import { render, toPlainText, pretty } from "react-email";
-import { EmailChanged, VerifyEmail } from "./account.tsx";
+import {
+  RecoverAccount,
+  PasswordChanged,
+  ResetPassword,
+  EmailChanged,
+  VerifyEmail,
+} from "./account.tsx";
 
 const directory = new URL("../../backend/app/modules/identity/templates/", import.meta.url);
 const check = process.argv.includes("--check");
@@ -18,6 +24,9 @@ async function output(filename: string, content: string) {
 }
 
 const templates = {
+  recovery: <RecoverAccount link="{{recovery_link}}" />,
+  reset: <ResetPassword link="{{reset_link}}" />,
+  password: <PasswordChanged />,
   verify: <VerifyEmail code="{{verification_code}}" />,
   changed: <EmailChanged />,
 };

@@ -14,14 +14,16 @@ from app.modules.identity.entities import (
     Ceremony,
     Grant,
     PasswordChallenge,
+    PasswordReset,
     PendingAuthenticator,
     PendingEmail,
+    RecoveryLink,
     RecoveryNotice,
     Session,
 )
 from app.modules.identity.exceptions import AccessRejected
 from app.modules.identity.grants import bootstrap, deactivate, issue_recovery, restore
-from app.modules.identity.mail import send_change_notice
+from app.modules.identity.mail import send_change_notice, send_password_notice
 from app.modules.identity.secrets import IDLE_LIMIT, SESSION_LIMIT, now
 from app.platform.config import settings
 from app.platform.database import database_engine, session_factory, transaction
@@ -80,7 +82,8 @@ def _send(executable: str, sender: str, recipient: str) -> None:
     message["Subject"] = "Your Product Tree passkey was replaced"
     message.set_content(
         "A passkey replacement was completed for your Product Tree account. "
-        "Prior passkeys and sessions were revoked. Contact your deployment operator "
+        "Previous sign-in methods, sessions and recovery codes were revoked. "
+        "Contact your deployment operator "
         "immediately if you did not request this change."
     )
     run(
@@ -103,7 +106,9 @@ async def _deliver_notices(
                 select(RecoveryNotice)
                 .where(
                     RecoveryNotice.delivered_at.is_(None),
-                    RecoveryNotice.email_changed.is_(executable is None),
+                    or_(RecoveryNotice.email_changed, RecoveryNotice.password_changed).is_(
+                        executable is None
+                    ),
                 )
                 .order_by(RecoveryNotice.created_at, RecoveryNotice.id)
                 .limit(1)
@@ -113,6 +118,8 @@ async def _deliver_notices(
                 return
             if executable is not None and sender is not None:
                 await asyncio.to_thread(_send, executable, sender, notice.recipient)
+            elif notice.password_changed:
+                await send_password_notice(notice.recipient)
             else:
                 await send_change_notice(notice.recipient)
             notice.delivered_at = now()
@@ -122,6 +129,8 @@ async def _prune(db: AsyncSession) -> None:
     timestamp = now()
     for statement in (
         delete(Ceremony).where(Ceremony.expires_at <= timestamp),
+        delete(PasswordReset).where(PasswordReset.expires_at <= timestamp),
+        delete(RecoveryLink).where(RecoveryLink.expires_at <= timestamp),
         delete(PasswordChallenge).where(PasswordChallenge.expires_at <= timestamp),
         delete(PendingAuthenticator).where(PendingAuthenticator.expires_at <= timestamp),
         delete(PendingEmail).where(PendingEmail.expires_at <= timestamp),

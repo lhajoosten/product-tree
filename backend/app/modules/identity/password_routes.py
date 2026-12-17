@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from app.modules.identity.attempts import limit_attempts
 from app.modules.identity.dependencies import (
     Browser,
     Database,
@@ -14,6 +15,7 @@ from app.modules.identity.exceptions import (
     AuthenticationFailed,
     AuthenticationRateLimited,
     AuthenticationUnavailable,
+    PasswordRejected,
 )
 from app.modules.identity.password_login import (
     Purpose,
@@ -22,10 +24,13 @@ from app.modules.identity.password_login import (
     login_enabled,
     start_login,
 )
+from app.modules.identity.password_reset import deliver_reset, reset_password
+from app.modules.identity.schemas import Token
 from app.modules.identity.sessions import device_label
 from app.platform.exceptions import raises
+from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -52,6 +57,7 @@ class PasswordFinish(Challenge):
 
 def password_routes(router: APIRouter) -> None:
     """Register private, origin-checked endpoints on the identity router."""
+    reset_routes(router)
     errors = (AuthenticationFailed, AuthenticationRateLimited, AuthenticationUnavailable)
 
     @router.get("/password", dependencies=[operation("auth.password.available")])
@@ -121,3 +127,50 @@ def password_routes(router: APIRouter) -> None:
         await cancel_login(
             db, body.challenge_id, request.cookies.get(session_cookie(config) + "_challenge", "")
         )
+
+
+class ResetRequest(BaseModel, extra="forbid"):
+    """Request a link without confirming whether an address is registered."""
+
+    email: EmailStr = Field(max_length=254)
+
+
+class ResetConfirmation(BaseModel, extra="forbid"):
+    """A fresh authenticator proof is required alongside the reset token."""
+
+    token: Token = Field(repr=False)
+    password: str = Field(min_length=1, max_length=256, repr=False)
+    code: str = Field(pattern=r"^[0-9]{6}$", repr=False)
+
+
+def reset_routes(router: APIRouter) -> None:
+    """Only explicit POST actions may request or consume a link."""
+
+    @router.post(
+        "/password/reset/request", status_code=204, dependencies=[operation("auth.reset.request")]
+    )
+    @raises(AuthenticationRateLimited)
+    async def request_reset(
+        body: ResetRequest,
+        request: Request,
+        config: Browser,
+        db: Database,
+        database: RequestDatabase,
+        tasks: BackgroundTasks,
+    ) -> None:
+        """Bound requests before scheduling any account-specific work."""
+        await limit_attempts(db, "reset-peer", source(request), limit=12)
+        await limit_attempts(db, "reset-email", body.email.casefold(), limit=3)
+        tasks.add_task(deliver_reset, database.sessions, body.email, config.origin)
+
+    @router.post(
+        "/password/reset/confirm", status_code=204, dependencies=[operation("auth.reset.confirm")]
+    )
+    @raises(
+        AuthenticationRateLimited, AuthenticationFailed, AuthenticationUnavailable, PasswordRejected
+    )
+    async def confirm_reset(
+        body: ResetConfirmation, request: Request, config: Browser, db: Database
+    ) -> None:
+        """Require normal sign-in after the replacement."""
+        await reset_password(db, source(request), body.token, body.password, body.code)

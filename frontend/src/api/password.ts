@@ -3,6 +3,8 @@ import { requireSuccess } from "./failure";
 import { zChallenge, zPasswordStatus, zAuthenticatorSetup } from "./generated/zod.gen";
 import {
   passwordEnabledApiAuthPasswordGet,
+  requestResetApiAuthPasswordResetRequestPost,
+  confirmResetApiAuthPasswordResetConfirmPost,
   passwordStartApiAuthPasswordStartPost,
   passwordVerifyApiAuthPasswordVerifyPost,
   passwordCancelApiAuthPasswordCancelPost,
@@ -71,4 +73,14 @@ export async function passwordVerify(purpose: Purpose, challenge_id: string, cod
 }
 export async function passwordCancel(challenge_id: string) {
   requireSuccess(await passwordCancelApiAuthPasswordCancelPost({ body: { challenge_id } }));
+}
+
+export async function requestReset(email: string) {
+  requireSuccess(await requestResetApiAuthPasswordResetRequestPost({ body: { email } }));
+}
+
+export async function confirmReset(token: string, password: string, code: string) {
+  requireSuccess(
+    await confirmResetApiAuthPasswordResetConfirmPost({ body: { token, password, code } }),
+  );
 }

@@ -265,6 +265,11 @@ verify a sensitive change. Enter your verified address and password, then a
 fresh code from the app. After verification, review the change and submit it
 again. A password alone cannot open a workspace.
 
+If you forget your password, choose **Forgot password?** under **Use email
+and password**. Open the link in your email, enter a new password and a fresh
+authenticator code, then sign in again. If you also lost your authenticator,
+use another passkey or choose **Lost your authenticator?**.
+
 When **Password and authenticator** is available, verify your address in
 **My profile** first. Enter a new password, scan the QR code in an
 authenticator app or enter the setup key manually, then enter its six-digit
@@ -517,6 +522,13 @@ returns you to the workspace list so you can choose which workspace to open.
 For a new account, paste the full 43-character invitation or operator setup
 code and enter your display name. After saving your passkey, sign in with
 it to open the workspace picker.
+
+On `/recover`, try another method or device first. With a verified mailbox
+and a saved recovery code, request a link and open it within 15 minutes.
+Entering a code uses it immediately. Only completing the new passkey
+removes previous sign-in methods, ends sessions and replaces the backup
+codes. Save the new set and sign in again. Without email access or a code,
+choose **Use an operator token** after independent identity verification.
 
 The browser must support WebAuthn JSON options. First-account setup and operator recovery
 are documented in the [backend guide](../backend/README.md#passkeys-and-workspace-access).
