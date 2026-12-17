@@ -1,5 +1,6 @@
 import { requireSuccess } from "./failure";
 import {
+  renameItemApiWorkspacesWorkspaceIdProductsProductIdTreeNamePut,
   changeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePost,
   estimatePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdEstimatePut,
   transferPbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdSprintTransferPut,
@@ -10,6 +11,8 @@ import {
   reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
 import type {
+  RenameItem,
+  RenameTask,
   ReleaseAssignment,
   SprintAssignment,
   SprintTransfer,
@@ -117,5 +120,17 @@ export async function estimatePbi(
       body: { expected_minutes: item.estimate_minutes ?? null, estimate_minutes },
     },
   );
+  requireSuccess(result);
+}
+
+export async function renameItem(
+  workspace_id: string,
+  product_id: string,
+  body: RenameItem | RenameTask,
+) {
+  const result = await renameItemApiWorkspacesWorkspaceIdProductsProductIdTreeNamePut({
+    path: { workspace_id, product_id },
+    body,
+  });
   requireSuccess(result);
 }

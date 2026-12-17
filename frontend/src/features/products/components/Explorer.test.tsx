@@ -8,17 +8,26 @@ function example() {
     releases: [],
     root: {
       count: 2,
+      id: "id-product",
       kind: "product",
       key: "root:42",
       name: "Meal Picker",
       children: [
         {
           count: 2,
+          id: "id-epic",
           kind: "epic",
           key: "orders",
           name: "Ordering",
           children: [
-            { kind: "feature", count: 2, key: "orders.checkout", name: "Checkout", children: [] },
+            {
+              id: "id-feature",
+              kind: "feature",
+              count: 2,
+              key: "orders.checkout",
+              name: "Checkout",
+              children: [],
+            },
           ],
         },
       ],

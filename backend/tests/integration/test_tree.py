@@ -177,6 +177,49 @@ async def _specification_flow(
     assert {t["id"]: t["pbi_id"] for t in snapshot["tasks"]} == {task_id: pbi, b["id"]: pbi}
     assert snapshot["pbis"][0]["id"] == pbi
     assert snapshot["pbis"][0]["priority"] == 1
+    rename = {
+        "kind": "task",
+        "id": task_id,
+        "pbi_id": pbi,
+        "expected_name": "Reserve",
+        "name": "Hold",
+    }
+    assert (await owner.put(f"{tree}/name", json={**rename, "pbi_id": sibling})).status_code == 404
+    assert (await owner.put(f"{tree}/name", json=rename)).status_code == 204
+    updated = (await viewer.get(url)).json()
+    assert updated["revision"] == 6
+    assert {**a, "name": "Hold"} in updated["tasks"]
+    await _rename(owner, viewer, tree, other)
+
+
+async def _rename(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, other: str
+) -> None:
+    url = f"{tree}/name"
+    product = tree.split("/")[-2]
+    body = {"kind": "product", "id": product, "expected_name": "Kitchen", "name": "Dining"}
+    assert (await viewer.put(url, json=body)).status_code == 403
+    assert (await owner.put(f"{other}/name", json=body)).status_code == 404
+    assert (await owner.put(url, json={**body, "name": "  "})).status_code == 422
+    assert (await owner.put(url, json={**body, "name": "office"})).status_code == 409
+    assert (await owner.put(url, json=body)).status_code == 204
+    assert (await viewer.get(tree.removesuffix("/tree"))).json()["name"] == "Dining"
+    for name in ("One", "Two"):
+        await owner.post(f"{tree}/sprints", json={"name": name})
+    before = (await owner.get(tree)).json()
+    for kind in ("epic", "feature", "release", "pbi", "sprint"):
+        group = kind + "s"
+        item = before[group][0]
+        change = {"kind": kind, "id": item["id"], "expected_name": item["name"], "name": "  New  "}
+        if kind == "sprint":
+            assert (
+                await owner.put(url, json={**change, "name": before[group][1]["name"]})
+            ).status_code == 409
+        assert (await owner.put(f"{other}/name", json=change)).status_code == 404
+        assert (await owner.put(url, json=change)).status_code == 204
+        assert (await owner.put(url, json=change)).status_code == 409
+        after = (await viewer.get(tree)).json()
+        assert {**item, "name": "New"} in after[group]
 
 
 async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:

@@ -1,3 +1,4 @@
+import { ItemTitle } from "./Rename";
 import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
 import { DraftEditor } from "./DraftPanel";
@@ -154,6 +155,7 @@ export function PbiInspector(props: Props) {
         </span>
         <div className="flex items-center gap-1">
           <ItemActions
+            id={item.id}
             kind="pbi"
             name={item.name}
             itemKey={itemKey}
@@ -170,7 +172,7 @@ export function PbiInspector(props: Props) {
           {stages[item.stage ?? "draft"]}
         </span>
         <h2 id="inspected-title" className="mt-3 text-2xl font-semibold tracking-tight">
-          {item.name}
+          <ItemTitle item={{ ...item, kind: "pbi" }} />
         </h2>
         <div className="mt-5">
           <Inspection {...props} />

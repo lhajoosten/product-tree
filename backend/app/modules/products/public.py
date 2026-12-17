@@ -9,6 +9,7 @@ from app.modules.products.access import require_decision as require_decision
 from app.modules.products.contracts import CardBackground as CardBackground
 from app.modules.products.contracts import ProductIcon as ProductIcon
 from app.modules.products.contracts import ProductView as ProductView
+from app.modules.products.exceptions import ProductNameTaken as ProductNameTaken
 from app.modules.products.exceptions import StartRequirementsMissing as StartRequirementsMissing
 from app.modules.products.policy import EstimateRule as EstimateRule
 from app.modules.products.policy import ProductPolicy as ProductPolicy
@@ -17,5 +18,6 @@ from app.modules.products.repositories import estimate_rules as estimate_rules
 from app.modules.products.repositories import execution_policy as execution_policy
 from app.modules.products.repositories import lock_product as lock_product
 from app.modules.products.repositories import pin_policy as pin_policy
+from app.modules.products.repositories import rename_product as rename_product
 from app.modules.products.repositories import set_background as set_background
 from app.modules.products.repositories import set_icon as set_icon

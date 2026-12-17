@@ -158,7 +158,7 @@ function WorkCard({
         >
           {release ?? "Unscheduled"}
         </span>
-        <ItemActions kind={task ? "task" : "pbi"} name={work.name} itemKey={itemKey} />
+        <ItemActions id={work.id} kind={task ? "task" : "pbi"} name={work.name} itemKey={itemKey} />
       </div>
       <h4 className="mt-3 font-semibold">
         <button

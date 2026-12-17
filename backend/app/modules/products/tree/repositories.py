@@ -235,6 +235,12 @@ class TreeWriter(TreeReader, Writer):
         default, pinned = await estimate_rules(self.operation, self.product.id, pbi_id)
         return pinned.get(pbi_id, default)
 
+    async def rename(self, item: NamedItem | Task, name: str) -> None:
+        """Flush under the product lock to catch duplicate sprint names."""
+        with translate_unique("uq_sprints_product_name", SprintNameTaken):
+            item.name = name
+            await self._flush()
+
     async def change_background(self, value: CardBackground) -> None:
         """Delegate changes to Products."""
         await set_background(self.operation, self.product.id, value)

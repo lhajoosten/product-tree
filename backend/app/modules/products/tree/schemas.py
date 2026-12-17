@@ -12,6 +12,25 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
+class RenameItem(BaseModel, extra="forbid"):
+    """Compare only the field this change replaces."""
+
+    kind: Literal["product", "epic", "feature", "release", "pbi", "sprint"]
+    id: UUID
+    expected_name: Name
+    name: Name
+
+
+class RenameTask(BaseModel, extra="forbid"):
+    """Bind the task to its expected parent."""
+
+    kind: Literal["task"]
+    pbi_id: UUID
+    id: UUID
+    expected_name: Name
+    name: Name
+
+
 class SetBackground(BaseModel, extra="forbid"):
     """Choose or clear the shared explorer illustration."""
 

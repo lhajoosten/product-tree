@@ -1,3 +1,4 @@
+import { RenameDialog } from "./Rename";
 import { DialogNotifications } from "@/core/components/Feedback";
 import { Avatar } from "@/core/ui/Avatar";
 import { DataTable } from "@/core/table/DataTable";
@@ -53,6 +54,7 @@ export function ProductRoles({
   const owner = workspace.role === "owner";
   const [expanded, setExpanded] = useState(false);
   const roles = useProductRoles(accountId, workspace.id, product.id, owner);
+  const [renaming, setRenaming] = useState(false);
   const data = expanded && action.pending !== "load" ? roles.data : undefined;
   function open() {
     if (action.busy) return;
@@ -71,7 +73,17 @@ export function ProductRoles({
   }
   return (
     <>
+      {renaming && (
+        <RenameDialog
+          accountId={accountId}
+          workspace={workspace}
+          productId={product.id}
+          target={{ kind: "product", id: product.id, expected_name: product.name }}
+          close={() => setRenaming(false)}
+        />
+      )}
       <AccessActions
+        rename={() => setRenaming(true)}
         name={product.name}
         owner={owner}
         busy={action.pending === "load"}

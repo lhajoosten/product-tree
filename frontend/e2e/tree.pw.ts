@@ -593,7 +593,7 @@ test("item actions preserve the list origin and only dismiss the innermost popov
   const trigger = list.getByRole("button", { name: "Actions for Card" });
   await trigger.press("Enter");
   const actions = page.getByRole("group", { name: "Actions for Card" });
-  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog"]);
+  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog", "Rename"]);
   await expect(actions.getByRole("button").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -601,7 +601,7 @@ test("item actions preserve the list origin and only dismiss the innermost popov
   const panel = page.getByRole("dialog", { name: "Card" });
   const inside = panel.getByRole("button", { name: "Actions for Card" });
   await inside.press("Enter");
-  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog"]);
+  await expect(actions.getByRole("button")).toHaveText(["Open full PBI", "View backlog", "Rename"]);
   await page.keyboard.press("Escape");
   await expect(inside).toBeFocused();
   await inside.press("Enter");
@@ -2836,4 +2836,108 @@ test("post-review stages keep their badges, scope and separate progress segments
   await page.goto(url + "?view=sprint&board=true&sprint=" + sprint.id + epicLink);
   await expect(progress).toContainText("0 of 2 done · 0 underway · 2 implemented");
   await expect(board.getByRole("heading", { name: /In review.*0/ })).toBeVisible();
+});
+
+test("rename an epic from its heading, preserve the route and reject a stale edit", async ({
+  page,
+}) => {
+  const tree = backlog();
+  const epic = { ...tree.epics[0] };
+  tree.epics[0] = epic;
+  await open(page, tree, epicLink);
+  const before = page.url();
+  const trigger = page.getByRole("heading", { level: 1 }).getByRole("button", { name: "Ordering" });
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Rename epic" });
+  const field = dialog.getByRole("textbox", { name: "Name" });
+  await expect(field).toBeFocused();
+  await field.fill("   ");
+  await expect(dialog.getByRole("button", { name: "Save name" })).toBeDisabled();
+  await field.press("Escape");
+  await expect(trigger).toBeFocused();
+  let writes = 0;
+  await page.route("**/tree/name", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      kind: "epic",
+      id: epic.id,
+      expected_name: "Ordering",
+      name: "Order flow",
+    });
+    writes++;
+    if (writes === 1) {
+      epic.name = "New ordering";
+      return problem(route, 409, "name_changed");
+    }
+    throw new Error("Unexpected retry");
+  });
+  await trigger.click();
+  await field.fill(" Order flow ");
+  await field.press("Enter");
+  await expect(dialog.getByText(/This name changed/)).toBeVisible();
+  await expect(field).toHaveValue(" Order flow ");
+  await field.press("Escape");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New ordering");
+  await expect(page).toHaveURL(before);
+  expect(writes).toBe(1);
+});
+
+test.describe("rename from inspector", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("rename a PBI from its menu and refresh both the inspector and the list", async ({
+    page,
+  }) => {
+    const tree = backlog();
+    const item = tree.pbis.find((p) => p.name === "Card");
+    if (!item) throw new Error("Missing card");
+    await open(page, tree, "?view=backlog" + epicLink);
+    const before = page.url();
+    await page.route("**/tree/name", (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        kind: "pbi",
+        id: item.id,
+        expected_name: "Card",
+        name: "Reserve portions",
+      });
+      item.name = "Reserve portions";
+      return route.fulfill({ status: 204 });
+    });
+    await titles(page).getByRole("button", { name: "Card" }).tap();
+    const inspector = page.getByRole("dialog", { name: "Card", exact: true });
+    await inspector.getByRole("button", { name: "Actions for Card" }).tap();
+    await inspector.getByRole("button", { name: "Rename" }).tap();
+    const rename = page.getByRole("dialog", { name: "Rename PBI" });
+    await rename.getByRole("textbox").fill("Reserve portions");
+    await rename.getByRole("button", { name: "Save name" }).tap();
+    await expect(page.getByRole("dialog", { name: "Reserve portions" })).toBeVisible();
+    await page.getByRole("button", { name: "Close details" }).tap();
+    await expect(page).toHaveURL(before);
+    await page.reload();
+    await expect(titles(page).getByRole("button", { name: "Reserve portions" })).toBeVisible();
+  });
+});
+
+test("completed tasks keep their reviewed title and do not offer rename or editing", async ({
+  page,
+}) => {
+  const tree = backlog();
+  const pbi = tree.pbis[0];
+  pbi.stage = "in_progress";
+  const task = {
+    id: crypto.randomUUID(),
+    name: "Check receipt",
+    pbi_id: pbi.id,
+    stage: "completed",
+  } as const;
+  tree.tasks = [task];
+  const draft = emptySpecification();
+  draft.tasks = [{ id: task.id, name: task.name, change: "Verify", limits: "", criterion_ids: [] }];
+  await open(page, tree, "#product/task/" + task.id, draft);
+  const content = page.locator("[data-product-body]");
+  await expect(content.getByRole("heading", { level: 1 })).toHaveText(task.name);
+  await expect(content.getByRole("heading", { level: 1 }).getByRole("button")).toHaveCount(0);
+  await expect(content.getByRole("button", { name: "Edit task" })).toHaveCount(0);
+  await content.getByRole("button", { name: "Actions for Check receipt" }).click();
+  await expect(
+    content.getByRole("group", { name: "Actions for Check receipt" }).getByRole("button"),
+  ).toHaveText(["View backlog"]);
 });

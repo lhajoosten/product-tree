@@ -191,6 +191,7 @@ export function PbiList({
                         </button>
                       </h2>
                       <ItemActions
+                        id={item.id}
                         kind="pbi"
                         name={item.name}
                         itemKey={
