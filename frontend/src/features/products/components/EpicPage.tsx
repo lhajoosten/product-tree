@@ -1,43 +1,15 @@
 import { useContext } from "react";
 import { Link } from "@tanstack/react-router";
-import type { Item, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
-import { Glyph, ListOrdered } from "@/core/icons";
+import { Glyph } from "@/core/icons";
 import { Creation } from "../lib/creation";
-import type { Branch } from "../lib/hierarchy";
 import { useListOrigin } from "../hooks/use-list-origin";
 import { useBranchShortcut } from "../hooks/use-branch-shortcut";
 import { useRestoreRow } from "../hooks/use-restore-row";
 import { BranchActions } from "./ItemActions";
 import { Descriptions } from "./Descriptions";
 
-type Props = {
-  accountId: string;
-  workspace: WorkspaceSummary;
-  product: Item;
-  tree: TreeSnapshot;
-  current: Branch;
-  select: (key: string) => void;
-};
-export function ScopeLink({
-  workspace,
-  product,
-  current,
-}: Pick<Props, "workspace" | "product" | "current">) {
-  return (
-    <Link
-      to="/workspaces/$workspaceId/products/$productId"
-      params={{ workspaceId: workspace.id, productId: product.id }}
-      search={{ view: "backlog" }}
-      hash={current.key}
-      className="inline-flex min-h-10 items-center gap-2 rounded-md text-sm font-medium text-link hover:underline"
-    >
-      <ListOrdered size={16} aria-hidden="true" />
-      View backlog
-    </Link>
-  );
-}
-
-export function EpicPage(props: Props) {
+import { ScopeLink, type BranchProps } from "./BranchScope";
+export function EpicPage(props: BranchProps) {
   const { tree, current, workspace, select, product } = props;
   const { open } = useContext(Creation);
   const { remember } = useListOrigin();

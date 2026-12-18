@@ -144,9 +144,10 @@ test("creates a planned path and reopens its feature for an unscheduled draft", 
   await nav.getByRole("button", { name: "Unscheduled", exact: true }).press("Enter");
   await nav.getByRole("button", { name: "Expand Ordering" }).press("Space");
   await nav.getByRole("button", { name: "Checkout", exact: true }).last().press("Enter");
-  await page.locator("summary").filter({ hasText: "New PBI" }).click();
+  await page.getByRole("button", { name: "New PBI", exact: true }).click();
   await page.getByLabel("PBI title").fill("Pay");
   await page.getByRole("button", { name: "Create draft PBI" }).click();
+  await page.getByRole("button", { name: "Open PBI", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pay" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
@@ -3976,4 +3977,42 @@ test.describe("objective artwork", () => {
       }
     }
   });
+});
+
+test("feature separates delivery work from its rules and restores the inspected row", async ({
+  page,
+}) => {
+  const tree = backlog();
+  tree.features[0] = { ...checkout, rules: "Reserve portions" };
+  tree.pbis[0].stage = "in_review";
+  tree.pbis[2].stage = "cancelled";
+  await open(page, tree, "#product/feature/" + checkout.id);
+  const scope = page.getByRole("region", { name: "Delivery work" });
+  await expect(scope.getByText("In review")).toBeVisible();
+  await expect(scope.getByText("Cancelled")).toBeVisible();
+  await expect(scope.getByText("Address")).toHaveCount(0);
+  await expect(page.getByText("Reserve portions")).toBeVisible();
+  const card = scope.getByRole("button", { name: "Card", exact: true });
+  await card.press("Enter");
+  await page.getByRole("dialog", { name: "Card" }).press("Escape");
+  await expect(card).toBeFocused();
+  await card.click();
+  await page.getByRole("button", { name: "Open full PBI" }).click();
+  await page.getByRole("button", { name: "Back to feature" }).click();
+  await expect(card).toBeFocused();
+  await scope.getByRole("link", { name: "View backlog" }).click();
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
+  await page.getByRole("button", { name: "Clear branch Checkout" }).click();
+  await expect(titles(page)).toHaveCount(4);
+});
+test("empty release feature creates with its reviewed scope", async ({ page }) => {
+  const { tree } = plan();
+  await open(page, tree, "#" + second.id + "/feature/" + checkout.id);
+  await expect(page.getByText("No delivery work in this release.")).toBeVisible();
+  await page.getByRole("button", { name: "New PBI", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("combobox", { name: "Feature" })).toHaveValue(checkout.id);
+  await expect(dialog.getByRole("combobox", { name: "Release" })).toHaveValue(second.id);
+  await dialog.press("Escape");
+  await expect(page.getByRole("button", { name: "New PBI", exact: true })).toBeFocused();
 });
