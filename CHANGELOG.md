@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.0
+
+### ✨ Features
+
+- separate settings and align work controls ([#427](https://github.com/lhajoosten/product-tree/pull/427)) by [@lhajoosten](https://github.com/lhajoosten)
+- edit product, epic and feature descriptions ([#429](https://github.com/lhajoosten/product-tree/pull/429)) by [@lhajoosten](https://github.com/lhajoosten)
+- lead overview with objectives and decisions ([#430](https://github.com/lhajoosten/product-tree/pull/430)) by [@lhajoosten](https://github.com/lhajoosten)
+- explain epic outcomes and contributing features ([#431](https://github.com/lhajoosten/product-tree/pull/431)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.8.0...v0.9.0](https://github.com/lhajoosten/product-tree/compare/v0.8.0...v0.9.0)
+
 ## v0.8.0
 
 ### ✨ Features
