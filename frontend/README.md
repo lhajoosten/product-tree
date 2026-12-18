@@ -774,6 +774,12 @@ Open an editable PBI from the backlog or Explorer. Use the pencil beside
 saved goal before replacing it. The draft keeps its other fields, criteria
 and tasks. Reviewed work must be reopened before changing its goal.
 
+Each task points back to its PBI and shows its goal, change, limits and
+linked criteria. Link one or more criteria in **Edit task**. On a PBI with
+tasks, counts show coverage by task, independently of implementation or
+acceptance. A missing link is explicit. Editing a criterion preserves its
+identity and adding one never relinks existing tasks.
+
 For the whole draft choose **Edit specification**. Owners and Editors
 can save a partial draft with a goal, scope boundaries, domain rules, examples,
 acceptance criteria and unresolved questions. Viewers can read saved drafts.
