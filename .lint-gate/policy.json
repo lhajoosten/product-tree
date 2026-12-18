@@ -1,5 +1,8 @@
 {
   "mode": "strict",
   "include": ["backend/app/**", "backend/tests/**", "frontend/src/**", "frontend/vite.config.ts"],
-  "limits": { "python": 12, "typescript": 12, "tsx": 12 }
+  "limits": { "python": 12, "typescript": 12, "tsx": 12 },
+  "nesting_limits": { "python": 3, "typescript": 3, "tsx": 3 },
+  "parameter_limits": { "python": 5, "typescript": 5, "tsx": 5 },
+  "severities": { "nesting-depth": "warn", "parameter-count": "warn" }
 }
