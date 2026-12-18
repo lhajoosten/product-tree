@@ -1,5 +1,7 @@
 import { requireSuccess } from "./failure";
 import {
+  acceptRelease,
+  releaseAssessment,
   updateRelease,
   updateSprint,
   editObjectiveApiWorkspacesWorkspaceIdProductsProductIdTreeObjectivePut,
@@ -24,6 +26,7 @@ import {
 import type {
   DescribeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPutData,
   DuplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePostData,
+  AcceptReleaseData,
   UpdateReleaseData,
   UpdateSprintData,
   ObjectiveEdit,
@@ -41,7 +44,7 @@ import type {
   Draft,
   ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData,
 } from "./generated/types.gen";
-import { zTreeSnapshot, zItem } from "./generated/zod.gen";
+import { zTreeSnapshot, zItem, zReleaseAssessment } from "./generated/zod.gen";
 
 export type TreeChange = ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData["body"];
 
@@ -254,4 +257,16 @@ export async function reviseRelease(
   body: UpdateReleaseData["body"],
 ) {
   requireSuccess(await updateRelease({ path, body }));
+}
+
+export async function inspectRelease(path: AcceptReleaseData["path"], signal: AbortSignal) {
+  const response = await releaseAssessment({ path, signal });
+  requireSuccess(response);
+  return zReleaseAssessment.parse(response.data);
+}
+export async function confirmRelease(
+  path: AcceptReleaseData["path"],
+  body: AcceptReleaseData["body"],
+) {
+  requireSuccess(await acceptRelease({ path, body }));
 }

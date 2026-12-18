@@ -299,9 +299,60 @@ class NewSprint(BaseModel, extra="forbid"):
     name: Name
 
 
+class DeliveryRevision(Item):
+    """The approved PBI specification and execution history position."""
+
+    feature_id: UUID
+    revision: int
+    execution_version: int
+
+
+class ReviewFeature(Item):
+    """Bind the parent even when the feature itself remains in scope."""
+
+    epic_id: UUID
+
+
+class ReleaseCandidate(BaseModel, extra="forbid"):
+    """Identity, explicit scope and content bound to verification."""
+
+    product_id: UUID
+    release: Item
+    version: int
+    target_date: date | None
+    promise: str | None
+    epics: list[Item]
+    features: list[ReviewFeature]
+    items: list[DeliveryRevision]
+
+
+class ReleaseReview(BaseModel, extra="forbid"):
+    """Only these reviewed facts are echoed by the human confirmation."""
+
+    candidate: ReleaseCandidate
+    policy_revision: int
+    evidence_id: UUID
+
+
+class ReleaseAcceptance(ReleaseReview):
+    """No publication is implied by this record."""
+
+    actor_id: UUID
+    accepted_at: datetime
+    owners: list[UUID]
+
+
+class ReleaseAssessment(BaseModel):
+    """Missing verification never grants a decision."""
+
+    review: ReleaseReview | None
+    accepted: ReleaseAcceptance | None
+
+
 class ReleasePlan(Item):
     """Planning metadata, independent of delivery or acceptance."""
 
+    accepted: ReleaseAcceptance | None = None
     promise: str | None = None
     target_date: date | None = None
     version: int = 0

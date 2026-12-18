@@ -118,14 +118,18 @@ export function InspectorPlanning(props: Props) {
   return (
     <details className="text-sm">
       <summary className="cursor-pointer font-semibold text-link">Edit planning</summary>
-      <ReleasePlanner
-        accountId={accountId}
-        workspaceId={workspace.id}
-        productId={productId}
-        current={{ id: item.id, release: item.release_id }}
-        releases={tree.releases}
-        editable
-      />
+      {tree.releases.some((r) => r.id === item.release_id && r.accepted) ? (
+        <p>Release scope locked</p>
+      ) : (
+        <ReleasePlanner
+          accountId={accountId}
+          workspaceId={workspace.id}
+          productId={productId}
+          current={{ id: item.id, release: item.release_id }}
+          releases={tree.releases.filter((r) => !r.accepted)}
+          editable
+        />
+      )}
       <SprintAssignment {...props} />
     </details>
   );

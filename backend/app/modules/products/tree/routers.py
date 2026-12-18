@@ -7,6 +7,7 @@ from app.modules.authn.dependencies import IdentityRoute
 from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
 from app.modules.products.tree import (
+    acceptance,
     closure,
     descriptions,
     duplicating,
@@ -34,6 +35,7 @@ from app.modules.products.tree.exceptions import (
     MoveChanged,
     NameChanged,
     NoteResolved,
+    ReleaseBlocked,
     RestoreConflict,
     RestoreParent,
     SpecificationChanged,
@@ -78,7 +80,9 @@ from app.modules.products.tree.schemas import (
     RecoveryEntry,
     RefineLink,
     RefineNew,
+    ReleaseAssessment,
     ReleaseAssignment,
+    ReleaseReview,
     RenameItem,
     RenameTask,
     Retire,
@@ -425,6 +429,27 @@ def tree_router() -> APIRouter:
     async def plan_sprint(body: NewSprint, tree: EditTree) -> SprintSummary:
         """Create an empty sprint for this product."""
         return SprintSummary.model_validate(await services.create_sprint(tree, body.name))
+
+    @router.get(
+        "/releases/{release_id}/acceptance",
+        operation_id="releaseAssessment",
+        dependencies=[operation("tree.release.assess")],
+    )
+    @raises(WorkspaceResourceNotFound)
+    async def release_assessment(release_id: UUID, tree: ReadTree) -> ReleaseAssessment:
+        """Return verified decisions for the exact release, when available."""
+        return await acceptance.assess(tree, release_id)
+
+    @router.post(
+        "/releases/{release_id}/acceptance",
+        operation_id="acceptRelease",
+        status_code=204,
+        dependencies=[operation("tree.release.accept")],
+    )
+    @raises(WorkspaceResourceNotFound, PermissionDenied, ReleaseBlocked)
+    async def accept_release(release_id: UUID, body: ReleaseReview, tree: EditTree) -> None:
+        """Recheck the Owner and verified records before freezing the reviewed scope."""
+        await acceptance.accept(tree, release_id, body)
 
     @router.put(
         "/releases/{release_id}",

@@ -7,10 +7,10 @@ from uuid import UUID
 
 import httpx
 import pytest
-from app.modules.products.tree import services
+from app.modules.products.tree import acceptance, services
 from app.modules.products.tree.exceptions import SprintConflict
-from app.modules.products.tree.repositories import TreeWriter
-from app.modules.products.tree.schemas import Draft, TreeSnapshot
+from app.modules.products.tree.repositories import TreeReader, TreeWriter
+from app.modules.products.tree.schemas import Draft, ReleaseCandidate, ReleaseReview, TreeSnapshot
 from app.platform.config import settings
 from sqlalchemy import text
 
@@ -905,6 +905,43 @@ async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) 
             (item, UUID(second), None),
             (item, None, UUID(first)),
         ]
+
+    await _acceptance_flow(owner, viewer, url, first, ids[0])
+
+
+async def _acceptance_flow(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: str, first: str, pbi: str
+) -> None:
+    endpoint = f"{url}/releases/{first}/acceptance"
+    assert (await owner.get(endpoint)).json() == {"review": None, "accepted": None}
+
+    async def verified(_tree: TreeReader, scope: ReleaseCandidate) -> acceptance.Verified:
+        review = ReleaseReview(candidate=scope, policy_revision=0, evidence_id=UUID(first))
+        return acceptance.Verified(review, frozenset())
+
+    with patch.object(acceptance, "verified", verified):
+        review = (await owner.get(endpoint)).json()["review"]
+        assert review["candidate"]["items"][0]["revision"] == 0
+        assert (await viewer.get(endpoint)).json()["review"] is None
+        assert (await viewer.post(endpoint, json=review)).status_code == 403
+    assert (await owner.post(endpoint, json=review)).status_code == 409
+    with patch.object(acceptance, "verified", verified):
+        stale = {**review, "policy_revision": 1}
+        assert (await owner.post(endpoint, json=stale)).status_code == 409
+        stale_scope = {**review, "candidate": {**review["candidate"], "items": []}}
+        assert (await owner.post(endpoint, json=stale_scope)).status_code == 409
+        assert (await owner.post(endpoint, json=review)).status_code == 204
+        assert (await owner.post(endpoint, json=review)).status_code == 409
+    accepted = (await viewer.get(endpoint)).json()["accepted"]
+    assert accepted["candidate"] == review["candidate"]
+    assert accepted["owners"] == [accepted["actor_id"]]
+    change = {"expected_release_id": first, "release_id": None}
+    response = await owner.put(f"{url}/pbis/{pbi}/release", json=change)
+    assert response.status_code == 409
+    assert response.json()["code"] == "release_blocked"
+    snapshot = (await owner.get(url)).json()
+    assert snapshot["releases"][0]["accepted"] == accepted
+    assert snapshot["pbis"][0]["release_id"] == first
 
 
 async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:

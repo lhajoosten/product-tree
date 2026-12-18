@@ -1,12 +1,12 @@
 """Acquire the verified workspace transaction before locking the product."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated
 from uuid import UUID
 
 from app.modules.products.public import lock_product
-from app.modules.products.tree import mapping
-from app.modules.products.tree.exceptions import SpecificationChanged
+from app.modules.products.tree import acceptance, mapping
+from app.modules.products.tree.exceptions import ReleaseBlocked, SpecificationChanged
 from app.modules.products.tree.repositories import TreeReader, TreeWriter
 from app.modules.products.tree.schemas import Specification
 from app.modules.workspaces.dependencies import EditContent, OpenContentRead, ReadContent
@@ -20,9 +20,12 @@ async def _reader(product_id: UUID, op: ReadContent) -> TreeReader:
     return TreeReader(op, await lock_product(op, product_id, read=True))
 
 
-@raises(WorkspaceResourceNotFound)
-async def _writer(product_id: UUID, op: EditContent) -> TreeWriter:
-    return TreeWriter(op, await lock_product(op, product_id, read=False))
+@raises(WorkspaceResourceNotFound, ReleaseBlocked)
+async def _writer(product_id: UUID, op: EditContent) -> AsyncIterator[TreeWriter]:
+    tree = TreeWriter(op, await lock_product(op, product_id, read=False))
+    locked = await tree.accepted_releases()
+    yield tree
+    await acceptance.protect(tree, locked)
 
 
 type ReadTree = Annotated[TreeReader, Depends(_reader, scope="function")]

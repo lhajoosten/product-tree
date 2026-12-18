@@ -4944,3 +4944,74 @@ test("release readiness keeps decisions separate from planning across filters", 
   await page.getByRole("button", { name: second.name + " · 0" }).click();
   await expect(summary).toContainText("No active scope to accept");
 });
+
+test("release acceptance requires an exact owner confirmation and preserves locked scope", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  tree.releases = structuredClone(tree.releases);
+  const [release] = tree.releases;
+  for (const p of tree.pbis) p.stage = "approved_for_release";
+  const owner = crypto.randomUUID();
+  const review = {
+    policy_revision: 1,
+    evidence_id: crypto.randomUUID(),
+    candidate: {
+      product_id: crypto.randomUUID(),
+      release: { id: release.id, name: release.name },
+      promise: null,
+      target_date: null,
+      version: 0,
+      epics: [ordering],
+      features: [checkout],
+      items: tree.pbis.map((p) => ({
+        id: p.id,
+        name: p.name,
+        feature_id: p.feature_id,
+        revision: 2,
+        execution_version: 5,
+      })),
+    },
+  };
+  let writes = 0;
+  await page.route("**/tree/releases/*/acceptance", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { review, accepted: null } });
+    expect(route.request().postDataJSON()).toEqual({
+      ...review,
+      candidate: {
+        ...review.candidate,
+        epics: [{ id: ordering.id, name: ordering.name }],
+        features: [{ id: checkout.id, name: checkout.name }],
+      },
+    });
+    if (++writes === 1) return problem(route, 409, "release_blocked");
+    release.accepted = {
+      ...review,
+      actor_id: owner,
+      owners: [owner],
+      accepted_at: new Date().toISOString(),
+    };
+    return route.fulfill({ status: 204 });
+  });
+  const state = await open(page, tree, "?view=releases#" + first.id);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Review acceptance").press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Accept release" });
+  await expect(dialog).toContainText("3 PBIs");
+  await button("Accept release").click();
+  await expect(dialog.getByRole("alert")).toContainText("verification changed");
+  await button("Cancel").click();
+  await button("Review acceptance").click();
+  await button("Accept release").click();
+  await expect(page.getByText("Publication unconfirmed")).toBeVisible();
+  await expect(button("Edit promise")).toHaveCount(0);
+  state.role = "viewer";
+  await page.reload();
+  await page.getByText("Approved scope", { exact: true }).click();
+  await expect(page.getByRole("region", { name: "Whole release" })).toContainText(
+    review.evidence_id,
+  );
+  await expect(button("Review acceptance")).toHaveCount(0);
+  expect(writes).toBe(2);
+});

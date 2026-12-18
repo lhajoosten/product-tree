@@ -173,7 +173,7 @@ export function Releases(props: Props) {
               {c.name} · {c.count}
             </button>
           ))}
-          {editor && (
+          {editor && !tree.releases.find((r) => r.id === current.release)?.accepted && (
             <details className="mt-3">
               <summary className="cursor-pointer text-sm font-medium text-link">
                 Add {current.kind === "release" ? "epic" : "feature"}
@@ -213,7 +213,15 @@ function ReleaseWork({
       >
         {current.release && (
           <aside className="mt-5 self-start space-y-4 @min-[52rem]:col-start-2 @min-[52rem]:row-start-1">
-            <Readiness tree={tree} current={current} select={select} />
+            <Readiness
+              key={current.release}
+              tree={tree}
+              current={current}
+              select={select}
+              accountId={accountId}
+              productId={product.id}
+              workspace={workspace}
+            />
           </aside>
         )}
         <div className="min-w-0 @min-[52rem]:col-start-1 @min-[52rem]:row-start-1">
