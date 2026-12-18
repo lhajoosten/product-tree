@@ -55,6 +55,7 @@ import { NewWorkButton } from "./NewWorkButton";
 import { ProductRoles } from "./ProductRoles";
 import { Glyph, SlidersHorizontal } from "@/core/icons";
 import { canEditGoal } from "./Goal";
+import { TaskBlockers } from "./TaskBlockers";
 import { DraftPanel } from "./DraftPanel";
 import { Sprint } from "./Sprint";
 import { Backlog, initialFilters } from "./Backlog";
@@ -321,10 +322,10 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
   const editable = workspace.role !== "viewer";
   const [editing, setEditing] = useState(false);
   const canEditTask = useContext(Renaming)(current) !== undefined;
-  const { pbi, taskId } = workTarget(current, tree);
-  if (!pbi) return null;
-  const item = tree.pbis.find((row) => row.id === pbi);
+  const { pbi: parentId, taskId } = workTarget(current, tree);
+  const item = tree.pbis.find((row) => row.id === parentId);
   if (!item) return null;
+  const pbi = item.id;
 
   const plan = tree.sprints?.find((sprint) => sprint.pbi_ids.includes(pbi));
   return (
@@ -338,6 +339,18 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
             >
               Back to PBI · {item.name}
             </button>
+          )}
+          {taskId && (
+            <TaskBlockers
+              key={taskId}
+              accountId={accountId}
+              tree={tree}
+              editable={editable}
+              workspaceId={workspace.id}
+              productId={product.id}
+              task={taskId}
+              pbi={pbi}
+            />
           )}
           <WorkEditing value={setEditing}>
             <DraftPanel

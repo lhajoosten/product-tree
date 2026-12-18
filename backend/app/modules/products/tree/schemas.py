@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from app.modules.products.public import CardBackground, EstimateRule, ProductIcon
+from app.modules.products.public import CardBackground, EstimateRule, ProductIcon, StartRequirement
 from app.modules.products.tree.lifecycle import Action, Stage
 from app.platform.config import settings
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -322,6 +322,25 @@ class SprintTransfer(BaseModel, extra="forbid"):
         return self
 
 
+class BlockerMessage(BaseModel, extra="forbid"):
+    """Context for a report or its resolution."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class Blocker(BaseModel, from_attributes=True):
+    """A task impediment, independent of lifecycle progress."""
+
+    id: UUID
+    task_id: UUID
+    text: str
+    actor_id: UUID
+    created_at: datetime
+    resolution: str | None
+    resolved_by: UUID | None
+    resolved_at: datetime | None
+
+
 class NewNote(BaseModel, extra="forbid"):
     """Epic questions and feature decisions are separate from PBI questions."""
 
@@ -367,6 +386,7 @@ class TreeSnapshot(BaseModel):
     pbis: list[Draft]
     tasks: list[TaskSummary] = Field(default_factory=list)
     sprints: list[SprintPlan] = Field(default_factory=list)
+    blockers: list[Blocker] = Field(default_factory=list)
     notes: list[Note] = Field(default_factory=list)
     activity: list[Activity] = Field(default_factory=list)
 
@@ -550,6 +570,7 @@ class Execution(BaseModel):
     spec_revision: int
     parent: WorkStatus
     tasks: list[WorkStatus]
+    missing_for_start: list[StartRequirement] = Field(default_factory=list)
     history: list[HistoryEntry]
 
 

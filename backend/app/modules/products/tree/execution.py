@@ -8,7 +8,7 @@ from app.modules.products.public import (
     Develop,
     GrantReader,
     ProductPolicy,
-    StartRequirementsMissing,
+    StartRequirement,
     execution_policy,
     require_decision,
 )
@@ -50,6 +50,7 @@ class Progress:
     parent: Work
     tasks: list[Work]
     history: list[ExecutionEvent]
+    missing: tuple[StartRequirement, ...]
 
     def target(self, task: UUID | None) -> Work:
         """Reject a task outside this PBI."""
@@ -69,7 +70,7 @@ class Authority:
     developer: bool
     reviewer: bool
     rules: ProductPolicy
-    can_start: bool
+    missing: tuple[StartRequirement, ...]
 
     def review_actions(self, events: list[ExecutionEvent]) -> list[Action]:
         """Only explicit non-code evidence supports completion without provider facts."""
@@ -92,7 +93,7 @@ class Authority:
         if self.developer:
             if stage == "draft":
                 actions.append("ready")
-            if stage in ("ready", "todo") and self.can_start:
+            if stage in ("ready", "todo") and not self.missing:
                 actions.append("start")
             if stage == "in_progress":
                 actions.append("submit")
@@ -118,19 +119,18 @@ async def authority(tree: TreeReader, pbi: UUID, *, started: bool, criteria: boo
     """Check policy before offering the first start."""
     roles = await GrantReader(tree.operation, tree.product).effective()
     rules = await execution_policy(tree.operation, tree.product.id, pbi)
-    can_start = True
+    missing: tuple[StartRequirement, ...] = ()
     if not started:
         item = await tree.require_item(Pbi, pbi)
-        try:
-            rules.require_start(estimated=item.estimate_minutes is not None, criteria=criteria)
-        except StartRequirementsMissing:
-            can_start = False
+        missing = rules.start_missing(
+            estimated=item.estimate_minutes is not None, criteria=criteria
+        )
     return Authority(
         tree.operation.access.account_id,
         "developer" in roles,
         "technical_reviewer" in roles,
         rules,
-        can_start,
+        missing,
     )
 
 
@@ -171,7 +171,7 @@ def project(
         if not tasks or stage == "draft"
         else Work(None, parent_stage(stage, [t.stage for t in tasks]), [])
     )
-    return Progress(revision, parent, tasks, history)
+    return Progress(revision, parent, tasks, history, auth.missing)
 
 
 _RESULTS: dict[Action, Stage] = {

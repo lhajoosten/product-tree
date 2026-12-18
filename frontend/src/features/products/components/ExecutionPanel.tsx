@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { Button } from "@/core/ui/Button";
@@ -126,7 +127,38 @@ function Timeline({ view, tree }: { view: Execution; tree: TreeSnapshot }) {
   );
 }
 
+function StartRequirements({
+  view,
+  path,
+  taskId,
+}: {
+  view: Execution;
+  path: DraftPath;
+  taskId?: string;
+}) {
+  const needs: string[] = [];
+  if (taskId && view.parent.stage === "draft") needs.push("ready PBI");
+  if (view.missing_for_start?.includes("criteria")) needs.push("acceptance criteria");
+  if (view.missing_for_start?.includes("estimate")) needs.push("estimate");
+  if (!needs.length || view.parent.stage === "cancelled") return null;
+  return (
+    <p className="text-muted">
+      Before starting · {needs.join(" · ")}.{" "}
+      <Link
+        from="/workspaces/$workspaceId/products/$productId"
+        hash={"product/pbi/" + path.pbi_id}
+        search={({ sprint, planning, board }) => ({ sprint, planning, board })}
+        className="font-semibold text-link hover:underline"
+      >
+        View PBI requirements
+      </Link>
+    </p>
+  );
+}
+
 function CheckStatus({ work, view }: { work: WorkStatus; view: Execution }) {
+  if (work.stage === "implemented")
+    return <p>Implementation is complete. Test acceptance still needs verified evidence.</p>;
   if (work.stage !== "in_review") return null;
   const latest = view.history.findLast((e) => e.task_id === work.task_id);
   if (latest?.action === "submit") return <p>Waiting for verified implementation checks.</p>;
@@ -173,6 +205,7 @@ export function ExecutionActions({
   return (
     <div className="mt-3 grid gap-2">
       <p className="font-semibold empty:hidden">{actionHeading(work, compact)}</p>
+      <StartRequirements view={view} path={path} taskId={taskId} />
       <CheckStatus work={work} view={view} />
       {!taskId && view.tasks.length && !work.actions.length ? (
         <p>{taskProgress(view)}</p>

@@ -9,6 +9,7 @@ from app.modules.products.tree.repositories import SpecificationRows, TreeRows
 from app.modules.products.tree.schemas import (
     Activity,
     BacklogPosition,
+    Blocker,
     CriterionDetail,
     Draft,
     Execution,
@@ -84,6 +85,7 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
         children.setdefault(task.pbi_id, []).append(stage)
         tasks.append(TaskSummary(id=task.id, name=task.name, pbi_id=task.pbi_id, stage=stage))
     return TreeSnapshot(
+        blockers=[Blocker.model_validate(b) for b in rows.blockers],
         notes=_notes(rows),
         activity=_activity(rows),
         purpose=product.purpose,
@@ -173,6 +175,7 @@ def specification(rows: SpecificationRows | None) -> Specification:
 def execution_view(view: Progress) -> Execution:
     """Map the current stream without exposing persistence details."""
     return Execution(
+        missing_for_start=list(view.missing),
         version=len(view.history),
         spec_revision=view.spec_revision,
         parent=WorkStatus.model_validate(view.parent, from_attributes=True),

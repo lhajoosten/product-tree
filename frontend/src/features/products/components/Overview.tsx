@@ -28,7 +28,27 @@ const row = tv({
   base: "flex min-h-12 w-full items-center gap-3 rounded-md py-2 text-left text-sm hover:bg-hover",
 });
 
-function Attention({ tree, workspace, accountId, product }: Props) {
+function BlockedTasks({ tree, select }: { tree: TreeSnapshot; select: Props["select"] }) {
+  const names = new Map(tree.tasks?.map((t) => [t.id, t.name]));
+  return tree.blockers
+    ?.filter((entry) => !entry.resolved_at)
+    .map((entry) => (
+      <button
+        key={entry.id}
+        className={row()}
+        onClick={() => select("product/task/" + entry.task_id)}
+      >
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <strong>{names.get(entry.task_id)}</strong>
+          <span className="block line-clamp-2 text-muted">{entry.text}</span>
+        </span>
+        <span className="text-warning">Blocked</span>
+        <Glyph icon="right" />
+      </button>
+    ));
+}
+
+function Attention({ tree, workspace, accountId, product, select: openTask }: Props) {
   const items = tree.pbis
     .filter(
       (p) => p.stage === "in_review" || p.stage === "implemented" || p.stage === "ready_for_test",
@@ -40,6 +60,7 @@ function Attention({ tree, workspace, accountId, product }: Props) {
     <section aria-label="Needs attention">
       <h2 className={heading()}>Needs attention</h2>
       <div ref={list} className="mt-2 divide-y divide-divider">
+        <BlockedTasks tree={tree} select={openTask} />
         {items.map((item) => (
           <button
             key={item.id}
@@ -63,7 +84,7 @@ function Attention({ tree, workspace, accountId, product }: Props) {
             <Glyph icon="right" />
           </button>
         ))}
-        {!items.length && (
+        {!items.length && !tree.blockers?.some((b) => !b.resolved_at) && (
           <p className="py-2 text-sm text-muted">Nothing waiting for review or testing.</p>
         )}
       </div>

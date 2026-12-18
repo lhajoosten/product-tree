@@ -1,6 +1,8 @@
 import { requireSuccess } from "./failure";
 import {
   editObjectiveApiWorkspacesWorkspaceIdProductsProductIdTreeObjectivePut,
+  recordBlockerApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdTasksTaskIdBlockersPost as recordBlocker,
+  resolveBlockerApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdTasksTaskIdBlockersBlockerIdResolutionPut as resolveBlocker,
   recordNoteApiWorkspacesWorkspaceIdProductsProductIdTreeNotesPost,
   resolveNoteApiWorkspacesWorkspaceIdProductsProductIdTreeNotesNoteIdResolutionPut,
   describeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPut,
@@ -225,4 +227,16 @@ export async function duplicateItem(workspace_id: string, product_id: string, bo
   });
   requireSuccess(result);
   return zItem.parse(result.data);
+}
+
+export async function saveBlocker(
+  path: { workspace_id: string; product_id: string; pbi_id: string; task_id: string },
+  text: string,
+  resolve?: string,
+) {
+  const body = { text };
+  const result = resolve
+    ? await resolveBlocker({ path: { ...path, blocker_id: resolve }, body })
+    : await recordBlocker({ path, body });
+  requireSuccess(result);
 }

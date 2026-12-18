@@ -131,3 +131,10 @@ class NoteResolved(ConflictException):
 
     code = "note_resolved"
     message = "This entry has already been resolved."
+
+
+class BlockerResolved(ConflictException):
+    """Keep the first decision on concurrent resolutions."""
+
+    code = "blocker_resolved"
+    message = "This task blocker has already been resolved."
