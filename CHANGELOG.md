@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.9.0
+
+### ✨ Features
+
+- separate settings and align work controls ([#427](https://github.com/lhajoosten/product-tree/pull/427)) by [@lhajoosten](https://github.com/lhajoosten)
+- edit product, epic and feature descriptions ([#429](https://github.com/lhajoosten/product-tree/pull/429)) by [@lhajoosten](https://github.com/lhajoosten)
+- lead overview with objectives and decisions ([#430](https://github.com/lhajoosten/product-tree/pull/430)) by [@lhajoosten](https://github.com/lhajoosten)
+- explain epic outcomes and contributing features ([#431](https://github.com/lhajoosten/product-tree/pull/431)) by [@lhajoosten](https://github.com/lhajoosten)
+- connect feature scope to delivery work ([#434](https://github.com/lhajoosten/product-tree/pull/434)) by [@lhajoosten](https://github.com/lhajoosten)
+- record branch questions and decisions ([#435](https://github.com/lhajoosten/product-tree/pull/435)) by [@lhajoosten](https://github.com/lhajoosten)
+- bring work decisions into the PBI inspector ([#436](https://github.com/lhajoosten/product-tree/pull/436)) by [@lhajoosten](https://github.com/lhajoosten)
+- show delivery evidence alongside saved PBIs ([#437](https://github.com/lhajoosten/product-tree/pull/437)) by [@lhajoosten](https://github.com/lhajoosten)
+- connect task detail to criterion coverage ([#442](https://github.com/lhajoosten/product-tree/pull/442)) by [@lhajoosten](https://github.com/lhajoosten)
+- track task blockers and explain start requirements ([#444](https://github.com/lhajoosten/product-tree/pull/444)) by [@lhajoosten](https://github.com/lhajoosten)
+- preserve saved specifications and revision evidence ([#445](https://github.com/lhajoosten/product-tree/pull/445)) by [@lhajoosten](https://github.com/lhajoosten)
+- capture and recover ideas in the product inbox ([#446](https://github.com/lhajoosten/product-tree/pull/446)) by [@lhajoosten](https://github.com/lhajoosten)
+- refine an idea into one new or existing PBI ([#447](https://github.com/lhajoosten/product-tree/pull/447)) by [@lhajoosten](https://github.com/lhajoosten)
+- default to open work and expose backlog gaps ([#448](https://github.com/lhajoosten/product-tree/pull/448)) by [@lhajoosten](https://github.com/lhajoosten)
+- edit sprint plans and start one active sprint ([#450](https://github.com/lhajoosten/product-tree/pull/450)) by [@lhajoosten](https://github.com/lhajoosten)
+- show full sprint capacity and searchable candidates ([#451](https://github.com/lhajoosten/product-tree/pull/451)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🐛 Fixes
+
+- edit the objective and purpose in one dialog ([#433](https://github.com/lhajoosten/product-tree/pull/433)) by [@lhajoosten](https://github.com/lhajoosten)
+- guard PBI edits and restore task evidence and focus ([#440](https://github.com/lhajoosten/product-tree/pull/440)) by [@lhajoosten](https://github.com/lhajoosten)
+- retain backlog scope and sprint selection across views ([#449](https://github.com/lhajoosten/product-tree/pull/449)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- pin Lint Gate v0.8.0 and report nesting and parameter counts ([#438](https://github.com/lhajoosten/product-tree/pull/438)) by [@lhajoosten](https://github.com/lhajoosten)
+- upgrade Rolling Release to v1.1.0 ([#443](https://github.com/lhajoosten/product-tree/pull/443)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.8.0...v0.9.0](https://github.com/lhajoosten/product-tree/compare/v0.8.0...v0.9.0)
+
 ## v0.8.0
 
 ### ✨ Features
