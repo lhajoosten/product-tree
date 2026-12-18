@@ -22,6 +22,7 @@ from app.modules.products.tree.schemas import (
     ScopedFeature,
     Specification,
     SpecificationEdit,
+    SprintClosure,
     SprintPlan,
     TaskEdit,
     TaskSummary,
@@ -140,6 +141,9 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
                 capacity_minutes=s.capacity_minutes,
                 version=s.version,
                 state=s.state,
+                closure=SprintClosure.model_validate_json(s.closure_record)
+                if s.closure_record
+                else None,
                 pbi_ids=rows.sprint_members.get(s.id, []),
             )
             for s in rows.sprints

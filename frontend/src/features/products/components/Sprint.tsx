@@ -6,6 +6,7 @@ import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
 import { Button } from "@/core/ui/Button";
 import { List } from "@/core/icons";
+import { SprintHistory } from "./SprintClosure";
 import { SprintDetails } from "./SprintDetails";
 import { SprintProgress } from "./SprintProgress";
 import { SprintBoard } from "./SprintBoard";
@@ -116,7 +117,10 @@ function PlanPicker({ plans, selected, choose }: PickerProps) {
   if (!plans.length) return <p>No sprints yet.</p>;
   const options = plans.map((plan) => ({
     value: plan.id,
-    label: plan.name + " · " + (plan.state === "active" ? "Active" : "Planned"),
+    label:
+      plan.name +
+      " · " +
+      (plan.state === "active" ? "Active" : plan.state === "closed" ? "Closed" : "Planned"),
   }));
   if (!selected) options.unshift({ value: "", label: "Choose a sprint" });
   return (
@@ -276,7 +280,13 @@ function SprintList({
       busy={busy}
       items={
         showBacklog
-          ? [...planned, ...backlog.filter((item) => members.get(item.id)?.id !== plan.id)]
+          ? [
+              ...planned,
+              ...backlog.filter(
+                (item) =>
+                  members.get(item.id)?.id !== plan.id && members.get(item.id)?.state !== "closed",
+              ),
+            ]
           : planned
       }
       includedCount={showBacklog ? planned.length : undefined}
@@ -410,6 +420,7 @@ function SprintItems({
           workspace={workspace}
           accountId={accountId}
           productId={productId}
+          tree={tree}
           active={tree.sprints?.find((s) => s.state === "active")}
         />
       </SprintProgress>
@@ -504,8 +515,29 @@ export function Sprint(props: Props) {
         ) : null}
       </div>
       {!creating && scope && selected && (
-        <SprintItems key={selected.id} {...props} scope={scope} plan={selected} choose={choose} />
+        <SelectedSprint
+          key={selected.id}
+          {...props}
+          scope={scope}
+          plan={selected}
+          choose={choose}
+        />
       )}
     </div>
+  );
+}
+
+function SelectedSprint(
+  props: Props & { scope: Branch; plan: SprintPlan; choose: PickerProps["choose"] },
+) {
+  const { plan, tree, choose } = props;
+  if (!plan.closure) return <SprintItems {...props} />;
+  return (
+    <>
+      <div className="mt-5">
+        <PlanPicker plans={tree.sprints ?? []} selected={plan} choose={choose} />
+      </div>
+      <SprintHistory plan={plan} closure={plan.closure} />
+    </>
   );
 }

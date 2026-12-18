@@ -142,7 +142,7 @@ function PlanDraft({ props, id }: { props: Props; id: string }) {
   const draft = tree.pbis.find((p) => p.id === id);
   const membership = useSprintMembership(accountId, workspace.id, product.id);
   const action = useIdentityAction();
-  const plans = tree.sprints ?? [];
+  const plans = tree.sprints?.filter((plan) => plan.state !== "closed") ?? [];
   const current = plans.find((plan) => plan.pbi_ids.includes(id));
   if (!draft) return <p>Refresh the backlog to review the saved PBI before planning.</p>;
   function assign(sprint: string) {

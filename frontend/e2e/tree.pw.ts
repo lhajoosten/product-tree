@@ -4765,7 +4765,7 @@ test("sprint planning keeps legacy membership, validates dates and starts explic
     expect(body.version).toBe(writes);
     writes++;
     if (body.kind === "start") Object.assign(delivery, { state: "active", version: writes });
-    else
+    else if (body.kind === "edit")
       Object.assign(delivery, {
         goal: body.goal,
         start_date: body.start_date,
@@ -4804,5 +4804,74 @@ test("sprint planning keeps legacy membership, validates dates and starts explic
   await expect(page.getByRole("combobox", { name: "Selected sprint" })).toHaveValue(earlier.id);
   await expect(button("Edit plan")).toHaveCount(0);
   await expect(button("Start sprint")).toHaveCount(0);
+  expect(writes).toBe(2);
+});
+
+test("close reviews all outcomes, rejects a stale preview and keeps history on reload", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const [a, b, c] = tree.pbis;
+  a.stage = "done";
+  b.stage = "cancelled";
+  c.stage = "implemented";
+  const current = {
+    id: crypto.randomUUID(),
+    name: "Delivery",
+    state: "active" as const,
+    version: 1,
+    pbi_ids: [a.id, b.id, c.id],
+  };
+  const next = {
+    id: crypto.randomUUID(),
+    name: "Follow-up",
+    state: "planned" as const,
+    version: 3,
+    pbi_ids: new Array<string>(),
+  };
+  tree.sprints = [current, next];
+  let writes = 0;
+  await page.route("**/tree/sprints/" + current.id, (r) => {
+    const body = zUpdateSprintBody.parse(r.request().postDataJSON());
+    if (body.kind !== "close") throw new Error("Expected closure");
+    expect(body.items.map((i) => i.stage)).toEqual(["done", "cancelled", "implemented"]);
+    expect(body.destination_version).toBe(3);
+    expect(body.destination_id).toBe(next.id);
+    if (++writes === 1) return problem(r, 409, "sprint_changed");
+    Object.assign(current, {
+      state: "closed",
+      pbi_ids: [a.id, b.id],
+      closure: {
+        closed_by: crypto.randomUUID(),
+        closed_at: new Date().toISOString(),
+        items: body.items,
+        destination_id: next.id,
+        destination_name: next.name,
+      },
+    });
+    next.pbi_ids.push(c.id);
+    return r.fulfill({ status: 204 });
+  });
+  await open(page, tree, "?view=sprint&sprint=" + current.id);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  for (const attempt of [1, 2]) {
+    await button("Close sprint").press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Close sprint" });
+    await expect(dialog).toContainText("1 done · 1 unfinished · 1 cancelled");
+    await dialog.getByLabel("Move unfinished work to").selectOption(next.id);
+    await button("Confirm closure").click();
+    if (attempt === 1) {
+      await expect(dialog.getByText(/Could not update this sprint/)).toBeVisible();
+      await button("Cancel").click();
+    }
+  }
+  await expect(page.getByRole("heading", { name: "Delivery · Closed" })).toBeVisible();
+  c.name = "New name";
+  await page.reload();
+  const history = page.getByRole("region", { name: "Sprint history" });
+  await expect(history).toContainText("Carried to Follow-up");
+  await expect(history).not.toContainText("New name");
+  await expect(button("Close sprint")).toHaveCount(0);
+  await expect(button("Planning")).toHaveCount(0);
   expect(writes).toBe(2);
 });

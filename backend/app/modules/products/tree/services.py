@@ -220,7 +220,7 @@ async def save_specification(
 async def reviewed_sprint(tree: repo.TreeWriter, identifier: UUID, version: int) -> Sprint:
     """Reject concurrent changes to the displayed plan."""
     plan = await tree.require_item(Sprint, identifier)
-    if plan.version != version:
+    if plan.state == "closed" or plan.version != version:
         raise SprintChanged()
     return plan
 
@@ -246,12 +246,17 @@ async def _require_planning_estimate(tree: repo.TreeWriter, pbi: Pbi) -> None:
         raise EstimateRequired()
 
 
+async def _open_plan(tree: repo.TreeWriter, identifier: UUID) -> None:
+    if (await tree.require_item(Sprint, identifier)).state == "closed":
+        raise SprintConflict()
+
+
 async def transfer_sprint(
     tree: repo.TreeWriter, pbi_id: UUID, source_id: UUID, destination_id: UUID
 ) -> None:
     """Check and update the single membership row under the product write lock."""
-    await tree.require_item(Sprint, source_id)
-    await tree.require_item(Sprint, destination_id)
+    await _open_plan(tree, source_id)
+    await _open_plan(tree, destination_id)
     pbi = await tree.require_item(Pbi, pbi_id)
     current = await tree.sprint_membership(pbi_id)
     if current is None:
@@ -269,7 +274,7 @@ async def assign_sprint(
     tree: repo.TreeWriter, pbi_id: UUID, sprint_id: UUID, included: bool
 ) -> None:
     """Repeat requests safely and never overwrite another plan under the product lock."""
-    await tree.require_item(Sprint, sprint_id)
+    await _open_plan(tree, sprint_id)
     pbi = await tree.require_item(Pbi, pbi_id)
     current = await tree.sprint_membership(pbi_id)
     if current is None:

@@ -78,10 +78,10 @@ function sprintOptions(plans: SprintPlan[], blocked: boolean, current?: SprintPl
 
 function SprintCell(props: Props) {
   const { tree, current, edit } = props;
-  const plans = tree.sprints ?? [];
+  const plans = tree.sprints?.filter((plan) => plan.state !== "closed") ?? [];
   return (
     <div className="col-start-3 min-w-0 text-sm @min-[41rem]:col-auto">
-      {edit && plans.length > 0 ? (
+      {edit && current?.state !== "closed" && plans.length > 0 ? (
         <SprintPicker {...props} plans={plans} edit={edit} />
       ) : (
         (current?.name ?? "No sprint")

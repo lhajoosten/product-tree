@@ -1047,6 +1047,83 @@ async def _sprint_lifecycle(
         await owner.post(tree + "/impact", json={"kind": "sprint", "id": active["id"]})
     ).json()
     assert impact["blocked"] == "Close the active sprint first."
+    await _close_sprint(owner, viewer, tree, active["id"])
+
+
+async def _close_sprint(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, identifier: str
+) -> None:
+    before = (await owner.get(tree)).json()
+    active = next(p for p in before["sprints"] if p["id"] == identifier)
+    destination = next(p for p in before["sprints"] if p["state"] == "planned")
+    path = tree + "/sprints/" + identifier
+    items = [
+        {k: p[k] for k in ("id", "name", "stage", "estimate_minutes", "release_id")}
+        for p in before["pbis"]
+        if p["id"] in active["pbi_ids"]
+    ]
+    request = {
+        "kind": "close",
+        "version": active["version"],
+        "destination_id": destination["id"],
+        "destination_version": destination["version"],
+        "items": items,
+    }
+    assert (await viewer.put(path, json=request)).status_code == 403
+    for changes in (
+        {"destination_id": identifier},
+        {"destination_version": 99},
+        {
+            "items": [
+                *items,
+                {
+                    "id": identifier,
+                    "name": "Stale",
+                    "stage": "ready",
+                    "estimate_minutes": None,
+                    "release_id": None,
+                },
+            ]
+        },
+    ):
+        assert (await owner.put(path, json={**request, **changes})).status_code == 409
+    assert (await viewer.get(tree)).json() == before
+    assert (await owner.put(path, json=request)).status_code == 204
+    assert (await owner.put(path, json=request)).status_code == 409
+    after = (await viewer.get(tree)).json()
+    assert after["pbis"] == before["pbis"]
+    closed = next(p for p in after["sprints"] if p["id"] == identifier)
+    assert closed["state"] == "closed"
+    assert closed["closure"]["items"] == items
+    assert closed["closure"]["destination_name"] == destination["name"]
+    assert closed["pbi_ids"] == []
+    planned = next(p for p in after["sprints"] if p["id"] == destination["id"])
+    assert sorted(planned["pbi_ids"]) == sorted(destination["pbi_ids"] + active["pbi_ids"])
+    add = {"sprint_id": identifier, "included": True}
+    assert (
+        await owner.put(f"{tree}/pbis/{before['pbis'][0]['id']}/sprint", json=add)
+    ).status_code == 409
+    second = tree + "/sprints/" + destination["id"]
+    assert (
+        await owner.put(second, json={"kind": "start", "version": planned["version"]})
+    ).status_code == 204
+    remaining = [
+        {k: p[k] for k in ("id", "name", "stage", "estimate_minutes", "release_id")}
+        for p in after["pbis"]
+        if p["id"] in planned["pbi_ids"]
+    ]
+    backlog = {
+        **request,
+        "items": remaining,
+        "version": planned["version"] + 1,
+        "destination_id": None,
+        "destination_version": None,
+    }
+    assert (await owner.put(second, json=backlog)).status_code == 204
+    final = (await viewer.get(tree)).json()
+    assert final["pbis"] == before["pbis"]
+    assert all(not plan["pbi_ids"] for plan in final["sprints"] if plan["state"] == "closed")
+    assert closed in final["sprints"]
 
 
 async def _transfer_checks(

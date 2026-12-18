@@ -327,15 +327,47 @@ class StartSprint(BaseModel, extra="forbid"):
     version: int = Field(ge=0)
 
 
+class SprintOutcome(BaseModel, extra="forbid"):
+    """Review membership and exact displayed outcomes under the product lock."""
+
+    id: UUID
+    name: str
+    stage: Stage
+    estimate_minutes: int | None
+    release_id: UUID | None
+
+
+class CloseSprint(BaseModel, extra="forbid"):
+    """The preview is checked again on submission."""
+
+    kind: Literal["close"]
+    version: int = Field(ge=0)
+    items: list[SprintOutcome]
+    destination_id: UUID | None
+    destination_version: int | None
+
+
+class SprintClosure(BaseModel):
+    """Names and status stay stable even after subsequent work."""
+
+    closed_at: datetime
+    closed_by: UUID
+    items: list[SprintOutcome]
+    destination_id: UUID | None
+    destination_name: str | None
+
+
 class SprintSummary(Item):
     """Older recovery snapshots represent undated plans."""
+
+    closure: SprintClosure | None = None
 
     goal: str | None = None
     start_date: date | None = None
     end_date: date | None = None
     capacity_minutes: int | None = None
     version: int = 0
-    state: Literal["planned", "active"] = "planned"
+    state: Literal["planned", "active", "closed"] = "planned"
 
 
 class SprintPlan(SprintSummary):

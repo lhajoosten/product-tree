@@ -289,16 +289,20 @@ class Sprint(NamedItem, Base):
     start_date: Mapped[date | None]
     end_date: Mapped[date | None]
     capacity_minutes: Mapped[int | None]
-    state: Mapped[Literal["planned", "active"]] = mapped_column(
+    state: Mapped[Literal["planned", "active", "closed"]] = mapped_column(
         String(12), server_default="planned"
     )
     version: Mapped[int] = mapped_column(server_default="0")
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_by: Mapped[UUID | None]
+    closure_record: Mapped[str | None] = mapped_column(Text)
     __table_args__ = (
         CheckConstraint("capacity_minutes > 0", name="ck_sprint_capacity"),
         CheckConstraint("start_date <= end_date", name="ck_sprint_dates"),
-        CheckConstraint("state IN ('planned','active')", name="ck_sprint_state"),
+        CheckConstraint(
+            "(state IN ('planned','active') AND closure_record IS NULL) OR (state='closed' AND closure_record IS NOT NULL)",
+            name="ck_sprint_state",
+        ),
     )
 
 
