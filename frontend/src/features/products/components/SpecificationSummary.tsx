@@ -6,13 +6,38 @@ import { WorkStatus } from "./WorkStatus";
 import { useState, type ReactNode } from "react";
 import { Goal, type GoalContext } from "./Goal";
 import { sections } from "./DraftForms";
-function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) {
+function coverageCounts(tasks: TaskDetail[]) {
+  const counts = new Map<string, number>();
+  for (const task of tasks)
+    for (const id of task.criterion_ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}
+function coverageLabel(count = 0) {
+  if (!count) return "No linked task";
+  return count === 1 ? "1 linked task" : count + " linked tasks";
+}
+
+function Criteria({
+  draft,
+  task,
+  compact,
+}: {
+  draft: Specification;
+  task?: TaskDetail;
+  compact: boolean;
+}) {
+  const counts = coverageCounts(draft.tasks);
+  const showCoverage = !compact && !task && draft.tasks.length > 0;
   const links = new Set(task?.criterion_ids);
   const entries = draft.criteria
     .map((criterion, index) => ({ ...criterion, number: index + 1 }))
     .filter((c) => !task || links.has(c.id));
   if (!entries.length)
-    return task ? null : <p className="mt-4 text-sm text-muted">No acceptance criteria yet.</p>;
+    return (
+      <p className="mt-4 text-sm text-muted">
+        {task ? "No criteria linked" : "No acceptance criteria yet."}
+      </p>
+    );
   return (
     <div className="mt-5">
       <h3 className="text-base font-semibold">
@@ -24,7 +49,12 @@ function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) 
             <span className="shrink-0 rounded bg-badge px-1.5 text-xs leading-6 font-medium text-link">
               AC{c.number}
             </span>
-            <span className="whitespace-pre-wrap">{c.text}</span>
+            <div className="min-w-0 flex-1">
+              <span className="whitespace-pre-wrap wrap-anywhere">{c.text}</span>
+              {showCoverage && (
+                <p className="text-xs text-muted">{coverageLabel(counts.get(c.id))}</p>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -48,9 +78,9 @@ export function SpecificationSummary({
   const [editing, setEditing] = useState<Specification>();
   const fields = task
     ? [
-        ["PBI goal", draft.goal],
-        ["Intended change", task.change],
-        ["Limits", task.limits],
+        ["PBI goal", draft.goal || "No goal yet."],
+        ["Intended change", task.change || "No change described."],
+        ["Limits", task.limits || "No limits specified."],
       ]
     : sections
         .filter(([key]) => key === "goal" || (compact && key === "rules" && draft.rules))
@@ -70,7 +100,7 @@ export function SpecificationSummary({
             </div>
           ))}
       </dl>
-      <Criteria draft={draft} task={task} />
+      <Criteria draft={draft} task={task} compact={compact} />
       {(!goal || !editing) && children}
       {!compact && !task && <SpecificationContext draft={draft} />}
     </>

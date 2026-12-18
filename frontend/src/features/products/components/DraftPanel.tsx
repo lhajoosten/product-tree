@@ -25,7 +25,7 @@ type Props = {
   taskId?: string;
   canAddTask: boolean;
   isDraft: boolean;
-  children?: ReactNode;
+  children?: (draft: Specification) => ReactNode;
   editable: boolean;
 };
 
@@ -42,7 +42,7 @@ function Overview({
   task?: TaskDetail;
   editable: boolean;
   goal?: GoalContext;
-  children?: ReactNode;
+  children?: (draft: Specification) => ReactNode;
   canAddTask: boolean;
   edit: (mode: Mode) => void;
 }) {
@@ -71,7 +71,7 @@ function Overview({
               </button>
             )}
           </div>
-          {children}
+          {children?.(draft)}
           {draft.tasks.length === 0 && (
             <p className="mt-2 text-sm text-muted">No tasks yet. This PBI can stand on its own.</p>
           )}

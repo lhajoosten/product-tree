@@ -870,7 +870,7 @@ async function specificationFixture(page: Page, fromBacklog = false) {
     fromBacklog ? "?view=backlog#product" : link(first.id),
     draft,
   );
-  return { draft, state };
+  return { draft, state, tree, item };
 }
 
 test("edit a draft and follow two tasks with distinct links to matching criteria", async ({
@@ -4278,4 +4278,49 @@ test("cancelled tasks allow changes to an unreviewed specification", async ({ pa
   const content = page.getByRole("region", { name: "Product content" });
   await content.getByRole("button", { name: "Edit specification" }).click({ timeout: 3500 });
   await expect(content.getByRole("textbox", { name: "Goal", exact: true })).toBeVisible();
+});
+
+test("task coverage follows stable criterion IDs after a revision", async ({ page }) => {
+  const { draft, tree, item } = await specificationFixture(page);
+  const task = {
+    id: crypto.randomUUID(),
+    name: "Count portions",
+    change: "Reserve the last portion",
+    limits: "Leave the order unchanged",
+    criterion_ids: new Array<string>(),
+  };
+  draft.goal = "Protect the last meal";
+  draft.criteria = ["Do not oversell", "Keep the basket"].map((text) => ({
+    id: crypto.randomUUID(),
+    text,
+  }));
+  draft.tasks = [task];
+  tree.tasks = [{ pbi_id: item.id, id: task.id, name: task.name, stage: "todo" }];
+  await page.reload();
+  const content = page.getByRole("region", { name: "Product content" });
+  const button = (name: string) => content.getByRole("button", { name, exact: true });
+  await expect(content.getByText("No linked task", { exact: true })).toHaveCount(2);
+  await expect(content.getByText("No criteria linked")).toBeVisible();
+  await button(task.name).click();
+  await expect(content.getByText("No criteria linked")).toBeVisible();
+  await expect(content.getByText(task.change)).toBeVisible();
+  await expect(content.getByText(task.limits)).toBeVisible();
+  await button("Edit task").click();
+  await content.getByRole("checkbox").nth(1).check();
+  await content.getByRole("checkbox").nth(0).check();
+  await button("Save task").click();
+  await expect(content.getByText("Keep the basket")).toBeVisible();
+  expect(draft.tasks[0].criterion_ids).toEqual([draft.criteria[1].id, draft.criteria[0].id]);
+  await button("Back to PBI · Invoice").click();
+  await expect(content.getByText("1 linked task", { exact: true })).toHaveCount(2);
+  await button("Edit specification").click();
+  await button("Add criterion").click();
+  await content.getByRole("textbox", { name: "AC3", exact: true }).fill("Notify the kitchen");
+  await button("Save specification").click();
+  await expect(content.getByText("No linked task", { exact: true })).toHaveCount(1);
+  await page.reload();
+  await button(task.name).click();
+  await expect(content.getByText("Notify the kitchen")).toHaveCount(0);
+  await expect(content.getByText("Do not oversell")).toBeVisible();
+  await expect(content.getByText("Keep the basket")).toBeVisible();
 });

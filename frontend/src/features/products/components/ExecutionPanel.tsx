@@ -207,11 +207,13 @@ export function ExecutionActions({
 
 export function ExecutionPanel({
   disclosure,
+  initiallyOpen = false,
   ...props
 }: Props & {
+  initiallyOpen?: boolean;
   disclosure?: { open: boolean; toggle: () => void };
 }) {
-  const [local, setLocal] = useState(false);
+  const [local, setLocal] = useState(initiallyOpen);
   const { open, toggle } = disclosure ?? { open: local, toggle: () => setLocal(!local) };
   return (
     <div className="mt-3">

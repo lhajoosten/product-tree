@@ -40,7 +40,13 @@ import { useContext, useState } from "react";
 import { Select } from "@/core/ui/Select";
 import { PageHeading } from "@/core/components/PageHeading";
 import type { TreeChange } from "@/api/tree";
-import type { Item, ProductIcon, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
+import type {
+  Item,
+  ProductIcon,
+  TreeSnapshot,
+  WorkspaceSummary,
+  Specification,
+} from "@/api/generated/types.gen";
 import { useIdentityAction } from "@/features/identity/hooks/use-identity-action";
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
 import { BranchActions } from "./ItemActions";
@@ -263,7 +269,22 @@ function BranchEditor({
   );
 }
 
-function LinkedTasks({ current, tree, select }: Pick<DetailProps, "current" | "tree" | "select">) {
+function LinkedTasks({
+  current,
+  tree,
+  select,
+  draft,
+}: Pick<DetailProps, "current" | "tree" | "select"> & { draft: Specification }) {
+  const labels = new Map(draft.criteria.map((criterion, i) => [criterion.id, "AC" + (i + 1)]));
+  const links = new Map(
+    draft.tasks.map((task) => [
+      task.id,
+      task.criterion_ids
+        .map((id) => labels.get(id))
+        .filter(Boolean)
+        .join(" · "),
+    ]),
+  );
   if (!current.children.length) return null;
   const status = new Map(tree.tasks?.map((task) => [task.id, task.stage]));
   return (
@@ -275,7 +296,12 @@ function LinkedTasks({ current, tree, select }: Pick<DetailProps, "current" | "t
             aria-label={node.name}
             onClick={() => select(node.key)}
           >
-            {node.name}
+            <span className="min-w-0 wrap-anywhere">
+              {node.name}
+              <span className="mt-1 block text-xs text-muted">
+                {links.get(node.id) || "No criteria linked"}
+              </span>
+            </span>
             <span className="metadata">{stages[status.get(node.id) ?? "todo"]}</span>
           </button>
           <BranchActions item={node} />
@@ -305,6 +331,14 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
     <div className="@container">
       <div className="grid items-start gap-6 @min-[54rem]:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
+          {taskId && (
+            <button
+              className="mt-3 min-h-9 text-sm font-medium text-link hover:underline"
+              onClick={() => select(current.key.split("/")[0] + "/pbi/" + pbi)}
+            >
+              Back to PBI · {item.name}
+            </button>
+          )}
           <WorkEditing value={setEditing}>
             <DraftPanel
               accountId={accountId}
@@ -315,7 +349,9 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
               isDraft={(item.stage ?? "draft") === "draft"}
               canAddTask={editable && canAddTask(item)}
             >
-              <LinkedTasks current={current} tree={tree} select={select} />
+              {(draft) => (
+                <LinkedTasks draft={draft} current={current} tree={tree} select={select} />
+              )}
             </DraftPanel>
           </WorkEditing>
         </div>
@@ -327,26 +363,27 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
           <p className="mt-3 font-semibold">Sprint</p>
           <p className="mt-1 text-muted">{plan?.name ?? "No sprint"}</p>
           {current.kind === "pbi" && (
-            <ReleasePlanner
-              accountId={accountId}
-              workspaceId={workspace.id}
-              productId={product.id}
-              current={current}
-              releases={tree.releases}
-              editable={editable}
-            />
-          )}
-          {current.kind === "pbi" && (
-            <Estimate
-              accountId={accountId}
-              key={item.id}
-              workspace={workspace}
-              productId={product.id}
-              item={item}
-            />
+            <>
+              <ReleasePlanner
+                accountId={accountId}
+                workspaceId={workspace.id}
+                productId={product.id}
+                current={current}
+                releases={tree.releases}
+                editable={editable}
+              />
+              <Estimate
+                accountId={accountId}
+                key={item.id}
+                workspace={workspace}
+                productId={product.id}
+                item={item}
+              />
+            </>
           )}
           <ExecutionPanel
             editing={editing}
+            initiallyOpen={!!taskId}
             key={current.key}
             accountId={accountId}
             path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
