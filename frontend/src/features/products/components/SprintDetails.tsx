@@ -1,5 +1,11 @@
+import { ClosePlan } from "./SprintClosure";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { SprintPlan, WorkspaceSummary, UpdateSprintData } from "@/api/generated/types.gen";
+import type {
+  TreeSnapshot,
+  SprintPlan,
+  WorkspaceSummary,
+  UpdateSprintData,
+} from "@/api/generated/types.gen";
 import { reviseSprint } from "@/api/tree";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { useAppMutation, skipped } from "@/core/query/query";
@@ -15,6 +21,7 @@ type Props = {
   productId: string;
   accountId: string;
   active?: SprintPlan;
+  tree: TreeSnapshot;
 };
 type Command = UpdateSprintData["body"];
 function schedule(plan: SprintPlan) {
@@ -38,7 +45,8 @@ export function SprintDetails(props: Props) {
     </div>
   );
 }
-function SprintActions({ plan, accountId, workspace, productId, active }: Props) {
+function SprintActions({ tree, plan, accountId, workspace, productId, active }: Props) {
+  const [preview, setPreview] = useState<{ tree: TreeSnapshot; plan: SprintPlan }>();
   const [editing, edit] = useState<SprintPlan>();
   const action = useIdentityAction();
   const mutation = useAppMutation({
@@ -68,6 +76,16 @@ function SprintActions({ plan, accountId, workspace, productId, active }: Props)
       >
         Edit plan
       </button>
+      {plan.state === "active" && (
+        <button
+          disabled={busy}
+          className={actionButton({ tone: "secondary" })}
+          aria-haspopup="dialog"
+          onClick={() => setPreview({ tree, plan })}
+        >
+          Close sprint
+        </button>
+      )}
       {!active && (
         <button className={actionButton({ tone: "secondary" })} disabled={busy} onClick={start}>
           Start sprint
@@ -76,7 +94,17 @@ function SprintActions({ plan, accountId, workspace, productId, active }: Props)
       {active && active.id !== plan.id && (
         <span className="text-sm wrap-anywhere text-muted">{active.name} is active</span>
       )}
-      {editing ? (
+      {preview ? (
+        <ClosePlan
+          tree={preview.tree}
+          plan={preview.plan}
+          save={save}
+          close={() => setPreview(undefined)}
+          busy={busy}
+        >
+          {feedback}
+        </ClosePlan>
+      ) : editing ? (
         <EditPlan plan={editing} close={() => edit(undefined)} busy={busy} save={save}>
           {feedback}
         </EditPlan>

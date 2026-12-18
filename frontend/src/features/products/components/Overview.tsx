@@ -186,10 +186,12 @@ function Plans({ workspace, product, tree }: Props) {
           >
             <span className="min-w-0 flex-1 wrap-anywhere">
               <strong className="block">{s.name}</strong>
-              <span className="text-muted">{s.state === "active" ? "Active" : "Planned"}</span>
+              <span className="text-muted">
+                {s.state === "active" ? "Active" : s.state === "closed" ? "Closed" : "Planned"}
+              </span>
               {s.goal && <span className="mt-1 block text-muted">{s.goal}</span>}
             </span>
-            <span className="text-link">Open board</span>
+            <span className="text-link">{s.closure ? "History" : "Open board"}</span>
             <Glyph icon="right" />
           </Link>
         ))}

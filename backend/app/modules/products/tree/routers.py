@@ -7,6 +7,7 @@ from app.modules.authn.dependencies import IdentityRoute
 from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
 from app.modules.products.tree import (
+    closure,
     descriptions,
     duplicating,
     execution,
@@ -45,6 +46,7 @@ from app.modules.products.tree.schemas import (
     ArchiveIdea,
     BacklogSwap,
     BlockerMessage,
+    CloseSprint,
     Duplicate,
     EditIdea,
     EditSprint,
@@ -429,13 +431,15 @@ def tree_router() -> APIRouter:
         status_code=204,
         dependencies=[operation("tree.sprint.update")],
     )
-    @raises(WorkspaceResourceNotFound, SprintChanged)
+    @raises(WorkspaceResourceNotFound, SprintChanged, SprintConflict, EstimateRequired)
     async def update_sprint(
-        sprint_id: UUID, body: EditSprint | StartSprint, tree: EditTree
+        sprint_id: UUID, body: EditSprint | StartSprint | CloseSprint, tree: EditTree
     ) -> None:
-        """Edit details or explicitly start a sprint."""
+        """Edit, start or close the reviewed sprint."""
         plan = await services.reviewed_sprint(tree, sprint_id, body.version)
-        if isinstance(body, StartSprint):
+        if isinstance(body, CloseSprint):
+            await closure.close(tree, plan, body)
+        elif isinstance(body, StartSprint):
             await services.start_sprint(tree, plan)
         else:
             plan.goal = body.goal

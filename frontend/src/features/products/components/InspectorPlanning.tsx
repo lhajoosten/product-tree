@@ -83,12 +83,13 @@ function SprintAssignment({ accountId, workspace, productId, item, tree }: Props
       await membership.run(request);
     }, "Could not change the sprint. Review the saved plan before retrying.");
   }
+  if (current?.state === "closed") return <p>{current.name} · Closed</p>;
   if (!plans.length) return <p>Create a sprint first to schedule this PBI.</p>;
   return (
     <section aria-label="Sprint assignment" className="space-y-3 border-t border-divider py-4">
       <SprintPicker
         key={current?.id ?? "unassigned"}
-        plans={plans}
+        plans={plans.filter((plan) => plan.state !== "closed")}
         current={current}
         item={item}
         busy={busy}

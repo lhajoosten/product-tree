@@ -991,6 +991,45 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
 
     await _sprint_lifecycle(owner, viewer, tree, sprint["id"], second["id"], foreign["id"])
 
+    await _restore_closed_work(owner, tree, await work("Reschedule"))
+
+
+async def _restore_closed_work(owner: httpx.AsyncClient, tree: str, pbi: str) -> None:
+    endpoint = tree + "/sprints"
+    closed = (await owner.post(endpoint, json={"name": "Interrupted"})).json()["id"]
+    live = (await owner.post(endpoint, json={"name": "Future"})).json()["id"]
+    path = f"{tree}/pbis/{pbi}"
+    add = {"sprint_id": closed, "included": True}
+    assert (await owner.put(path + "/sprint", json=add)).status_code == 204
+    start = {"kind": "start", "version": 0}
+    assert (await owner.put(f"{endpoint}/{closed}", json=start)).status_code == 204
+    change = {"task_id": None, "spec_revision": 0, "reason": "Plan changed"}
+    for index, action in enumerate(("ready", "cancel")):
+        assert (
+            await owner.post(
+                path + "/execution", json={**change, "action": action, "version": index}
+            )
+        ).status_code == 200
+    snapshot = TreeSnapshot.model_validate((await owner.get(tree)).json())
+    items = _expected_outcomes(snapshot, closed)
+    assert items[0]["stage"] == "cancelled"
+    body = {
+        "kind": "close",
+        "version": 1,
+        "destination_id": None,
+        "destination_version": None,
+        "items": items,
+    }
+    assert (await owner.put(f"{endpoint}/{closed}", json=body)).status_code == 204
+    restore = {**change, "action": "restore", "version": 2}
+    assert (await owner.post(path + "/execution", json=restore)).status_code == 200
+    assert (await owner.put(path + "/sprint", json={**add, "sprint_id": live})).status_code == 204
+    plans = (await owner.get(tree)).json()["sprints"]
+    history = next(s for s in plans if s["id"] == closed)
+    assert history["closure"]["items"] == items
+    assert history["pbi_ids"] == []
+    assert next(s for s in plans if s["id"] == live)["pbi_ids"] == [pbi]
+
 
 async def _sprint_lifecycle(
     owner: httpx.AsyncClient,
@@ -1047,6 +1086,90 @@ async def _sprint_lifecycle(
         await owner.post(tree + "/impact", json={"kind": "sprint", "id": active["id"]})
     ).json()
     assert impact["blocked"] == "Close the active sprint first."
+    await _close_sprint(owner, viewer, tree, active["id"])
+
+
+def _expected_outcomes(snapshot: TreeSnapshot, identifier: str) -> list[dict[str, object]]:
+    members = next(plan.pbi_ids for plan in snapshot.sprints if str(plan.id) == identifier)
+    fields = {"id", "name", "stage", "estimate_minutes", "release_id"}
+    return [p.model_dump(mode="json", include=fields) for p in snapshot.pbis if p.id in members]
+
+
+async def _close_sprint(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, identifier: str
+) -> None:
+    before = (await owner.get(tree)).json()
+    active = next(p for p in before["sprints"] if p["id"] == identifier)
+    destination = next(p for p in before["sprints"] if p["state"] == "planned")
+    path = tree + "/sprints/" + identifier
+    items = _expected_outcomes(TreeSnapshot.model_validate(before), identifier)
+    request = {
+        "kind": "close",
+        "version": active["version"],
+        "destination_id": destination["id"],
+        "destination_version": destination["version"],
+        "items": items,
+    }
+    assert (await viewer.put(path, json=request)).status_code == 403
+    for changes in (
+        {"destination_id": identifier},
+        {"destination_version": 99},
+        {
+            "items": [
+                *items,
+                {
+                    "id": identifier,
+                    "name": "Stale",
+                    "stage": "ready",
+                    "estimate_minutes": None,
+                    "release_id": None,
+                },
+            ]
+        },
+    ):
+        assert (await owner.put(path, json={**request, **changes})).status_code == 409
+    assert (await viewer.get(tree)).json() == before
+    assert (await owner.put(path, json=request)).status_code == 204
+    assert (await owner.put(path, json=request)).status_code == 409
+    after = (await viewer.get(tree)).json()
+    assert after["pbis"] == before["pbis"]
+    closed = next(p for p in after["sprints"] if p["id"] == identifier)
+    assert closed["state"] == "closed"
+    assert closed["closure"]["items"] == items
+    assert closed["closure"]["destination_name"] == destination["name"]
+    assert closed["pbi_ids"] == []
+    planned = next(p for p in after["sprints"] if p["id"] == destination["id"])
+    assert sorted(planned["pbi_ids"]) == sorted(destination["pbi_ids"] + active["pbi_ids"])
+    add = {"sprint_id": identifier, "included": True}
+    assert (
+        await owner.put(f"{tree}/pbis/{before['pbis'][0]['id']}/sprint", json=add)
+    ).status_code == 409
+    await _close_to_backlog(owner, viewer, tree, destination["id"])
+
+
+async def _close_to_backlog(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, identifier: str
+) -> None:
+    before = (await owner.get(tree)).json()
+    planned = next(p for p in before["sprints"] if p["id"] == identifier)
+    closed = next(p for p in before["sprints"] if p["state"] == "closed")
+    second = tree + "/sprints/" + identifier
+    assert (
+        await owner.put(second, json={"kind": "start", "version": planned["version"]})
+    ).status_code == 204
+    remaining = _expected_outcomes(TreeSnapshot.model_validate(before), identifier)
+    backlog = {
+        "kind": "close",
+        "items": remaining,
+        "version": planned["version"] + 1,
+        "destination_id": None,
+        "destination_version": None,
+    }
+    assert (await owner.put(second, json=backlog)).status_code == 204
+    final = (await viewer.get(tree)).json()
+    assert final["pbis"] == before["pbis"]
+    assert all(not plan["pbi_ids"] for plan in final["sprints"] if plan["state"] == "closed")
+    assert closed in final["sprints"]
 
 
 async def _transfer_checks(
