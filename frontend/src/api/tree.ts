@@ -1,5 +1,6 @@
 import { requireSuccess } from "./failure";
 import {
+  editObjectiveApiWorkspacesWorkspaceIdProductsProductIdTreeObjectivePut,
   describeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPut,
   duplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePost,
   orderItemsApiWorkspacesWorkspaceIdProductsProductIdTreeOrderPut,
@@ -17,6 +18,7 @@ import {
 import type {
   DescribeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPutData,
   DuplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePostData,
+  ObjectiveEdit,
   SiblingOrder,
   PriorityOrder,
   MoveFeature,
@@ -33,6 +35,14 @@ import type {
 import { zTreeSnapshot, zItem } from "./generated/zod.gen";
 
 export type TreeChange = ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData["body"];
+
+export async function editObjective(workspace_id: string, product_id: string, body: ObjectiveEdit) {
+  const result = await editObjectiveApiWorkspacesWorkspaceIdProductsProductIdTreeObjectivePut({
+    path: { workspace_id, product_id },
+    body,
+  });
+  requireSuccess(result);
+}
 
 export type DescriptionEdit =
   DescribeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPutData["body"];

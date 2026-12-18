@@ -54,6 +54,7 @@ from app.modules.products.tree.schemas import (
     NewPbi,
     NewRelease,
     NewSprint,
+    ObjectiveEdit,
     PlanEpic,
     PlanFeature,
     PriorityOrder,
@@ -216,6 +217,12 @@ def tree_router() -> APIRouter:
     ) -> None:
         """Change one structural parent inside the locked product."""
         response.headers["X-Undo-Id"] = await undo.move(tree, body)
+
+    @router.put("/objective", status_code=204, dependencies=[operation("tree.objective")])
+    @raises(WorkspaceResourceNotFound, DescriptionChanged)
+    async def edit_objective(body: ObjectiveEdit, tree: EditTree) -> None:
+        """Save the product's objective and purpose atomically."""
+        await descriptions.update_objective(tree, body)
 
     @router.put("/description", status_code=204, dependencies=[operation("tree.description")])
     @raises(WorkspaceResourceNotFound, DescriptionChanged)

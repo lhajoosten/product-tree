@@ -701,8 +701,9 @@ sits beside the count. Use each task’s menu to open it or manage eligible work
 
 Owners and Editors can add, edit or clear optional product purpose and objective,
 epic problem, outcome and measure, and feature capability, scope, exclusions,
-rules and example. Creation still needs only a name. Save checks the original
-field value. A conflict keeps your draft open so you can copy it before
+rules and example. Creation still needs only a name. Use Set an objective or the single
+edit button on Overview to save objective and purpose together. Save checks
+both original values. Epic and feature edits check one field at a time. A conflict keeps your draft open so you can copy it before
 cancelling to review the saved value. Viewers can read these fields.
 
 Overview shows the objective, work awaiting a decision and contributing epic

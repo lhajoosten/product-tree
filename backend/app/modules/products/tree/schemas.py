@@ -25,6 +25,20 @@ class DescriptionEdit(BaseModel, extra="forbid"):
     value: DescriptionText | None
 
 
+class ProductObjective(BaseModel, extra="forbid"):
+    """Blank fields are explicitly cleared."""
+
+    objective: DescriptionText | None
+    purpose: DescriptionText | None
+
+
+class ObjectiveEdit(BaseModel, extra="forbid"):
+    """Save both reviewed values together."""
+
+    expected: ProductObjective
+    value: ProductObjective
+
+
 class ProductDescription(DescriptionEdit):
     """Update one product field."""
 

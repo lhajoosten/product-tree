@@ -3,7 +3,7 @@ import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
-  zProductDescription,
+  zObjectiveEdit,
   zProductIcon,
   zCardBackground,
   zPolicyUpdate,
@@ -3800,46 +3800,49 @@ test("product controls separate settings and creation on desktop and phone", asy
   await expect(page.getByRole("button", { name: "New epic", exact: true })).toBeVisible();
 });
 
-test("descriptions preserve a conflicting draft and save only the reviewed field", async ({
+test("objective dialog preserves a conflicting draft and saves both fields together", async ({
   page,
 }) => {
   const tree: TreeSnapshot = backlog();
   const state = await open(page, tree, "#product");
-  await page.route("**/api" + url + "/tree/description", (route) => {
-    const body = zProductDescription.parse(route.request().postDataJSON());
+  await page.route("**/api" + url + "/tree/objective", (route) => {
+    const body = zObjectiveEdit.parse(route.request().postDataJSON());
     expect(body).toEqual({
-      id: product.id,
-      kind: "product",
-      field: "objective",
-      expected: tree.objective ?? null,
-      value: "Serve lunch",
+      expected: { objective: tree.objective ?? null, purpose: null },
+      value: { objective: "Serve lunch", purpose: "Fresh meals" },
     });
     if (!tree.objective) {
       tree.objective = "Serve breakfast";
       return problem(route, 409, "description_changed");
     }
-    tree.objective = body.value;
+    Object.assign(tree, body.value);
     return route.fulfill({ status: 204 });
   });
-  const edit = page.getByRole("button", { name: "Edit Current objective" });
-  await page.getByRole("button", { name: "Add Current objective" }).click();
+  const edit = page.getByRole("button", { name: "Edit objective and purpose" });
+  await page.getByRole("button", { name: "Set an objective" }).click();
   const input = page.getByRole("textbox", { name: "Current objective" });
   await expect(input).toBeFocused();
   await input.fill("Serve lunch");
+  await page.getByLabel("Product purpose").fill("Fresh meals");
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect(page.getByText(/This description changed/)).toBeVisible();
   await expect(input).toHaveValue("Serve lunch");
+  await expect(page.getByLabel("Product purpose")).toHaveValue("Fresh meals");
   await input.press("Escape");
   await expect(edit).toBeFocused();
   await expect(page.getByText("Serve breakfast")).toBeVisible();
   await edit.click();
   await input.fill("Serve lunch");
+  await page.getByLabel("Product purpose").fill("Fresh meals");
   await save.click();
   await expect(page.getByText("Serve lunch")).toBeVisible();
+  await expect(page.getByText("Fresh meals")).toBeVisible();
+  await expect(edit).toBeFocused();
   state.role = "viewer";
   await page.reload();
   await expect(page.getByText("Serve lunch")).toBeVisible();
+  await expect(page.getByText("Fresh meals")).toBeVisible();
   await expect(edit).toHaveCount(0);
 });
 
@@ -3888,7 +3891,7 @@ test("Overview opens decisions in place and links to real sprint and release sco
   state.role = "viewer";
   await page.reload();
   await expect(row).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit Current objective" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit objective and purpose" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "New epic", exact: true })).toHaveCount(0);
 });
 
@@ -3934,4 +3937,43 @@ test("epic creation bookmark opens the feature dialog once in the selected relea
   await page.reload();
   await expect(page.getByRole("button", { name: "New feature", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test.describe("objective artwork", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("one dialog keeps the objective visible and landscapes in proportion", async ({ page }) => {
+    const tree = plan().tree;
+    await open(page, tree, "#product");
+    const card = page.getByRole("region", { name: "Current objective" });
+    const start = card.getByRole("button", { name: "Set an objective" });
+    await expect(card.getByRole("button")).toHaveCount(1);
+    const height = await card.evaluate((e) => e.clientHeight);
+    await start.tap();
+    const dialog = page.getByRole("dialog", { name: "Edit objective and purpose" });
+    await expect(dialog.getByRole("textbox")).toHaveCount(2);
+    await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    expect(await card.evaluate((e) => e.clientHeight)).toBe(height);
+    await dialog.getByRole("button", { name: "Cancel" }).tap();
+    await expect(start).toBeFocused();
+    for (const background of zCardBackground.options) {
+      tree.background = background;
+      await page.reload();
+      const art = card.locator("[data-artwork]");
+      if (background === "blank") {
+        await expect(art).toHaveCount(0);
+        continue;
+      }
+      for (const width of [390, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(art).toBeVisible();
+        const divider = page.getByRole("slider", { name: "Explorer width" });
+        for (const key of width === 1440 ? ["Home", "End"] : [""]) {
+          if (key) await divider.press(key);
+          const ratio = await art.evaluate((el) => el.clientWidth / el.clientHeight);
+          expect(Math.abs(ratio - 2.5)).toBeLessThan(0.03);
+        }
+      }
+    }
+  });
 });
