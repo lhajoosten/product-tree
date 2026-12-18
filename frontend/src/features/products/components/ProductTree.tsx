@@ -1,3 +1,4 @@
+import { canAddTask } from "../lib/work-edits";
 import { FeaturePage } from "./FeaturePage";
 import { Renaming } from "../lib/renaming";
 import { RecoveryButton, RetirementProvider } from "./Retirement";
@@ -295,6 +296,7 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
   const { pbi, taskId } = workTarget(current, tree);
   if (!pbi) return null;
   const item = tree.pbis.find((row) => row.id === pbi);
+  if (!item) return null;
 
   const plan = tree.sprints?.find((sprint) => sprint.pbi_ids.includes(pbi));
   return (
@@ -302,15 +304,16 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
       <div className="grid items-start gap-6 @min-[54rem]:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <DraftPanel
-            goalEditable={canEditGoal(tree, pbi)}
             accountId={accountId}
             key={pbi}
             path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
             taskId={taskId}
-            editable={taskId ? canEditTask : editable}
-          />
-
-          <LinkedTasks current={current} tree={tree} select={select} />
+            editable={taskId ? canEditTask : editable && canEditGoal(tree, pbi)}
+            isDraft={(item.stage ?? "draft") === "draft"}
+            canAddTask={editable && canAddTask(item)}
+          >
+            <LinkedTasks current={current} tree={tree} select={select} />
+          </DraftPanel>
         </div>
         <section
           aria-label="Planning and history"
@@ -329,7 +332,7 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
               editable={editable}
             />
           )}
-          {item && current.kind === "pbi" && (
+          {current.kind === "pbi" && (
             <Estimate
               accountId={accountId}
               key={item.id}

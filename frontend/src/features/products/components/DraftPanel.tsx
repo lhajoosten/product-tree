@@ -1,12 +1,13 @@
 import { SpecificationQuestion } from "./SpecificationQuestion";
-import { useSearch } from "@tanstack/react-router";
+import { useDraftEditor, type Mode } from "../hooks/use-draft-editor";
 import { useCreateFocus } from "../hooks/use-create-focus";
+import { DeliveryEvidence } from "./DeliveryEvidence";
 import { SavedVersion } from "./SavedVersion";
 import type { GoalContext } from "./Goal";
 import { SpecificationSummary } from "./SpecificationSummary";
 import { actionButton } from "@/core/ui/controls";
 import { LoadingPanel } from "@/core/components/LoadingPage";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { skipped } from "@/core/query/query";
 import { useSpecification } from "@/features/products/hooks/use-specification";
 import { useDraftSave } from "@/features/products/hooks/use-draft-save";
@@ -21,16 +22,18 @@ type Props = {
   accountId: string;
   path: DraftPath;
   taskId?: string;
-  goalEditable: boolean;
+  canAddTask: boolean;
+  isDraft: boolean;
+  children?: ReactNode;
   editable: boolean;
 };
-
-type Mode = "specification" | "task";
 
 function Overview({
   draft,
   task,
   editable,
+  canAddTask,
+  children,
   edit,
   goal,
 }: {
@@ -38,6 +41,8 @@ function Overview({
   task?: TaskDetail;
   editable: boolean;
   goal?: GoalContext;
+  children?: ReactNode;
+  canAddTask: boolean;
   edit: (mode: Mode) => void;
 }) {
   const add = useCreateFocus<HTMLButtonElement>("task");
@@ -55,7 +60,7 @@ function Overview({
         <>
           <div className="mt-6 flex items-center justify-between gap-2 border-t border-divider pt-5">
             <h2 className="section-title">Tasks</h2>
-            {editable && (
+            {canAddTask && (
               <button
                 ref={add}
                 className={actionButton({ tone: "secondary" })}
@@ -65,6 +70,7 @@ function Overview({
               </button>
             )}
           </div>
+          {children}
           {draft.tasks.length === 0 && (
             <p className="mt-2 text-sm text-muted">No tasks yet. This PBI can stand on its own.</p>
           )}
@@ -114,72 +120,89 @@ export function DraftEditor({
   );
 }
 
+function DraftHeader({
+  task,
+  mode,
+  revision,
+  isDraft,
+}: {
+  task?: TaskDetail;
+  mode?: Mode;
+  revision: number;
+  isDraft: boolean;
+}) {
+  const heading = task ? "Task details" : mode === "task" ? "New task" : "Specification";
+  const label = mode ? "Editing" : isDraft ? "Draft" : "Saved";
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <h2 className="section-title">{heading}</h2>
+      <span className="metadata">
+        {label} · Revision {revision}
+      </span>
+    </div>
+  );
+}
+
 function DraftBody({
   accountId,
   draft: latest,
+  canAddTask,
+  isDraft,
+  children,
   taskId,
   path,
   editable,
   reload,
   goal,
 }: { goal?: GoalContext; draft: Specification; reload: () => void } & Props) {
-  // An earlier save can settle after this editor opens. Keep field values and
-  // their concurrency precondition bound to the same reviewed snapshot.
-  const [editing, setEditing] = useState<{ mode: Mode; draft: Specification }>();
-  const { create } = useSearch({ from: "/workspaces/$workspaceId_/products/$productId" });
-  const [shortcut, resetOverview] = useState(0);
-  const [previous, setPrevious] = useState(create);
-  // Navigation reaches this point only after any dirty editor has allowed it.
-  if (previous !== create) {
-    setPrevious(create);
-    if (create === "task") {
-      setEditing(undefined);
-      resetOverview(shortcut + 1);
-    }
-  }
-  const draft = editing?.draft ?? latest;
-
+  const { active, draft, shortcut, edit, finish } = useDraftEditor(
+    latest,
+    editable,
+    canAddTask,
+    taskId,
+  );
   const selected = draft.tasks.find((t) => t.id === taskId);
   if (taskId && !selected) return <p role="alert">This task is unavailable. Reload the tree.</p>;
-  function finish() {
-    setEditing(undefined);
-  }
-  const heading = selected
-    ? "Task details"
-    : editing?.mode === "task"
-      ? "New task"
-      : "Specification";
+
   return (
     <section data-layout="draft" className="mt-6 border-t border-divider pt-5">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="section-title">{heading}</h2>
-        <span className="metadata">Draft · Revision {draft.revision}</span>
-      </div>
-      {editable && editing ? (
+      <DraftHeader
+        task={selected}
+        mode={active?.mode}
+        revision={draft.revision}
+        isDraft={isDraft}
+      />
+      {active ? (
         <DraftEditor
           accountId={accountId}
           path={path}
           draft={draft}
           task={selected}
-          mode={editing.mode}
+          mode={active.mode}
           finish={finish}
         />
       ) : (
         <>
+          <Overview
+            key={shortcut}
+            canAddTask={canAddTask}
+            goal={goal}
+            draft={draft}
+            task={selected}
+            editable={editable}
+            edit={edit}
+          >
+            {children}
+          </Overview>
+          {!taskId && (
+            <DeliveryEvidence accountId={accountId} path={path} revision={latest.revision} />
+          )}
           <SpecificationQuestion
             accountId={accountId}
             path={path}
             draft={draft}
             taskId={taskId}
             reload={reload}
-          />
-          <Overview
-            key={shortcut}
-            goal={goal}
-            draft={draft}
-            task={selected}
-            editable={editable}
-            edit={(mode) => setEditing({ mode, draft: latest })}
           />
         </>
       )}
@@ -213,7 +236,7 @@ export function DraftPanel(props: Props) {
     <DraftBody
       key={props.taskId}
       goal={
-        props.editable && props.goalEditable && !props.taskId
+        props.editable && !props.taskId
           ? { accountId: props.accountId, path: props.path }
           : undefined
       }
