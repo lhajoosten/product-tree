@@ -6,7 +6,7 @@ import { tv } from "tailwind-variants";
 import { stages } from "../lib/execution";
 import { useRestoreRow } from "@/features/products/hooks/use-restore-row";
 import { Ordering } from "../lib/ordering";
-import { useContext, useMemo, type ReactNode } from "react";
+import { useContext, useState, useMemo, type ReactNode } from "react";
 import type { Draft, TreeSnapshot, WorkspaceSummary, SprintPlan } from "@/api/generated/types.gen";
 import type { Branch } from "@/features/products/lib/hierarchy";
 import { PbiInspector } from "./PbiInspector";
@@ -97,7 +97,12 @@ function RowDescription({
           </span>
         </p>
       ) : (
-        <p className="mt-1 metadata">{features.get(item.feature_id)}</p>
+        <p className="mt-1 metadata wrap-anywhere">
+          <span className="identifier">{details.reference(item.id)}</span> ·{" "}
+          {stages[item.stage ?? "draft"]} · {sprints.get(item.id)?.name ?? "No sprint"}
+          <br />
+          {features.get(item.feature_id)}
+        </p>
       )}
       {ranked && !table && (
         <p className="mt-1 text-xs text-muted">
@@ -134,6 +139,23 @@ export function PbiList({
   const details = useMemo(() => locations(tree), [tree]);
   const { releases, sprints, ranks } = details;
   const { select, inspection } = usePbiInspection(items, planning ? tree.pbis : undefined);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const candidates =
+    includedCount === undefined
+      ? []
+      : items
+          .slice(includedCount)
+          .filter(
+            (item) =>
+              !term ||
+              [
+                item.name,
+                details.reference(item.id),
+                details.featureNames.get(item.feature_id),
+                sprints.get(item.id)?.name,
+              ].some((value) => value?.toLowerCase().includes(term)),
+          );
   function rows(group: Draft[], name: string, placeholder: string) {
     return (
       <>
@@ -228,7 +250,7 @@ export function PbiList({
                     {renderAssignments ? (
                       renderAssignments(item, sprints.get(item.id))
                     ) : (
-                      <span className="col-start-2 row-start-2 w-fit rounded-md sm:max-w-[25%] bg-badge px-2 py-1 text-xs font-medium text-link">
+                      <span className="col-start-2 row-start-2 w-fit rounded-md max-w-full wrap-anywhere bg-badge px-2 py-1 text-xs font-medium text-link">
                         {item.release_id
                           ? releases.get(item.release_id)
                           : ranked
@@ -253,24 +275,40 @@ export function PbiList({
   }
   return (
     <>
-      <div ref={list}>
+      <div ref={list} className="@container">
         {includedCount === undefined ? (
           rows(items, label, empty)
         ) : (
-          <>
-            <section className="mt-6">
-              <h3 className="section-title">Included · {includedCount}</h3>
+          <div className="mt-5 grid gap-6 @min-[54rem]:grid-cols-2">
+            <section className="min-w-0">
+              <h3 className="section-title flex min-h-10 items-center">
+                Included · {includedCount}
+              </h3>
               {rows(
                 items.slice(0, includedCount),
                 "Included",
                 "No work included in this selection.",
               )}
             </section>
-            <section className="mt-7">
-              <h3 className="section-title">Product backlog · {items.length - includedCount}</h3>
-              {rows(items.slice(includedCount), label, "No more candidates in this selection.")}
+            <section className="min-w-0">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h3 className="section-title">Product backlog · {candidates.length}</h3>
+                <input
+                  type="search"
+                  aria-label="Find candidates"
+                  placeholder="Find candidates…"
+                  className="min-h-10 w-44 max-w-full rounded-lg border border-divider bg-surface px-3 text-sm placeholder:text-muted"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+              {rows(
+                candidates,
+                label,
+                term ? "No matching candidates." : "No more candidates in this selection.",
+              )}
             </section>
-          </>
+          </div>
         )}
       </div>
       {inspection && (

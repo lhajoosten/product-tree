@@ -1062,3 +1062,5 @@ A selected sprint is only a view. Owners and Editors can set a goal, start
 and end dates, and an advisory capacity in minutes with Edit plan. Start sprint
 activates one plan per product. Existing plans retain their work and start
 as Planned. An explicit sprint URL takes priority over the active sprint.
+
+Sprint planning searches candidates by name, reference, feature or current sprint. The commitment includes work outside the selection. Missing estimates are counted separately and exceeding capacity never blocks planning. Transfers preserve release and backlog rank.

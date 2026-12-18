@@ -11,7 +11,7 @@ import { SprintProgress } from "./SprintProgress";
 import { SprintBoard } from "./SprintBoard";
 import { estimateLabel, needsPlanningEstimate } from "./Estimate";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import { PageHeading } from "@/core/components/PageHeading";
 import type { Draft, SprintPlan, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 import { skipped } from "@/core/query/query";
@@ -270,7 +270,7 @@ function SprintList({
     <PbiList
       canEditDraft={editable}
       context={context}
-      key={showBacklog ? "planning" : "planned"}
+      key={showBacklog ? plan.id : "planned"}
       tree={tree}
       scope={scope}
       busy={busy}
@@ -298,6 +298,46 @@ function SprintList({
   );
 }
 
+function Commitment({ tree, plan }: { tree: TreeSnapshot; plan: SprintPlan }) {
+  const included = new Set(plan.pbi_ids);
+  const full = tree.pbis.filter((item) => included.has(item.id));
+  const total = full.reduce((sum, item) => sum + (item.estimate_minutes ?? 0), 0);
+  const missing = full.filter((item) => !item.estimate_minutes).length;
+  const capacity = plan.capacity_minutes;
+  return (
+    <output
+      aria-label="Sprint commitment"
+      className="block mt-4 rounded-xl border border-divider bg-raised p-4 text-sm"
+    >
+      <span className="flex flex-wrap justify-between gap-2">
+        <strong>
+          Full sprint · {total} min planned {capacity ? "of " + capacity : "· No capacity set"}
+        </strong>
+        <span>
+          {capacity && (
+            <span
+              data-over={total > capacity}
+              className="text-action data-[over=true]:font-semibold data-[over=true]:text-warning"
+            >
+              {Math.abs(capacity - total)} min {total > capacity ? "over capacity" : "remaining"}{" "}
+              ·{" "}
+            </span>
+          )}
+          {missing} missing {missing === 1 ? "estimate" : "estimates"}
+        </span>
+      </span>
+      {capacity && (
+        <span aria-hidden className="block mt-3 h-1.5 overflow-hidden rounded-full bg-inset">
+          <span
+            data-over={total > capacity}
+            className="block h-full bg-action data-[over=true]:bg-warning"
+            style={{ width: Math.min((total / capacity) * 100, 100) + "%" }}
+          />
+        </span>
+      )}
+    </output>
+  );
+}
 function selectedMode(planning: boolean, board: boolean): Mode {
   if (planning) return "Planning";
   return board ? "Board" : "List";
@@ -336,17 +376,30 @@ function SprintItems({
   const backlog = useMemo(() => backlogItems(tree, scope), [scope, tree]);
   const planned = backlog.filter((item) => members.get(item.id)?.id === plan.id);
   const busy = action.busy || mutation.busy;
+  const region = useRef<HTMLDivElement>(null);
   function change(request: SprintChange) {
-    void action.run(
-      async () => {
-        await mutation.run(request);
-      },
-      "Could not update this sprint. Review the saved plan before retrying.",
-      { target: request.id },
-    );
+    void action
+      .run(
+        async () => {
+          await mutation.run(request);
+        },
+        "Could not update this sprint. Review the saved plan before retrying.",
+        { target: request.id },
+      )
+      .then(() =>
+        requestAnimationFrame(() => {
+          if (document.activeElement !== document.body) return;
+          const container = region.current;
+          const target =
+            container?.querySelector<HTMLElement>(
+              '[data-row-id="' + CSS.escape(request.id) + '"]',
+            ) ?? container?.querySelector<HTMLInputElement>("input[type=search]");
+          target?.focus();
+        }),
+      );
   }
   return (
-    <div className="mt-5">
+    <div className="mt-5" ref={region}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PlanPicker plans={tree.sprints ?? []} selected={plan} choose={choose} />
         <SprintModes editable={editable} current={current} choose={mode} busy={busy} />
@@ -360,6 +413,7 @@ function SprintItems({
           active={tree.sprints?.find((s) => s.state === "active")}
         />
       </SprintProgress>
+      {showBacklog && <Commitment tree={tree} plan={plan} />}
       {current !== "Board" && (
         <p className="mt-3 text-sm text-muted">
           {planned.length} of {backlog.length} {backlog.length === 1 ? "PBI" : "PBIs"} in this
