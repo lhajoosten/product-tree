@@ -1,3 +1,4 @@
+import { WorkEditing } from "../lib/work-editing";
 import { canAddTask } from "../lib/work-edits";
 import { itemScope } from "../lib/hierarchy";
 import { ItemTitle } from "./Rename";
@@ -158,6 +159,7 @@ function Inspection(props: Props) {
 }
 
 export function PbiInspector(props: Props) {
+  const [editing, setEditing] = useState(false);
   const { item, tree, onDismiss } = props;
   const feature = tree.features.find((f) => f.id === item.feature_id);
   const epic = tree.epics.find((e) => e.id === feature?.epic_id);
@@ -214,6 +216,7 @@ export function PbiInspector(props: Props) {
         {props.editable && (
           <div className="mt-2 text-sm text-muted [&>div]:mt-0">
             <ExecutionActions
+              editing={editing}
               compact
               accountId={props.accountId}
               tree={tree}
@@ -226,7 +229,9 @@ export function PbiInspector(props: Props) {
           </div>
         )}
         <div className="mt-5">
-          <Inspection {...props} />
+          <WorkEditing value={setEditing}>
+            <Inspection {...props} />
+          </WorkEditing>
         </div>
         <InspectorFacts {...props} />
         {props.planning && (

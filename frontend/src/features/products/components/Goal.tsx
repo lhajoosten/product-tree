@@ -1,3 +1,4 @@
+import { useWorkEditor } from "../hooks/use-work-editor";
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { Pencil } from "@/core/icons";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
@@ -25,7 +26,7 @@ export function canEditGoal(tree: TreeSnapshot, id: string) {
     !!item &&
     ["draft", "ready", "in_progress"].includes(item.stage ?? "draft") &&
     !tree.tasks?.some(
-      (t) => t.pbi_id === id && !["todo", "in_progress"].includes(t.stage ?? "todo"),
+      (t) => t.pbi_id === id && !["todo", "in_progress", "cancelled"].includes(t.stage ?? "todo"),
     )
   );
 }
@@ -83,6 +84,7 @@ export function Goal({
 }
 
 function GoalEditor({ accountId, path, draft, finish, goalState }: Props & { finish: () => void }) {
+  useWorkEditor();
   const mutation = useDraftSave(accountId, path, false);
   const action = useIdentityAction();
   const { review, accept } = useSavedVersion(accountId, path);

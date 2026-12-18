@@ -217,7 +217,7 @@ function visibleLanes(cards: Card[]) {
 
 export function SprintBoard(props: Props) {
   const list = useRestoreRow();
-  const inspector = usePbiInspection(props.items, props.tree.pbis);
+  const inspector = usePbiInspection(props.items, props.tree.pbis, list);
   const { inspection } = inspector;
   const [individual, setIndividual] = useState(false);
   // Lane changes remount a card. Keep its active task available after a transition.

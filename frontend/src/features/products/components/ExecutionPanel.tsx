@@ -10,7 +10,13 @@ import { useIdentityAction } from "@/features/identity/hooks/use-identity-action
 import { useExecution } from "@/features/products/hooks/use-execution";
 import { labels, stages } from "@/features/products/lib/execution";
 
-type Props = { accountId: string; path: DraftPath; tree: TreeSnapshot; taskId?: string };
+type Props = {
+  accountId: string;
+  path: DraftPath;
+  tree: TreeSnapshot;
+  taskId?: string;
+  editing?: boolean;
+};
 
 function Decision({
   work,
@@ -150,6 +156,7 @@ export function ExecutionActions({
   tree,
   taskId,
   compact,
+  editing,
 }: Props & { compact?: boolean }) {
   const { query, mutation } = useExecution(accountId, path);
   const action = useIdentityAction();
@@ -170,22 +177,27 @@ export function ExecutionActions({
       {!taskId && view.tasks.length && !work.actions.length ? (
         <p>{taskProgress(view)}</p>
       ) : (
-        <Decision
-          key={view.version + "/" + view.spec_revision}
-          work={work}
-          busy={action.busy || mutation.busy || query.isFetching}
-          save={(choice, reason) =>
-            action.run(async () => {
-              await mutation.run({
-                version: view.version,
-                spec_revision: view.spec_revision,
-                task_id: work.task_id,
-                action: choice,
-                reason: reason || null,
-              });
-            }, "Could not update work. Review the current status before retrying.")
-          }
-        />
+        <fieldset className="min-w-0" disabled={editing}>
+          {editing && (
+            <p className="text-muted">Save or cancel your edits before changing status.</p>
+          )}
+          <Decision
+            key={view.version + "/" + view.spec_revision}
+            work={work}
+            busy={action.busy || mutation.busy || query.isFetching}
+            save={(choice, reason) =>
+              action.run(async () => {
+                await mutation.run({
+                  version: view.version,
+                  spec_revision: view.spec_revision,
+                  task_id: work.task_id,
+                  action: choice,
+                  reason: reason || null,
+                });
+              }, "Could not update work. Review the current status before retrying.")
+            }
+          />
+        </fieldset>
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
       {!compact && <Timeline view={view} tree={tree} />}

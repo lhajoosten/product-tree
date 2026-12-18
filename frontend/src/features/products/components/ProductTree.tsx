@@ -1,3 +1,4 @@
+import { WorkEditing } from "../lib/work-editing";
 import { canAddTask } from "../lib/work-edits";
 import { FeaturePage } from "./FeaturePage";
 import { Renaming } from "../lib/renaming";
@@ -292,6 +293,7 @@ function workTarget(current: Branch, tree: TreeSnapshot) {
 
 function WorkDetails({ accountId, current, tree, workspace, product, select }: DetailProps) {
   const editable = workspace.role !== "viewer";
+  const [editing, setEditing] = useState(false);
   const canEditTask = useContext(Renaming)(current) !== undefined;
   const { pbi, taskId } = workTarget(current, tree);
   if (!pbi) return null;
@@ -303,17 +305,19 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
     <div className="@container">
       <div className="grid items-start gap-6 @min-[54rem]:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
-          <DraftPanel
-            accountId={accountId}
-            key={pbi}
-            path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
-            taskId={taskId}
-            editable={taskId ? canEditTask : editable && canEditGoal(tree, pbi)}
-            isDraft={(item.stage ?? "draft") === "draft"}
-            canAddTask={editable && canAddTask(item)}
-          >
-            <LinkedTasks current={current} tree={tree} select={select} />
-          </DraftPanel>
+          <WorkEditing value={setEditing}>
+            <DraftPanel
+              accountId={accountId}
+              key={pbi}
+              path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}
+              taskId={taskId}
+              editable={taskId ? canEditTask : editable && canEditGoal(tree, pbi)}
+              isDraft={(item.stage ?? "draft") === "draft"}
+              canAddTask={editable && canAddTask(item)}
+            >
+              <LinkedTasks current={current} tree={tree} select={select} />
+            </DraftPanel>
+          </WorkEditing>
         </div>
         <section
           aria-label="Planning and history"
@@ -342,6 +346,7 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
             />
           )}
           <ExecutionPanel
+            editing={editing}
             key={current.key}
             accountId={accountId}
             path={{ workspace_id: workspace.id, product_id: product.id, pbi_id: pbi }}

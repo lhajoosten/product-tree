@@ -4129,17 +4129,26 @@ test("board inspector leads with the authorised action and restores the card", a
   const item = tree.pbis[0];
   const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] };
   tree.sprints = [sprint];
-  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
-    route.fulfill({
+  let version = 0;
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) => {
+    if (route.request().method() === "POST") {
+      version++;
+      item.stage = version === 1 ? "ready" : "in_progress";
+    }
+    return route.fulfill({
       json: {
-        version: 0,
+        version,
         spec_revision: 0,
-        parent: { stage: "draft", task_id: null, actions: ["ready"] },
+        parent: {
+          stage: item.stage ?? "draft",
+          task_id: null,
+          actions: [["ready", "start", "submit_non_code"][version]],
+        },
         tasks: [],
         history: [],
       },
-    }),
-  );
+    });
+  });
   const source = "?view=sprint&sprint=" + sprint.id + "&board=true";
   await open(page, tree, source);
   const trigger = page.getByRole("button", { name: "Inspect Card", exact: true });
@@ -4149,6 +4158,12 @@ test("board inspector leads with the authorised action and restores the card", a
   await expect(panel.getByRole("button", { name: "Start work" })).toHaveCount(0);
   await expect(panel.getByText("Checkout", { exact: true })).toBeVisible();
   await expect(panel.getByText("No acceptance criteria yet.")).toBeVisible();
+  for (const action of ["Mark ready", "Start work"]) {
+    await panel.getByRole("button", { name: action, exact: true }).click();
+    await panel.getByRole("button", { name: "Confirm · " + action }).click();
+  }
+  await expect(panel.getByRole("button", { name: "Submit non-code evidence" })).toBeVisible();
+  await expect(trigger.locator("..").locator("..")).toContainText("In progress");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await trigger.click();
@@ -4171,9 +4186,16 @@ test("full PBI separates saved content from delivery evidence and protects revie
     rules: "One order per basket",
     criteria: [{ id: crypto.randomUUID(), text: "Only one pickup number" }],
   };
+  const task = {
+    id: crypto.randomUUID(),
+    name: "Replay concurrent orders",
+    change: "",
+    limits: "",
+    criterion_ids: [],
+  };
   const event = {
     version: 1,
-    task_id: null,
+    task_id: task.id,
     action: "submit_non_code",
     actor_id: crypto.randomUUID(),
     occurred_at: new Date().toISOString(),
@@ -4196,12 +4218,15 @@ test("full PBI separates saved content from delivery evidence and protects revie
       },
     }),
   );
+  draft.tasks = [task];
+  tree.tasks = [{ id: task.id, pbi_id: item.id, name: task.name, stage: "completed" }];
   await open(page, tree, link("product"), draft);
   const content = page.getByRole("region", { name: "Product content" });
   const evidence = content.getByRole("region", { name: "Delivery evidence" });
   await expect(evidence).toContainText("Latest event · Revision 3");
   await expect(evidence).toContainText("Checked two simultaneous orders");
   await expect(evidence).toContainText("Policy 2");
+  await expect(evidence.getByRole("listitem")).toContainText(task.name);
   await expect(evidence).toContainText("Earlier revision");
   await expect(content.getByText("Saved · Revision 4")).toBeVisible();
   await expect(content.getByRole("button", { name: "Edit specification" })).toHaveCount(0);
@@ -4210,5 +4235,47 @@ test("full PBI separates saved content from delivery evidence and protects revie
   const text = await content.innerText();
   expect(text.indexOf(draft.goal)).toBeGreaterThan(-1);
   expect(text.indexOf("Only one pickup number")).toBeGreaterThan(text.indexOf(draft.goal));
-  expect(text.indexOf(draft.rules)).toBeGreaterThan(text.indexOf("No tasks yet"));
+  expect(text.indexOf(draft.rules)).toBeGreaterThan(text.indexOf(task.name));
+});
+
+test("the inspector protects goal edits while a work decision is open", async ({ page }) => {
+  const { tree, item } = plan();
+  item.stage = "in_progress";
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 2,
+        spec_revision: 0,
+        parent: { stage: "in_progress", task_id: null, actions: ["submit_non_code"] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
+  await open(page, tree, "?view=backlog");
+  await titles(page).getByRole("button", { name: item.name }).click();
+  const panel = page.getByRole("dialog", { name: item.name });
+  await panel.getByRole("button", { name: "Submit non-code evidence" }).click();
+  await panel.getByRole("textbox", { name: /Non-code deliverable/ }).fill("Manual check");
+  const submit = panel.getByRole("button", { name: /Confirm · Submit/ });
+  await expect(submit).toBeEnabled();
+  await panel.getByRole("button", { name: "Edit goal" }).click();
+  await panel.getByRole("textbox", { name: "Goal", exact: true }).fill("Protect this change");
+  await expect(submit).toBeDisabled();
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(submit).toBeEnabled();
+});
+
+test("cancelled tasks allow changes to an unreviewed specification", async ({ page }) => {
+  const { tree, item, link } = plan();
+  item.stage = "in_progress";
+  const task = { id: crypto.randomUUID(), name: "Retire experiment" };
+  tree.tasks = [{ ...task, pbi_id: item.id, stage: "cancelled" }];
+  await open(page, tree, link("product"), {
+    ...emptySpecification(),
+    tasks: [{ ...task, limits: "", change: "", criterion_ids: [] }],
+  });
+  const content = page.getByRole("region", { name: "Product content" });
+  await content.getByRole("button", { name: "Edit specification" }).click({ timeout: 3500 });
+  await expect(content.getByRole("textbox", { name: "Goal", exact: true })).toBeVisible();
 });
