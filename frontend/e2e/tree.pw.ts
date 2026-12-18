@@ -4062,10 +4062,14 @@ test("questions retain provenance and resolved context across navigation", async
     page.locator("details [tabindex='-1']").filter({ hasText: "What time?" }),
   ).toBeFocused();
   await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: /Resolved a question.*Ordering/ }).click();
+  const entry = page.locator("details [tabindex='-1']").filter({ hasText: "What time?" });
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
   state.role = "viewer";
   await page.reload();
-  await page.getByText("Resolved entries (1)").click();
+  await expect(entry).toBeFocused();
   await expect(page.locator("details").getByText("What time?", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add question" })).toHaveCount(0);
 });

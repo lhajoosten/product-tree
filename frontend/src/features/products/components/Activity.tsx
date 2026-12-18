@@ -1,3 +1,4 @@
+import { useNoteNavigation } from "../hooks/use-note-navigation";
 import { useComposerFocus } from "../hooks/use-composer-focus";
 import type { NewNote, Note } from "@/api/generated/types.gen";
 import { saveNote } from "@/api/tree";
@@ -22,14 +23,8 @@ function Attribution({ actor, at, accountId }: { actor: string; at: string; acco
   );
 }
 
-function revealEntry(id: string) {
-  const entry = document.getElementById("note-" + id);
-  const closed = entry?.closest("details");
-  if (closed) closed.open = true;
-  entry?.focus();
-}
-
 export function RecentActivity({ tree, product, current, accountId, select }: BranchProps) {
+  const showNote = useNoteNavigation(current.key);
   const changes = recentActivity(tree, product, current);
   return (
     <section aria-label="Recent activity">
@@ -40,7 +35,7 @@ export function RecentActivity({ tree, product, current, accountId, select }: Br
           <li className="py-2 text-sm wrap-anywhere" key={id + action}>
             <button
               className="block text-left hover:text-link hover:underline"
-              onClick={() => (target.key === current.key ? revealEntry(id) : select(target.key))}
+              onClick={() => (text !== undefined ? showNote(target.key, id) : select(target.key))}
             >
               <span>{action}</span> · {target.name}
               {text && <span className="mt-1 line-clamp-2 text-muted">{text}</span>}
