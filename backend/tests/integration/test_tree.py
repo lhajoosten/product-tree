@@ -83,7 +83,47 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
         assert (await owner.post(target, json=body)).status_code == 404
     assert (await viewer.get(url)).json() == saved
     assert (await owner.get(other)).json()["pbis"] == []
+    await _descriptions(owner, viewer, url, other)
     await _specification_flow(owner, viewer, url, other, draft, saved["pbis"][1]["id"])
+
+
+async def _descriptions(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: str, other: str
+) -> None:
+    original = (await viewer.get(url)).json()
+    path = url + "/description"
+    product = url.split("/")[-2]
+    epic = original["epics"][0]["id"]
+    feature = original["features"][0]["id"]
+    first = {
+        "kind": "product",
+        "id": product,
+        "field": "purpose",
+        "expected": None,
+        "value": "Weekly meals",
+    }
+    assert (await viewer.put(path, json=first)).status_code == 403
+    assert (await owner.put(other + "/description", json=first)).status_code == 404
+    assert (await owner.put(path, json={**first, "field": "rules"})).status_code == 422
+    assert (await owner.put(path, json=first)).status_code == 204
+    assert (await owner.put(path, json={**first, "value": "Older purpose"})).status_code == 409
+    for kind, key, field in [
+        ("product", product, "objective"),
+        ("epic", epic, "outcome"),
+        ("feature", feature, "rules"),
+    ]:
+        body = {**first, "kind": kind, "id": key, "field": field, "value": "  " + field + "  "}
+        assert (await owner.put(path, json=body)).status_code == 204
+    result = (await viewer.get(url)).json()
+    assert result["purpose"] == "Weekly meals"
+    assert result["objective"] == "objective"
+    assert result["epics"] == [{**original["epics"][0], "outcome": "outcome"}]
+    assert result["features"] == [{**original["features"][0], "rules": "rules"}]
+    assert result["pbis"] == original["pbis"]
+    assert (
+        await owner.put(path, json={**first, "expected": "Weekly meals", "value": None})
+    ).status_code == 204
+    assert (await viewer.get(url)).json()["purpose"] is None
 
 
 async def _specification_flow(

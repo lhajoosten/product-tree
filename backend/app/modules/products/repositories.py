@@ -65,7 +65,14 @@ class ProductReader(Reader):
             .with_for_update(read=read),
             WorkspaceResourceNotFound,
         )
-        return ProductView(product.id, product.name, product.icon, product.background)
+        return ProductView(
+            product.id,
+            product.name,
+            product.icon,
+            product.background,
+            product.purpose,
+            product.objective,
+        )
 
 
 class ProductWriter(Writer):
@@ -144,6 +151,17 @@ async def rename_product(op: WorkspaceOperation, product_id: UUID, name: str) ->
             .where(Product.workspace_id == op.access.workspace_id, Product.id == product_id)
             .values(name=name)
         )
+
+
+async def describe_product(
+    op: WorkspaceOperation, product_id: UUID, *, purpose: str | None, objective: str | None
+) -> None:
+    """Use the current pair from the locked product."""
+    await op.db.execute(
+        update(Product)
+        .where(Product.workspace_id == op.access.workspace_id, Product.id == product_id)
+        .values(purpose=purpose, objective=objective)
+    )
 
 
 async def set_background(

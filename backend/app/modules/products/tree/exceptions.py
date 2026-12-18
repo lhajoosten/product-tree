@@ -115,3 +115,11 @@ class UndoUnavailable(ConflictException):
 
     code = "undo_unavailable"
     message = "Undo expired or the work changed. Review the current work or open Archive & trash."
+
+
+@final
+class DescriptionChanged(ConflictException):
+    """This exact field was changed after the editor opened."""
+
+    code = "description_changed"
+    message = "Review the latest description before editing this field again."

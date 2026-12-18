@@ -1,3 +1,4 @@
+import { Descriptions } from "./Descriptions";
 import { Renaming } from "../lib/renaming";
 import { RecoveryButton, RetirementProvider } from "./Retirement";
 import { OrderedExplorer } from "./Reorder";
@@ -514,6 +515,7 @@ function BranchDetails(props: OverviewProps) {
   const root = current.kind === "product";
   return (
     <>
+      <Descriptions key={current.key} {...props} />
       <StructureCounts root={root} tree={tree} count={items.length} />
       <BranchProgress items={items} choice={props.choice} root={root} />
       {current.kind === "unscheduled" && (

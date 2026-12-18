@@ -3,6 +3,7 @@ import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
+  zProductDescription,
   zProductIcon,
   zCardBackground,
   zPolicyUpdate,
@@ -3788,4 +3789,62 @@ test("product controls separate settings and creation on desktop and phone", asy
   await access.getByRole("button", { name: "Close", exact: true }).click();
   await page.goBack();
   await expect(page.getByRole("button", { name: "New epic", exact: true })).toBeVisible();
+});
+
+test("descriptions preserve a conflicting draft and save only the reviewed field", async ({
+  page,
+}) => {
+  const tree: TreeSnapshot = backlog();
+  const state = await open(page, tree, "#product");
+  await page.route("**/api" + url + "/tree/description", (route) => {
+    const body = zProductDescription.parse(route.request().postDataJSON());
+    expect(body).toEqual({
+      id: product.id,
+      kind: "product",
+      field: "objective",
+      expected: tree.objective ?? null,
+      value: "Serve lunch",
+    });
+    if (!tree.objective) {
+      tree.objective = "Serve breakfast";
+      return problem(route, 409, "description_changed");
+    }
+    tree.objective = body.value;
+    return route.fulfill({ status: 204 });
+  });
+  const edit = page.getByRole("button", { name: "Edit Current objective" });
+  await page.getByRole("button", { name: "Add Current objective" }).click();
+  const input = page.getByRole("textbox", { name: "Current objective" });
+  await expect(input).toBeFocused();
+  await input.fill("Serve lunch");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(page.getByText(/This description changed/)).toBeVisible();
+  await expect(input).toHaveValue("Serve lunch");
+  await input.press("Escape");
+  await expect(edit).toBeFocused();
+  await expect(page.getByText("Serve breakfast")).toBeVisible();
+  await edit.click();
+  await input.fill("Serve lunch");
+  await save.click();
+  await expect(page.getByText("Serve lunch")).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByText("Serve lunch")).toBeVisible();
+  await expect(edit).toHaveCount(0);
+});
+
+test.describe("touch descriptions", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("epic and feature fields stay separate", async ({ page }) => {
+    const tree = backlog();
+    await open(page, tree, "#product/epic/" + ordering.id);
+    await page.getByRole("button", { name: "Add Problem", exact: true }).tap();
+    await expect(page.getByRole("textbox", { name: "Problem" })).toBeFocused();
+    await page.getByRole("button", { name: "Cancel", exact: true }).tap();
+    await page.goto(url + "#product/feature/" + checkout.id);
+    await page.getByRole("button", { name: "Add Business rules" }).tap();
+    await expect(page.getByRole("textbox", { name: "Business rules" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Add Problem" })).toHaveCount(0);
+  });
 });

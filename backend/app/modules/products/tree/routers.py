@@ -7,6 +7,7 @@ from app.modules.authn.dependencies import IdentityRoute
 from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
 from app.modules.products.tree import (
+    descriptions,
     duplicating,
     execution,
     mapping,
@@ -20,6 +21,7 @@ from app.modules.products.tree.dependencies import EditTree, ReadTree, RecoveryA
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
+    DescriptionChanged,
     EstimateChanged,
     EstimateRequired,
     ExecutionChanged,
@@ -36,9 +38,11 @@ from app.modules.products.tree.exceptions import (
 from app.modules.products.tree.schemas import (
     BacklogSwap,
     Duplicate,
+    EpicDescription,
     EstimateEdit,
     Execution,
     ExecutionEdit,
+    FeatureDescription,
     GoalEdit,
     Impact,
     Item,
@@ -53,6 +57,7 @@ from app.modules.products.tree.schemas import (
     PlanEpic,
     PlanFeature,
     PriorityOrder,
+    ProductDescription,
     RecoveryEntry,
     ReleaseAssignment,
     RenameItem,
@@ -211,6 +216,14 @@ def tree_router() -> APIRouter:
     ) -> None:
         """Change one structural parent inside the locked product."""
         response.headers["X-Undo-Id"] = await undo.move(tree, body)
+
+    @router.put("/description", status_code=204, dependencies=[operation("tree.description")])
+    @raises(WorkspaceResourceNotFound, DescriptionChanged)
+    async def describe_item(
+        body: ProductDescription | EpicDescription | FeatureDescription, tree: EditTree
+    ) -> None:
+        """Save a single optional field at its own level."""
+        await descriptions.update(tree, body)
 
     @router.put("/name", status_code=204, dependencies=[operation("tree.rename")])
     @raises(

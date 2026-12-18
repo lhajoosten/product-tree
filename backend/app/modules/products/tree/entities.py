@@ -67,6 +67,10 @@ class Epic(NamedItem, Base):
     """Top-level work in a product."""
 
     __tablename__ = "epics"
+    problem: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(Text)
+    measure: Mapped[str | None] = mapped_column(Text)
+
     sort_index: Mapped[int | None]
 
 
@@ -74,6 +78,12 @@ class Feature(NamedItem, Base):
     """Work belonging to exactly one epic."""
 
     __tablename__ = "features"
+    capability: Mapped[str | None] = mapped_column(Text)
+    scope: Mapped[str | None] = mapped_column(Text)
+    exclusions: Mapped[str | None] = mapped_column(Text)
+    rules: Mapped[str | None] = mapped_column(Text)
+    examples: Mapped[str | None] = mapped_column(Text)
+
     sort_index: Mapped[int | None]
     epic_id: Mapped[UUID]
     __table_args__ = (ForeignKeyConstraint(["product_id", "epic_id"], [Epic.product_id, Epic.id]),)
