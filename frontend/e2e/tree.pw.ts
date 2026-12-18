@@ -1921,11 +1921,14 @@ test("backlog filters keep product rank, hidden slots and planning dimensions se
   await expect(list).toContainText("Delivery week");
   await expect(list).toContainText("No release");
   const search = page.getByRole("searchbox", { name: "Search backlog" });
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Address"]);
   await search.fill("CHECKOUT");
+  await expect(titles(page)).toHaveText(["Refund", "Card"]);
+  await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
   await expect(list.getByRole("listitem").last()).toContainText("Product rank 4");
   await page.getByRole("button", { name: "Open", exact: true }).click();
-  await page.getByRole("button", { name: "Unplanned", exact: true }).click();
+  await page.getByRole("button", { name: "No sprint", exact: true }).click();
   await expect(titles(page)).toHaveText(["Refund"]);
   await search.fill("address");
   await expect(titles(page)).toHaveText(["Address"]);
@@ -1933,6 +1936,8 @@ test("backlog filters keep product rank, hidden slots and planning dimensions se
   await search.fill("absent");
   await expect(page.getByText("No PBIs match these filters.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Address"]);
+  await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(titles(page)).toHaveCount(4);
 });
 
@@ -1967,7 +1972,7 @@ test("plan in the backlog inspector, keep filtered feedback and confirm removal"
   });
   await open(page, tree, "?view=backlog#product");
   await page.getByRole("searchbox").fill(item.name);
-  await page.getByRole("button", { name: "Unplanned", exact: true }).click();
+  await page.getByRole("button", { name: "No sprint", exact: true }).click();
   const row = titles(page).getByRole("button", { name: item.name, exact: true });
   await row.click();
   const panel = page.getByRole("dialog", { name: item.name });
@@ -2906,7 +2911,7 @@ test("compact actions keep focus and padding within the intended control", async
   await open(page, tree, "?view=backlog");
   const filters = page.getByRole("group", { name: "Backlog filters" });
   const openFilter = filters.getByRole("button", { name: "Open", exact: true });
-  await filters.getByRole("button").first().press("Tab");
+  await filters.getByRole("button", { name: "All", exact: true }).press("Shift+Tab");
   await expect(openFilter).toBeFocused();
   const ring = await openFilter.evaluate((el) => {
     const style = getComputedStyle(el);
@@ -3780,7 +3785,7 @@ test("product controls keep the backlog toolbar stable and actions last", async 
       ),
     );
   const before = await positions();
-  for (const name of ["Open", "Unplanned", "Open", "Clear filters"]) {
+  for (const name of ["All", "No sprint", "No release", "No estimate", "Clear filters"]) {
     await button(name).click();
     expect(await positions()).toEqual(before);
   }
@@ -3791,7 +3796,9 @@ test("product controls keep the backlog toolbar stable and actions last", async 
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const scoped = await positions();
-    await button("Open").click();
+    const group = page.getByRole("group", { name: "Backlog filters" });
+    expect(await group.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await button("No release").click();
     expect(await positions()).toEqual(scoped);
     expect(scoped[0].y).toBe(scoped[1].y);
     expect(scoped[2].y).toBe(scoped[3].y);
@@ -4621,4 +4628,31 @@ test("refinement can be cancelled and retried without modifying an existing PBI"
   await expect(start).toHaveCount(0);
   await page.getByRole("button", { name: "Open PBI · " + tree.pbis[0].name }).click();
   await expect(page).toHaveURL(new RegExp(tree.pbis[0].id + "$"));
+});
+
+test("backlog planning gaps exclude cancelled and done work and keep counts separate", async ({
+  page,
+}) => {
+  const tree = backlog();
+  tree.pbis[0].estimate_minutes = 15;
+  tree.pbis[1].stage = "cancelled";
+  tree.pbis[2].stage = "done";
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [tree.pbis[3].id] }];
+  await open(page, tree, "?view=backlog#product");
+  const group = page.getByRole("group", { name: "Backlog filters" });
+  const filter = (name: string) => group.getByRole("button", { name, exact: true });
+  await expect(filter("Open")).toHaveAttribute("aria-pressed", "true");
+  await expect(filter("Open")).toContainText("2");
+  await expect(filter("All")).toContainText("4");
+  await filter("No release").click();
+  await expect(titles(page)).toHaveText(["Refund"]);
+  await filter("No sprint").click();
+  await expect(titles(page)).toHaveText(["Card"]);
+  await filter("No estimate").click();
+  await expect(titles(page)).toHaveText(["Refund"]);
+  await filter("All").click();
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Address", "Invoice"]);
+  const list = page.getByRole("list", { name: "Prioritized PBIs" });
+  await expect(list.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(list.getByText("Done", { exact: true })).toBeVisible();
 });

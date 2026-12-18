@@ -12,7 +12,7 @@ import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { X, ArrowDown, ArrowUp, CalendarDays, ChartNoAxesColumn } from "@/core/icons";
 import { skipped } from "@/core/query/query";
 import { Button } from "@/core/ui/Button";
-import { useContext, useMemo } from "react";
+import { useContext, useId, useMemo } from "react";
 import { PbiList } from "./PbiList";
 import { PageHeading } from "@/core/components/PageHeading";
 import type { Draft, TreeSnapshot, WorkspaceSummary, Item } from "@/api/generated/types.gen";
@@ -21,8 +21,10 @@ import { useIdentityAction } from "@/features/identity/hooks/use-identity-action
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
 import { backlogItems, type Branch } from "@/features/products/lib/hierarchy";
 
-export const initialFilters = { text: "", open: false, outside: false, progress: false };
-type Filters = typeof initialFilters;
+const views = ["Open", "All", "No sprint", "No release", "No estimate"] as const;
+type View = (typeof views)[number];
+type Filters = { text: string; view: View; progress: boolean };
+export const initialFilters: Filters = { text: "", view: "Open", progress: false };
 type FilterProps = {
   scopeControls: React.ReactNode;
   filters: Filters;
@@ -32,33 +34,34 @@ function BacklogFilters({
   scopeControls,
   filters,
   update,
-  total,
+  counts,
   editable,
-}: FilterProps & { total: number; editable: boolean }) {
+}: FilterProps & { counts: Record<View, number>; editable: boolean }) {
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
+  const countId = useId();
   const clear = () => update({ ...initialFilters, progress: filters.progress });
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-      <div className="flex min-w-0 flex-wrap items-center gap-1">
+      <div className="flex min-w-0 max-w-full flex-wrap items-start gap-1">
         {scopeControls}
         <fieldset
           aria-label="Backlog filters"
-          className="flex min-h-10 flex-wrap rounded-lg border border-divider bg-inset p-1"
+          className="flex min-h-10 min-w-0 max-w-full flex-wrap @max-[42rem]:max-w-[calc(100%-5rem)] rounded-lg border border-divider bg-inset p-1"
         >
-          {(["all", "open", "outside"] as const).map((field) => (
+          {views.map((view, index) => (
             <button
-              key={field}
-              aria-pressed={field === "all" ? !filters.open && !filters.outside : filters[field]}
-              className="rounded-md px-2 py-1 font-medium text-muted hover:bg-hover aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-sm sm:px-2.5"
-              onClick={() =>
-                update(
-                  field === "all"
-                    ? { ...filters, open: false, outside: false }
-                    : { ...filters, [field]: !filters[field] },
-                )
-              }
+              key={view}
+              aria-label={view}
+              aria-describedby={countId + index}
+              aria-pressed={filters.view === view}
+              className="shrink-0 rounded-md px-2 py-1 font-medium whitespace-nowrap text-muted hover:bg-hover aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-sm"
+              onClick={() => update({ ...filters, view })}
             >
-              {field === "all" ? "All " + total : field === "open" ? "Open" : "Unplanned"}
+              {view}{" "}
+              <span id={countId + index} className="text-xs tabular-nums">
+                {counts[view]}
+                <span className="sr-only"> work items</span>
+              </span>
             </button>
           ))}
         </fieldset>
@@ -66,7 +69,7 @@ function BacklogFilters({
           aria-pressed={filters.progress}
           aria-label="Progress"
           title="Progress"
-          className="grid size-10 place-items-center rounded-lg text-muted hover:bg-hover aria-pressed:bg-selection aria-pressed:text-link"
+          className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover aria-pressed:bg-selection aria-pressed:text-link"
           onClick={() => update({ ...filters, progress: !filters.progress })}
         >
           <ChartNoAxesColumn size={17} aria-hidden="true" />
@@ -75,11 +78,11 @@ function BacklogFilters({
           aria-label="Clear filters"
           title="Clear filters"
           className="grid min-h-10 min-w-8 place-items-center px-1 text-link hover:underline disabled:invisible"
-          disabled={!filters.text && !filters.open && !filters.outside}
+          disabled={!filters.text && filters.view === "Open"}
           onClick={clear}
         >
-          <span className="hidden @min-[21rem]:inline">Clear filters</span>
-          <X size={16} aria-hidden="true" className="@min-[21rem]:hidden" />
+          <span className="hidden @min-[42rem]:inline">Clear filters</span>
+          <X size={16} aria-hidden="true" className="@min-[42rem]:hidden" />
         </button>
       </div>
       <div className="ml-auto flex w-full @min-[42rem]:w-76 max-w-full flex-wrap items-center justify-end gap-2">
@@ -119,9 +122,7 @@ function filterBacklog(
   const query = filters.text.trim().toLowerCase();
   const features = new Map(tree.features.map((f) => [f.id, f.name]));
   const scheduled = new Set(tree.sprints?.flatMap((plan) => plan.pbi_ids));
-  return scoped.filter((item) => {
-    if (filters.open && (item.stage === "done" || item.stage === "cancelled")) return false;
-    if (filters.outside && scheduled.has(item.id)) return false;
+  const all = scoped.filter((item) => {
     return (
       !query ||
       reference(item.id).toLowerCase().includes(query) ||
@@ -129,6 +130,24 @@ function filterBacklog(
       features.get(item.feature_id)?.toLowerCase().includes(query)
     );
   });
+  const open = all.filter((item) => item.stage !== "done" && item.stage !== "cancelled");
+  const groups = {
+    Open: open,
+    All: all,
+    "No sprint": open.filter((item) => !scheduled.has(item.id)),
+    "No release": open.filter((item) => !item.release_id),
+    "No estimate": open.filter((item) => item.estimate_minutes == null),
+  };
+  return {
+    items: groups[filters.view],
+    counts: {
+      Open: open.length,
+      All: all.length,
+      "No sprint": groups["No sprint"].length,
+      "No release": groups["No release"].length,
+      "No estimate": groups["No estimate"].length,
+    },
+  };
 }
 
 type Props = FilterProps & {
@@ -190,7 +209,7 @@ export function Backlog({
   const busy = action.busy || priority.busy || membership.busy || release.busy;
   const scoped = useMemo(() => backlogItems(tree, scope), [tree, scope]);
   const reference = useMemo(() => workReferences(tree.pbis, "P"), [tree.pbis]);
-  const items = useMemo(
+  const { items, counts } = useMemo(
     () => filterBacklog(tree, scoped, filters, reference),
     [tree, scoped, filters, reference],
   );
@@ -222,7 +241,7 @@ export function Backlog({
             scopeControls={scopeControls}
             filters={filters}
             update={update}
-            total={scoped.length}
+            counts={counts}
             editable={editable}
           />
           {filters.progress && <ProgressBreakdown items={items} {...choice} />}
@@ -235,7 +254,7 @@ export function Backlog({
             busy={busy}
             label="Prioritized PBIs"
             empty={
-              filters.open || filters.outside || filters.text.trim()
+              scoped.length > 0 || filters.text.trim()
                 ? "No PBIs match these filters."
                 : "No PBIs in this selection."
             }
