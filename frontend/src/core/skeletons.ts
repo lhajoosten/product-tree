@@ -106,7 +106,7 @@ const registry = {
     message: "Loading product…",
     defaultView: {
       name: "tree",
-      ready: "[data-structure-counts]",
+      ready: "[data-overview]",
     },
     variants: [
       {

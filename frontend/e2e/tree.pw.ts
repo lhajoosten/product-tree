@@ -1786,6 +1786,7 @@ test("Overview starts with an epic without a release and keeps settings separate
     pbis: [],
   };
   const state = await open(page, tree, "#product");
+  await page.getByText("Progress details", { exact: true }).click();
   await expect(page.getByText("0 epics · 0 features · 0 PBIs")).toBeVisible();
   await expect(page.getByRole("button", { name: "chef" })).toHaveCount(0);
   await page.getByRole("button", { name: "New epic", exact: true }).click();
@@ -1799,6 +1800,7 @@ test("Overview starts with an epic without a release and keeps settings separate
   state.role = "viewer";
   await page.goto(url + "#product");
   await page.reload();
+  await page.getByText("Progress details", { exact: true }).click();
   await expect(page.getByText("1 epic · 0 features · 0 PBIs")).toBeVisible();
   await page.getByRole("link", { name: "Product settings" }).click();
   await expect(page.getByRole("button", { name: "Product policy" })).toBeVisible();
@@ -1812,17 +1814,21 @@ test("Overview counts shared features once and scopes missing estimates", async 
   tree.pbis[1].release_id = second.id;
   tree.pbis[0].estimate_minutes = 30;
   await open(page, tree, "#releases");
+  await page.getByText("Progress details", { exact: true }).click();
   await expect(page.getByText("1 epic · 1 feature · 3 PBIs")).toBeVisible();
-  const map = page.getByRole("region", { name: "Product map" });
+  const map = page.getByRole("region", { name: "Outcomes" });
   await expect(map.getByRole("heading", { name: "Ordering · 3" })).toHaveCount(1);
-  await expect(map.getByRole("button", { name: "Checkout 3 PBIs" })).toHaveCount(1);
-  await map.getByRole("button", { name: "Actions for Checkout" }).click();
-  await map.getByRole("button", { name: "Add PBI", exact: true }).click();
+  await expect(map.getByText("Checkout")).toHaveCount(0);
+  const explorer = page.getByRole("navigation", { name: "Product hierarchy" });
+  await page.getByLabel("Group tree").selectOption("product");
+  await explorer.getByRole("button", { name: "Expand Ordering" }).click();
+  await explorer.getByRole("button", { name: "Actions for Checkout" }).click();
+  await page.getByRole("button", { name: "Add PBI", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Feature" })).toHaveValue(
     checkout.id,
   );
   await page.keyboard.press("Escape");
-  await page.getByText("Progress details", { exact: true }).click();
+  await page.getByLabel("Group tree").selectOption("release");
   await page.getByRole("button", { name: "Estimated effort" }).click();
   await expect(page.getByText(/1 of 3 PBIs estimated · 2 missing/)).toBeVisible();
   await page
@@ -3847,4 +3853,38 @@ test.describe("touch descriptions", () => {
     await expect(page.getByRole("textbox", { name: "Business rules" })).toBeFocused();
     await expect(page.getByRole("button", { name: "Add Problem" })).toHaveCount(0);
   });
+});
+
+test("Overview opens decisions in place and links to real sprint and release scope", async ({
+  page,
+}) => {
+  const { tree, item } = plan();
+  tree.objective = "Reduce queues";
+  tree.epics = [{ ...ordering, outcome: "Fewer delays" }];
+  item.stage = "in_review";
+  const sprint = { id: crypto.randomUUID(), name: "Lunch", pbi_ids: [item.id] };
+  tree.sprints = [sprint];
+  const state = await open(page, tree, "#product");
+  await expect(page.getByText("Reduce queues")).toBeVisible();
+  await expect(page.getByText("Fewer delays")).toBeVisible();
+  const row = page
+    .getByRole("region", { name: "Needs attention" })
+    .getByRole("button", { name: /Invoice/ });
+  await expect(row).toBeInViewport();
+  await row.press("Enter");
+  await page.getByRole("button", { name: "Open full PBI" }).click();
+  await page.getByRole("button", { name: "Back to overview" }).click();
+  await expect(row).toBeFocused();
+  await expect(page.getByText("2 outside a sprint")).toBeVisible();
+  await page.getByRole("link", { name: /Lunch/ }).click();
+  await expect(page.getByLabel("Selected sprint")).toHaveValue(sprint.id);
+  await page.goBack();
+  await page.getByRole("link", { name: /v1.0.0/ }).click();
+  await expect(page).toHaveURL(new RegExp("view=releases#" + first.id));
+  await page.goBack();
+  state.role = "viewer";
+  await page.reload();
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit Current objective" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New epic", exact: true })).toHaveCount(0);
 });

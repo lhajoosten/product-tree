@@ -10,7 +10,8 @@ import { CreationDialog } from "./CreateWork";
 import { Releases } from "./Releases";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
-import { backlogItems, hierarchy } from "../lib/hierarchy";
+import { Overview } from "./Overview";
+import { backlogItems } from "../lib/hierarchy";
 import { ListContext } from "@/features/products/lib/list-origin";
 import { useListNavigation } from "@/features/products/hooks/use-list-navigation";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
@@ -359,7 +360,9 @@ function ReturnToList() {
         ? "Back to backlog"
         : origin.search.view === "releases"
           ? "Back to releases"
-          : "Back to sprint"}
+          : origin.search.view === "sprint"
+            ? "Back to sprint"
+            : "Back to overview"}
     </button>
   );
 }
@@ -434,46 +437,6 @@ function StructureCounts({
     </p>
   );
 }
-function ProductMap({ product, tree, workspace, select }: DetailProps) {
-  const { open } = useContext(Creation);
-  const editable = workspace.role !== "viewer";
-  const epics = hierarchy(product, tree, true).children;
-  return (
-    <section className="mt-6 space-y-4" aria-label="Product map">
-      {epics.map((epic) => (
-        <section key={epic.id} className="rounded-xl border border-divider px-4 py-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <h2 className="text-lg font-semibold">
-              <button
-                className="text-left wrap-anywhere hover:text-link"
-                onClick={() => select(epic.key)}
-              >
-                {epic.name} <span className="metadata">· {epic.count}</span>
-              </button>
-            </h2>
-            <BranchActions item={epic} create={editable ? open : undefined} />
-          </div>
-          {epic.children.map((feature) => (
-            <div
-              key={feature.id}
-              className="flex items-center gap-3 border-t border-divider py-1 text-sm"
-            >
-              <button
-                className="flex flex-1 items-center gap-2 py-2 text-left hover:text-link"
-                onClick={() => select(feature.key)}
-              >
-                <Glyph icon="feature" />
-                <span className="flex-1 wrap-anywhere">{feature.name}</span>
-                <span className="metadata">{childrenLabel(feature)}</span>
-              </button>
-              <BranchActions item={feature} create={editable ? open : undefined} />
-            </div>
-          ))}
-        </section>
-      ))}
-    </section>
-  );
-}
 function BranchCreation(props: DetailProps) {
   const { current, workspace } = props;
   const { create } = useSearch({ from: productRoute });
@@ -487,45 +450,37 @@ function BranchCreation(props: DetailProps) {
   );
 }
 type OverviewProps = DetailProps & { choice: MeasureChoice };
-function BranchProgress({
-  items,
-  choice,
-  root,
-}: {
-  items: TreeSnapshot["pbis"];
-  choice: MeasureChoice;
-  root: boolean;
-}) {
-  if (!items.length) return null;
-  if (!root) return <ProgressBreakdown items={items} {...choice} />;
-  return (
-    <>
-      <ProgressSummary planned={items} />
-      <details className="mt-3">
-        <summary className="cursor-pointer text-sm text-link">Progress details</summary>
-        <ProgressBreakdown items={items} {...choice} />
-      </details>
-    </>
-  );
-}
 function BranchDetails(props: OverviewProps) {
   const { open } = useContext(Creation);
   const { workspace, tree, current, select } = props;
   const items = backlogItems(tree, current);
-  const root = current.kind === "product";
+  if (current.kind === "product")
+    return (
+      <Overview {...props}>
+        <details className="mt-6 border-t border-divider py-3">
+          <summary className="cursor-pointer text-sm text-link">Progress details</summary>
+          <StructureCounts root tree={tree} count={items.length} />
+          {!!items.length && (
+            <>
+              <ProgressSummary planned={items} />
+              <ProgressBreakdown items={items} {...props.choice} />
+            </>
+          )}
+        </details>
+      </Overview>
+    );
   return (
     <>
       <Descriptions key={current.key} {...props} />
-      <StructureCounts root={root} tree={tree} count={items.length} />
-      <BranchProgress items={items} choice={props.choice} root={root} />
+      <StructureCounts root={false} tree={tree} count={items.length} />
+      {!!items.length && <ProgressBreakdown items={items} {...props.choice} />}
       {current.kind === "unscheduled" && (
         <p className="mt-3 text-sm text-muted">
           All epics and features are available here. Only PBIs without a release are shown.
         </p>
       )}
 
-      {root && <ProductMap {...props} />}
-      {!root && current.children.length > 0 && (
+      {current.children.length > 0 && (
         <ul className="mt-8 divide-y divide-divider border-y border-divider">
           {current.children.map((c) => (
             <li key={c.key} className="flex items-center gap-2">
@@ -544,13 +499,7 @@ function BranchDetails(props: OverviewProps) {
         </ul>
       )}
 
-      {root && !tree.epics.length && workspace.role !== "viewer" && (
-        <p className="mt-5 text-muted">Start with an epic. You can plan a release later.</p>
-      )}
-      {!root && <BranchCreation {...props} />}
-      {root && !tree.releases.length && (
-        <p className="mt-5 text-sm text-muted">This product has no releases yet</p>
-      )}
+      <BranchCreation {...props} />
     </>
   );
 }

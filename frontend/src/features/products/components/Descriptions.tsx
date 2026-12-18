@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Artwork } from "./CardBackground";
 import { Pencil } from "@/core/icons";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { skipped, useAppMutation } from "@/core/query/query";
@@ -19,8 +20,8 @@ function entries({ id, kind }: Branch, tree: TreeSnapshot): Entry[] {
   if (kind === "product") {
     return (
       [
-        ["purpose", "Product purpose"],
         ["objective", "Current objective"],
+        ["purpose", "Product purpose"],
       ] as const
     ).map(([field, label]) => ({
       label,
@@ -67,17 +68,26 @@ export function Descriptions({
 }: Context & { current: Branch; tree: TreeSnapshot }) {
   const fields = entries(current, tree);
   if (!fields.length) return null;
+  const content = fields.map((entry) => (
+    <Description
+      key={entry.edit.field}
+      accountId={accountId}
+      product={product}
+      workspace={workspace}
+      {...entry}
+    />
+  ));
+  if (current.kind !== "product")
+    return <div className="my-5 divide-y divide-divider text-sm">{content}</div>;
   return (
-    <div className="my-5 divide-y divide-divider text-sm">
-      {fields.map((entry) => (
-        <Description
-          key={entry.edit.field}
-          accountId={accountId}
-          product={product}
-          workspace={workspace}
-          {...entry}
-        />
-      ))}
+    <div className="relative isolate my-5 overflow-hidden rounded-xl bg-[#164d43] px-5 py-3 text-sm text-white sm:px-7 [&_button[title]]:text-white [&_button[title]]:hover:bg-white/15 [&_form]:rounded-lg [&_form]:bg-surface [&_form]:p-3 [&_form]:text-foreground [&_.text-muted]:text-white">
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 right-0 -z-10 w-2/3 mask-l-from-15% opacity-35 [&_img]:object-cover"
+      >
+        <Artwork background={tree.background} />
+      </div>
+      {content}
     </div>
   );
 }
@@ -100,9 +110,12 @@ function Description({ edit, label, ...context }: Entry & Context) {
   if (draft && editable) return <Editor {...context} label={label} edit={draft} finish={finish} />;
   const action = (edit.expected ? "Edit " : "Add ") + label;
   return (
-    <div className="py-2">
+    <div
+      data-field={edit.field}
+      className="py-1 data-[field=objective]:[&>p]:text-xl data-[field=objective]:[&>p]:font-bold"
+    >
       <div className="flex items-center gap-2 font-semibold">
-        {label}
+        <span className="text-sm">{label}</span>
         {editable && (
           <button
             type="button"

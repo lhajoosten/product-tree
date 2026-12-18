@@ -705,7 +705,10 @@ rules and example. Creation still needs only a name. Save checks the original
 field value. A conflict keeps your draft open so you can copy it before
 cancelling to review the saved value. Viewers can read these fields.
 
-Overview groups features under each epic. Use the adjacent actions to add work.
+Overview shows the objective, work awaiting a decision and contributing epic
+outcomes. Open an attention row to inspect a PBI. Follow a named sprint or
+release to its scope. Plans have no implied start or delivery order. Use the
+Explorer to browse features and add work. Expand Progress details for totals.
 Open **Progress details** to switch between counts and estimated effort.
 Choose **Create work** for a new PBI, epic, feature, release, sprint or product.
 **New PBI** focuses the title and uses the selected feature when available.
