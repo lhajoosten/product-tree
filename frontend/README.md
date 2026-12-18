@@ -1048,3 +1048,8 @@ Use Refine to create a draft at the top of the global backlog, or link a PBI
 without changing its plan. The new draft starts with the idea's context as
 its goal. An epic or feature you explicitly save stays if you cancel refinement.
 Refined ideas retain their history and link under Refined ideas.
+
+Backlog opens on Open. All includes done and cancelled PBIs. No sprint,
+No release and No estimate each show open work missing that assignment
+or estimate. Counts reflect the selected branch and search. Clearing filters
+returns to Open without changing scope, planning or global rank.
