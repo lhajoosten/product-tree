@@ -64,6 +64,7 @@ type Props = {
   planning?: WorkspaceSummary;
   canEditDraft?: boolean;
   includedCount?: number;
+  groups?: { heading: string; items: Draft[] }[];
   label: string;
   empty: string;
   renderAssignments?: (item: Draft, current?: SprintPlan) => ReactNode;
@@ -82,6 +83,7 @@ function RowDescription({
   ranked: boolean;
 }) {
   const { features, featureNames, sprints } = details;
+  const estimate = item.estimate_minutes ? item.estimate_minutes + " min" : "No estimate";
   return (
     <>
       {table ? (
@@ -92,23 +94,24 @@ function RowDescription({
           <span className="truncate" title={features.get(item.feature_id)}>
             {featureNames.get(item.feature_id)}
           </span>
-          <span className="sr-only">
-            {item.estimate_minutes ? item.estimate_minutes + " min" : "No estimate"}
-          </span>
+          <span className="sr-only">{estimate}</span>
         </p>
       ) : (
         <p className="mt-1 metadata wrap-anywhere">
           <span className="identifier">{details.reference(item.id)}</span> ·{" "}
-          {stages[item.stage ?? "draft"]} · {sprints.get(item.id)?.name ?? "No sprint"}
-          <br />
+          {!ranked && (
+            <>
+              {stages[item.stage ?? "draft"]} · {sprints.get(item.id)?.name ?? "No sprint"}
+              <br />
+            </>
+          )}
           {features.get(item.feature_id)}
         </p>
       )}
       {ranked && !table && (
         <p className="mt-1 text-xs text-muted">
           <strong className="font-medium text-foreground">{stages[item.stage ?? "draft"]}</strong> ·{" "}
-          {sprints.get(item.id)?.name ?? "No sprint"} ·{" "}
-          {item.estimate_minutes ? item.estimate_minutes + " min" : "No estimate"}
+          {sprints.get(item.id)?.name ?? "No sprint"} · {estimate}
         </p>
       )}
     </>
@@ -119,6 +122,7 @@ export function PbiList({
   planning,
   canEditDraft,
   includedCount,
+  groups,
   context,
   tree,
   scope,
@@ -138,7 +142,7 @@ export function PbiList({
   const byProduct = scope.key.split("/")[0] === "product";
   const details = useMemo(() => locations(tree), [tree]);
   const { releases, sprints, ranks } = details;
-  const { select, inspection } = usePbiInspection(items, planning ? tree.pbis : undefined);
+  const { select, inspection } = usePbiInspection(items, planning ? tree.pbis : undefined, list);
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const candidates =
@@ -277,7 +281,18 @@ export function PbiList({
     <>
       <div ref={list} className="@container">
         {includedCount === undefined ? (
-          rows(items, label, empty)
+          groups && items.length ? (
+            groups.map((group, i) => (
+              <section key={group.heading} className="mt-5">
+                <h3 className="section-title">
+                  {group.heading} · {group.items.length}
+                </h3>
+                {rows(group.items, i === 0 ? label : group.heading, empty)}
+              </section>
+            ))
+          ) : (
+            rows(items, label, empty)
+          )
         ) : (
           <div className="mt-5 grid gap-6 @min-[54rem]:grid-cols-2">
             <section className="min-w-0">

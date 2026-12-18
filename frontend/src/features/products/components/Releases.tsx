@@ -1,3 +1,4 @@
+import { groupsFor, Readiness } from "./ReleaseReadiness";
 import { ReleasePromise } from "./ReleasePromise";
 import { NewWorkButton } from "./NewWorkButton";
 import { ItemTitle } from "./Rename";
@@ -138,10 +139,11 @@ function ReleaseOverview(props: Props) {
 }
 
 export function Releases(props: Props) {
-  const { tree, current, select, editor, choice, workspace, accountId, product } = props;
+  const { tree, current, select, editor, choice } = props;
   const items = backlogItems(tree, current);
   const branches = current.children.filter((c) => c.kind === "epic" || c.kind === "feature");
   if (current.kind === "product") return <ReleaseOverview {...props} />;
+
   const canInclude = current.kind === "release" || (current.kind === "epic" && current.release);
   return (
     <div data-product-body data-release-view className={productBody()}>
@@ -181,19 +183,54 @@ export function Releases(props: Props) {
           )}
         </section>
       )}
-      <ProgressBreakdown items={items} {...choice} />
-      <Distribution items={items} tree={tree} />
-      <PbiList
-        context={{ accountId, workspaceId: workspace.id, productId: product.id }}
-        planning={workspace}
-        tree={tree}
-        scope={current}
-        items={items}
-        busy={false}
-        label="Release PBIs"
-        empty="No PBIs in this release scope."
-        renderActions={() => null}
-      />
+      <ReleaseWork {...props} items={items} />
+      <details className="mt-5">
+        <summary className="cursor-pointer text-sm font-medium text-link">
+          Selection progress and sprint distribution
+        </summary>
+        <ProgressBreakdown items={items} {...choice} />
+        <Distribution items={items} tree={tree} />
+      </details>
+    </div>
+  );
+}
+
+function ReleaseWork({
+  current,
+  tree,
+  accountId,
+  workspace,
+  product,
+  items,
+  select,
+}: Props & { items: Draft[] }) {
+  const groups = current.release ? groupsFor(items) : undefined;
+  return (
+    <div className="@container">
+      <div
+        data-release={Boolean(current.release)}
+        className="grid gap-5 @min-[52rem]:data-[release=true]:grid-cols-[minmax(0,1fr)_17rem]"
+      >
+        {current.release && (
+          <aside className="mt-5 self-start space-y-4 @min-[52rem]:col-start-2 @min-[52rem]:row-start-1">
+            <Readiness tree={tree} current={current} select={select} />
+          </aside>
+        )}
+        <div className="min-w-0 @min-[52rem]:col-start-1 @min-[52rem]:row-start-1">
+          <PbiList
+            context={{ accountId, workspaceId: workspace.id, productId: product.id }}
+            planning={workspace}
+            tree={tree}
+            scope={current}
+            items={groups?.flatMap((group) => group.items) ?? items}
+            groups={groups}
+            busy={false}
+            label="Release PBIs"
+            empty="No PBIs in this release scope."
+            renderActions={() => null}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -4911,3 +4911,36 @@ test("release promise survives conflicts and reload without changing scope", asy
   await expect(page.getByRole("button", { name: "Edit promise" })).toHaveCount(0);
   expect(tree.pbis).toEqual(original);
 });
+
+test("release readiness keeps decisions separate from planning across filters", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  tree.pbis[0].stage = "implemented";
+  tree.pbis[1].stage = "approved_for_release";
+  tree.pbis[2].stage = "cancelled";
+  const other = { ...checkout, id: crypto.randomUUID(), name: "Delivery" };
+  tree.features = [checkout, other];
+  tree.pbis[1].feature_id = other.id;
+  const scope = "?view=releases#" + first.id + "/feature/" + checkout.id;
+  await open(page, tree, scope);
+  const summary = page.getByRole("region", { name: "Whole release" });
+  await expect(summary).toContainText("1 awaiting approval · 1 approved or done");
+  await expect(summary).toContainText("Planning only · 1 outside a sprint");
+  await expect(summary).toContainText("Acceptance unavailable");
+  const list = page.getByRole("list", { name: "Release PBIs" });
+  await expect(list).toContainText("Implemented");
+  await expect(page.getByRole("heading", { name: "Cancelled · 1" })).toBeVisible();
+  const opener = list.getByRole("button", { name: "Card", exact: true });
+  await opener.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Card" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await expect(page).toHaveURL(url + scope);
+  await summary.getByRole("button", { name: "Review full scope" }).click();
+  await expect(page.getByRole("list", { name: "Approved or done", exact: true })).toContainText(
+    "Cash",
+  );
+  await page.getByRole("button", { name: second.name + " · 0" }).click();
+  await expect(summary).toContainText("No active scope to accept");
+});
