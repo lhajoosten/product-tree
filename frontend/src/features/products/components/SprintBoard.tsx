@@ -3,12 +3,22 @@ import { lanes, laneFor } from "../lib/sprint-lanes";
 import { workReferences } from "../lib/work-reference";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import type { Draft, Stage, TaskSummary, TreeSnapshot } from "@/api/generated/types.gen";
-import { ListChecks } from "@/core/icons";
+import type {
+  Draft,
+  Stage,
+  TaskSummary,
+  TreeSnapshot,
+  WorkspaceSummary,
+} from "@/api/generated/types.gen";
+import { PbiInspector } from "./PbiInspector";
+import { usePbiInspection } from "../hooks/use-pbi-inspection";
+import { useRestoreRow } from "../hooks/use-restore-row";
+import { Eye, ListChecks } from "@/core/icons";
 import { WorkStatus } from "./WorkStatus";
 import { ExecutionActions, ExecutionPanel } from "./ExecutionPanel";
 
 type Props = {
+  workspace: WorkspaceSummary;
   items: Draft[];
   tree: TreeSnapshot;
   accountId: string;
@@ -115,6 +125,7 @@ function CardFooter({ card, feature }: { card: Card; feature?: string }) {
 }
 
 function WorkCard({
+  inspect,
   visibleIds,
   reference,
   card,
@@ -125,6 +136,7 @@ function WorkCard({
   toggle,
   selection,
 }: {
+  inspect: ReturnType<typeof usePbiInspection>["select"];
   visibleIds: string[];
   reference: string;
   selection: TaskSelection;
@@ -160,6 +172,19 @@ function WorkCard({
         >
           {release ?? "Unscheduled"}
         </span>
+        {!task && (
+          <button
+            type="button"
+            className="ml-auto grid size-9 shrink-0 place-items-center rounded-lg hover:bg-hover hover:text-link"
+            data-row-id={item.id}
+            aria-haspopup="dialog"
+            aria-label={"Inspect " + item.name}
+            title="Inspect PBI"
+            onClick={(event) => inspect({ id: item.id, opener: event.currentTarget })}
+          >
+            <Eye size={16} aria-hidden="true" />
+          </button>
+        )}
         <ItemActions
           visibleIds={visibleIds}
           id={work.id}
@@ -191,6 +216,9 @@ function visibleLanes(cards: Card[]) {
 }
 
 export function SprintBoard(props: Props) {
+  const list = useRestoreRow();
+  const inspector = usePbiInspection(props.items, props.tree.pbis);
+  const { inspection } = inspector;
   const [individual, setIndividual] = useState(false);
   // Lane changes remount a card. Keep its active task available after a transition.
   const [opened, setOpened] = useState<string>();
@@ -227,6 +255,7 @@ export function SprintBoard(props: Props) {
         <p className="mt-6 text-muted">No sprint work in this selection.</p>
       ) : (
         <div
+          ref={list}
           data-lanes={columns.length}
           className="mt-3 grid gap-3 @min-[34rem]:grid-cols-2 @min-[60rem]:grid-cols-4 @min-[60rem]:data-[lanes=5]:grid-cols-5 @min-[60rem]:data-[lanes=6]:grid-cols-3 @min-[72rem]:data-[lanes=6]:grid-cols-6"
         >
@@ -241,6 +270,7 @@ export function SprintBoard(props: Props) {
                   const id = card.task?.id ?? card.item.id;
                   return (
                     <WorkCard
+                      inspect={inspector.select}
                       visibleIds={visibleIds}
                       reference={card.task ? taskCode(id) : pbiCode(id)}
                       key={id}
@@ -258,6 +288,22 @@ export function SprintBoard(props: Props) {
             );
           })}
         </div>
+      )}
+      {inspection && (
+        <PbiInspector
+          key={inspection.item.id}
+          {...inspection}
+          visibleIds={props.items.map((item) => item.id)}
+          reference={pbiCode(inspection.item.id)}
+          editable={props.workspace.role !== "viewer"}
+          planning={props.workspace}
+          workspaceId={props.workspaceId}
+          accountId={props.accountId}
+          productId={props.productId}
+          tree={props.tree}
+          byProduct
+          count={props.items.length}
+        />
       )}
     </section>
   );

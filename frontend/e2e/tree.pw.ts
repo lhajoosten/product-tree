@@ -1722,6 +1722,7 @@ test("inspector isolates delayed specifications, retries locally and shows linke
   await expect(panel).toContainText("Prevent overselling");
   pending.resolve();
   await expect(panel).toContainText("Check inventory");
+  await expect(panel.getByText("0 of 1 complete", { exact: true })).toBeVisible();
   await expect(panel).toContainText("Count orders");
   const row = panel.getByRole("listitem").filter({ hasText: "Count orders" });
   await expect(row).toContainText("AC1");
@@ -2031,6 +2032,17 @@ test("inline estimates cancel locally, retry once and stay visible on a phone", 
     item.estimate_minutes = 45;
     return route.fulfill({ status: 204 });
   });
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: 0,
+        parent: { stage: "draft", task_id: null, actions: [] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
   const state = await open(page, tree, "?view=backlog#product");
   const inspect = () => titles(page).getByRole("button", { name: item.name, exact: true }).click();
   await inspect();
@@ -2078,6 +2090,7 @@ test("inspector keeps stale estimate feedback alongside the refreshed value", as
     item.estimate_minutes = 75;
     return problem(route, 409, "estimate_changed");
   });
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) => route.abort());
   await open(page, tree, "?view=backlog#product");
   await titles(page).getByRole("button", { name: item.name, exact: true }).click();
   const panel = page.getByRole("dialog", { name: item.name });
@@ -4098,4 +4111,39 @@ test("feature decisions keep input after failure and never link to invisible act
   await expect(input).toHaveValue("Reserve now");
   await input.press("Escape");
   await expect(page.getByRole("button", { name: "Record decision" })).toBeFocused();
+});
+
+test("board inspector leads with the authorised action and restores the card", async ({ page }) => {
+  const tree = sprintTree();
+  const item = tree.pbis[0];
+  const sprint = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] };
+  tree.sprints = [sprint];
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: 0,
+        parent: { stage: "draft", task_id: null, actions: ["ready"] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
+  const source = "?view=sprint&sprint=" + sprint.id + "&board=true";
+  await open(page, tree, source);
+  const trigger = page.getByRole("button", { name: "Inspect Card", exact: true });
+  await trigger.press("Enter");
+  const panel = page.getByRole("dialog", { name: item.name, exact: true });
+  await expect(panel.getByRole("button", { name: "Mark ready" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Start work" })).toHaveCount(0);
+  await expect(panel.getByText("Checkout", { exact: true })).toBeVisible();
+  await expect(panel.getByText("No acceptance criteria yet.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await panel.getByRole("button", { name: "Open full PBI", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: item.name })).toBeVisible();
+  await page.goBack();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole("button", { name: "Show individual tasks" })).toBeVisible();
 });

@@ -361,6 +361,7 @@ function SprintItems({
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
       {current === "Board" ? (
         <SprintBoard
+          workspace={workspace}
           items={planned}
           accountId={accountId}
           tree={tree}
