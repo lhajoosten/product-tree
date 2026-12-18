@@ -2250,6 +2250,9 @@ test("planning totals respect selection and cancelled membership retains mode an
   await button("Ordering").click();
   await expect(page.getByText("1 sprint PBI outside this selection.")).toBeVisible();
   await expect(page.getByText("In selection · 45 min estimated · 0 missing")).toBeVisible();
+  const full = page.getByRole("status", { name: "Sprint commitment" });
+  await expect(full).toContainText("45 min planned · No capacity set");
+  await expect(full).toContainText("1 missing estimate");
   await page.reload();
   await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
   expect(writes).toBe(0);
@@ -2262,9 +2265,15 @@ test("planning transfers with one confirmed request and respects estimate policy
   const tree = sprintTree();
   const [item, blocked] = tree.pbis;
   blocked.estimate_rule = "before_planning";
+  item.estimate_minutes = 125;
   const original = structuredClone(tree.pbis);
   const source = { id: crypto.randomUUID(), name: "Earlier", pbi_ids: [item.id, blocked.id] };
-  const destination = { id: crypto.randomUUID(), name: "Later", pbi_ids: new Array<string>() };
+  const destination = {
+    id: crypto.randomUUID(),
+    name: "Later",
+    capacity_minutes: 100,
+    pbi_ids: new Array<string>(),
+  };
   tree.sprints = [source, destination];
   const writes: string[] = [];
   await page.route("**/tree/pbis/*/sprint**", (route) => {
@@ -2283,6 +2292,12 @@ test("planning transfers with one confirmed request and respects estimate policy
   await expect(page.getByText("Add an estimate before moving.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Included · 0" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Product backlog · 4" })).toBeVisible();
+  const budget = page.getByRole("status", { name: "Sprint commitment" });
+  await expect(budget).toContainText("100 min remaining");
+  const search = page.getByRole("searchbox", { name: "Find candidates" });
+  await search.fill("Card");
+  await expect(button("Move " + blocked.name + " from Earlier to Later")).toHaveCount(0);
+  await search.clear();
   const move = button("Move Card from Earlier to Later");
   await expect(move).toHaveText("Move from Earlier");
   const confirm = page.getByRole("dialog", { name: "Move Card from Earlier to Later?" });
@@ -2294,6 +2309,12 @@ test("planning transfers with one confirmed request and respects estimate policy
   await move.press("Enter");
   await confirm.getByRole("button", { name: "Move PBI" }).click();
   await expect(button("Remove Card from Later")).toBeEnabled();
+  await expect(budget).toContainText("25 min over capacity");
+  await expect(
+    page
+      .getByRole("list", { name: "Included", exact: true })
+      .getByRole("button", { name: "Card", exact: true }),
+  ).toBeFocused();
   await expect(page.getByRole("heading", { name: "Included · 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Product backlog · 3" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Included", exact: true })).toContainText("Card");
