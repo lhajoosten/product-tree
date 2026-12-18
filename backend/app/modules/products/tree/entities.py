@@ -228,6 +228,31 @@ class Task(Base):
     limits: Mapped[str] = mapped_column(Text)
 
 
+class TaskBlocker(Base):
+    """Task identity follows a move. This report never changes execution status."""
+
+    __tablename__ = "task_blockers"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    spec_id: Mapped[UUID]
+    task_id: Mapped[UUID]
+    text: Mapped[str] = mapped_column(Text)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    resolution: Mapped[str | None] = mapped_column(Text)
+    resolved_by: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(["spec_id", "task_id"], [Task.spec_id, Task.id], onupdate="CASCADE"),
+        Index("ix_blocker_task", "spec_id", "task_id"),
+        CheckConstraint(
+            "(resolved_at IS NULL) = (resolved_by IS NULL) AND (resolved_at IS NULL) = (resolution IS NULL)",
+            name="ck_blocker_resolution",
+        ),
+    )
+
+
 class TaskCriterion(Base):
     """Both ends of a link must belong to this specification."""
 

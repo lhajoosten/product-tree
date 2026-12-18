@@ -334,6 +334,7 @@ async def _execution(r: Roles) -> None:
     assert (await r.owner.post(url, json=ready)).status_code == 409
     start = {**ready, "action": "start", "version": 1}
     assert (await r.owner.post(url, json=start)).status_code == 409
+    assert (await r.owner.get(url)).json()["missing_for_start"] == ["criteria"]
     spec = path + "/specification"
     draft = {
         "kind": "specification",
@@ -352,6 +353,7 @@ async def _execution(r: Roles) -> None:
     preview = (await r.owner.post(tree + "/impact", json=target)).json()
     assert preview["blocked"] is None
     started = (await r.owner.post(url, json={**start, "spec_revision": 1})).json()
+    assert started["missing_for_start"] == []
     await _protect_started(r, tree, str(pbi), preview["version"])
     assert started["history"][1]["policy_revision"] == 0
     for revision in (1, 2):

@@ -14,7 +14,15 @@ import { useEditorFocus } from "../hooks/use-editor-focus";
 import { recentActivity } from "../lib/activity";
 import type { BranchProps } from "./BranchScope";
 
-function Attribution({ actor, at, accountId }: { actor: string; at: string; accountId: string }) {
+export function Attribution({
+  actor,
+  at,
+  accountId,
+}: {
+  actor: string;
+  at: string;
+  accountId: string;
+}) {
   return (
     <span className="mt-1 block text-xs text-muted">
       <span title={actor}>{actor === accountId ? "You" : "Member " + actor.slice(-8)}</span> ·{" "}
@@ -49,13 +57,13 @@ export function RecentActivity({ tree, product, current, accountId, select }: Br
 }
 
 type Kind = NewNote["kind"];
-function Composer({
-  kind,
+export function Composer({
+  label,
   busy,
   submit,
   cancel,
 }: {
-  kind: Kind;
+  label: string;
   busy: boolean;
   submit: (text: string) => Promise<void>;
   cancel: () => void;
@@ -76,7 +84,7 @@ function Composer({
       }}
     >
       <label className="block">
-        {kind === "epic" ? "Question" : "Decision"}
+        {label}
         <textarea
           className={controlInput({ className: "mt-1 min-h-24" })}
           maxLength={2000}
@@ -95,7 +103,7 @@ function Composer({
       </label>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className={actionButton()} disabled={!text.trim()} loading={busy}>
-          Save {kind === "epic" ? "question" : "decision"}
+          Save {label.toLowerCase()}
         </Button>
         <button
           type="button"
@@ -223,7 +231,7 @@ function Discussion({
       )}
       {adding && editable && (
         <Composer
-          kind={kind}
+          label={kind === "epic" ? "Question" : "Decision"}
           busy={busy}
           submit={(text) => save({ kind, id: current.id, text })}
           cancel={close}

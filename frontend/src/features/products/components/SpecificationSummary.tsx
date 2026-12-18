@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import type { Specification, TaskDetail, TreeSnapshot } from "@/api/generated/types.gen";
 import { Glyph, Plus } from "@/core/icons";
 import { workReferences } from "../lib/work-reference";
@@ -134,6 +135,8 @@ type Tasks = {
 };
 
 export function TaskSummary({ draft, tree, scope, add, dismiss }: Tasks) {
+  const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
+  const blocked = new Set(tree.blockers?.filter((b) => !b.resolved_at).map((b) => b.task_id));
   const tasks = new Map(tree.tasks?.map((task) => [task.id, task]));
   const reference = workReferences(tree.tasks ?? draft.tasks, "T");
   const completed = draft.tasks.filter((task) => tasks.get(task.id)?.stage === "completed").length;
@@ -176,6 +179,21 @@ export function TaskSummary({ draft, tree, scope, add, dismiss }: Tasks) {
                   <span className="identifier text-muted" title={task.id}>
                     {reference(task.id)}
                   </span>
+                  {blocked.has(task.id) && (
+                    <button
+                      aria-label={"Open blocked task " + task.name}
+                      className="min-h-9 font-semibold text-warning hover:underline"
+                      onClick={() => {
+                        if (dismiss())
+                          void navigate({
+                            hash: scope + "/task/" + task.id,
+                            search: ({ sprint, planning, board }) => ({ sprint, planning, board }),
+                          });
+                      }}
+                    >
+                      Blocked
+                    </button>
+                  )}
                   {draft.criteria.map(
                     (criterion, index) =>
                       task.criterion_ids.includes(criterion.id) && (

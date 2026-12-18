@@ -8,6 +8,7 @@ from app.modules.products.exceptions import StartRequirementsMissing
 from pydantic import BaseModel, Field
 
 type DecisionCount = Annotated[int, Field(strict=True, ge=1, le=2147483647)]
+type StartRequirement = Literal["estimate", "criteria"]
 type EstimateRule = Literal["optional", "before_planning", "before_execution"]
 
 
@@ -23,11 +24,18 @@ class ProductPolicy(BaseModel, frozen=True, extra="forbid"):
     approvals: DecisionCount
     release_authorizations: DecisionCount
 
+    def start_missing(self, *, estimated: bool, criteria: bool) -> tuple[StartRequirement, ...]:
+        """Report all requirements for the first start under this policy."""
+        missing: list[StartRequirement] = []
+        if self.estimate == "before_execution" and not estimated:
+            missing.append("estimate")
+        if self.criteria == "before_execution" and not criteria:
+            missing.append("criteria")
+        return tuple(missing)
+
     def require_start(self, *, estimated: bool, criteria: bool) -> None:
         """Planning-only rules do not block direct work."""
-        if self.estimate == "before_execution" and not estimated:
-            raise StartRequirementsMissing()
-        if self.criteria == "before_execution" and not criteria:
+        if self.start_missing(estimated=estimated, criteria=criteria):
             raise StartRequirementsMissing()
 
 

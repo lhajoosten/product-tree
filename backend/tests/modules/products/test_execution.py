@@ -23,8 +23,8 @@ def test_review_requires_matching_evidence_and_independence() -> None:
     actor = uuid4()
     rules = DEFAULT_POLICY.model_copy(update={"separation": "independent"})
     submission = ExecutionEvent(actor_id=actor, action="submit_non_code", reason="Report v2")
-    author = Authority(actor, True, True, rules, True)
-    reviewer = Authority(uuid4(), False, True, rules, True)
+    author = Authority(actor, True, True, rules, ())
+    reviewer = Authority(uuid4(), False, True, rules, ())
     assert author.review_actions([submission]) == []
     assert reviewer.review_actions([submission]) == ["request_changes", "complete"]
     mandatory = replace(reviewer, rules=rules.model_copy(update={"pull_requests": "always"}))
@@ -38,7 +38,7 @@ def test_cancel_and_restore_do_not_complete_or_start_work() -> None:
     """Restoring an unstarted task cannot skip a policy check."""
     task = uuid4()
     actor = uuid4()
-    auth = Authority(actor, True, False, DEFAULT_POLICY, False)
+    auth = Authority(actor, True, False, DEFAULT_POLICY, ("criteria",))
     ready = ExecutionEvent(action="ready", actor_id=actor, result="ready")
     cancelled = ExecutionEvent(action="cancel", actor_id=actor, task_id=task, result="cancelled")
     view = project(auth, [ready, cancelled], [task], 1)

@@ -189,6 +189,34 @@ async def _descriptions(
     assert (await viewer.get(url)).json()["purpose"] is None
 
 
+async def _task_blocker(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, other: str, pbi: str, task: str
+) -> None:
+    path = f"/pbis/{pbi}/tasks/{task}/blockers"
+    note = {"text": "  Waiting for the kitchen  "}
+    assert (await viewer.post(tree + path, json=note)).status_code == 403
+    assert (await owner.post(other + path, json=note)).status_code == 404
+    assert (await owner.post(tree + path, json={"text": "  "})).status_code == 422
+    assert (await owner.post(tree + path, json=note)).status_code == 204
+    (blocker,) = (await viewer.get(tree)).json()["blockers"]
+    assert blocker["task_id"] == task
+    assert blocker["text"] == note["text"].strip()
+    assert blocker["actor_id"]
+    assert blocker["created_at"]
+    assert blocker["resolved_at"] is None
+    resolution = path + "/" + blocker["id"] + "/resolution"
+    result = {"text": "Received list"}
+    assert (await viewer.put(tree + resolution, json=result)).status_code == 403
+    assert (await owner.put(other + resolution, json=result)).status_code == 404
+    assert (await owner.put(tree + resolution, json=result)).status_code == 204
+    assert (await owner.put(tree + resolution, json=note)).status_code == 409
+    (saved,) = (await viewer.get(tree)).json()["blockers"]
+    assert saved["resolved_by"] == blocker["actor_id"]
+    assert saved["resolved_at"]
+    assert saved["resolution"] == result["text"]
+    assert saved["text"] == blocker["text"]
+
+
 async def _specification_flow(
     owner: httpx.AsyncClient,
     viewer: httpx.AsyncClient,
@@ -240,6 +268,7 @@ async def _specification_flow(
     ).status_code == 409
     created = (await owner.put(url, json=task)).json()
     task_id = created["tasks"][0]["id"]
+    await _task_blocker(owner, viewer, tree, other, pbi, task_id)
     assert (await owner.put(url, json=task)).status_code == 409
     assert (
         await owner.put(
@@ -383,10 +412,12 @@ async def _recover_tasks(
     assert (await viewer.put(recovery + archive["id"])).status_code == 403
     assert (await owner.put(recovery + archive["id"])).status_code == 204
     visible = (await owner.get(tree)).json()
+    assert all(b["task_id"] != task_id for b in visible["blockers"])
     assert [t["name"] for t in visible["tasks"] if t["pbi_id"] == parent] == ["Further work"]
     retired_task = next(row for row in entries if row["root"]["id"] == task_id)
     assert (await owner.put(recovery + retired_task["id"])).status_code == 204
     restored = (await owner.get(f"{tree}/pbis/{parent}/specification")).json()
+    assert any(b["task_id"] == task_id for b in (await viewer.get(tree)).json()["blockers"])
     assert next(t for t in restored["tasks"] if t["id"] == task_id)["criterion_ids"]
 
 
@@ -524,6 +555,8 @@ async def _move_task(
         "questions": "",
         "criteria": [{"id": None, "text": "Deliver"}],
     }
+    path = f"{tree}/pbis/{pbi}/tasks/{task['id']}/blockers"
+    assert (await owner.post(path, json={"text": "Kitchen closed"})).status_code == 204
     dest = (await owner.put(target, json=new)).json()
     ship = (await owner.get(tree)).json()["pbis"][1]
     command = {
@@ -556,6 +589,7 @@ async def _move_task(
     assert (await owner.get(target)).json() == dest
     result = await owner.put(url, json=command)
     assert result.status_code == 204, result.text
+    assert any(b["task_id"] == task["id"] for b in (await viewer.get(tree)).json()["blockers"])
     assert (await viewer.get(source)).json() == {
         **current,
         "revision": current["revision"] + 1,

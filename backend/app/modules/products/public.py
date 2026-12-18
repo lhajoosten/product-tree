@@ -13,6 +13,7 @@ from app.modules.products.exceptions import ProductNameTaken as ProductNameTaken
 from app.modules.products.exceptions import StartRequirementsMissing as StartRequirementsMissing
 from app.modules.products.policy import EstimateRule as EstimateRule
 from app.modules.products.policy import ProductPolicy as ProductPolicy
+from app.modules.products.policy import StartRequirement as StartRequirement
 from app.modules.products.repositories import GrantReader as GrantReader
 from app.modules.products.repositories import describe_product as describe_product
 from app.modules.products.repositories import estimate_rules as estimate_rules

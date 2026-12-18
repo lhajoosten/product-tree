@@ -21,6 +21,7 @@ from app.modules.products.tree.dependencies import EditTree, ReadTree, RecoveryA
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
+    BlockerResolved,
     DescriptionChanged,
     EstimateChanged,
     EstimateRequired,
@@ -38,6 +39,7 @@ from app.modules.products.tree.exceptions import (
 )
 from app.modules.products.tree.schemas import (
     BacklogSwap,
+    BlockerMessage,
     Duplicate,
     EpicDescription,
     EstimateEdit,
@@ -225,6 +227,30 @@ def tree_router() -> APIRouter:
     async def edit_objective(body: ObjectiveEdit, tree: EditTree) -> None:
         """Save the product's objective and purpose atomically."""
         await descriptions.update_objective(tree, body)
+
+    @router.post(
+        "/pbis/{pbi_id}/tasks/{task_id}/blockers",
+        status_code=204,
+        dependencies=[operation("tree.blocker")],
+    )
+    @raises(WorkspaceResourceNotFound)
+    async def record_blocker(
+        pbi_id: UUID, task_id: UUID, body: BlockerMessage, tree: EditTree
+    ) -> None:
+        """Report a task blocker without introducing a lifecycle transition."""
+        await tree.add_blocker(pbi_id, task_id, body.text)
+
+    @router.put(
+        "/pbis/{pbi_id}/tasks/{task_id}/blockers/{blocker_id}/resolution",
+        status_code=204,
+        dependencies=[operation("tree.blocker.resolve")],
+    )
+    @raises(WorkspaceResourceNotFound, BlockerResolved)
+    async def resolve_blocker(
+        pbi_id: UUID, task_id: UUID, blocker_id: UUID, body: BlockerMessage, tree: EditTree
+    ) -> None:
+        """Resolve once and retain the original context."""
+        await tree.resolve_blocker(pbi_id, task_id, blocker_id, body.text)
 
     @router.post("/notes", status_code=204, dependencies=[operation("tree.note")])
     @raises(WorkspaceResourceNotFound)

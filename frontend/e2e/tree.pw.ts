@@ -4324,3 +4324,100 @@ test("task coverage follows stable criterion IDs after a revision", async ({ pag
   await expect(content.getByText("Do not oversell")).toBeVisible();
   await expect(content.getByText("Keep the basket")).toBeVisible();
 });
+
+test("a task blocker is visible across views until resolved without changing status", async ({
+  page,
+}) => {
+  const { tree, item } = plan();
+  const task = { name: "Show replacement options", id: crypto.randomUUID() };
+  tree.tasks = [{ ...task, pbi_id: item.id, stage: "todo" }];
+  const draft = {
+    ...emptySpecification(),
+    tasks: [{ ...task, limits: "", change: "", criterion_ids: [] }],
+  };
+  const path = "**/tree/pbis/" + item.id + "/tasks/" + task.id + "/blockers";
+  const actor = crypto.randomUUID();
+  const reason = "Waiting for substitutions";
+  const proof = "Kitchen supplied a list";
+  let attempts = 0;
+  await page.route(path, (route) => {
+    expect(route.request().postDataJSON()).toEqual({ text: reason });
+    if (++attempts === 1) return problem(route, 409, "execution_changed");
+    tree.blockers = [
+      {
+        id: crypto.randomUUID(),
+        actor_id: actor,
+        task_id: task.id,
+        text: reason,
+        created_at: new Date().toISOString(),
+        resolved_by: null,
+        resolved_at: null,
+        resolution: null,
+      },
+    ];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(path + "/*/resolution", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ text: proof });
+    tree.blockers = tree.blockers?.map((b) => ({
+      ...b,
+      resolved_by: actor,
+      resolved_at: new Date().toISOString(),
+      resolution: proof,
+    }));
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: 0,
+        missing_for_start: ["criteria", "estimate"],
+        parent: { stage: "draft", task_id: null, actions: [] },
+        tasks: [{ task_id: task.id, stage: "todo", actions: [] }],
+        history: [],
+      },
+    }),
+  );
+  const state = await open(page, tree, "#product/task/" + task.id, draft);
+  const content = page.getByRole("region", { name: "Product content" });
+  const button = (name: string) => content.getByRole("button", { name, exact: true });
+  await expect(content.getByText(/ready PBI · acceptance criteria · estimate/)).toBeVisible();
+  await expect(content.getByRole("link", { name: "View PBI requirements" })).toHaveAttribute(
+    "href",
+    new RegExp("pbi/" + item.id),
+  );
+  await expect(button("Start work")).toHaveCount(0);
+  await button("Report blocker").click();
+  const text = content.getByRole("textbox", { name: "Blocker", exact: true });
+  await text.fill(reason);
+  await button("Save blocker").click();
+  await expect(content.getByText(/Could not save this blocker/)).toBeVisible();
+  await expect(text).toHaveValue(reason);
+  await button("Save blocker").click();
+  await expect(button("Resolve")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  const attention = content.getByRole("region", { name: "Needs attention" });
+  await expect(attention.getByText(reason, { exact: true })).toBeVisible();
+  await attention.getByRole("button", { name: new RegExp(task.name) }).press("Enter");
+  await button("Back to PBI · Invoice").click();
+  await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  await titles(page).getByRole("button", { name: item.name }).click();
+  const panel = page.getByRole("dialog", { name: item.name });
+  await expect(panel.getByText("Blocked", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Open blocked task " + task.name }).click();
+  await button("Resolve").click();
+  await content.getByRole("textbox", { name: "Resolution", exact: true }).fill(proof);
+  await button("Save resolution").click();
+  await expect(button("Resolve")).toHaveCount(0);
+  await expect(content.getByText(proof)).toBeVisible();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(attention).toBeVisible();
+  await expect(attention.getByText(reason)).toHaveCount(0);
+  state.role = "viewer";
+  await page.goBack();
+  await page.reload();
+  await expect(content.getByText(proof)).toBeVisible();
+  await expect(button("Report blocker")).toHaveCount(0);
+});

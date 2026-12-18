@@ -1013,3 +1013,12 @@ contributes once, regardless of its task count. Missing estimates contribute
 only to counts. Check the coverage below the chart before comparing estimates.
 A stage describes the outcome of that PBI. Implementation, acceptance and
 delivery are separate decisions. The chart never marks a branch complete.
+
+### Task blockers
+
+Owners and Editors can report a task blocker or resolve it with context. Viewers
+can read reports and resolutions. Overview and the inspector link to the affected
+task while a report is open. Reports follow the task on a move and remain in its
+history after resolution. They are informational and grant no execution actions.
+The execution response supplies missing first-start requirements under the
+effective policy. Only its allowed actions are offered.

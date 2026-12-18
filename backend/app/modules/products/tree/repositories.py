@@ -32,9 +32,10 @@ from app.modules.products.tree.entities import (
     Sprint,
     SprintMembership,
     Task,
+    TaskBlocker,
     TaskCriterion,
 )
-from app.modules.products.tree.exceptions import NoteResolved, SprintNameTaken
+from app.modules.products.tree.exceptions import BlockerResolved, NoteResolved, SprintNameTaken
 from app.modules.products.tree.lifecycle import Stage
 from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound
 from app.platform.persistence import Reader, Writer, translate_unique
@@ -75,6 +76,7 @@ class TreeRows:
     epic_scope: dict[UUID, list[UUID]]
     feature_scope: dict[UUID, list[UUID]]
     transitions: list[Transition]
+    blockers: list[TaskBlocker]
     notes: list[BranchNote]
     tasks: list[TaskRow]
     sprints: list[Sprint]
@@ -276,6 +278,18 @@ class TreeReader(Reader):
         return TreeRows(
             default_estimate=default,
             transitions=await self.latest_transitions(),
+            blockers=await self._list(
+                select(TaskBlocker)
+                .join(Task)
+                .join(PbiSpecification)
+                .join(Pbi)
+                .where(
+                    PbiSpecification.product_id == self.product.id,
+                    Task.retirement_id.is_(None),
+                    Pbi.retirement_id.is_(None),
+                )
+                .order_by(TaskBlocker.created_at.desc(), TaskBlocker.id)
+            ),
             notes=await self._list(
                 select(BranchNote)
                 .where(BranchNote.product_id == self.product.id)
@@ -364,6 +378,37 @@ class TreeReader(Reader):
 
 class TreeWriter(TreeReader, Writer):
     """Stage changes against the exclusively locked product."""
+
+    async def _blocker_target(self, pbi: UUID, task: UUID) -> UUID:
+        spec = await self.find_specification(pbi)
+        if spec is None or await self.find_task(spec.id, task) is None:
+            raise WorkspaceResourceNotFound()
+        return spec.id
+
+    async def add_blocker(self, pbi: UUID, task: UUID, text: str) -> None:
+        """Check active parentage under the product lock."""
+        spec = await self._blocker_target(pbi, task)
+        self._add(
+            TaskBlocker(
+                spec_id=spec, task_id=task, text=text, actor_id=self.operation.access.account_id
+            )
+        )
+
+    async def resolve_blocker(self, pbi: UUID, task: UUID, report: UUID, text: str) -> None:
+        """Preserve the report, including when another editor resolved it first."""
+        spec = await self._blocker_target(pbi, task)
+        row = await self._optional(
+            select(TaskBlocker).where(
+                TaskBlocker.spec_id == spec, TaskBlocker.task_id == task, TaskBlocker.id == report
+            )
+        )
+        if row is None:
+            raise WorkspaceResourceNotFound()
+        if row.resolved_at is not None:
+            raise BlockerResolved()
+        row.resolution = text
+        row.resolved_by = self.operation.access.account_id
+        row.resolved_at = datetime.now(UTC)
 
     async def add_note(self, kind: Literal["epic", "feature"], key: UUID, text: str) -> None:
         """Bind the note to an active, local branch."""
