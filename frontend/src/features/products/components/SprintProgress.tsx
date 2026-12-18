@@ -23,7 +23,9 @@ export function SprintProgress({
   planned,
   plan,
   outside,
+  children,
 }: {
+  children: React.ReactNode;
   planned: Draft[];
   plan: Item;
   outside: number;
@@ -36,6 +38,7 @@ export function SprintProgress({
         </h2>
         <NameActions item={{ ...plan, kind: "sprint" }} />
       </div>
+      {children}
       <ProgressSummary planned={planned} />
       {outside > 0 && (
         <p className="mt-1 text-sm text-muted">

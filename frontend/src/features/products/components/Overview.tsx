@@ -184,7 +184,10 @@ function Plans({ workspace, product, tree }: Props) {
             search={{ view: "sprint", sprint: s.id, board: true }}
             hash="product"
           >
-            <span className="flex-1 font-semibold wrap-anywhere">{s.name}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              <strong>{s.name}</strong> · {s.state === "active" ? "Active" : "Planned"}
+              {s.goal && <span className="mt-1 block text-muted">{s.goal}</span>}
+            </span>
             <span className="text-link">Open board</span>
             <Glyph icon="right" />
           </Link>

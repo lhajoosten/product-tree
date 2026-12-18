@@ -1057,3 +1057,8 @@ returns to Open without changing scope, planning or global rank.
 Use View backlog on an epic or feature to retain that branch, including
 an explicit release scope. Clear each scope with its chip. Planning keeps
 the selected sprint and board mode. Browser Back restores the previous scope.
+
+A selected sprint is only a view. Owners and Editors can set a goal, start
+and end dates, and an advisory capacity in minutes with Edit plan. Start sprint
+activates one plan per product. Existing plans retain their work and start
+as Planned. An explicit sprint URL takes priority over the active sprint.

@@ -45,6 +45,7 @@ class Branch(BaseModel):
     epics: list[ScopedEpic] = Field(default_factory=list)
     features: list[ScopedFeature] = Field(default_factory=list)
     destinations: list[AffectedItem] = Field(default_factory=list)
+    active_sprint: bool = False
     hidden: bool = False
     parent: UUID
     links: list[AffectedItem] = Field(default_factory=list)
@@ -210,6 +211,7 @@ async def _plan(
         hidden=await tree.hidden_members(row.id, sprint=sprint),
     )
     if sprint:
+        branch.active_sprint = isinstance(row, Sprint) and row.state == "active"
         members = set(next(s.pbi_ids for s in data.sprints if s.id == row.id))
         branch.drafts = [p for p in data.pbis if p.id in members]
     else:
@@ -285,6 +287,8 @@ def _protection(root: AffectedItem, branch: Branch) -> tuple[str | None, str | N
 
 
 def _branch_protection(root: AffectedItem, branch: Branch) -> tuple[str | None, str | None]:
+    if branch.active_sprint:
+        return "Close the active sprint first.", "Close the active sprint first."
     if root.kind in ("sprint", "release") and (branch.protected or branch.hidden):
         reason = (
             "Restore linked work first."

@@ -6,7 +6,9 @@ export function useSprintSelection(tree: TreeSnapshot, done: () => void) {
   const { sprint } = useSearch({ from: "/workspaces/$workspaceId_/products/$productId" });
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const plans = tree.sprints ?? [];
-  const selected = sprint ? plans.find((p) => p.id === sprint) : plans[0];
+  const selected = sprint
+    ? plans.find((p) => p.id === sprint)
+    : (plans.find((p) => p.state === "active") ?? plans[0]);
   // Pin the default plan so another planner creating an earlier name cannot switch it.
   const selectedId = selected?.id;
   useEffect(() => {
