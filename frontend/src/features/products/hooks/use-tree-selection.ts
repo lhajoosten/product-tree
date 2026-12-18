@@ -10,13 +10,15 @@ import {
 
 export function useTreeSelection(product: Item, tree: TreeSnapshot, independentView: boolean) {
   const bookmark = useRouterState({ select: (state) => state.location.hash });
+  // The new hash can arrive before the previous route's search state unmounts.
+  const navigating = useRouterState({ select: (state) => state.isLoading });
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const canonical = independentView ? "product" : selectionKey(tree, bookmark);
   const hash = canonical === "releases" ? "" : canonical || "product";
   useEffect(() => {
-    if (bookmark !== canonical)
+    if (!navigating && bookmark !== canonical)
       void navigate({ search: true, hash: canonical, replace: true, resetScroll: false });
-  }, [bookmark, canonical, navigate]);
+  }, [bookmark, canonical, navigate, navigating]);
   const byProduct = hash.split("/")[0] === "product";
   const selectedRoot = useMemo(
     () => hierarchy(product, tree, byProduct),

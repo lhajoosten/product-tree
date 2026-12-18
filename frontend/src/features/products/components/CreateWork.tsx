@@ -56,7 +56,7 @@ function defaults({ request, current, tree, product }: Props): Fields {
     release: tree.releases.find((r) => request.key?.split("/")[0] === r.id)?.id ?? "",
   };
 }
-function parents(tree: TreeSnapshot, kind: "feature" | "epic") {
+export function parents(tree: TreeSnapshot, kind: "feature" | "epic") {
   const epics = new Map(tree.epics.map((e) => [e.id, e.name]));
   if (kind === "epic") return tree.epics.map((e) => ({ label: e.name, value: e.id }));
   return tree.features.map((f) => ({
@@ -264,7 +264,7 @@ export function CreationDialog(props: Omit<Props, "request" | "close" | "onCreat
   return <CreateWork {...props} request={request} close={close} />;
 }
 
-function CreateWork(props: Props) {
+export function CreateWork(props: Props) {
   const {
     accountId,
     workspace: { id: workspaceId },

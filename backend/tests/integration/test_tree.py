@@ -108,6 +108,12 @@ async def _inbox(
     path = "/ideas/" + saved["id"]
     assert (await owner.get(other + path)).status_code == 404
     assert (await viewer.get(tree + path)).json() == [saved]
+    assert (
+        await viewer.put(
+            tree + path + "/refinement",
+            json={"kind": "new", "revision": 1, "feature_id": saved["id"]},
+        )
+    ).status_code == 403
     edit = {
         "kind": "edit",
         "revision": 1,
@@ -1253,6 +1259,81 @@ async def _concurrent_changes(owner: httpx.AsyncClient, editor: httpx.AsyncClien
     assert updated == {**rows, drafts[0]: {**rows[drafts[0]], "release_id": destination}}
 
 
+async def _refine_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
+    """Serialize conflicting choices and make a lost response safe to retry."""
+    _, _, workspace, _ = await _bootstrap(owner)
+    root = f"/api/workspaces/{workspace}"
+    invite = await owner.post(f"{root}/invitations", json={"role": "editor"})
+    key = Authenticator()
+    await _enroll(editor, invite.json()["token"], "Editor", key)
+    assert (await _sign_in(editor, key)).status_code == 204
+    product = (await owner.post(f"{root}/products", json={"name": "Shop"})).json()
+    url = f"{root}/products/{product['id']}/tree"
+
+    async def create(client: httpx.AsyncClient, kind: str, **fields: str | None) -> str:
+        result = await client.post(url, json={"kind": kind, "name": "Same", **fields})
+        assert result.status_code == 200, result.text
+        return result.json()["id"]
+
+    release = await create(owner, "release")
+    epic = await create(owner, "epic", release_id=release)
+    source = await create(owner, "feature", epic_id=epic, release_id=release)
+    first = await create(owner, "pbi", feature_id=source, release_id=release)
+
+    async def capture() -> str:
+        idea = (
+            await owner.post(
+                url + "/ideas",
+                json={"title": "Together", "context": "One pickup", "source": "Interview"},
+            )
+        ).json()
+        return url + "/ideas/" + idea["id"]
+
+    path = await capture()
+    before = (await owner.get(url)).json()
+    new = {"kind": "new", "revision": 1, "feature_id": source}
+    link = {"kind": "link", "revision": 1, "pbi_id": first}
+    assert (
+        await editor.put(path + "/refinement", json={**link, "pbi_id": epic})
+    ).status_code == 404
+    assert (await editor.put(path + "/refinement", json={**new, "revision": 2})).status_code == 409
+    replies = await asyncio.gather(
+        owner.put(path + "/refinement", json=new), editor.put(path + "/refinement", json=new)
+    )
+    assert [r.status_code for r in replies] == [200, 200]
+    assert replies[0].json() == replies[1].json()
+    saved = replies[0].json()
+    assert saved["source"] == "Interview"
+    assert (await owner.put(path + "/refinement", json=link)).status_code == 409
+    assert (
+        await editor.put(path, json={"kind": "edit", "revision": 2, "title": "Other"})
+    ).status_code == 409
+    tree = (await editor.get(url)).json()
+    assert len(tree["pbis"]) == 2
+    assert tree["pbis"][0] == before["pbis"][0]
+    created = tree["pbis"][1]
+    assert created["id"] == saved["pbi_id"]
+    assert created["priority"] > tree["pbis"][0]["priority"]
+    assert created["feature_id"] == source
+    assert created["release_id"] is None
+    assert (await owner.get(url + "/pbis/" + created["id"] + "/specification")).json()[
+        "goal"
+    ] == "One pickup"
+    path = await capture()
+    assert (await editor.put(path + "/refinement", json=link)).status_code == 200
+    assert (await owner.get(url)).json()["pbis"] == tree["pbis"]
+    history = (await owner.get(path)).json()
+    assert len(history) == 2
+    assert history[0]["pbi_id"] == first
+    assert history[0]["author_id"] == history[1]["actor_id"] != history[0]["actor_id"]
+    path = await capture()
+    competing = await asyncio.gather(
+        owner.put(path + "/refinement", json=new), editor.put(path + "/refinement", json=link)
+    )
+    assert sorted(r.status_code for r in competing) == [200, 409]
+    assert len((await owner.get(path)).json()) == 2
+
+
 async def _branch_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> None:
     """Relocate atomically, detach plans and protect the product boundary."""
     _, _, workspace, _ = await _bootstrap(owner)
@@ -1423,7 +1504,15 @@ async def _recover_branch(
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "flow",
-    [_tree_flow, _assignment_flow, _sprint_flow, _backlog_flow, _concurrent_changes, _branch_flow],
+    [
+        _refine_flow,
+        _tree_flow,
+        _assignment_flow,
+        _sprint_flow,
+        _backlog_flow,
+        _concurrent_changes,
+        _branch_flow,
+    ],
 )
 def test_tree(flow: Callable[[httpx.AsyncClient, httpx.AsyncClient], Awaitable[None]]) -> None:
     """Exercise the explorer through authenticated requests."""

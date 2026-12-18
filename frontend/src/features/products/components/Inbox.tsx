@@ -20,11 +20,13 @@ import { useTreeWrite } from "../hooks/use-tree-write";
 import { useIdea } from "../hooks/use-idea";
 import { useEditorFocus } from "../hooks/use-editor-focus";
 import { Attribution } from "./Activity";
+import { RefineIdea } from "./RefineIdea";
+import type { BranchProps } from "./BranchScope";
 import { NewWorkButton } from "./NewWorkButton";
 type Product = { workspace: WorkspaceSummary; product: Item; tree: TreeSnapshot };
 type Props = Product & { accountId: string };
 function pending(tree: TreeSnapshot) {
-  return tree.ideas?.filter((i) => i.action !== "archive") ?? [];
+  return tree.ideas?.filter((i) => i.action !== "archive" && !i.pbi_id) ?? [];
 }
 export function InboxLink({
   workspace,
@@ -52,7 +54,7 @@ export function InboxLink({
 function archivedIdeas(tree: TreeSnapshot) {
   return tree.ideas?.filter((i) => i.action === "archive") ?? [];
 }
-export function InboxPage(props: Props) {
+export function InboxPage(props: BranchProps) {
   const { tree, workspace } = props;
   const [selected, select] = useState<IdeaSummary | "new">();
   const [archive, showArchive] = useState(false);
@@ -65,27 +67,32 @@ export function InboxPage(props: Props) {
         <PageHeading focus>Inbox</PageHeading>
         {editable && <NewWorkButton label="Capture idea" onClick={() => select("new")} />}
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">
-          {archived ? "Archived ideas" : "To consider"} · {rows.length}
-        </h2>
-        {editable && (
-          <button
-            className="min-h-10 rounded-md px-2 text-sm text-link hover:bg-hover"
-            onClick={() => showArchive(!archive)}
-          >
-            {archive ? "Back to Inbox" : "Archived ideas"}
-          </button>
-        )}
+      <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">
+              {archived ? "Archived ideas" : "To consider"} · {rows.length}
+            </h2>
+            {editable && (
+              <button
+                className="min-h-10 rounded-md px-2 text-sm text-link hover:bg-hover"
+                onClick={() => showArchive(!archive)}
+              >
+                {archive ? "Back to Inbox" : "Archived ideas"}
+              </button>
+            )}
+          </div>
+          {!rows.length && (
+            <p className="py-6 text-muted">
+              {archived
+                ? "No archived ideas."
+                : "No ideas to consider. Ideas stay here until they’re ready for the backlog."}
+            </p>
+          )}
+          <IdeaRows rows={rows} select={select} context={props} />
+        </section>
+        <RefinedIdeas tree={tree} select={select} open={props.select} />
       </div>
-      {!rows.length && (
-        <p className="py-6 text-muted">
-          {archived
-            ? "No archived ideas."
-            : "No ideas to consider. Ideas stay here until they’re ready for the backlog."}
-        </p>
-      )}
-      <IdeaRows rows={rows} select={select} accountId={props.accountId} />
       {selected && (editable || selected !== "new") && (
         <IdeaDialog
           {...props}
@@ -182,7 +189,7 @@ function IdeaDetails({
       <h2 className="text-xl font-semibold wrap-anywhere">{idea.title}</h2>
       <p className="text-sm wrap-anywhere">{idea.source}</p>
       <p className="whitespace-pre-wrap wrap-anywhere">{idea.context}</p>
-      {editable && (
+      {editable && !idea.pbi_id && (
         <div className="flex gap-2">
           {!archived && (
             <button className={actionButton()} disabled={actions.busy} onClick={() => edit(idea)}>
@@ -310,28 +317,75 @@ function IdeaForm({ idea, busy, save, close }: Actions & { idea?: Idea }) {
 function IdeaRows({
   rows,
   select,
-  accountId,
+  context,
 }: {
   rows: IdeaSummary[];
   select: (row: IdeaSummary) => void;
-  accountId: string;
+  context: BranchProps;
 }) {
   return (
     <div className="divide-y divide-divider">
       {rows.map((row) => (
-        <button
-          key={row.id}
-          aria-haspopup="dialog"
-          className="block min-h-12 w-full rounded-md px-2 py-4 text-left wrap-anywhere hover:bg-hover"
-          onClick={() => select(row)}
-        >
-          <strong>{row.title}</strong>
-          <span className="block text-sm text-muted">
-            {row.source ||
-              (row.author_id === accountId ? "You" : "Member " + row.author_id.slice(-8))}
-          </span>
-        </button>
+        <div key={row.id} className="flex items-center gap-2">
+          <button
+            aria-haspopup="dialog"
+            className="block min-h-12 min-w-0 flex-1 rounded-md px-2 py-4 text-left wrap-anywhere hover:bg-hover"
+            onClick={() => select(row)}
+          >
+            <strong>{row.title}</strong>
+            <span className="block text-sm text-muted">
+              {row.source ||
+                (row.author_id === context.accountId ? "You" : "Member " + row.author_id.slice(-8))}
+            </span>
+          </button>
+          {row.action !== "archive" && context.workspace.role !== "viewer" && (
+            <RefineIdea context={context} idea={row} />
+          )}
+        </div>
       ))}
     </div>
+  );
+}
+
+function RefinedIdeas({
+  tree,
+  select,
+  open,
+}: {
+  tree: TreeSnapshot;
+  select: (row: IdeaSummary) => void;
+  open: BranchProps["select"];
+}) {
+  const rows = tree.ideas?.filter((row) => row.pbi_id) ?? [];
+  const work = new Map(tree.pbis.map((p) => [p.id, p]));
+  return (
+    <section aria-label="Refined ideas" className="min-w-0 self-start rounded-xl bg-raised p-4">
+      <h2 className="text-lg font-semibold">Refined ideas</h2>
+      {!rows.length && <p className="mt-3 text-sm text-muted">Ideas stay here after refinement.</p>}
+      {rows.map((row) => {
+        const item = work.get(row.pbi_id ?? "");
+        return (
+          <div key={row.id} className="mt-2 border-t border-divider py-2 wrap-anywhere">
+            <button
+              aria-haspopup="dialog"
+              className="min-h-10 text-left font-semibold hover:text-link"
+              onClick={() => select(row)}
+            >
+              {row.title}
+            </button>
+            {item ? (
+              <button
+                className="block min-h-10 text-left text-sm text-link hover:underline"
+                onClick={() => open("product/pbi/" + item.id)}
+              >
+                Open PBI · {item.name}
+              </button>
+            ) : (
+              <p className="text-muted">Archived work</p>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }

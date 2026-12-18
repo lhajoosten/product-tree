@@ -71,6 +71,8 @@ from app.modules.products.tree.schemas import (
     PriorityOrder,
     ProductDescription,
     RecoveryEntry,
+    RefineLink,
+    RefineNew,
     ReleaseAssignment,
     RenameItem,
     RenameTask,
@@ -143,6 +145,16 @@ def tree_router() -> APIRouter:
     async def idea_history(idea_id: UUID, tree: ReadTree) -> list[Idea]:
         """Read an idea and the changes that led to it."""
         return [Idea.model_validate(row) for row in await tree.idea_history(idea_id)]
+
+    @router.put(
+        "/ideas/{idea_id}/refinement",
+        operation_id="refineIdea",
+        dependencies=[operation("tree.idea.refine")],
+    )
+    @raises(WorkspaceResourceNotFound, IdeaChanged, SpecificationChanged)
+    async def refine_idea(idea_id: UUID, body: RefineNew | RefineLink, tree: EditTree) -> Idea:
+        """Create or link a single PBI in this product."""
+        return Idea.model_validate(await ideas.refine(tree, idea_id, body))
 
     @router.put(
         "/ideas/{idea_id}", dependencies=[operation("tree.idea.change")], operation_id="changeIdea"

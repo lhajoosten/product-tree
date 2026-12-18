@@ -3,6 +3,7 @@ import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
 import type { Idea, Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
+  zRefineIdeaBody,
   zIdeaInput,
   zEditIdea,
   zArchiveIdea,
@@ -4555,4 +4556,69 @@ test("Inbox keeps ideas separate, records changes and restricts recovery", async
   await page.keyboard.press("Escape");
   await expect(button("Capture idea")).toHaveCount(0);
   await expect(button("Archived ideas")).toHaveCount(0);
+});
+
+test("refinement can be cancelled and retried without modifying an existing PBI", async ({
+  page,
+}) => {
+  const tree: TreeSnapshot = backlog();
+  const id = crypto.randomUUID();
+  const idea: Idea = {
+    id,
+    author_id: id,
+    actor_id: id,
+    title: "Let teammates order together",
+    source: "Interview",
+    context: "One pickup",
+    action: "capture",
+    created_at: new Date().toISOString(),
+    revision: 1,
+  };
+  tree.ideas = [idea];
+  const before = structuredClone(tree.pbis);
+  const state = await open(page, tree, "?view=inbox");
+  const start = page.getByRole("button", { name: "Refine " + idea.title });
+  const dialog = page.getByRole("dialog", { name: "Refine idea" });
+  const submit = dialog.getByRole("button", { name: "Refine", exact: true });
+  let writes = 0;
+  await page.route("**/tree/ideas/" + id + "/refinement", (route) => {
+    const body = zRefineIdeaBody.parse(route.request().postDataJSON());
+    expect(body).toEqual({ kind: "link", revision: 1, pbi_id: tree.pbis[0].id });
+    if (++writes === 1) return route.abort();
+    const row: Idea = { ...idea, revision: 2, action: "refine", pbi_id: tree.pbis[0].id };
+    tree.ideas = [row];
+    return route.fulfill({ json: row });
+  });
+  await start.press("Enter");
+  await expect(submit).toBeDisabled();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("+ New feature").click();
+  await page.getByLabel("New feature name").fill("Group pickup");
+  await button("+ New epic").click();
+  await page.getByLabel("New epic name").fill("Team ordering");
+  await button("Create epic").click();
+  await button("Create feature").click();
+  await expect(
+    dialog.getByRole("combobox", { name: "Feature" }).locator("option:checked"),
+  ).toContainText("Team ordering / Group pickup");
+  await expect(submit).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(0);
+  expect(tree.features.at(-1)?.name).toBe("Group pickup");
+  await start.click();
+  await dialog.getByRole("combobox", { name: "Outcome" }).selectOption("link");
+  await dialog.getByRole("combobox", { name: "Existing PBI" }).selectOption(tree.pbis[0].id);
+  await submit.click();
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open PBI · " + tree.pbis[0].name })).toBeVisible();
+  expect(writes).toBe(2);
+  expect(tree.pbis).toEqual(before);
+  state.role = "viewer";
+  await page.reload();
+  await expect(start).toHaveCount(0);
+  await page.getByRole("button", { name: "Open PBI · " + tree.pbis[0].name }).click();
+  await expect(page).toHaveURL(new RegExp(tree.pbis[0].id + "$"));
 });

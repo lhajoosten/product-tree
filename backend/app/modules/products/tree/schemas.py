@@ -398,12 +398,29 @@ class ArchiveIdea(BaseModel, extra="forbid"):
     revision: int = Field(ge=1)
 
 
+class RefineNew(BaseModel, extra="forbid"):
+    """Use the idea title and context to start a new draft."""
+
+    kind: Literal["new"]
+    revision: int = Field(ge=1)
+    feature_id: UUID
+
+
+class RefineLink(BaseModel, extra="forbid"):
+    """Keep the original PBI unchanged."""
+
+    kind: Literal["link"]
+    revision: int = Field(ge=1)
+    pbi_id: UUID
+
+
 class IdeaSummary(BaseModel, from_attributes=True):
     """Context is loaded only on demand."""
 
     id: UUID
     revision: int
-    action: Literal["capture", "edit", "archive", "restore"]
+    action: Literal["capture", "edit", "archive", "restore", "refine"]
+    pbi_id: UUID | None = None
     title: str
     source: str
     actor_id: UUID
