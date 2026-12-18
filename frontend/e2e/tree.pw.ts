@@ -4611,6 +4611,9 @@ test("Inbox keeps ideas separate, records changes and restricts recovery", async
   await button("Restore").click();
   await button("Back to Inbox").click();
   await expect(row).toBeVisible();
+  await page.reload();
+  await expect(row).toBeVisible();
+  await expect(button("Refine Repeat a previous order")).toBeEnabled();
   state.role = "viewer";
   await page.reload();
   await row.click();
@@ -4685,6 +4688,14 @@ test("refinement can be cancelled and retried without modifying an existing PBI"
   await expect(start).toHaveCount(0);
   await page.getByRole("button", { name: "Open PBI · " + tree.pbis[0].name }).click();
   await expect(page).toHaveURL(new RegExp(tree.pbis[0].id + "$"));
+  const bookmark = page.url();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: tree.pbis[0].name, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(bookmark);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Open PBI · " + tree.pbis[0].name })).toBeVisible();
+  await expect(start).toHaveCount(0);
+  expect(writes).toBe(2);
 });
 
 test("backlog planning gaps exclude cancelled and done work and keep counts separate", async ({

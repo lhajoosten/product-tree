@@ -243,7 +243,11 @@ function Plans({ workspace, product, tree }: Props) {
             <Glyph icon="right" />
           </Link>
         ))}
-        {!next.length && <p className="text-sm text-muted">No upcoming release</p>}
+        {!next.length && (
+          <p className="text-sm text-muted">
+            {tree.releases.length ? "No upcoming release" : "This product has no releases yet"}
+          </p>
+        )}
       </section>
     </div>
   );

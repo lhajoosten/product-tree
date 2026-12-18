@@ -200,3 +200,54 @@ def test_descriptions_migrate_existing_branches() -> None:
             await engine.dispose()
 
     asyncio.run(run())
+
+
+@pytest.mark.integration
+def test_pre_v3_plan_survives_upgrade() -> None:
+    """Old bookmarks and assignments remain valid without inventing delivery history."""
+
+    def upgrade(connection: Connection) -> None:
+        connection.execute(text("CREATE SCHEMA v3_probe"))
+        connection.execute(text("SET LOCAL search_path TO v3_probe"))
+        config = runner.migration_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0023_owner_bootstrap")
+        for statement in (
+            "INSERT INTO workspaces(id,name) VALUES(gen_random_uuid(),'Studio')",
+            "INSERT INTO products(id,name,workspace_id) SELECT gen_random_uuid(),'Meal Picker',id FROM workspaces",
+            "INSERT INTO epics(id,name,product_id) SELECT gen_random_uuid(),'Ordering',id FROM products",
+            "INSERT INTO features(id,name,product_id,epic_id) SELECT gen_random_uuid(),'Checkout',product_id,id FROM epics",
+            "INSERT INTO releases(id,name,product_id) SELECT gen_random_uuid(),'MVP',id FROM products",
+            "INSERT INTO release_features(product_id,release_id,feature_id) SELECT r.product_id,r.id,f.id FROM releases r JOIN features f USING(product_id)",
+            "INSERT INTO pbis(id,name,product_id,priority,feature_id,release_id) SELECT gen_random_uuid(),'Reserve',product_id,7,feature_id,release_id FROM release_features",
+            "INSERT INTO sprints(id,name,product_id) SELECT gen_random_uuid(),'Sprint 4',id FROM products",
+            "INSERT INTO sprint_memberships(product_id,pbi_id,sprint_id) SELECT p.product_id,p.id,s.id FROM pbis p JOIN sprints s USING(product_id)",
+            "INSERT INTO pbi_specifications(id,product_id,pbi_id,revision,goal,scope,rules,examples,questions) SELECT gen_random_uuid(),product_id,id,3,'Reserve once','','','','' FROM pbis",
+        ):
+            connection.execute(text(statement))
+        query = text("""
+            SELECT p.product_id, f.epic_id, p.feature_id, p.id, p.priority, p.release_id,
+                   m.sprint_id, spec.id, spec.revision, spec.goal
+            FROM pbis p JOIN features f ON p.feature_id=f.id
+            JOIN sprint_memberships m ON p.id=m.pbi_id
+            JOIN pbi_specifications spec ON p.id=spec.pbi_id
+        """)
+        before = connection.execute(query).one()
+        command.upgrade(config, "head")
+        assert connection.execute(query).one() == before
+        assert connection.execute(
+            text("SELECT state,started_at,capacity_minutes FROM sprints")
+        ).one() == ("planned", None, None)
+        assert connection.execute(
+            text("SELECT promise,acceptance_record,publication_record FROM releases")
+        ).one() == (None, None, None)
+        assert connection.scalar(text("SELECT count(*) FROM specification_versions")) == 0
+
+    async def run() -> None:
+        try:
+            async with engine.connect() as connection:
+                await connection.run_sync(upgrade)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
