@@ -89,6 +89,29 @@ class Feature(NamedItem, Base):
     __table_args__ = (ForeignKeyConstraint(["product_id", "epic_id"], [Epic.product_id, Epic.id]),)
 
 
+class BranchNote(Base):
+    """The target never changes, even when the branch moves."""
+
+    __tablename__ = "branch_notes"
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    epic_id: Mapped[UUID | None]
+    feature_id: Mapped[UUID | None]
+    text: Mapped[str] = mapped_column(Text)
+    actor_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    resolved_by: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "epic_id"], [Epic.product_id, Epic.id]),
+        ForeignKeyConstraint(["product_id", "feature_id"], [Feature.product_id, Feature.id]),
+        CheckConstraint("(epic_id IS NULL) <> (feature_id IS NULL)", name="ck_note_branch"),
+        CheckConstraint("(resolved_at IS NULL) = (resolved_by IS NULL)", name="ck_note_resolution"),
+    )
+
+
 class ReleaseEpic(Base):
     """An epic can be planned before it has any features."""
 

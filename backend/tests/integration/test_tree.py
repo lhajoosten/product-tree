@@ -84,6 +84,7 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
     assert (await viewer.get(url)).json() == saved
     assert (await owner.get(other)).json()["pbis"] == []
     await _descriptions(owner, viewer, url, other)
+    await _discussion(owner, viewer, url, other, epic, feature)
     await _specification_flow(owner, viewer, url, other, draft, saved["pbis"][1]["id"])
 
 
@@ -107,6 +108,45 @@ async def _objective(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: s
     assert (
         await owner.put(endpoint, json={"expected": value, "value": expected})
     ).status_code == 204
+
+
+async def _discussion(
+    owner: httpx.AsyncClient,
+    viewer: httpx.AsyncClient,
+    url: str,
+    other: str,
+    epic: str,
+    feature: str,
+) -> None:
+    endpoint = url + "/notes"
+    question = {"kind": "epic", "id": epic, "text": "  How long can we hold a meal?  "}
+    assert (await viewer.get(url)).json()["notes"] == []
+    assert (await viewer.post(endpoint, json=question)).status_code == 403
+    assert (await owner.post(other + "/notes", json=question)).status_code == 404
+    assert (await owner.post(endpoint, json={**question, "text": " "})).status_code == 422
+    assert (await owner.post(endpoint, json={**question, "id": feature})).status_code == 404
+    assert (await owner.post(endpoint, json=question)).status_code == 204
+    (note,) = (await viewer.get(url)).json()["notes"]
+    assert note["text"] == question["text"].strip()
+    assert note["epic_id"] == epic
+    assert note["feature_id"] is None
+    assert note["created_at"]
+    assert note["actor_id"]
+    assert note["resolved_at"] is None
+    resolve = endpoint + "/" + note["id"] + "/resolution"
+    assert (await viewer.put(resolve)).status_code == 403
+    assert (await owner.put(other + "/notes/" + note["id"] + "/resolution")).status_code == 404
+    assert (await owner.put(resolve)).status_code == 204
+    assert (await owner.put(resolve)).status_code == 409
+    decision = {"kind": "feature", "id": feature, "text": "Reserve at confirmation."}
+    assert (await owner.post(endpoint, json=decision)).status_code == 204
+    saved = (await viewer.get(url)).json()["notes"]
+    assert len(saved) == 2
+    assert saved[0]["feature_id"] == feature
+    assert saved[0]["text"] == decision["text"]
+    assert saved[1]["text"] == note["text"]
+    assert saved[1]["resolved_by"] == note["actor_id"]
+    assert saved[1]["resolved_at"] >= note["created_at"]
 
 
 async def _descriptions(
@@ -356,6 +396,10 @@ async def _archive(
     before = (await owner.get(tree)).json()
     branch = next(item["feature_id"] for item in before["pbis"] if item["id"] == pbi)
     target = {"kind": "feature", "id": branch}
+    note = {**target, "text": "Check the original owner."}
+    assert (await owner.post(tree + "/notes", json=note)).status_code == 204
+    before = (await owner.get(tree)).json()
+    assert before["notes"][0]["feature_id"] == branch
     assert (await viewer.post(f"{tree}/impact", json=target)).status_code == 403
     assert (await owner.post(f"{other}/impact", json=target)).status_code == 404
     assert (await viewer.get(f"{tree}/recovery")).status_code == 403
@@ -371,6 +415,12 @@ async def _archive(
     assert (await owner.put(url, json=request)).status_code == 404
     active = (await viewer.get(tree)).json()
     assert branch not in {f["id"] for f in active["features"]}
+    assert active["notes"] == [n for n in before["notes"] if n["feature_id"] != branch]
+    assert all(event["pbi_id"] != pbi for event in active["activity"])
+    assert (await owner.post(tree + "/notes", json=note)).status_code == 404
+    assert (
+        await owner.put(tree + "/notes/" + before["notes"][0]["id"] + "/resolution")
+    ).status_code == 404
     assert pbi not in {item["id"] for item in active["pbis"]}
     assert pbi not in {task["pbi_id"] for task in active["tasks"]}
     assert all(pbi not in plan["pbi_ids"] for plan in active["sprints"])

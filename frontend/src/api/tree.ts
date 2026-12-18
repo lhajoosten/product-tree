@@ -1,6 +1,8 @@
 import { requireSuccess } from "./failure";
 import {
   editObjectiveApiWorkspacesWorkspaceIdProductsProductIdTreeObjectivePut,
+  recordNoteApiWorkspacesWorkspaceIdProductsProductIdTreeNotesPost,
+  resolveNoteApiWorkspacesWorkspaceIdProductsProductIdTreeNotesNoteIdResolutionPut,
   describeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPut,
   duplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePost,
   orderItemsApiWorkspacesWorkspaceIdProductsProductIdTreeOrderPut,
@@ -19,6 +21,7 @@ import type {
   DescribeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPutData,
   DuplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePostData,
   ObjectiveEdit,
+  NewNote,
   SiblingOrder,
   PriorityOrder,
   MoveFeature,
@@ -42,6 +45,27 @@ export async function editObjective(workspace_id: string, product_id: string, bo
     body,
   });
   requireSuccess(result);
+}
+
+export async function saveNote(
+  workspace_id: string,
+  product_id: string,
+  change: NewNote | { resolve: string },
+) {
+  const path = { workspace_id, product_id };
+  if ("resolve" in change) {
+    const result =
+      await resolveNoteApiWorkspacesWorkspaceIdProductsProductIdTreeNotesNoteIdResolutionPut({
+        path: { ...path, note_id: change.resolve },
+      });
+    requireSuccess(result);
+  } else {
+    const result = await recordNoteApiWorkspacesWorkspaceIdProductsProductIdTreeNotesPost({
+      path,
+      body: change,
+    });
+    requireSuccess(result);
+  }
 }
 
 export type DescriptionEdit =

@@ -1,6 +1,7 @@
 """All tree queries and writes participate in the authorized workspace transaction."""
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from app.modules.products.public import (
     set_icon,
 )
 from app.modules.products.tree.entities import (
+    BranchNote,
     Criterion,
     Epic,
     ExecutionEvent,
@@ -32,7 +34,7 @@ from app.modules.products.tree.entities import (
     Task,
     TaskCriterion,
 )
-from app.modules.products.tree.exceptions import SprintNameTaken
+from app.modules.products.tree.exceptions import NoteResolved, SprintNameTaken
 from app.modules.products.tree.lifecycle import Stage
 from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound
 from app.platform.persistence import Reader, Writer, translate_unique
@@ -50,6 +52,17 @@ class TaskRow:
 
 
 @dataclass(frozen=True)
+class Transition:
+    """Only fields needed for current status and its provenance."""
+
+    pbi_id: UUID
+    task_id: UUID | None
+    result: Stage
+    actor_id: UUID
+    occurred_at: datetime
+
+
+@dataclass(frozen=True)
 class TreeRows:
     """One product's structural rows and release membership indexes."""
 
@@ -61,7 +74,8 @@ class TreeRows:
     pinned_estimates: dict[UUID, EstimateRule]
     epic_scope: dict[UUID, list[UUID]]
     feature_scope: dict[UUID, list[UUID]]
-    stages: dict[tuple[UUID, UUID | None], Stage]
+    transitions: list[Transition]
+    notes: list[BranchNote]
     tasks: list[TaskRow]
     sprints: list[Sprint]
     sprint_members: dict[UUID, list[UUID]]
@@ -199,16 +213,16 @@ class TreeReader(Reader):
             or 0
         )
 
-    async def latest_stages(self) -> dict[tuple[UUID, UUID | None], Stage]:
+    async def latest_transitions(self) -> list[Transition]:
         """Only the latest decision for each target belongs in the board snapshot."""
         event = ExecutionEvent
         rows = await self._session.execute(
-            select(event.pbi_id, event.task_id, event.result)
+            select(event.pbi_id, event.task_id, event.result, event.actor_id, event.occurred_at)
             .where(event.product_id == self.product.id)
             .distinct(event.pbi_id, event.task_id)
             .order_by(event.pbi_id, event.task_id, event.version.desc())
         )
-        return {(pbi, task): stage for pbi, task, stage in rows}
+        return [Transition(*row) for row in rows]
 
     async def snapshot(self) -> TreeRows:
         """Fetch each collection once, including empty planned branches."""
@@ -261,7 +275,12 @@ class TreeReader(Reader):
         default, pinned = await estimate_rules(self.operation, self.product.id)
         return TreeRows(
             default_estimate=default,
-            stages=await self.latest_stages(),
+            transitions=await self.latest_transitions(),
+            notes=await self._list(
+                select(BranchNote)
+                .where(BranchNote.product_id == self.product.id)
+                .order_by(BranchNote.created_at.desc(), BranchNote.id)
+            ),
             pinned_estimates=pinned,
             sprints=await items(Sprint),
             sprint_members=members,
@@ -345,6 +364,38 @@ class TreeReader(Reader):
 
 class TreeWriter(TreeReader, Writer):
     """Stage changes against the exclusively locked product."""
+
+    async def add_note(self, kind: Literal["epic", "feature"], key: UUID, text: str) -> None:
+        """Bind the note to an active, local branch."""
+        if kind == "epic":
+            await self.require_item(Epic, key)
+        else:
+            await self.require_item(Feature, key)
+        self._add(
+            BranchNote(
+                product_id=self.product.id,
+                epic_id=key if kind == "epic" else None,
+                feature_id=key if kind == "feature" else None,
+                text=text,
+                actor_id=self.operation.access.account_id,
+            )
+        )
+        await self._flush()
+
+    async def resolve_note(self, note_id: UUID) -> None:
+        """Recheck visibility and record the actor under the same product lock."""
+        note = await self._session.get(BranchNote, (self.product.id, note_id))
+        if note is None:
+            raise WorkspaceResourceNotFound()
+        if note.epic_id is not None:
+            await self.require_item(Epic, note.epic_id)
+        elif note.feature_id is not None:
+            await self.require_item(Feature, note.feature_id)
+        if note.resolved_at is not None:
+            raise NoteResolved()
+        note.resolved_by = self.operation.access.account_id
+        note.resolved_at = datetime.now(UTC)
+        await self._flush()
 
     async def retire_branch(
         self, root: NamedItem | Task | None, state: str, snapshot: str
