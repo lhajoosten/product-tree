@@ -991,6 +991,45 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
 
     await _sprint_lifecycle(owner, viewer, tree, sprint["id"], second["id"], foreign["id"])
 
+    await _restore_closed_work(owner, tree, await work("Reschedule"))
+
+
+async def _restore_closed_work(owner: httpx.AsyncClient, tree: str, pbi: str) -> None:
+    endpoint = tree + "/sprints"
+    closed = (await owner.post(endpoint, json={"name": "Interrupted"})).json()["id"]
+    live = (await owner.post(endpoint, json={"name": "Future"})).json()["id"]
+    path = f"{tree}/pbis/{pbi}"
+    add = {"sprint_id": closed, "included": True}
+    assert (await owner.put(path + "/sprint", json=add)).status_code == 204
+    start = {"kind": "start", "version": 0}
+    assert (await owner.put(f"{endpoint}/{closed}", json=start)).status_code == 204
+    change = {"task_id": None, "spec_revision": 0, "reason": "Plan changed"}
+    for index, action in enumerate(("ready", "cancel")):
+        assert (
+            await owner.post(
+                path + "/execution", json={**change, "action": action, "version": index}
+            )
+        ).status_code == 200
+    snapshot = TreeSnapshot.model_validate((await owner.get(tree)).json())
+    items = _expected_outcomes(snapshot, closed)
+    assert items[0]["stage"] == "cancelled"
+    body = {
+        "kind": "close",
+        "version": 1,
+        "destination_id": None,
+        "destination_version": None,
+        "items": items,
+    }
+    assert (await owner.put(f"{endpoint}/{closed}", json=body)).status_code == 204
+    restore = {**change, "action": "restore", "version": 2}
+    assert (await owner.post(path + "/execution", json=restore)).status_code == 200
+    assert (await owner.put(path + "/sprint", json={**add, "sprint_id": live})).status_code == 204
+    plans = (await owner.get(tree)).json()["sprints"]
+    history = next(s for s in plans if s["id"] == closed)
+    assert history["closure"]["items"] == items
+    assert history["pbi_ids"] == []
+    assert next(s for s in plans if s["id"] == live)["pbi_ids"] == [pbi]
+
 
 async def _sprint_lifecycle(
     owner: httpx.AsyncClient,

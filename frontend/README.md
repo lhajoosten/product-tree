@@ -1069,4 +1069,6 @@ Board cards show open task blockers without changing execution eligibility. Focu
 
 Individual task mode counts completed tasks separately from PBI progress. Items without tasks stay accessible in their own status lane and are labelled separately. Toggling keeps the selected parent and task.
 
+Restoring a cancelled PBI from a closed sprint returns it to the unplanned backlog. The original cancellation remains in sprint history.
+
 Owners and Editors can close an active sprint after reviewing all members, including items outside the Explorer selection. Done and cancelled work stays. Other PBIs move to a planned sprint or the unplanned backlog. Hidden members must first be restored. A closed sprint shows the original outcomes, independent of later edits.

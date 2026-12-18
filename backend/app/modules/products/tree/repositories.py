@@ -592,6 +592,15 @@ class TreeWriter(TreeReader, Writer):
         """Delegate changes to Products."""
         await set_icon(self.operation, self.product.id, value)
 
+    async def release_closed_membership(self, pbi: UUID) -> None:
+        """Restored work is unplanned. The cancelled outcome remains in the closure."""
+        membership = await self.sprint_membership(pbi)
+        if membership is None:
+            return
+        sprint = await self.require_item(Sprint, membership.sprint_id)
+        if sprint.state == "closed":
+            await self.remove_sprint_membership(membership)
+
     async def remove_sprint_membership(self, membership: SprintMembership) -> None:
         """Remove the reviewed sprint membership."""
         await self._delete(membership)

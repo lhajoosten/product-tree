@@ -214,6 +214,8 @@ async def apply(tree: TreeWriter, pbi: UUID, change: Change) -> Progress:
         raise ExecutionChanged()
     revision = await authorize(tree, pbi, change, view)
     result, parent = outcome(view, change)
+    if action == "restore" and change.task_id is None:
+        await tree.release_closed_membership(pbi)
     await tree.append_event(
         ExecutionEvent(
             product_id=tree.product.id,
