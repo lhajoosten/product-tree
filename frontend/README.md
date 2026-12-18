@@ -1064,3 +1064,5 @@ activates one plan per product. Existing plans retain their work and start
 as Planned. An explicit sprint URL takes priority over the active sprint.
 
 Sprint planning searches candidates by name, reference, feature or current sprint. The commitment includes work outside the selection. Missing estimates are counted separately and exceeding capacity never blocks planning. Transfers preserve release and backlog rank.
+
+Board cards show open task blockers without changing execution eligibility. Focus or hover Next action for the server recommendation. Activation opens the review controls and still requires explicit confirmation. On touch, open the controls directly.

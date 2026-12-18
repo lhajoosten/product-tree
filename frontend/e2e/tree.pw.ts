@@ -1481,6 +1481,18 @@ test("the sprint board shares confirmed progress with details and groups tasks u
   const [direct, split] = tree.pbis;
   const task = { id: crypto.randomUUID(), pbi_id: split.id, name: "Check address" };
   tree.tasks = [task];
+  tree.blockers = [
+    {
+      id: crypto.randomUUID(),
+      actor_id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+      task_id: task.id,
+      text: "Missing address",
+      resolution: null,
+      resolved_at: null,
+      resolved_by: null,
+    },
+  ];
   tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [direct.id, split.id] }];
   let writes = 0;
   await page.route("**/tree/pbis/" + direct.id + "/execution", async (route) => {
@@ -1517,7 +1529,15 @@ test("the sprint board shares confirmed progress with details and groups tasks u
   await board.getByRole("button", { name: split.name, exact: true }).click();
   await expect(board.getByText(task.name)).toBeVisible();
   await expect(board.getByRole("heading", { name: split.name, exact: true })).toBeVisible();
-  await board.getByRole("button", { name: direct.name, exact: true }).press("Enter");
+  const card = board.getByRole("article", { name: direct.name, exact: true });
+  await expect(board.getByRole("article", { name: split.name, exact: true })).toContainText(
+    "Missing address",
+  );
+  await expect(card).not.toContainText("Missing address");
+  const next = card.getByRole("button", { name: /^(Next action|Mark ready) for Card$/ });
+  await next.focus();
+  await expect(next).toHaveText("Mark ready");
+  await next.press("Enter");
   await board.getByRole("button", { name: "Mark ready" }).press("Enter");
   const confirm = board.getByRole("button", { name: "Confirm · Mark ready" });
   await confirm.click();

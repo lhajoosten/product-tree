@@ -185,7 +185,8 @@ function Plans({ workspace, product, tree }: Props) {
             hash="product"
           >
             <span className="min-w-0 flex-1 wrap-anywhere">
-              <strong>{s.name}</strong> · {s.state === "active" ? "Active" : "Planned"}
+              <strong className="block">{s.name}</strong>
+              <span className="text-muted">{s.state === "active" ? "Active" : "Planned"}</span>
               {s.goal && <span className="mt-1 block text-muted">{s.goal}</span>}
             </span>
             <span className="text-link">Open board</span>
