@@ -4,7 +4,7 @@ from hashlib import sha256
 from uuid import UUID
 
 from app.modules.authz.public import PermissionDenied
-from app.modules.products.tree import mapping, moving, services
+from app.modules.products.tree import mapping, moving, services, versions
 from app.modules.products.tree.entities import (
     Epic,
     Feature,
@@ -409,7 +409,7 @@ async def _root(
     spec = await tree.find_specification(parent)
     if not spec or not (row := await tree.find_task(spec.id, target.id)):
         raise WorkspaceResourceNotFound()
-    spec.revision += 1
+    await versions.preserve(tree, spec)
     return row
 
 
@@ -492,4 +492,7 @@ async def retire(tree: TreeWriter, request: Retire) -> RecoveryEntry:
     await _detach(tree, impact)
     impact.destinations = []
     root = await _root(tree, request.target, impact.parent_id)
-    return entry(await tree.retire_branch(root, request.state, impact.model_dump_json()))
+    result = entry(await tree.retire_branch(root, request.state, impact.model_dump_json()))
+    if isinstance(root, Task) and impact.parent_id:
+        await versions.advance_parent(tree, impact.parent_id)
+    return result

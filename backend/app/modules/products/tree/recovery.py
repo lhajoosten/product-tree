@@ -9,6 +9,7 @@ from app.modules.products.public import (
     recovery_products,
     restore_product,
 )
+from app.modules.products.tree import versions
 from app.modules.products.tree.entities import (
     Epic,
     Feature,
@@ -84,7 +85,7 @@ async def _task(tree: TreeWriter, saved: Impact, parent: UUID) -> None:
     current = {c.id: c.text for c in draft.criteria}
     if any(current.get(c.id) != c.name for c in saved.links if c.kind == "criterion"):
         raise RestoreConflict()
-    draft.spec.revision += 1
+    await versions.preserve(tree, draft.spec)
 
 
 async def _plans(tree: TreeWriter, record: UUID) -> None:
@@ -168,3 +169,5 @@ async def restore(tree: TreeWriter, record_id: UUID) -> None:
         .values(retirement_id=None)
     )
     row.restored_at = datetime.now(UTC)
+    if saved.root.kind == "task" and saved.parent_id:
+        await versions.advance_parent(tree, saved.parent_id)

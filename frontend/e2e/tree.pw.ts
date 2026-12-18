@@ -4421,3 +4421,71 @@ test("a task blocker is visible across views until resolved without changing sta
   await expect(content.getByText(proof)).toBeVisible();
   await expect(button("Report blocker")).toHaveCount(0);
 });
+
+test("saved versions stay read-only and show execution evidence against the right revision", async ({
+  page,
+}) => {
+  const { tree, item, link } = plan();
+  item.stage = "in_progress";
+  const current = { ...emptySpecification(), revision: 4, goal: "Current pickup policy" };
+  const actor = crypto.randomUUID();
+  const at = new Date().toISOString();
+  const versions = "**/tree/pbis/" + item.id + "/specification/versions";
+  await page.route(versions, (r) =>
+    r.fulfill({ json: [4, 3].map((revision) => ({ revision, actor_id: actor, saved_at: at })) }),
+  );
+  let reads = 0;
+  await page.route(versions + "/4", (r) => r.fulfill({ json: current }));
+  await page.route(versions + "/3", (r) =>
+    ++reads === 1
+      ? problem(r, 409, "specification_changed")
+      : r.fulfill({ json: { ...current, revision: 3, goal: "Old pickup policy" } }),
+  );
+  await page.route("**/tree/pbis/" + item.id + "/execution", (r) =>
+    r.fulfill({
+      json: {
+        version: 1,
+        spec_revision: 4,
+        parent: { task_id: null, actions: [], stage: "in_progress" },
+        tasks: [],
+        history: [
+          {
+            version: 1,
+            task_id: null,
+            action: "start",
+            actor_id: actor,
+            occurred_at: at,
+            previous: "ready",
+            result: "in_progress",
+            parent_before: "ready",
+            parent_after: "in_progress",
+            reason: "Check pickup",
+            spec_revision: 3,
+            policy_revision: 1,
+          },
+        ],
+      },
+    }),
+  );
+  const state = await open(page, tree, link("product"), current);
+  const versionsButton = page.getByRole("button", { name: "Version history" });
+  await versionsButton.click();
+  const dialog = page.getByRole("dialog", { name: "Version history" });
+  await expect(dialog.getByText("Current pickup policy")).toBeVisible();
+  await expect(dialog).toContainText("Earlier versions were not recorded");
+  await dialog.getByRole("combobox").selectOption("3");
+  await dialog.getByRole("button", { name: "Retry version" }).click();
+  await expect(dialog.getByText("Old pickup policy")).toBeVisible();
+  await expect(dialog).toContainText("Check pickup");
+  await expect(dialog).toContainText(actor.slice(-8));
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(versionsButton).toBeFocused();
+  await expect(page.getByText("Current pickup policy", { exact: true })).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await versionsButton.click();
+  await dialog.getByRole("combobox").selectOption("3");
+  await expect(dialog.getByText("Old pickup policy")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Edit|Save/ })).toHaveCount(0);
+});

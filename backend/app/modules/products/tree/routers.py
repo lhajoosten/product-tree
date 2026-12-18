@@ -1,6 +1,6 @@
 """Read and update the product explorer within the workspace access boundary."""
 
-from typing import assert_never
+from typing import Annotated, assert_never
 from uuid import UUID
 
 from app.modules.authn.dependencies import IdentityRoute
@@ -16,6 +16,7 @@ from app.modules.products.tree import (
     retirement,
     services,
     undo,
+    versions,
 )
 from app.modules.products.tree.dependencies import EditTree, ReadTree, RecoveryAccess
 from app.modules.products.tree.exceptions import (
@@ -69,6 +70,7 @@ from app.modules.products.tree.schemas import (
     RenameTask,
     Retire,
     RetirementTarget,
+    RevisionSummary,
     SetBackground,
     SetIcon,
     SiblingOrder,
@@ -83,7 +85,7 @@ from app.modules.products.tree.schemas import (
 from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Path, Response
 
 
 def recovery_router() -> APIRouter:
@@ -320,6 +322,30 @@ def tree_router() -> APIRouter:
     async def get_specification(pbi_id: UUID, tree: ReadTree) -> Specification:
         """Read the PBI's draft, criteria and optional tasks."""
         return mapping.specification(await tree.read_specification(pbi_id))
+
+    @router.get(
+        "/pbis/{pbi_id}/specification/versions",
+        dependencies=[operation("tree.versions")],
+        operation_id="specificationVersions",
+    )
+    @raises(WorkspaceResourceNotFound)
+    async def versions_index(pbi_id: UUID, tree: ReadTree) -> list[RevisionSummary]:
+        """List only versions actually recorded, newest first."""
+        return [RevisionSummary.model_validate(row) for row in await tree.version_index(pbi_id)]
+
+    @router.get(
+        "/pbis/{pbi_id}/specification/versions/{revision}",
+        dependencies=[operation("tree.version")],
+        operation_id="specificationVersion",
+    )
+    @raises(WorkspaceResourceNotFound)
+    async def version_detail(
+        pbi_id: UUID, revision: Annotated[int, Path(ge=1, le=2147483647)], tree: ReadTree
+    ) -> Specification:
+        """Inspect the saved content of an accessible PBI."""
+        return Specification.model_validate(
+            await versions.read(tree, pbi_id, revision), from_attributes=True
+        )
 
     @router.put(
         "/pbis/{pbi_id}/specification",

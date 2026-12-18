@@ -118,6 +118,8 @@ function Timeline({ view, tree }: { view: Execution; tree: TreeSnapshot }) {
             {labels[event.action]} · {stages[event.previous]} → {stages[event.result]}
             {event.reason && <p>{event.reason}</p>}
             <p className="text-xs text-muted">
+              Revision {event.spec_revision} ·{" "}
+              {event.policy_revision != null && "Policy " + event.policy_revision + " · "}
               {new Date(event.occurred_at).toLocaleString()} · {event.actor_id}
             </p>
           </li>
@@ -171,8 +173,16 @@ function selectedWork(view: Execution, taskId?: string) {
   return taskId ? view.tasks.find((task) => task.task_id === taskId) : view.parent;
 }
 
-function actionHeading(work: WorkStatus, compact?: boolean) {
-  if (!compact) return stages[work.stage];
+function actionHeading(work: WorkStatus, revision: number, compact?: boolean) {
+  if (!compact)
+    return (
+      <>
+        {stages[work.stage]}{" "}
+        <span className="block text-xs font-normal text-muted">
+          Actions use revision {revision}
+        </span>
+      </>
+    );
   return work.actions.length ? "Next action" : null;
 }
 
@@ -204,7 +214,10 @@ export function ExecutionActions({
   if (!work) return <p>Task changed. Reload the product.</p>;
   return (
     <div className="mt-3 grid gap-2">
-      <p className="font-semibold empty:hidden">{actionHeading(work, compact)}</p>
+      <p className="font-semibold empty:hidden">
+        {actionHeading(work, view.spec_revision, compact)}
+      </p>
+
       <StartRequirements view={view} path={path} taskId={taskId} />
       <CheckStatus work={work} view={view} />
       {!taskId && view.tasks.length && !work.actions.length ? (
