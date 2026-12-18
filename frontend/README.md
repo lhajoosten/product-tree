@@ -1074,3 +1074,5 @@ Restoring a cancelled PBI from a closed sprint returns it to the unplanned backl
 Owners and Editors can close an active sprint after reviewing all members, including items outside the Explorer selection. Done and cancelled work stays. Other PBIs move to a planned sprint or the unplanned backlog. Hidden members must first be restored. A closed sprint shows the original outcomes, independent of later edits.
 
 Release plans allow a promise and a date without requiring either. Overview leads with the earliest target, falling back to name order for undated plans. Overdue compares calendar dates in the browser's local time zone. A target is never a publication date.
+
+Release detail groups scoped work by recorded status. The whole-release assessment includes all visible branches, counts only Approved for release or Done as resolved and excludes cancelled work. Sprint scheduling is advisory. Missing verification is never treated as approval.
