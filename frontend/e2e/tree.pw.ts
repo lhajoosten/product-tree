@@ -117,13 +117,15 @@ test("creates a planned path and reopens its feature for an unscheduled draft", 
     ["New feature name", "Checkout"],
   ]) {
     if (label === "New feature name")
-      await page.getByText("Add to Ordering", { exact: true }).click();
+      await page.getByRole("button", { name: "New feature", exact: true }).click();
     else if (label === "New epic name")
       await page.getByText("Add to v1.0.0", { exact: true }).click();
     else await page.getByRole("button", { name: "New release", exact: true }).click();
     const input = page.getByLabel(label);
     await input.fill(name);
     await input.press("Enter");
+    if (label === "New feature name")
+      await page.getByRole("button", { name: "Open feature", exact: true }).click();
     if (label === "New release name") {
       await page.getByRole("button", { name: "Open release" }).click();
       await page.getByRole("button", { name: "Overview", exact: true }).click();
@@ -1793,8 +1795,9 @@ test("Overview starts with an epic without a release and keeps settings separate
   await page.getByLabel("New epic name").fill("Ordering");
   await page.getByRole("button", { name: "Create epic" }).click();
   await page.getByRole("button", { name: "Open epic" }).click();
-  await page.getByText("Add to Ordering", { exact: true }).click();
-  await expect(page.getByLabel("New feature name")).toBeVisible();
+  await page.getByRole("button", { name: "New feature", exact: true }).click();
+  await expect(page.getByLabel("New feature name")).toBeFocused();
+  await page.keyboard.press("Escape");
   expect(tree.epics[0].release_ids).toEqual([]);
   expect(tree.releases).toHaveLength(0);
   state.role = "viewer";
@@ -3887,4 +3890,48 @@ test("Overview opens decisions in place and links to real sprint and release sco
   await expect(row).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit Current objective" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "New epic", exact: true })).toHaveCount(0);
+});
+
+test("epic explains its scope and restores the contributing feature on return", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  tree.epics = [{ ...ordering, problem: "A".repeat(1500), measure: "One minute" }];
+  tree.features = [{ ...checkout, capability: "Reserve portions" }];
+  tree.pbis[0].stage = "cancelled";
+  tree.pbis[1].stage = "done";
+  const state = await open(page, tree, epicLink);
+  const region = page.getByRole("region", { name: "Contributing features" });
+  const row = region.getByRole("button", { name: /^Checkout/ });
+  await expect(row).toContainText("Reserve portions");
+  await expect(row).toContainText("1 open");
+  await expect(page.getByText("One minute")).toBeVisible();
+  await row.press("Enter");
+  await expect(page).toHaveURL(url + "#" + first.id + "/feature/" + checkout.id);
+  await page.goBack();
+  await expect(row).toBeFocused();
+  await region.getByRole("link", { name: "View backlog" }).click();
+  await expect(page).toHaveURL(url + "?view=backlog" + epicLink);
+  await page.goBack();
+  state.role = "viewer";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit Success measure" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New feature", exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("epic creation bookmark opens the feature dialog once in the selected release", async ({
+  page,
+}) => {
+  const { tree } = plan();
+  await open(page, tree, "?create=feature" + epicLink);
+  await expect(page.getByLabel("New feature name")).toBeFocused();
+  await expect(page.getByRole("dialog")).toContainText(first.name);
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(url + epicLink);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "New feature", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

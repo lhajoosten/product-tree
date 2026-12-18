@@ -78,7 +78,11 @@ export function Descriptions({
     />
   ));
   if (current.kind !== "product")
-    return <div className="my-5 divide-y divide-divider text-sm">{content}</div>;
+    return (
+      <div className="my-5 space-y-3 text-base [&_div.font-semibold]:justify-between [&_div.font-semibold>span]:text-base">
+        {content}
+      </div>
+    );
   return (
     <div className="relative isolate my-5 overflow-hidden rounded-xl bg-[#164d43] px-5 py-3 text-sm text-white sm:px-7 [&_button[title]]:text-white [&_button[title]]:hover:bg-white/15 [&_form]:rounded-lg [&_form]:bg-surface [&_form]:p-3 [&_form]:text-foreground [&_.text-muted]:text-white">
       <div
