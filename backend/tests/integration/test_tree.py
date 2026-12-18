@@ -1050,6 +1050,12 @@ async def _sprint_lifecycle(
     await _close_sprint(owner, viewer, tree, active["id"])
 
 
+def _expected_outcomes(snapshot: TreeSnapshot, identifier: str) -> list[dict[str, object]]:
+    members = next(plan.pbi_ids for plan in snapshot.sprints if str(plan.id) == identifier)
+    fields = {"id", "name", "stage", "estimate_minutes", "release_id"}
+    return [p.model_dump(mode="json", include=fields) for p in snapshot.pbis if p.id in members]
+
+
 async def _close_sprint(
     owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, identifier: str
 ) -> None:
@@ -1057,11 +1063,7 @@ async def _close_sprint(
     active = next(p for p in before["sprints"] if p["id"] == identifier)
     destination = next(p for p in before["sprints"] if p["state"] == "planned")
     path = tree + "/sprints/" + identifier
-    items = [
-        {k: p[k] for k in ("id", "name", "stage", "estimate_minutes", "release_id")}
-        for p in before["pbis"]
-        if p["id"] in active["pbi_ids"]
-    ]
+    items = _expected_outcomes(TreeSnapshot.model_validate(before), identifier)
     request = {
         "kind": "close",
         "version": active["version"],
@@ -1103,17 +1105,22 @@ async def _close_sprint(
     assert (
         await owner.put(f"{tree}/pbis/{before['pbis'][0]['id']}/sprint", json=add)
     ).status_code == 409
-    second = tree + "/sprints/" + destination["id"]
+    await _close_to_backlog(owner, viewer, tree, destination["id"])
+
+
+async def _close_to_backlog(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, identifier: str
+) -> None:
+    before = (await owner.get(tree)).json()
+    planned = next(p for p in before["sprints"] if p["id"] == identifier)
+    closed = next(p for p in before["sprints"] if p["state"] == "closed")
+    second = tree + "/sprints/" + identifier
     assert (
         await owner.put(second, json={"kind": "start", "version": planned["version"]})
     ).status_code == 204
-    remaining = [
-        {k: p[k] for k in ("id", "name", "stage", "estimate_minutes", "release_id")}
-        for p in after["pbis"]
-        if p["id"] in planned["pbi_ids"]
-    ]
+    remaining = _expected_outcomes(TreeSnapshot.model_validate(before), identifier)
     backlog = {
-        **request,
+        "kind": "close",
         "items": remaining,
         "version": planned["version"] + 1,
         "destination_id": None,
