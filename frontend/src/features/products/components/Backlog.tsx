@@ -99,7 +99,7 @@ function BacklogFilters({
             className="flex min-h-10 items-center gap-2 rounded-lg bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
             onClick={() =>
               void navigate({
-                search: ({ sprint }) => ({ view: "sprint", sprint, planning: true }),
+                search: ({ sprint, board }) => ({ view: "sprint", sprint, board, planning: true }),
                 hash: true,
               })
             }

@@ -1675,7 +1675,7 @@ test("widen sprint scope without losing the board or planning mode", async ({ pa
   await expect(page.getByRole("region", { name: "Sprint work" })).toContainText("Address");
   await button("Planning").click();
   await button("Ordering").click();
-  await button("Show whole product").click();
+  await button("Clear branch Ordering").click();
   await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
   await expect(button("Remove Address from Delivery")).toBeVisible();
 });
@@ -4659,4 +4659,41 @@ test("backlog planning gaps exclude cancelled and done work and keep counts sepa
   const list = page.getByRole("list", { name: "Prioritized PBIs" });
   await expect(list.getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(list.getByText("Done", { exact: true })).toBeVisible();
+});
+
+test("scoped backlog preserves the chosen sprint and list mode through inspection, planning and Back", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const selected = { id: crypto.randomUUID(), name: "Delivery", pbi_ids: [tree.pbis[1].id] };
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Earlier", pbi_ids: [] }, selected];
+  const hash = "#product/feature/" + checkout.id;
+  await open(page, tree, "?sprint=" + selected.id + "&board=false" + hash);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page
+    .getByRole("region", { name: "Delivery work" })
+    .getByRole("link", { name: "View backlog" })
+    .click();
+  const chip = button("Clear branch Checkout");
+  await expect(chip).toBeVisible();
+  await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
+  await expect(page.getByRole("list", { name: "Prioritized PBIs" })).toContainText(
+    "Product rank 4",
+  );
+  await titles(page).getByRole("button", { name: "Card", exact: true }).click();
+  await button("Open full PBI").click();
+  await button("Back to backlog").click();
+  await expect(chip).toBeVisible();
+  await button("Plan sprint").click();
+  await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("1 sprint PBI outside this selection.")).toBeVisible();
+  await expect(button("Show whole product")).toHaveCount(0);
+  await chip.press("Enter");
+  await expect(button("Remove Address from Delivery")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(selected.id));
+  await expect(page).toHaveURL(/board=false/);
+  await page.goBack();
+  await expect(chip).toBeVisible();
+  await expect(page.getByText("1 sprint PBI outside this selection.")).toBeVisible();
+  await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
 });

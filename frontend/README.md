@@ -1053,3 +1053,7 @@ Backlog opens on Open. All includes done and cancelled PBIs. No sprint,
 No release and No estimate each show open work missing that assignment
 or estimate. Counts reflect the selected branch and search. Clearing filters
 returns to Open without changing scope, planning or global rank.
+
+Use View backlog on an epic or feature to retain that branch, including
+an explicit release scope. Clear each scope with its chip. Planning keeps
+the selected sprint and board mode. Browser Back restores the previous scope.
