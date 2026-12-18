@@ -3,7 +3,11 @@ import { lanes, laneFor } from "../lib/sprint-lanes";
 import { workReferences } from "../lib/work-reference";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useAppQuery } from "@/core/query/query";
+import { execution, labels } from "../lib/execution";
 import type {
+  Action,
+  Execution,
   Draft,
   Stage,
   TaskSummary,
@@ -51,6 +55,10 @@ function boardCards(items: Draft[], tree: TreeSnapshot, individual: boolean) {
 
 type TaskSelection = { selected?: string; select: (id: string | undefined) => void };
 
+function hasDirectActions({ task, tasks, stage }: Card) {
+  return Boolean(task) || !tasks.length || stage === "draft";
+}
+
 function CardActions({
   card,
   context,
@@ -60,12 +68,12 @@ function CardActions({
   context: Props;
   selection: TaskSelection;
 }) {
-  const { item, task, tasks, stage } = card;
+  const { item, task, tasks } = card;
   const { workspaceId, productId, tree, accountId } = context;
   const path = { workspace_id: workspaceId, product_id: productId, pbi_id: item.id };
   return (
     <div className="mt-3 border-t border-divider">
-      {(task || !tasks.length || stage === "draft") && (
+      {hasDirectActions(card) && (
         <ExecutionActions accountId={accountId} path={path} tree={tree} taskId={task?.id} />
       )}
       {!task && tasks.length > 0 && (
@@ -124,6 +132,63 @@ function CardFooter({ card, feature }: { card: Card; feature?: string }) {
   );
 }
 
+function isForward(action: Action) {
+  return !["reopen", "restore", "cancel", "request_changes"].includes(action);
+}
+
+function recommendation(view: Execution | undefined, card: Card) {
+  const { task } = card;
+  const direct = hasDirectActions(card);
+  const work = task ? view?.tasks.find((t) => t.task_id === task.id) : view?.parent;
+  const child = !direct ? view?.tasks.find((t) => t.actions.some(isForward)) : undefined;
+  const action = (direct ? work : child)?.actions.find(isForward);
+  const target = card.tasks.find((t) => t.id === child?.task_id);
+  const label = action
+    ? labels[action] + (target ? " · " + target.name : "")
+    : view
+      ? "View status"
+      : "Next action";
+  return { target, label };
+}
+
+function BoardAction({
+  card,
+  context,
+  open,
+}: {
+  card: Card;
+  context: Props;
+  open: (child?: string) => void;
+}) {
+  // Fetch permissions only on intent. The expanded form rechecks the exact revision.
+  const [interested, setInterested] = useState(false);
+  const { item, task } = card;
+  const query = useAppQuery(
+    {
+      ...execution(context.accountId, {
+        workspace_id: context.workspaceId,
+        product_id: context.productId,
+        pbi_id: item.id,
+      }),
+      gcTime: 0,
+    },
+    interested,
+  );
+  const { label, target } = recommendation(query.data, card);
+  return (
+    <button
+      type="button"
+      className="mt-2 min-h-9 w-full rounded-md bg-inset px-2 py-1 text-sm font-medium wrap-anywhere text-action hover:bg-hover"
+      aria-label={label + " for " + (task ?? item).name}
+      onFocus={() => setInterested(true)}
+      onPointerEnter={() => setInterested(true)}
+      onClick={() => open(target?.id)}
+    >
+      {label}
+    </button>
+  );
+}
+
 function WorkCard({
   inspect,
   visibleIds,
@@ -145,10 +210,14 @@ function WorkCard({
   feature?: string;
   release?: string;
   expanded: boolean;
-  toggle: () => void;
+  toggle: (child?: string) => void;
 }) {
   const { item, task } = card;
   const work = task ?? item;
+  const blockers = (context.tree.blockers ?? []).filter(
+    (b) =>
+      !b.resolved_at && (task ? task.id === b.task_id : card.tasks.some((t) => t.id === b.task_id)),
+  );
   const itemKey = (task ? "product/task/" : "product/pbi/") + work.id;
   return (
     <article
@@ -197,13 +266,21 @@ function WorkCard({
         <button
           className="w-full cursor-pointer text-left hover:underline"
           aria-expanded={expanded}
-          onClick={toggle}
+          onClick={() => toggle()}
           title="Actions and history"
         >
           {work.name}
         </button>
       </h4>
       <CardFooter card={card} feature={feature} />
+      {blockers.map((b) => (
+        <p key={b.id} className="mt-2 text-sm text-warning wrap-anywhere">
+          Blocked · {b.text}
+        </p>
+      ))}
+      {!expanded && context.workspace.role !== "viewer" && (
+        <BoardAction card={card} context={context} open={toggle} />
+      )}
       {expanded && <CardActions card={card} context={context} selection={selection} />}
     </article>
   );
@@ -280,7 +357,10 @@ export function SprintBoard(props: Props) {
                       release={releases.get(card.item.release_id ?? "")}
                       selection={{ selected, select }}
                       expanded={opened === id}
-                      toggle={() => open(opened === id ? undefined : id)}
+                      toggle={(child) => {
+                        open(opened === id ? undefined : id);
+                        select(child);
+                      }}
                     />
                   );
                 })}
