@@ -4982,7 +4982,7 @@ test("release acceptance requires an exact owner confirmation and preserves lock
       candidate: {
         ...review.candidate,
         epics: [{ id: ordering.id, name: ordering.name }],
-        features: [{ id: checkout.id, name: checkout.name }],
+        features: [{ id: checkout.id, name: checkout.name, epic_id: ordering.id }],
       },
     });
     if (++writes === 1) return problem(route, 409, "release_blocked");
