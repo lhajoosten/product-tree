@@ -11,19 +11,17 @@ function Criteria({ draft, task }: { draft: Specification; task?: TaskDetail }) 
   const entries = draft.criteria
     .map((criterion, index) => ({ ...criterion, number: index + 1 }))
     .filter((c) => !task || links.has(c.id));
-  if (!entries.length) return null;
+  if (!entries.length)
+    return task ? null : <p className="mt-4 text-sm text-muted">No acceptance criteria yet.</p>;
   return (
     <div className="mt-5">
-      <h3 className="text-sm font-semibold">
+      <h3 className="text-base font-semibold">
         {task ? "Relevant criteria" : "Acceptance criteria"}
       </h3>
       <ul className="mt-2 space-y-2">
         {entries.map((c) => (
-          <li
-            className="flex items-start gap-3 rounded-lg bg-inset p-3 text-sm leading-relaxed"
-            key={c.id}
-          >
-            <span className="shrink-0 rounded bg-badge px-2 py-0.5 font-medium text-link">
+          <li className="flex items-start gap-2 py-0.5 text-sm leading-relaxed" key={c.id}>
+            <span className="shrink-0 rounded bg-badge px-1.5 text-xs leading-6 font-medium text-link">
               AC{c.number}
             </span>
             <span className="whitespace-pre-wrap">{c.text}</span>
@@ -89,10 +87,18 @@ type Tasks = {
 export function TaskSummary({ draft, tree, scope, add, dismiss }: Tasks) {
   const tasks = new Map(tree.tasks?.map((task) => [task.id, task]));
   const reference = workReferences(tree.tasks ?? draft.tasks, "T");
+  const completed = draft.tasks.filter((task) => tasks.get(task.id)?.stage === "completed").length;
   return (
     <section className="mt-4 border-t border-divider pt-2 text-sm">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">Tasks · {draft.tasks.length}</h3>
+        <div>
+          <h3 className="text-base font-semibold">Tasks · {draft.tasks.length}</h3>
+          {draft.tasks.length > 0 && (
+            <span className="text-xs text-muted">
+              {completed} of {draft.tasks.length} complete
+            </span>
+          )}
+        </div>
         {add && (
           <button
             className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold text-link hover:bg-hover"

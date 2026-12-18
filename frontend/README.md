@@ -754,8 +754,10 @@ review the refreshed plan before making a new choice.
 
 ## PBI specifications and tasks
 
-Select a title in the backlog or sprint list to inspect the goal, criteria,
-rules, tasks and planning details. A failed specification read can be retried
+Select a PBI title in the backlog, feature or sprint list, or use the eye
+button on a sprint board card. The inspector shows the parent, status,
+available execution actions, goal, criteria, task progress and planning.
+Actions use the same confirmation, version and evidence checks as full detail. A failed specification read can be retried
 inside the panel. Use **Open full PBI** for the complete specification.
 Escape returns focus to the selected row without moving the list.
 The full item opens with the specification and linked tasks. Planning and

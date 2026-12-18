@@ -129,7 +129,28 @@ function CheckStatus({ work, view }: { work: WorkStatus; view: Execution }) {
   ) : null;
 }
 
-export function ExecutionActions({ accountId, path, tree, taskId }: Props) {
+function selectedWork(view: Execution, taskId?: string) {
+  return taskId ? view.tasks.find((task) => task.task_id === taskId) : view.parent;
+}
+
+function actionHeading(work: WorkStatus, compact?: boolean) {
+  if (!compact) return stages[work.stage];
+  return work.actions.length ? "Next action" : null;
+}
+
+function taskProgress(view: Execution) {
+  const count = view.tasks.filter((task) => task.stage !== "completed").length;
+  if (!count) return "All required tasks are complete.";
+  return count === 1 ? "One required task remains." : count + " required tasks remain.";
+}
+
+export function ExecutionActions({
+  accountId,
+  path,
+  tree,
+  taskId,
+  compact,
+}: Props & { compact?: boolean }) {
   const { query, mutation } = useExecution(accountId, path);
   const action = useIdentityAction();
   if (query.isError)
@@ -140,14 +161,14 @@ export function ExecutionActions({ accountId, path, tree, taskId }: Props) {
     );
   const view = query.data;
   if (!view) return <output>Loading work…</output>;
-  const work = taskId ? view.tasks.find((t) => t.task_id === taskId) : view.parent;
+  const work = selectedWork(view, taskId);
   if (!work) return <p>Task changed. Reload the product.</p>;
   return (
     <div className="mt-3 grid gap-2">
-      <p className="font-semibold">{stages[work.stage]}</p>
+      <p className="font-semibold empty:hidden">{actionHeading(work, compact)}</p>
       <CheckStatus work={work} view={view} />
       {!taskId && view.tasks.length && !work.actions.length ? (
-        <p>Progress follows the required tasks.</p>
+        <p>{taskProgress(view)}</p>
       ) : (
         <Decision
           key={view.version + "/" + view.spec_revision}
@@ -167,7 +188,7 @@ export function ExecutionActions({ accountId, path, tree, taskId }: Props) {
         />
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      <Timeline view={view} tree={tree} />
+      {!compact && <Timeline view={view} tree={tree} />}
     </div>
   );
 }

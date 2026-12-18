@@ -12,8 +12,9 @@ import { DialogNotifications } from "@/core/components/Feedback";
 import { Estimate, estimateLabel } from "./Estimate";
 import { actionButton } from "@/core/ui/controls";
 import { IconButton } from "@/core/ui/IconButton";
-import { stages } from "@/features/products/lib/execution";
-import { X } from "@/core/icons";
+import { WorkStatus } from "./WorkStatus";
+import { ExecutionActions } from "./ExecutionPanel";
+import { ArrowUp, X } from "@/core/icons";
 import { useLayoutEffect, useRef, useState } from "react";
 import type {
   Specification,
@@ -109,12 +110,6 @@ function Inspection(props: Props) {
     );
   return (
     <>
-      <SpecificationQuestion
-        accountId={accountId}
-        path={path}
-        draft={result.data}
-        reload={() => void result.refetch()}
-      />
       <SpecificationSummary
         key={item.id}
         draft={result.data}
@@ -125,7 +120,7 @@ function Inspection(props: Props) {
             : undefined
         }
       >
-        {editable && (
+        {editable && canEditGoal(tree, item.id) && (
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
             <button
               className="rounded-md bg-badge px-3 py-2 font-semibold text-link hover:bg-hover"
@@ -143,16 +138,28 @@ function Inspection(props: Props) {
           tree={tree}
           scope={itemScope(props.byProduct, item.release_id)}
           dismiss={props.onDismiss}
-          add={editable ? () => setEdit({ mode: "task", draft: result.data }) : undefined}
+          add={
+            editable && !["cancelled", "implemented", "in_review"].includes(item.stage ?? "draft")
+              ? () => setEdit({ mode: "task", draft: result.data })
+              : undefined
+          }
         />
       </SpecificationSummary>
-      <p className="mt-4 metadata">Revision {result.data.revision}</p>
+      <p className="my-4 metadata">Revision {result.data.revision}</p>
+      <SpecificationQuestion
+        accountId={accountId}
+        path={path}
+        draft={result.data}
+        reload={() => void result.refetch()}
+      />
     </>
   );
 }
 
 export function PbiInspector(props: Props) {
   const { item, tree, onDismiss } = props;
+  const feature = tree.features.find((f) => f.id === item.feature_id);
+  const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const { dialog, itemKey, openFull } = useInspectorNavigation(props);
   return (
     <dialog
@@ -167,9 +174,13 @@ export function PbiInspector(props: Props) {
       className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(36rem,48vw)]"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
-        <span className="text-sm font-semibold text-link wrap-anywhere">
-          PBI details · {props.reference}
-        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+          <span className="identifier text-muted wrap-anywhere">
+            <span className="sr-only">PBI details · </span>
+            {props.reference}
+          </span>
+          <WorkStatus stage={item.stage ?? "draft"} />
+        </div>
         <div className="flex items-center gap-1">
           <ItemActions
             id={item.id}
@@ -186,12 +197,33 @@ export function PbiInspector(props: Props) {
         </div>
       </div>
       <div className="p-4 sm:p-6 wrap-anywhere">
-        <span className="rounded-md bg-badge px-2 py-1 text-xs font-medium text-link">
-          {stages[item.stage ?? "draft"]}
-        </span>
-        <h2 id="inspected-title" className="mt-3 text-2xl font-semibold tracking-tight">
+        <h2 id="inspected-title" className="text-2xl font-semibold tracking-tight">
           <ItemTitle item={{ ...item, kind: "pbi" }} />
         </h2>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div className="flex flex-wrap gap-1 text-muted">
+            <span>{epic?.name}</span>
+            <span aria-hidden="true">›</span>
+            <span>{feature?.name}</span>
+          </div>
+          <button className="min-h-9 font-semibold text-link hover:underline" onClick={openFull}>
+            Open full PBI <ArrowUp className="inline rotate-45" aria-hidden="true" size={16} />
+          </button>
+        </div>
+        {props.editable && (
+          <div className="mt-2 text-sm text-muted [&>div]:mt-0">
+            <ExecutionActions
+              compact
+              accountId={props.accountId}
+              tree={tree}
+              path={{
+                workspace_id: props.workspaceId,
+                product_id: props.productId,
+                pbi_id: item.id,
+              }}
+            />
+          </div>
+        )}
         <div className="mt-5">
           <Inspection {...props} />
         </div>
@@ -207,27 +239,16 @@ export function PbiInspector(props: Props) {
         )}
       </div>
       <DialogNotifications />
-      <div className="sticky bottom-0 border-t border-divider bg-raised px-6 py-3">
-        <button className={actionButton()} onClick={openFull}>
-          Open full PBI <span aria-hidden="true">→</span>
-        </button>
-      </div>
     </dialog>
   );
 }
 
 function InspectorFacts(props: Props) {
   const { item, tree, position, count } = props;
-  const feature = tree.features.find((f) => f.id === item.feature_id);
-  const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const release = tree.releases.find((r) => r.id === item.release_id);
   const assignedSprint = tree.sprints?.find((plan) => plan.pbi_ids.includes(item.id));
   return (
-    <dl className="my-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-y border-divider py-3 text-sm [&_dt]:text-muted [&_dd]:font-medium">
-      <dt>Epic</dt>
-      <dd>{epic?.name}</dd>
-      <dt>Feature</dt>
-      <dd>{feature?.name}</dd>
+    <dl className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl bg-inset p-4 text-sm [&_dt]:text-muted [&_dd]:text-right [&_dd]:font-medium">
       <dt>Release</dt>
       <dd>{release?.name ?? "Unscheduled"}</dd>
       <dt>Sprint</dt>

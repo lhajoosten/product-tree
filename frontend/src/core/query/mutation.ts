@@ -69,9 +69,13 @@ function reconciliation(
     matches(query) ||
     (refreshKey !== undefined && matchQuery({ queryKey: refreshKey, exact: true }, query));
   async function read() {
-    if (invalidate.length)
-      await client.invalidateQueries({ predicate: matches }, { throwOnError: true });
-    await refresh?.();
+    try {
+      if (invalidate.length)
+        await client.invalidateQueries({ predicate: matches }, { throwOnError: true });
+    } finally {
+      // A failed secondary read (e.g. execution) must not hide a changed route snapshot.
+      await refresh?.();
+    }
   }
   async function reconcile(confirmed: boolean): Promise<boolean> {
     try {
