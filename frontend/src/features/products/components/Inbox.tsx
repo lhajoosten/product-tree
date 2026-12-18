@@ -49,13 +49,16 @@ export function InboxLink({
     </Link>
   );
 }
+function archivedIdeas(tree: TreeSnapshot) {
+  return tree.ideas?.filter((i) => i.action === "archive") ?? [];
+}
 export function InboxPage(props: Props) {
   const { tree, workspace } = props;
   const [selected, select] = useState<IdeaSummary | "new">();
   const [archive, showArchive] = useState(false);
   const editable = workspace.role !== "viewer";
   const archived = editable && archive;
-  const rows = archived ? (tree.ideas?.filter((i) => i.action === "archive") ?? []) : pending(tree);
+  const rows = archived ? archivedIdeas(tree) : pending(tree);
   return (
     <div data-product-body data-inbox className={productBody()}>
       <div className={productHeading()}>
@@ -82,22 +85,7 @@ export function InboxPage(props: Props) {
             : "No ideas to consider. Ideas stay here until they’re ready for the backlog."}
         </p>
       )}
-      <div className="divide-y divide-divider">
-        {rows.map((row) => (
-          <button
-            key={row.id}
-            aria-haspopup="dialog"
-            className="block min-h-12 w-full rounded-md px-2 py-4 text-left wrap-anywhere hover:bg-hover"
-            onClick={() => select(row)}
-          >
-            <strong>{row.title}</strong>
-            <span className="block text-sm text-muted">
-              {row.source ||
-                (row.author_id === props.accountId ? "You" : "Member " + row.author_id.slice(-8))}
-            </span>
-          </button>
-        ))}
-      </div>
+      <IdeaRows rows={rows} select={select} accountId={props.accountId} />
       {selected && (editable || selected !== "new") && (
         <IdeaDialog
           {...props}
@@ -111,7 +99,7 @@ export function InboxPage(props: Props) {
     </div>
   );
 }
-type Actions = { save: (change: Change) => void; busy: boolean };
+type Actions = { close: () => void; save: (change: Change) => void; busy: boolean };
 function IdeaDialog({
   selected,
   close,
@@ -136,7 +124,7 @@ function IdeaDialog({
         if ((await mutation.run(change)) !== skipped) close(selected === "new");
       }, "Could not save this idea. Reopen it to check for changes.");
   }
-  const actions = { save, busy };
+  const actions = { save, busy, close: () => close() };
   return (
     <dialog
       ref={dialog}
@@ -153,14 +141,6 @@ function IdeaDialog({
         <IdeaDetails {...props} {...actions} id={selected.id} />
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      <button
-        type="button"
-        className={actionButton({ tone: "secondary" })}
-        disabled={busy}
-        onClick={() => close()}
-      >
-        Close
-      </button>
     </dialog>
   );
 }
@@ -175,12 +155,25 @@ function IdeaDetails({
   const [editing, edit] = useState<Idea>();
   if (result.isError)
     return (
-      <button className="text-link" onClick={() => void result.refetch()}>
-        Could not load idea. Retry
-      </button>
+      <>
+        <button className="text-link" onClick={() => void result.refetch()}>
+          Could not load idea. Retry
+        </button>
+        <button className={actionButton({ tone: "secondary" })} onClick={actions.close}>
+          Close
+        </button>
+      </>
     );
   const idea = result.data?.[0];
-  if (!idea) return <output>Loading idea…</output>;
+  if (!idea)
+    return (
+      <>
+        <output>Loading idea…</output>
+        <button className={actionButton({ tone: "secondary" })} onClick={actions.close}>
+          Close
+        </button>
+      </>
+    );
   const archived = idea.action === "archive";
   const editable = workspace.role !== "viewer";
   if (editing && editable) return <IdeaForm {...actions} idea={editing} />;
@@ -210,6 +203,14 @@ function IdeaDetails({
           </button>
         </div>
       )}
+      <button
+        type="button"
+        className={actionButton({ tone: "secondary" })}
+        disabled={actions.busy}
+        onClick={actions.close}
+      >
+        Close
+      </button>
       <h3 className="font-semibold">History</h3>
       {result.data?.map((row) => (
         <details key={row.revision} className="text-sm wrap-anywhere">
@@ -224,13 +225,13 @@ function IdeaDetails({
     </>
   );
 }
-function IdeaForm({ idea, busy, save }: Actions & { idea?: Idea }) {
+function ideaFields(idea?: Idea) {
+  return { title: idea?.title ?? "", context: idea?.context ?? "", source: idea?.source ?? "" };
+}
+function IdeaForm({ idea, busy, save, close }: Actions & { idea?: Idea }) {
+  const initial = ideaFields(idea);
   const form = useAppForm({
-    defaultValues: {
-      title: idea?.title ?? "",
-      context: idea?.context ?? "",
-      source: idea?.source ?? "",
-    },
+    defaultValues: initial,
     onSubmit: ({ value }) =>
       save(
         idea
@@ -240,9 +241,9 @@ function IdeaForm({ idea, busy, save }: Actions & { idea?: Idea }) {
   });
   const value = useStore(form.store, (state) => state.values);
   const ref = useEditorFocus(
-    value.title !== (idea?.title ?? "") ||
-      value.context !== (idea?.context ?? "") ||
-      value.source !== (idea?.source ?? ""),
+    value.title !== initial.title ||
+      value.context !== initial.context ||
+      value.source !== initial.source,
     undefined,
     busy,
     "nearest",
@@ -289,9 +290,48 @@ function IdeaForm({ idea, busy, save }: Actions & { idea?: Idea }) {
           onChange={(event) => form.setFieldValue("source", event.target.value)}
         />
       </label>
-      <button type="submit" className={actionButton()} disabled={busy || !value.title.trim()}>
-        Save idea
-      </button>
+      <div className="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={close}
+          className={actionButton({ tone: "secondary" })}
+        >
+          Cancel
+        </button>
+        <button type="submit" className={actionButton()} disabled={busy || !value.title.trim()}>
+          Save idea
+        </button>
+      </div>
     </form>
+  );
+}
+
+function IdeaRows({
+  rows,
+  select,
+  accountId,
+}: {
+  rows: IdeaSummary[];
+  select: (row: IdeaSummary) => void;
+  accountId: string;
+}) {
+  return (
+    <div className="divide-y divide-divider">
+      {rows.map((row) => (
+        <button
+          key={row.id}
+          aria-haspopup="dialog"
+          className="block min-h-12 w-full rounded-md px-2 py-4 text-left wrap-anywhere hover:bg-hover"
+          onClick={() => select(row)}
+        >
+          <strong>{row.title}</strong>
+          <span className="block text-sm text-muted">
+            {row.source ||
+              (row.author_id === accountId ? "You" : "Member " + row.author_id.slice(-8))}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
