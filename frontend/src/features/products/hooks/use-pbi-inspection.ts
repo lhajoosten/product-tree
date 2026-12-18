@@ -1,9 +1,28 @@
-import { useRef, useState } from "react";
+import { findRow } from "./use-restore-row";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Draft } from "@/api/generated/types.gen";
 
-export function usePbiInspection(items: Draft[], all?: Draft[]) {
+export function usePbiInspection(
+  items: Draft[],
+  all?: Draft[],
+  list?: RefObject<HTMLElement | null>,
+) {
   type Selection = { id: string; opener: HTMLButtonElement };
   const [selection, setSelection] = useState<Selection>();
+  const restore = useRef<Selection | undefined>(undefined);
+  useLayoutEffect(() => {
+    // A status change can remount a card in another lane. Wait for a modal
+    // inspector to close before focusing its replacement.
+    const target = restore.current;
+    if (selection || !target) return;
+    restore.current = undefined;
+    if (target.opener.isConnected) target.opener.focus({ preventScroll: true });
+    else {
+      const row = list?.current && findRow(list.current, target.id);
+      if (row) row.focus();
+      else document.querySelector<HTMLElement>("[data-product-body] h1")?.focus();
+    }
+  }, [selection, list]);
   // Closing this inspector or selecting a row does not go through the router.
   const goalState = useRef<"dirty" | "busy" | undefined>(undefined);
   function canLeave() {
@@ -25,8 +44,7 @@ export function usePbiInspection(items: Draft[], all?: Draft[]) {
   }
   function dismiss() {
     if (!canLeave()) return false;
-    if (selection?.opener.isConnected) selection.opener.focus({ preventScroll: true });
-    else document.querySelector<HTMLElement>("[data-product-body] h1")?.focus();
+    restore.current = selection;
     setSelection(undefined);
     return true;
   }

@@ -1,3 +1,4 @@
+import { useWorkEditor } from "../hooks/use-work-editor";
 import { SpecificationQuestion } from "./SpecificationQuestion";
 import { useDraftEditor, type Mode } from "../hooks/use-draft-editor";
 import { useCreateFocus } from "../hooks/use-create-focus";
@@ -96,6 +97,7 @@ export function DraftEditor({
   finish: () => void;
 }) {
   const action = useIdentityAction();
+  useWorkEditor();
   const mutation = useDraftSave(accountId, path, mode === "task");
   function save(edit: DraftEdit) {
     return action.run(async () => {
@@ -194,9 +196,7 @@ function DraftBody({
           >
             {children}
           </Overview>
-          {!taskId && (
-            <DeliveryEvidence accountId={accountId} path={path} revision={latest.revision} />
-          )}
+          {!taskId && <DeliveryEvidence accountId={accountId} path={path} draft={latest} />}
           <SpecificationQuestion
             accountId={accountId}
             path={path}

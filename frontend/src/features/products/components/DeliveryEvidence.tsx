@@ -1,5 +1,5 @@
 import type { DraftPath } from "@/api/specification";
-import type { Execution } from "@/api/generated/types.gen";
+import type { Execution, Specification } from "@/api/generated/types.gen";
 import { useExecution } from "../hooks/use-execution";
 import { labels } from "../lib/execution";
 
@@ -8,7 +8,10 @@ function revisionLabel(recorded: number, saved: number) {
   return recorded < saved ? "Earlier revision" : "Newer revision";
 }
 
-function RecordedEvidence({ view, revision }: { view: Execution; revision: number }) {
+function RecordedEvidence({ view, draft }: { view: Execution; draft: Specification }) {
+  const { revision } = draft;
+  const names = new Map(draft.tasks.map((task) => [task.id, task.name]));
+
   const last = view.history.at(-1);
   const records = view.history.filter(
     (event) => event.action === "submit_non_code" && event.reason,
@@ -31,7 +34,10 @@ function RecordedEvidence({ view, revision }: { view: Execution; revision: numbe
           {records.map((event) => (
             <li className="py-2" key={event.version}>
               <p className="font-medium">
-                {revisionLabel(event.spec_revision, revision)} · Revision {event.spec_revision}
+                <strong>
+                  {event.task_id ? (names.get(event.task_id) ?? "Task " + event.task_id) : "PBI"}
+                </strong>{" "}
+                · {revisionLabel(event.spec_revision, revision)} · Revision {event.spec_revision}
                 {event.policy_revision != null && " · Policy " + event.policy_revision}
               </p>
               <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{event.reason}</p>
@@ -50,11 +56,11 @@ function RecordedEvidence({ view, revision }: { view: Execution; revision: numbe
 export function DeliveryEvidence({
   accountId,
   path,
-  revision,
+  draft,
 }: {
   accountId: string;
   path: DraftPath;
-  revision: number;
+  draft: Specification;
 }) {
   const { query } = useExecution(accountId, path);
   return (
@@ -71,7 +77,7 @@ export function DeliveryEvidence({
           Evidence unavailable. Retry
         </button>
       ) : query.data ? (
-        <RecordedEvidence view={query.data} revision={revision} />
+        <RecordedEvidence view={query.data} draft={draft} />
       ) : (
         <output>Loading evidence…</output>
       )}
