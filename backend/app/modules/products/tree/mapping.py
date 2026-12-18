@@ -18,6 +18,8 @@ from app.modules.products.tree.schemas import (
     HistoryEntry,
     IdeaSummary,
     Note,
+    PublicationEvent,
+    PublicationRecord,
     ReleaseAcceptance,
     ReleasePlan,
     ScopedEpic,
@@ -78,11 +80,37 @@ def _activity(rows: TreeRows) -> list[Activity]:
     ]
 
 
+def _history(record: PublicationRecord, approved: ReleaseAcceptance) -> list[PublicationEvent]:
+    """Fail closed on conflicting receipts. Confirmation is terminal for this approval."""
+    if record.acceptance != approved:
+        return []
+    by_id: dict[UUID, PublicationEvent] = {}
+    ordered: dict[int, PublicationEvent] = {}
+    for event in record.events:
+        if event.occurred_at < approved.accepted_at:
+            return []
+        if (
+            by_id.setdefault(event.event_id, event) != event
+            or ordered.setdefault(event.sequence, event) != event
+        ):
+            return []
+    history: list[PublicationEvent] = []
+    for sequence in sorted(ordered):
+        event = ordered[sequence]
+        history.append(event)
+        if event.state == "confirmed":
+            break
+    return history
+
+
 def release_plan(row: Release) -> ReleasePlan:
     """The frozen scope is never projected from mutable items."""
     plan = ReleasePlan.model_validate(row)
     if row.acceptance_record:
         plan.accepted = ReleaseAcceptance.model_validate_json(row.acceptance_record)
+        if row.publication_record:
+            record = PublicationRecord.model_validate_json(row.publication_record)
+            plan.publication = _history(record, plan.accepted)
     return plan
 
 

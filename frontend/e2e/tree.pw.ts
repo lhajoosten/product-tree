@@ -4945,6 +4945,35 @@ test("release readiness keeps decisions separate from planning across filters", 
   await expect(summary).toContainText("No active scope to accept");
 });
 
+async function verifyPublication(page: Page, release: TreeSnapshot["releases"][number]) {
+  const history = page.getByRole("region", { name: "Publication history" });
+  await expect(history).toContainText("Provider confirmation is unavailable");
+  release.publication = [];
+  for (const [state, label] of [
+    ["awaiting", "Awaiting confirmation"],
+    ["failed", "Publication failed"],
+    ["confirmed", "Publication confirmed"],
+  ] as const) {
+    release.publication.push({
+      sequence: release.publication.length + 1,
+      event_id: crypto.randomUUID(),
+      source: "Fixture provider",
+      state,
+      occurred_at: new Date().toISOString(),
+    });
+    await page.reload();
+    await expect(history.getByRole("heading", { name: label })).toBeVisible();
+    await expect(history.getByRole("listitem")).toHaveCount(release.publication.length);
+    await expect(history).toContainText("Fixture provider");
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
+  }
+  await page.getByText("Approved scope", { exact: true }).press("Enter");
+  await expect(page.getByText("Specification 2 · Execution 5").first()).toBeVisible();
+  await expect(history).toContainText("rollback evidence unavailable");
+  await expect(page.getByText("Published " + release.name, { exact: true })).toBeVisible();
+  await expect(page.getByText("Draft " + release.name, { exact: true })).toHaveCount(0);
+}
+
 test("release acceptance requires an exact owner confirmation and preserves locked scope", async ({
   page,
 }) => {
@@ -5004,7 +5033,9 @@ test("release acceptance requires an exact owner confirmation and preserves lock
   await button("Cancel").click();
   await button("Review acceptance").click();
   await button("Accept release").click();
-  await expect(page.getByText("Publication unconfirmed")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Publication unconfirmed", exact: true }),
+  ).toBeVisible();
   await expect(button("Edit promise")).toHaveCount(0);
   state.role = "viewer";
   await page.reload();
@@ -5013,5 +5044,6 @@ test("release acceptance requires an exact owner confirmation and preserves lock
     review.evidence_id,
   );
   await expect(button("Review acceptance")).toHaveCount(0);
+  await verifyPublication(page, release);
   expect(writes).toBe(2);
 });

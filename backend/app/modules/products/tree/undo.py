@@ -4,7 +4,15 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from app.modules.products.public import lock_product, recovery_products
-from app.modules.products.tree import mapping, moving, ordering, recovery, retirement, services
+from app.modules.products.tree import (
+    acceptance,
+    mapping,
+    moving,
+    ordering,
+    recovery,
+    retirement,
+    services,
+)
 from app.modules.products.tree.entities import PendingUndo
 from app.modules.products.tree.exceptions import UndoUnavailable
 from app.modules.products.tree.repositories import TreeWriter
@@ -205,5 +213,7 @@ async def reverse(op: WorkspaceOperation, product_id: UUID, token: UUID) -> None
     else:
         if not product:
             raise UndoUnavailable()
-        await _apply(TreeWriter(op, product), command)
+        tree = TreeWriter(op, product)
+        async with acceptance.protect(tree):
+            await _apply(tree, command)
     row.inverse = None

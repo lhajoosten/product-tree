@@ -1078,3 +1078,5 @@ Release plans allow a promise and a date without requiring either. Overview lead
 Release detail groups scoped work by recorded status. The whole-release assessment includes all visible branches, counts only Approved for release or Done as resolved and excludes cancelled work. Sprint scheduling is advisory. Missing verification is never treated as approval.
 
 Release acceptance requires an Owner and trusted evidence for the entire candidate and current policy. Live acceptance stays blocked pending #27, #86 and #93. Isolated tests supply verified records only at the server decision boundary. A saved acceptance locks release membership and specification and execution revisions. It does not publish or deploy.
+
+Publication history is read-only. Only a trusted reconciler can supply provider events against the exact saved acceptance. The API orders events by provider sequence, ignores identical retries and ends the history at confirmation. Conflicting identities or a mismatched acceptance leave publication unconfirmed. No provider writer is connected yet. Publication implies neither a deployment nor changes to PBI status.

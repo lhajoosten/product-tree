@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { WorkspaceSummary, ReleaseReview, ReleaseAcceptance } from "@/api/generated/types.gen";
+import type {
+  PublicationEvent,
+  WorkspaceSummary,
+  ReleaseReview,
+  ReleaseAcceptance,
+} from "@/api/generated/types.gen";
 import { confirmRelease, inspectRelease } from "@/api/tree";
 import { useAppMutation, defineQuery, useAppQuery, productKey } from "@/core/query/query";
 import { actionButton } from "@/core/ui/controls";
@@ -12,6 +17,7 @@ type Props = {
   accountId: string;
   workspace: WorkspaceSummary;
   productId: string;
+  publication?: PublicationEvent[];
   accepted?: ReleaseAcceptance | null;
 };
 function Scope({ review }: { review: ReleaseReview }) {
@@ -40,13 +46,45 @@ function Scope({ review }: { review: ReleaseReview }) {
     </div>
   );
 }
+const labels = {
+  awaiting: "Awaiting confirmation",
+  failed: "Publication failed",
+  confirmed: "Publication confirmed",
+};
+export function publicationLabel(events?: PublicationEvent[]) {
+  const latest = events?.at(-1);
+  return latest ? labels[latest.state] : "Publication unconfirmed";
+}
+function Publication({ events }: { events?: PublicationEvent[] }) {
+  return (
+    <section aria-label="Publication history" className="space-y-2 wrap-anywhere">
+      <h3 className="font-medium">{publicationLabel(events)}</h3>
+      {events?.length ? (
+        <ol className="divide-y divide-divider">
+          {events.map((event) => (
+            <li className="py-2" key={event.event_id}>
+              {labels[event.state]} · {event.source}
+              <time className="block text-xs text-muted" dateTime={event.occurred_at}>
+                {event.occurred_at}
+              </time>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p>Provider confirmation is unavailable.</p>
+      )}
+      <p className="text-muted">Build, deployment and rollback evidence unavailable.</p>
+    </section>
+  );
+}
+
 export function Acceptance(props: Props) {
   const { accepted } = props;
   if (accepted)
     return (
       <div className="mt-3 space-y-2">
         <strong>Accepted · Scope locked</strong>
-        <p>Publication unconfirmed</p>
+        <Publication events={props.publication} />
         <details>
           <summary className="cursor-pointer text-link">Approved scope</summary>
           <p className="wrap-anywhere">

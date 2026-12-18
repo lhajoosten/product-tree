@@ -23,9 +23,8 @@ async def _reader(product_id: UUID, op: ReadContent) -> TreeReader:
 @raises(WorkspaceResourceNotFound, ReleaseBlocked)
 async def _writer(product_id: UUID, op: EditContent) -> AsyncIterator[TreeWriter]:
     tree = TreeWriter(op, await lock_product(op, product_id, read=False))
-    locked = await tree.accepted_releases()
-    yield tree
-    await acceptance.protect(tree, locked)
+    async with acceptance.protect(tree):
+        yield tree
 
 
 type ReadTree = Annotated[TreeReader, Depends(_reader, scope="function")]

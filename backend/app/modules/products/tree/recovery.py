@@ -9,7 +9,7 @@ from app.modules.products.public import (
     recovery_products,
     restore_product,
 )
-from app.modules.products.tree import versions
+from app.modules.products.tree import acceptance, versions
 from app.modules.products.tree.entities import (
     Epic,
     Feature,
@@ -55,7 +55,9 @@ async def restore_visible(op: WorkspaceOperation, record_id: UUID) -> None:
         row.restored_at = datetime.now(UTC)
         return
     product = await lock_product(op, row.product_id, read=False)
-    await restore(TreeWriter(op, product), record_id)
+    tree = TreeWriter(op, product)
+    async with acceptance.protect(tree):
+        await restore(tree, record_id)
 
 
 async def _parent(tree: TreeWriter, saved: Impact) -> None:

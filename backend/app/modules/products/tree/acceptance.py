@@ -1,5 +1,7 @@
 """Only a trusted evidence reader can supply a verified release review."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -123,7 +125,15 @@ async def accept(tree: TreeWriter, identifier: UUID, body: ReleaseReview) -> Non
     ).model_dump_json()
 
 
-async def protect(tree: TreeWriter, locked: list[Release]) -> None:
+@asynccontextmanager
+async def protect(tree: TreeWriter) -> AsyncGenerator[None]:
+    """Apply the same postcondition to normal edits, workspace recovery and undo."""
+    locked = await tree.accepted_releases()
+    yield
+    await _check(tree, locked)
+
+
+async def _check(tree: TreeWriter, locked: list[Release]) -> None:
     """Reject indirect scope changes, including rename, retirement, move and undo."""
     if not locked:
         return

@@ -1,3 +1,4 @@
+import { publicationLabel } from "./ReleaseAcceptance";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReleasePlan, TreeSnapshot, WorkspaceSummary, Item } from "@/api/generated/types.gen";
 import { reviseRelease } from "@/api/tree";
@@ -39,8 +40,9 @@ export function ReleasePromise(props: Props) {
         <div className="min-w-0">
           {detail && <h2 className="text-xl font-semibold wrap-anywhere">{plan.name}</h2>}
           <span className="text-sm text-muted">
-            {plan.accepted ? "Accepted · Scope locked" : "Planned"} · {target(plan.target_date)} ·{" "}
-            {count ? count + " " + (count === 1 ? "PBI" : "PBIs") : "No PBIs planned"}
+            {plan.accepted ? "Accepted · " + publicationLabel(plan.publication) : "Planned"} ·{" "}
+            {plan.accepted ? "Target · " + (plan.target_date ?? "None") : target(plan.target_date)}{" "}
+            · {count ? count + " " + (count === 1 ? "PBI" : "PBIs") : "No PBIs planned"}
           </span>
         </div>
         {!plan.accepted && workspace.role !== "viewer" && (

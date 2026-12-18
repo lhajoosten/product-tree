@@ -1,9 +1,11 @@
 """Release-aware explorer, specification and planning behavior."""
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from unittest.mock import patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -906,7 +908,24 @@ async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) 
             (item, None, UUID(first)),
         ]
 
+    destination = await create("feature", "Reservation", release_id=first, epic_id=epic)
+    move_before_acceptance = await owner.put(
+        f"{url}/move",
+        json={
+            "kind": "pbi",
+            "id": ids[0],
+            "source_id": feature,
+            "destination_id": destination,
+            "release_id": first,
+            "sprint_id": None,
+        },
+    )
+    token = move_before_acceptance.headers["x-undo-id"]
     await _acceptance_flow(owner, viewer, url, first, ids[0])
+    reverse = await owner.post(f"{url}/undo/{token}")
+    assert reverse.status_code == 409
+    assert reverse.json()["code"] == "release_blocked"
+    assert (await owner.get(url)).json()["pbis"][0]["feature_id"] == destination
 
 
 async def _acceptance_flow(
@@ -942,6 +961,50 @@ async def _acceptance_flow(
     snapshot = (await owner.get(url)).json()
     assert snapshot["releases"][0]["accepted"] == accepted
     assert snapshot["pbis"][0]["release_id"] == first
+    await _publication_flow(viewer, url, first, accepted)
+
+
+async def _publication_flow(
+    viewer: httpx.AsyncClient, url: str, first: str, accepted: dict[str, object]
+) -> None:
+    """Only the disposable database supplies trusted provider records."""
+
+    def event(sequence: int, state: str) -> dict[str, object]:
+        return {
+            "event_id": str(uuid4()),
+            "sequence": sequence,
+            "state": state,
+            "occurred_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "source": "Test provider",
+        }
+
+    async def read(
+        scope: dict[str, object], events: list[dict[str, object]]
+    ) -> list[dict[str, object]]:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("UPDATE releases SET publication_record = :history WHERE id = :id"),
+                {"history": json.dumps({"acceptance": scope, "events": events}), "id": UUID(first)},
+            )
+        release = (await viewer.get(url)).json()["releases"][0]
+        assert release["accepted"] == accepted
+        return release["publication"]
+
+    waiting = event(1, "awaiting")
+    failed = event(2, "failed")
+    published = event(3, "confirmed")
+    assert await read({**accepted, "policy_revision": 99}, [published]) == []
+    assert await read(accepted, [failed, {**failed, "state": "confirmed"}]) == []
+    assert await read(accepted, [{**published, "occurred_at": "2000-01-01T00:00:00Z"}]) == []
+    assert await read(accepted, [failed, waiting, failed]) == [waiting, failed]
+    assert await read(accepted, [published, failed, published, waiting, event(4, "failed")]) == [
+        waiting,
+        failed,
+        published,
+    ]
+    assert (
+        await viewer.post(f"{url}/releases/{first}/publication", json=published)
+    ).status_code == 404
 
 
 async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:

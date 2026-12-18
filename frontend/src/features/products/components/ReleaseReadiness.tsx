@@ -37,6 +37,7 @@ export function Readiness({
   const planned = new Set(tree.sprints?.flatMap((s) => s.pbi_ids));
   const outside = outstanding.filter((i) => !planned.has(i.id)).length;
   const release = current.release;
+  const plan = tree.releases.find((r) => r.id === release);
   return (
     <section aria-label="Whole release" className="rounded-xl bg-inset p-4 text-sm">
       <h2 className="font-semibold">Whole release</h2>
@@ -52,7 +53,8 @@ export function Readiness({
             accountId={accountId}
             workspace={workspace}
             productId={productId}
-            accepted={tree.releases.find((r) => r.id === release)?.accepted}
+            accepted={plan?.accepted}
+            publication={plan?.publication}
           />
         )
       )}
