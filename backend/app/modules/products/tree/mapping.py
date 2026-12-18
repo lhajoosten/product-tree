@@ -7,6 +7,7 @@ from app.modules.products.tree.execution import Progress, parent_stage
 from app.modules.products.tree.lifecycle import Stage
 from app.modules.products.tree.repositories import SpecificationRows, TreeRows
 from app.modules.products.tree.schemas import (
+    Activity,
     BacklogPosition,
     CriterionDetail,
     Draft,
@@ -14,6 +15,7 @@ from app.modules.products.tree.schemas import (
     GoalEdit,
     HistoryEntry,
     Item,
+    Note,
     ScopedEpic,
     ScopedFeature,
     Specification,
@@ -52,15 +54,38 @@ def specification_change(
     )
 
 
+def _notes(rows: TreeRows) -> list[Note]:
+    """Only entries on active branches can appear in the read model."""
+    epics = {e.id for e in rows.epics}
+    features = {f.id for f in rows.features}
+    return [
+        Note.model_validate(n) for n in rows.notes if n.epic_id in epics or n.feature_id in features
+    ]
+
+
+def _activity(rows: TreeRows) -> list[Activity]:
+    """Restrict the latest work transitions to the visible tree."""
+    pbis = {p.id for p in rows.pbis}
+    tasks = {(t.pbi_id, t.id) for t in rows.tasks}
+    return [
+        Activity.model_validate(t)
+        for t in rows.transitions
+        if t.pbi_id in pbis and (t.task_id is None or (t.pbi_id, t.task_id) in tasks)
+    ]
+
+
 def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
     """Expose each structural identity once, including empty scope lists."""
+    stages = {(t.pbi_id, t.task_id): t.result for t in rows.transitions}
     children: dict[UUID, list[Stage]] = {}
     tasks = []
     for task in rows.tasks:
-        stage = rows.stages.get((task.pbi_id, task.id), "todo")
+        stage = stages.get((task.pbi_id, task.id), "todo")
         children.setdefault(task.pbi_id, []).append(stage)
         tasks.append(TaskSummary(id=task.id, name=task.name, pbi_id=task.pbi_id, stage=stage))
     return TreeSnapshot(
+        notes=_notes(rows),
+        activity=_activity(rows),
         purpose=product.purpose,
         objective=product.objective,
         icon=TypeAdapter(ProductIcon).validate_python(product.icon),
@@ -95,7 +120,7 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
             Draft.model_validate(p).model_copy(
                 update={
                     "stage": parent_stage(
-                        rows.stages.get((p.id, None), "draft"), children.get(p.id, [])
+                        stages.get((p.id, None), "draft"), children.get(p.id, [])
                     ),
                     "estimate_rule": rows.pinned_estimates.get(p.id, rows.default_estimate),
                 }

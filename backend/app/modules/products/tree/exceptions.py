@@ -123,3 +123,11 @@ class DescriptionChanged(ConflictException):
 
     code = "description_changed"
     message = "Review the latest description before editing this field again."
+
+
+@final
+class NoteResolved(ConflictException):
+    """A second resolution should never overwrite the first actor."""
+
+    code = "note_resolved"
+    message = "This entry has already been resolved."

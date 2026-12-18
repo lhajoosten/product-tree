@@ -322,6 +322,37 @@ class SprintTransfer(BaseModel, extra="forbid"):
         return self
 
 
+class NewNote(BaseModel, extra="forbid"):
+    """Epic questions and feature decisions are separate from PBI questions."""
+
+    kind: Literal["epic", "feature"]
+    id: UUID
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class Note(BaseModel, from_attributes=True):
+    """The original text and actor survive resolution."""
+
+    id: UUID
+    epic_id: UUID | None
+    feature_id: UUID | None
+    text: str
+    actor_id: UUID
+    created_at: datetime
+    resolved_by: UUID | None
+    resolved_at: datetime | None
+
+
+class Activity(BaseModel, from_attributes=True):
+    """Latest visible work transitions, without private review reasons."""
+
+    pbi_id: UUID
+    task_id: UUID | None
+    actor_id: UUID
+    occurred_at: datetime
+    result: Stage
+
+
 class TreeSnapshot(BaseModel):
     """Structural items appear once, including unscheduled work."""
 
@@ -336,6 +367,8 @@ class TreeSnapshot(BaseModel):
     pbis: list[Draft]
     tasks: list[TaskSummary] = Field(default_factory=list)
     sprints: list[SprintPlan] = Field(default_factory=list)
+    notes: list[Note] = Field(default_factory=list)
+    activity: list[Activity] = Field(default_factory=list)
 
 
 class ReleaseAssignment(BaseModel, extra="forbid"):

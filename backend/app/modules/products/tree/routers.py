@@ -28,6 +28,7 @@ from app.modules.products.tree.exceptions import (
     ImpactChanged,
     MoveChanged,
     NameChanged,
+    NoteResolved,
     RestoreConflict,
     RestoreParent,
     SpecificationChanged,
@@ -51,6 +52,7 @@ from app.modules.products.tree.schemas import (
     MoveTask,
     NewEpic,
     NewFeature,
+    NewNote,
     NewPbi,
     NewRelease,
     NewSprint,
@@ -223,6 +225,22 @@ def tree_router() -> APIRouter:
     async def edit_objective(body: ObjectiveEdit, tree: EditTree) -> None:
         """Save the product's objective and purpose atomically."""
         await descriptions.update_objective(tree, body)
+
+    @router.post("/notes", status_code=204, dependencies=[operation("tree.note")])
+    @raises(WorkspaceResourceNotFound)
+    async def record_note(body: NewNote, tree: EditTree) -> None:
+        """Ask a question on an epic or record a decision on a feature."""
+        await tree.add_note(body.kind, body.id, body.text)
+
+    @router.put(
+        "/notes/{note_id}/resolution",
+        status_code=204,
+        dependencies=[operation("tree.note.resolve")],
+    )
+    @raises(WorkspaceResourceNotFound, NoteResolved)
+    async def resolve_note(note_id: UUID, tree: EditTree) -> None:
+        """Keep the original entry and record its resolution once."""
+        await tree.resolve_note(note_id)
 
     @router.put("/description", status_code=204, dependencies=[operation("tree.description")])
     @raises(WorkspaceResourceNotFound, DescriptionChanged)

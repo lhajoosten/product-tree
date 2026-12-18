@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
   zObjectiveEdit,
+  zNewNote,
   zProductIcon,
   zCardBackground,
   zPolicyUpdate,
@@ -4015,4 +4016,86 @@ test("empty release feature creates with its reviewed scope", async ({ page }) =
   await expect(dialog.getByRole("combobox", { name: "Release" })).toHaveValue(second.id);
   await dialog.press("Escape");
   await expect(page.getByRole("button", { name: "New PBI", exact: true })).toBeFocused();
+});
+
+test("questions retain provenance and resolved context across navigation", async ({ page }) => {
+  const tree = plan().tree;
+  const state = await open(page, tree, "#product/epic/" + ordering.id);
+  await expect(page.getByText("No recent activity.")).toBeVisible();
+  const endpoint = "**/tree/notes";
+  const id = crypto.randomUUID();
+  const actor_id = crypto.randomUUID();
+  await page.route(endpoint, (route) => {
+    const body = zNewNote.parse(route.request().postDataJSON());
+    expect(body).toEqual({ kind: "epic", id: ordering.id, text: "What time?" });
+    tree.notes = [
+      {
+        id,
+        actor_id,
+        created_at: new Date().toISOString(),
+        text: body.text,
+        epic_id: ordering.id,
+        feature_id: null,
+        resolved_at: null,
+        resolved_by: null,
+      },
+    ];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(endpoint + "/" + id + "/resolution", (route) => {
+    tree.notes = (tree.notes ?? []).map((n) => ({
+      ...n,
+      resolved_at: new Date().toISOString(),
+      resolved_by: actor_id,
+    }));
+    return route.fulfill({ status: 204 });
+  });
+  await page.getByRole("button", { name: "Add question" }).press("Enter");
+  const input = page.getByRole("textbox", { name: "Question" });
+  await expect(input).toBeFocused();
+  await input.fill("What time?");
+  await page.getByRole("button", { name: "Save question" }).click();
+  await page.getByRole("button", { name: "Resolve question" }).click();
+  await expect(page.getByRole("button", { name: "Add question" })).toBeFocused();
+  await page.getByRole("button", { name: /Resolved a question.*What time/ }).press("Enter");
+  await expect(
+    page.locator("details [tabindex='-1']").filter({ hasText: "What time?" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: /Resolved a question.*Ordering/ }).click();
+  const entry = page.locator("details [tabindex='-1']").filter({ hasText: "What time?" });
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
+  state.role = "viewer";
+  await page.reload();
+  await expect(entry).toBeFocused();
+  await expect(page.locator("details").getByText("What time?", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add question" })).toHaveCount(0);
+});
+
+test("feature decisions keep input after failure and never link to invisible activity", async ({
+  page,
+}) => {
+  const tree = plan().tree;
+  tree.activity = [
+    {
+      pbi_id: crypto.randomUUID(),
+      task_id: null,
+      result: "in_review",
+      actor_id: crypto.randomUUID(),
+      occurred_at: new Date().toISOString(),
+    },
+  ];
+  await open(page, tree, "#product/feature/" + checkout.id);
+  await expect(page.getByText("No recent activity.")).toBeVisible();
+  await page.route("**/tree/notes", (route) => problem(route, 503, "agent_unavailable"));
+  await page.getByRole("button", { name: "Record decision" }).click();
+  const input = page.getByRole("textbox", { name: "Decision" });
+  await input.fill("Reserve now");
+  await page.getByRole("button", { name: "Save decision" }).click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(input).toHaveValue("Reserve now");
+  await input.press("Escape");
+  await expect(page.getByRole("button", { name: "Record decision" })).toBeFocused();
 });

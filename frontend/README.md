@@ -720,6 +720,12 @@ Feature pages explain capability, scope, exclusions, business rules and examples
 These edits leave revisioned PBI specifications untouched. Inspect delivery
 work in place or open the feature backlog to change priority. New PBI starts
 with the selected feature and release.
+
+Owners and Editors can ask questions on epics, record decisions on features
+and resolve either once. Resolved entries retain the original text, dates
+and actors. Viewers can read them. Recent activity shows up to five recent
+entries, resolutions and latest execution transitions for visible work. It
+follows current ownership. Open a work item for complete execution history.
 Open **Progress details** to switch between counts and estimated effort.
 Choose **Create work** for a new PBI, epic, feature, release, sprint or product.
 **New PBI** focuses the title and uses the selected feature when available.

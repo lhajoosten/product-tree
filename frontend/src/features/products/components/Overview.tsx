@@ -1,3 +1,4 @@
+import { RecentActivity } from "./Activity";
 import { tv } from "tailwind-variants";
 import { useContext, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -218,7 +219,10 @@ export function Overview({ children, ...props }: Props & { children: ReactNode }
           <Attention {...props} />
           <Outcomes {...props} />
         </div>
-        <Plans {...props} />
+        <div className="min-w-0 space-y-6">
+          <Plans {...props} />
+          <RecentActivity {...props} />
+        </div>
       </div>
       {children}
     </div>
