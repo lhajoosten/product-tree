@@ -21,6 +21,7 @@ from app.modules.products.tree.entities import (
     Epic,
     ExecutionEvent,
     Feature,
+    IdeaVersion,
     NamedItem,
     Pbi,
     PbiSpecification,
@@ -78,6 +79,7 @@ class TreeRows:
     epic_scope: dict[UUID, list[UUID]]
     feature_scope: dict[UUID, list[UUID]]
     transitions: list[Transition]
+    ideas: list[IdeaVersion]
     blockers: list[TaskBlocker]
     notes: list[BranchNote]
     tasks: list[TaskRow]
@@ -110,6 +112,31 @@ class TreeReader(Reader):
         if row is None or row.retirement_id is not None:
             raise WorkspaceResourceNotFound()
         return row
+
+    async def _ideas(self) -> list[IdeaVersion]:
+        latest = await self._list(
+            select(IdeaVersion)
+            .where(IdeaVersion.product_id == self.product.id)
+            .distinct(IdeaVersion.id)
+            .order_by(IdeaVersion.id, IdeaVersion.revision.desc())
+        )
+        visible = [
+            row
+            for row in latest
+            if row.action != "archive" or self.operation.access.role != "viewer"
+        ]
+        return sorted(visible, key=lambda row: row.created_at, reverse=True)
+
+    async def idea_history(self, idea_id: UUID) -> list[IdeaVersion]:
+        """Check visibility against the most recent version before returning any history."""
+        rows = await self._list(
+            select(IdeaVersion)
+            .where(IdeaVersion.product_id == self.product.id, IdeaVersion.id == idea_id)
+            .order_by(IdeaVersion.revision.desc())
+        )
+        if not rows or (rows[0].action == "archive" and self.operation.access.role == "viewer"):
+            raise WorkspaceResourceNotFound()
+        return rows
 
     async def recoverable(self) -> list[Retirement]:
         """Only inside this locked product and only for recovery readers."""
@@ -280,6 +307,7 @@ class TreeReader(Reader):
         return TreeRows(
             default_estimate=default,
             transitions=await self.latest_transitions(),
+            ideas=await self._ideas(),
             blockers=await self._list(
                 select(TaskBlocker)
                 .join(Task)
@@ -561,6 +589,11 @@ class TreeWriter(TreeReader, Writer):
     async def remove_sprint_membership(self, membership: SprintMembership) -> None:
         """Remove the reviewed sprint membership."""
         await self._delete(membership)
+
+    async def save_idea(self, row: IdeaVersion) -> None:
+        """Flush to retrieve the database timestamp."""
+        self._add(row)
+        await self._flush()
 
     def record_version(self, spec: PbiSpecification, snapshot: str, *, baseline: bool) -> None:
         """Store the full content in the transaction that advanced it."""

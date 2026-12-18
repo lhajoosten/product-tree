@@ -376,6 +376,47 @@ class Activity(BaseModel, from_attributes=True):
     result: Stage
 
 
+class IdeaInput(BaseModel, extra="forbid"):
+    """Title alone suffices for capture."""
+
+    title: Name
+    source: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
+    context: Notes = ""
+
+
+class EditIdea(IdeaInput):
+    """Replace the displayed revision."""
+
+    kind: Literal["edit"]
+    revision: int = Field(ge=1)
+
+
+class ArchiveIdea(BaseModel, extra="forbid"):
+    """Change visibility without losing content."""
+
+    kind: Literal["archive", "restore"]
+    revision: int = Field(ge=1)
+
+
+class IdeaSummary(BaseModel, from_attributes=True):
+    """Context is loaded only on demand."""
+
+    id: UUID
+    revision: int
+    action: Literal["capture", "edit", "archive", "restore"]
+    title: str
+    source: str
+    actor_id: UUID
+    author_id: UUID
+    created_at: datetime
+
+
+class Idea(IdeaSummary):
+    """One historical version."""
+
+    context: str
+
+
 class TreeSnapshot(BaseModel):
     """Structural items appear once, including unscheduled work."""
 
@@ -390,6 +431,7 @@ class TreeSnapshot(BaseModel):
     pbis: list[Draft]
     tasks: list[TaskSummary] = Field(default_factory=list)
     sprints: list[SprintPlan] = Field(default_factory=list)
+    ideas: list[IdeaSummary] = Field(default_factory=list)
     blockers: list[Blocker] = Field(default_factory=list)
     notes: list[Note] = Field(default_factory=list)
     activity: list[Activity] = Field(default_factory=list)

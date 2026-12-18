@@ -8,10 +8,10 @@ import {
   selectionKey,
 } from "@/features/products/lib/hierarchy";
 
-export function useTreeSelection(product: Item, tree: TreeSnapshot, settings: boolean) {
+export function useTreeSelection(product: Item, tree: TreeSnapshot, independentView: boolean) {
   const bookmark = useRouterState({ select: (state) => state.location.hash });
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
-  const canonical = settings ? "product" : selectionKey(tree, bookmark);
+  const canonical = independentView ? "product" : selectionKey(tree, bookmark);
   const hash = canonical === "releases" ? "" : canonical || "product";
   useEffect(() => {
     if (bookmark !== canonical)
@@ -57,13 +57,13 @@ export function useTreeSelection(product: Item, tree: TreeSnapshot, settings: bo
     setOpened(next);
   }
   function select(key: string) {
-    if (settings) void navigate({ search: {}, hash: key || "releases", resetScroll: false });
+    if (independentView) void navigate({ search: {}, hash: key || "releases", resetScroll: false });
     else if (key === hash) setOpened(new Set([...opened, ...path.map((item) => item.key)]));
     else void navigate({ search: true, hash: key || "releases", resetScroll: false });
   }
   return {
     root,
-    activeKey: settings ? null : (path.at(-1)?.key ?? null),
+    activeKey: independentView ? null : (path.at(-1)?.key ?? null),
     path,
     current,
     grouping,

@@ -15,6 +15,7 @@ from app.modules.products.tree.schemas import (
     Execution,
     GoalEdit,
     HistoryEntry,
+    IdeaSummary,
     Item,
     Note,
     ScopedEpic,
@@ -84,6 +85,7 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
         children.setdefault(task.pbi_id, []).append(stage)
         tasks.append(TaskSummary(id=task.id, name=task.name, pbi_id=task.pbi_id, stage=stage))
     return TreeSnapshot(
+        ideas=[IdeaSummary.model_validate(row) for row in rows.ideas],
         blockers=[Blocker.model_validate(b) for b in rows.blockers],
         notes=_notes(rows),
         activity=_activity(rows),
