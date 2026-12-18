@@ -709,6 +709,11 @@ Overview shows the objective, work awaiting a decision and contributing epic
 outcomes. Open an attention row to inspect a PBI. Follow a named sprint or
 release to its scope. Plans have no implied start or delivery order. Use the
 Explorer to browse features and add work. Expand Progress details for totals.
+
+An epic explains the problem, desired outcome and success measure. Its
+contributing features show each capability and scoped open work. Use New
+feature to create under the epic or Manage release scope to include an
+existing feature. View backlog keeps the current epic and release filter.
 Open **Progress details** to switch between counts and estimated effort.
 Choose **Create work** for a new PBI, epic, feature, release, sprint or product.
 **New PBI** focuses the title and uses the selected feature when available.

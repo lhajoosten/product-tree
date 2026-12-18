@@ -10,6 +10,7 @@ import { CreationDialog } from "./CreateWork";
 import { Releases } from "./Releases";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
+import { EpicPage } from "./EpicPage";
 import { Overview } from "./Overview";
 import { backlogItems } from "../lib/hierarchy";
 import { ListContext } from "@/features/products/lib/list-origin";
@@ -453,6 +454,7 @@ type OverviewProps = DetailProps & { choice: MeasureChoice };
 function BranchDetails(props: OverviewProps) {
   const { open } = useContext(Creation);
   const { workspace, tree, current, select } = props;
+  if (current.kind === "epic") return <EpicPage key={current.key} {...props} />;
   const items = backlogItems(tree, current);
   if (current.kind === "product")
     return (
@@ -539,6 +541,9 @@ function Details(props: OverviewProps) {
             create={props.workspace.role === "viewer" ? undefined : open}
           />
         </div>
+        {current.kind === "epic" && props.workspace.role !== "viewer" && (
+          <NewWorkButton label="New feature" onClick={() => open("feature", current.key)} />
+        )}
         {current.kind === "product" && props.workspace.role !== "viewer" && (
           <div className="flex max-w-full flex-wrap gap-2">
             <NewWorkButton label="New epic" onClick={() => open("epic")} />

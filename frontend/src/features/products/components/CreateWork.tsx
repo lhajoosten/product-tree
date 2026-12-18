@@ -172,7 +172,17 @@ function PlanDraft({ props, id }: { props: Props; id: string }) {
     </div>
   );
 }
-function Receipt({ item, props, close }: { item: Item; props: Props; close: () => void }) {
+function Receipt({
+  item,
+  props,
+  close,
+  release,
+}: {
+  release: string;
+  item: Item;
+  props: Props;
+  close: () => void;
+}) {
   const kind = props.request.kind;
 
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
@@ -180,6 +190,8 @@ function Receipt({ item, props, close }: { item: Item; props: Props; close: () =
     close();
     if (kind === "sprint")
       return void navigate({ search: { view: "sprint", sprint: item.id }, hash: "product" });
+    if (kind === "feature" && release)
+      return void navigate({ search: {}, hash: release + "/feature/" + item.id });
     return void navigate({
       search: kind === "release" ? { view: "releases" } : {},
       hash: kind === "release" ? item.id : "product/" + kind + "/" + item.id,
@@ -304,7 +316,7 @@ function CreateWork(props: Props) {
       className="m-auto w-[calc(100%-28px)] max-w-[460px] rounded-2xl border border-divider bg-raised p-6 text-sm text-foreground shadow-xl backdrop:bg-scrim wrap-anywhere"
     >
       {saved ? (
-        <Receipt item={saved} props={props} close={dismiss} />
+        <Receipt release={fields.release} item={saved} props={props} close={dismiss} />
       ) : (
         <form
           onSubmit={(event) => {
