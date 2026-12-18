@@ -1620,6 +1620,8 @@ test("selected branch progress counts PBIs once and discloses missing estimates"
   await page.getByRole("button", { name: "Backlog", exact: true }).click();
   await page.getByRole("button", { name: "Progress", exact: true }).click();
   const panel = page.getByRole("region", { name: "Lifecycle distribution" });
+  await expect(panel.getByText("Implemented · 1 / 3 PBIs")).toBeVisible();
+  await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(panel.getByText("Done · 1 / 4 PBIs")).toBeVisible();
   await panel.getByRole("button", { name: "Estimated effort" }).press("Enter");
   await expect(panel.getByText("Implemented · 60 / 90 min")).toBeVisible();
@@ -4037,6 +4039,8 @@ test("feature separates delivery work from its rules and restores the inspected 
   await page.getByRole("button", { name: "Back to feature" }).click();
   await expect(card).toBeFocused();
   await scope.getByRole("link", { name: "View backlog" }).click();
+  await expect(titles(page)).toHaveText(["Refund", "Card"]);
+  await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(titles(page)).toHaveText(["Refund", "Card", "Invoice"]);
   await page.getByRole("button", { name: "Clear branch Checkout" }).click();
   await expect(titles(page)).toHaveCount(4);
