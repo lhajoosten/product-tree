@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Artwork } from "./CardBackground";
 import { Pencil } from "@/core/icons";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { skipped, useAppMutation } from "@/core/query/query";
@@ -17,17 +16,6 @@ type Context = { accountId: string; workspace: WorkspaceSummary; product: Item }
 type Entry = { label: string; edit: DescriptionEdit };
 
 function entries({ id, kind }: Branch, tree: TreeSnapshot): Entry[] {
-  if (kind === "product") {
-    return (
-      [
-        ["objective", "Current objective"],
-        ["purpose", "Product purpose"],
-      ] as const
-    ).map(([field, label]) => ({
-      label,
-      edit: { kind, id, field, expected: tree[field] ?? null, value: null },
-    }));
-  }
   if (kind === "epic") {
     const epic = tree.epics.find((item) => item.id === id);
     return (
@@ -77,20 +65,8 @@ export function Descriptions({
       {...entry}
     />
   ));
-  if (current.kind !== "product")
-    return (
-      <div className="my-5 space-y-3 text-base [&_div.font-semibold]:justify-between [&_div.font-semibold>span]:text-base">
-        {content}
-      </div>
-    );
   return (
-    <div className="relative isolate my-5 overflow-hidden rounded-xl bg-[#164d43] px-5 py-3 text-sm text-white sm:px-7 [&_button[title]]:text-white [&_button[title]]:hover:bg-white/15 [&_form]:rounded-lg [&_form]:bg-surface [&_form]:p-3 [&_form]:text-foreground [&_.text-muted]:text-white">
-      <div
-        aria-hidden="true"
-        className="absolute inset-y-0 right-0 -z-10 w-2/3 mask-l-from-15% opacity-35 [&_img]:object-cover"
-      >
-        <Artwork background={tree.background} />
-      </div>
+    <div className="my-5 space-y-3 text-base [&_div.font-semibold]:justify-between [&_div.font-semibold>span]:text-base">
       {content}
     </div>
   );
@@ -114,10 +90,7 @@ function Description({ edit, label, ...context }: Entry & Context) {
   if (draft && editable) return <Editor {...context} label={label} edit={draft} finish={finish} />;
   const action = (edit.expected ? "Edit " : "Add ") + label;
   return (
-    <div
-      data-field={edit.field}
-      className="py-1 data-[field=objective]:[&>p]:text-xl data-[field=objective]:[&>p]:font-bold"
-    >
+    <div className="py-1">
       <div className="flex items-center gap-2 font-semibold">
         <span className="text-sm">{label}</span>
         {editable && (

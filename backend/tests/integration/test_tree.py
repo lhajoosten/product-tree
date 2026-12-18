@@ -87,6 +87,28 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
     await _specification_flow(owner, viewer, url, other, draft, saved["pbis"][1]["id"])
 
 
+async def _objective(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: str) -> None:
+    endpoint = url + "/objective"
+    expected = {"purpose": "Weekly meals", "objective": "objective"}
+    value = {"purpose": "Lunch without queues", "objective": "Faster pickup"}
+    body = {"expected": expected, "value": value}
+    assert (await viewer.put(endpoint, json=body)).status_code == 403
+    assert (
+        await owner.put(endpoint, json={**body, "value": {"purpose": "Lunch"}})
+    ).status_code == 422
+    stale = {**expected, "purpose": None}
+    assert (await owner.put(endpoint, json={**body, "expected": stale})).status_code == 409
+    unchanged = (await viewer.get(url)).json()
+    assert unchanged["objective"] == expected["objective"]
+    assert (await owner.put(endpoint, json=body)).status_code == 204
+    saved = (await viewer.get(url)).json()
+    assert saved["purpose"] == value["purpose"]
+    assert saved["objective"] == value["objective"]
+    assert (
+        await owner.put(endpoint, json={"expected": value, "value": expected})
+    ).status_code == 204
+
+
 async def _descriptions(
     owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: str, other: str
 ) -> None:
@@ -119,6 +141,7 @@ async def _descriptions(
     assert result["objective"] == "objective"
     assert result["epics"] == [{**original["epics"][0], "outcome": "outcome"}]
     assert result["features"] == [{**original["features"][0], "rules": "rules"}]
+    await _objective(owner, viewer, url)
     assert result["pbis"] == original["pbis"]
     assert (
         await owner.put(path, json={**first, "expected": "Weekly meals", "value": None})

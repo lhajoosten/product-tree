@@ -7,6 +7,7 @@ from app.modules.products.tree.repositories import TreeWriter
 from app.modules.products.tree.schemas import (
     EpicDescription,
     FeatureDescription,
+    ObjectiveEdit,
     ProductDescription,
 )
 from app.modules.workspaces.public import WorkspaceResourceNotFound
@@ -37,3 +38,13 @@ async def update(
     if getattr(row, edit.field) != edit.expected:
         raise DescriptionChanged()
     setattr(row, edit.field, edit.value)
+
+
+async def update_objective(tree: TreeWriter, edit: ObjectiveEdit) -> None:
+    """Check both fields while holding the same product lock as single-field edits."""
+    root = tree.product
+    if root.purpose != edit.expected.purpose or root.objective != edit.expected.objective:
+        raise DescriptionChanged()
+    await describe_product(
+        tree.operation, root.id, purpose=edit.value.purpose, objective=edit.value.objective
+    )

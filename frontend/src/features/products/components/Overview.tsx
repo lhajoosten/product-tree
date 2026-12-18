@@ -11,7 +11,7 @@ import { workReferences } from "../lib/work-reference";
 import { PbiInspector } from "./PbiInspector";
 import { BranchActions } from "./ItemActions";
 import { WorkStatus } from "./WorkStatus";
-import { Descriptions } from "./Descriptions";
+import { Objective } from "./Objective";
 
 type Props = {
   accountId: string;
@@ -212,7 +212,7 @@ function Plans({ workspace, product, tree }: Props) {
 export function Overview({ children, ...props }: Props & { children: ReactNode }) {
   return (
     <div data-overview className="@container">
-      <Descriptions {...props} />
+      <Objective {...props} />
       <div className="grid gap-6 @min-[46rem]:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         <div className="min-w-0 space-y-6">
           <Attention {...props} />
