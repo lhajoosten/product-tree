@@ -1036,3 +1036,10 @@ The action panel identifies the revision a new decision will use. Earlier
 events and evidence stay attached to their original revisions. Reopen reviewed
 work explicitly before changing protected content. Conflicting saves preserve
 the proposed text for comparison with the latest saved version.
+
+### Product Inbox
+
+Open Inbox from the Explorer, Overview or Backlog. Only a title is needed.
+Ideas stay outside delivery totals. Open an idea to read its history or edit
+it. Owners and Editors can recover archived ideas from Inbox → Archived ideas.
+Viewers can read active ideas.

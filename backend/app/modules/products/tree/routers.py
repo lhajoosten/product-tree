@@ -10,6 +10,7 @@ from app.modules.products.tree import (
     descriptions,
     duplicating,
     execution,
+    ideas,
     mapping,
     recovery,
     renaming,
@@ -27,6 +28,7 @@ from app.modules.products.tree.exceptions import (
     EstimateChanged,
     EstimateRequired,
     ExecutionChanged,
+    IdeaChanged,
     ImpactChanged,
     MoveChanged,
     NameChanged,
@@ -39,15 +41,19 @@ from app.modules.products.tree.exceptions import (
     UndoUnavailable,
 )
 from app.modules.products.tree.schemas import (
+    ArchiveIdea,
     BacklogSwap,
     BlockerMessage,
     Duplicate,
+    EditIdea,
     EpicDescription,
     EstimateEdit,
     Execution,
     ExecutionEdit,
     FeatureDescription,
     GoalEdit,
+    Idea,
+    IdeaInput,
     Impact,
     Item,
     MoveFeature,
@@ -115,6 +121,37 @@ def tree_router() -> APIRouter:
         tags=["Products"],
         route_class=IdentityRoute,
     )
+
+    @router.post(
+        "/ideas",
+        status_code=201,
+        dependencies=[operation("tree.idea.capture")],
+        operation_id="captureIdea",
+    )
+    @raises(WorkspaceResourceNotFound)
+    async def capture_idea(body: IdeaInput, tree: EditTree) -> Idea:
+        """Capture a thought without a parent or a rank."""
+        row = await ideas.capture(tree, body)
+        return Idea.model_validate(row)
+
+    @router.get(
+        "/ideas/{idea_id}",
+        dependencies=[operation("tree.idea.history")],
+        operation_id="ideaHistory",
+    )
+    @raises(WorkspaceResourceNotFound)
+    async def idea_history(idea_id: UUID, tree: ReadTree) -> list[Idea]:
+        """Read an idea and the changes that led to it."""
+        return [Idea.model_validate(row) for row in await tree.idea_history(idea_id)]
+
+    @router.put(
+        "/ideas/{idea_id}", dependencies=[operation("tree.idea.change")], operation_id="changeIdea"
+    )
+    @raises(WorkspaceResourceNotFound, IdeaChanged)
+    async def change_idea(idea_id: UUID, body: EditIdea | ArchiveIdea, tree: EditTree) -> Idea:
+        """Only archived ideas may be restored."""
+        row = await ideas.change(tree, idea_id, body)
+        return Idea.model_validate(row)
 
     @router.get(
         "",

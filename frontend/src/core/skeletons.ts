@@ -110,6 +110,13 @@ const registry = {
     },
     variants: [
       {
+        name: "inbox",
+        example: "?view=inbox#product",
+        matches: (search) => search.get("view") === "inbox",
+        ready: "[data-inbox]",
+        sources: ["features/products/components/Inbox.tsx"],
+      },
+      {
         name: "productSettings",
         example: "?view=settings#product",
         matches: (search) => search.get("view") === "settings",

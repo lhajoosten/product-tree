@@ -1,3 +1,4 @@
+import { InboxLink } from "./Inbox";
 import { NewWorkButton } from "./NewWorkButton";
 import { workReferences } from "../lib/work-reference";
 import { useNavigate } from "@tanstack/react-router";
@@ -204,7 +205,10 @@ export function Backlog({
     <div data-product-body className={productBody({ className: "@container" })}>
       <div className={productHeading()}>
         <PageHeading focus>Product backlog</PageHeading>
-        {editable && <NewWorkButton label="New PBI" onClick={() => open("pbi")} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <InboxLink workspace={workspace} product={product} tree={tree} />
+          {editable && <NewWorkButton label="New PBI" onClick={() => open("pbi")} />}
+        </div>
       </div>
       <AccessFeedback />
       {action.feedback && (

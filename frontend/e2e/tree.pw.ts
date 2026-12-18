@@ -1,8 +1,11 @@
 import { delaySave } from "./delaySave";
 import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
-import type { Specification, TreeSnapshot } from "../src/api/generated/types.gen";
+import type { Idea, Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
+  zIdeaInput,
+  zEditIdea,
+  zArchiveIdea,
   zObjectiveEdit,
   zNewNote,
   zProductIcon,
@@ -4488,4 +4491,68 @@ test("saved versions stay read-only and show execution evidence against the righ
   await dialog.getByRole("combobox").selectOption("3");
   await expect(dialog.getByText("Old pickup policy")).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Edit|Save/ })).toHaveCount(0);
+});
+
+test("Inbox keeps ideas separate, records changes and restricts recovery", async ({ page }) => {
+  const tree: TreeSnapshot = backlog();
+  const state = await open(page, tree, "?view=backlog");
+  const history: Idea[] = [];
+  const id = crypto.randomUUID();
+  const endpoint = "**/api" + url + "/tree/ideas";
+  await page.route(endpoint, (route) => {
+    const body = zIdeaInput.parse(route.request().postDataJSON());
+    history.push({
+      id,
+      title: body.title,
+      context: body.context,
+      source: body.source,
+      revision: 1,
+      action: "capture",
+      created_at: new Date().toISOString(),
+      actor_id: id,
+      author_id: id,
+    });
+    tree.ideas = [history[0]];
+    return route.fulfill({ status: 201, json: history[0] });
+  });
+  await page.route(endpoint + "/" + id, (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: history });
+    const body = zEditIdea.or(zArchiveIdea).parse(route.request().postDataJSON());
+    expect(body.revision).toBe(history[0].revision);
+    history.unshift({ ...history[0], ...body, action: body.kind, revision: body.revision + 1 });
+    tree.ideas = [history[0]];
+    return route.fulfill({ json: history[0] });
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page
+    .getByRole("region", { name: "Product content" })
+    .getByRole("link", { name: /Inbox 0/ })
+    .click();
+  await expect(page.getByText(/No ideas to consider/)).toBeVisible();
+  await button("Capture idea").press("Enter");
+  await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
+  await page.keyboard.type("Repeat a previous order");
+  await button("Save idea").click();
+  await page.getByRole("button", { name: /^Repeat a previous order/ }).click();
+  await button("Edit idea").click();
+  await page.getByLabel("Source (optional)").fill("Interview");
+  await button("Save idea").click();
+  const row = page.getByRole("button", { name: /Repeat a previous order.*Interview/ });
+  await row.click();
+  await button("Archive").click();
+  await expect(page.getByText(/No ideas to consider/)).toBeVisible();
+  await button("Archived ideas").click();
+  await row.click();
+  await button("Restore").click();
+  await button("Back to Inbox").click();
+  await expect(row).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await row.click();
+  await expect(page.getByText("History", { exact: true })).toBeVisible();
+  await expect(button("Edit idea")).toHaveCount(0);
+  await expect(button("Archive")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(button("Capture idea")).toHaveCount(0);
+  await expect(button("Archived ideas")).toHaveCount(0);
 });

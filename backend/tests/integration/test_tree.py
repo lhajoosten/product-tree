@@ -40,6 +40,7 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
         assert response.status_code == 200, response.text
         return response.json()["id"]
 
+    await _inbox(owner, viewer, url, other)
     await change("icon", icon="chef")
     first = await change("release", name="v1")
     second = await change("release", name="v2")
@@ -86,6 +87,56 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
     await _descriptions(owner, viewer, url, other)
     await _discussion(owner, viewer, url, other, epic, feature)
     await _specification_flow(owner, viewer, url, other, draft, saved["pbis"][1]["id"])
+
+
+async def _inbox(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, other: str
+) -> None:
+    url = tree + "/ideas"
+    message = {"title": "  Repeat a previous order  "}
+    assert (await viewer.post(url, json=message)).status_code == 403
+    assert (await owner.post(url, json={"title": " "})).status_code == 422
+    assert (await owner.post(url, json={**message, "sprint": "4"})).status_code == 422
+    response = await owner.post(url, json=message)
+    assert response.status_code == 201
+    saved = response.json()
+    assert saved["title"] == "Repeat a previous order"
+    assert saved["revision"] == 1
+    assert saved["author_id"] == saved["actor_id"]
+    assert saved["context"] == ""
+    assert saved["source"] == ""
+    path = "/ideas/" + saved["id"]
+    assert (await owner.get(other + path)).status_code == 404
+    assert (await viewer.get(tree + path)).json() == [saved]
+    edit = {
+        "kind": "edit",
+        "revision": 1,
+        "title": "Repeat lunch",
+        "source": "Interview",
+        "context": "Use yesterday's lunch",
+    }
+    assert (await viewer.put(tree + path, json=edit)).status_code == 403
+    assert (await owner.put(other + path, json=edit)).status_code == 404
+    assert (await owner.put(tree + path, json=edit)).status_code == 200
+    assert (await owner.put(tree + path, json=edit)).status_code == 409
+    snapshot = (await viewer.get(tree)).json()
+    assert snapshot["ideas"][0]["title"] == edit["title"]
+    assert snapshot["pbis"] == []
+    assert snapshot["sprints"] == []
+    assert (
+        await owner.put(tree + path, json={"kind": "archive", "revision": 2})
+    ).status_code == 200
+    assert (await viewer.get(tree)).json()["ideas"] == []
+    assert (await viewer.get(tree + path)).status_code == 404
+    restore = {"kind": "restore", "revision": 3}
+    assert (await viewer.put(tree + path, json=restore)).status_code == 403
+    assert (await owner.put(tree + path, json={**edit, "revision": 3})).status_code == 409
+    assert (await owner.put(tree + path, json=restore)).status_code == 200
+    history = (await viewer.get(tree + path)).json()
+    assert [row["action"] for row in history] == ["restore", "archive", "edit", "capture"]
+    assert history[0]["source"] == "Interview"
+    assert history[0]["context"] == edit["context"]
+    assert history[-1] == saved
 
 
 async def _objective(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: str) -> None:

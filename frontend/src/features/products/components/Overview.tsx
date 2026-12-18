@@ -1,3 +1,4 @@
+import { InboxLink } from "./Inbox";
 import { RecentActivity } from "./Activity";
 import { tv } from "tailwind-variants";
 import { useContext, type ReactNode } from "react";
@@ -58,7 +59,10 @@ function Attention({ tree, workspace, accountId, product, select: openTask }: Pr
   const list = useRestoreRow();
   return (
     <section aria-label="Needs attention">
-      <h2 className={heading()}>Needs attention</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className={heading()}>Needs attention</h2>
+        <InboxLink workspace={workspace} product={product} tree={tree} />
+      </div>
       <div ref={list} className="mt-2 divide-y divide-divider">
         <BlockedTasks tree={tree} select={openTask} />
         {items.map((item) => (

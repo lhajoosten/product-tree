@@ -325,3 +325,21 @@ class ExecutionEvent(Base):
     parent_after: Mapped[Stage] = mapped_column(String)
     reason: Mapped[str | None] = mapped_column(String)
     __table_args__ = (ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),)
+
+
+class IdeaVersion(Base):
+    """Append-only idea history, serialized by the product lock."""
+
+    __tablename__ = "idea_versions"
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(primary_key=True)
+    author_id: Mapped[UUID]
+    actor_id: Mapped[UUID]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    action: Mapped[str] = mapped_column(String(12))
+    title: Mapped[str] = mapped_column(String(120))
+    source: Mapped[str] = mapped_column(String(240))
+    context: Mapped[str] = mapped_column(Text)

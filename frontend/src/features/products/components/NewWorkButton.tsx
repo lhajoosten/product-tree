@@ -1,7 +1,7 @@
 import { Plus } from "@/core/icons";
 
 type Props = {
-  label: "New feature" | "New epic" | "New PBI" | "New release" | "New sprint";
+  label: "Capture idea" | "New feature" | "New epic" | "New PBI" | "New release" | "New sprint";
   onClick: () => void;
 };
 

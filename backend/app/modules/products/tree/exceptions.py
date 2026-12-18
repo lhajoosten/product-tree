@@ -138,3 +138,11 @@ class BlockerResolved(ConflictException):
 
     code = "blocker_resolved"
     message = "This task blocker has already been resolved."
+
+
+@final
+class IdeaChanged(ConflictException):
+    """The idea has changed since it was opened."""
+
+    code = "idea_changed"
+    message = "The idea has changed. Reopen it before trying again."

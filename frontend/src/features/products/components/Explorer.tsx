@@ -75,6 +75,7 @@ type Create = (kind: "epic" | "feature" | "pbi" | "release", parentKey: string) 
 type Shortcut = Pick<ExplorerNode, "id" | "key" | "name" | "count">;
 export type ExplorerProps = {
   connectDrag?: (item: ExplorerNode) => TreeViewDrag | undefined;
+  renderInbox?: (close?: () => void) => React.ReactNode;
   renderFooter?: (close?: () => void) => React.ReactNode;
   mobileContext?: React.ReactNode;
   renderProductChoices: (close: () => void) => React.ReactNode;
@@ -242,6 +243,7 @@ export function Explorer({
   onCollapse,
   releases,
   onCreate,
+  renderInbox,
   renderFooter,
   mobileContext,
   renderProductChoices,
@@ -363,6 +365,7 @@ export function Explorer({
               className={toggle()}
             />
           </div>
+          {renderInbox?.(visible ? dismiss : undefined)}
           {nav.expandedKeys.has(root.key) && (
             <Scopes
               root={root}

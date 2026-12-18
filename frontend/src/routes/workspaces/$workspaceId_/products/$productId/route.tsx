@@ -9,7 +9,11 @@ function TreeRoute() {
 }
 
 function productView(value: unknown) {
-  return value === "settings" || value === "backlog" || value === "releases" || value === "sprint"
+  return value === "inbox" ||
+    value === "settings" ||
+    value === "backlog" ||
+    value === "releases" ||
+    value === "sprint"
     ? value
     : undefined;
 }
@@ -19,7 +23,7 @@ export const Route = createFileRoute("/workspaces/$workspaceId_/products/$produc
     search,
   ): {
     create?: "epic" | "release" | "feature" | "pbi" | "task";
-    view?: "settings" | "backlog" | "sprint" | "releases";
+    view?: "inbox" | "settings" | "backlog" | "sprint" | "releases";
     sprint?: string;
     board?: boolean;
     planning?: boolean;

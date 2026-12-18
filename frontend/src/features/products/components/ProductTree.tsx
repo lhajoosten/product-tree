@@ -1,3 +1,4 @@
+import { InboxLink, InboxPage } from "./Inbox";
 import { WorkEditing } from "../lib/work-editing";
 import { canAddTask } from "../lib/work-edits";
 import { FeaturePage } from "./FeaturePage";
@@ -568,6 +569,7 @@ function BranchDetails(props: OverviewProps) {
 
 function StructureOrRelease(props: OverviewProps) {
   const { view } = useSearch({ from: productRoute });
+  if (view === "inbox") return <InboxPage {...props} />;
   if (view === "settings") return <ProductSettings {...props} />;
   if (view !== "releases") return <Details {...props} />;
   return (
@@ -731,7 +733,7 @@ export function ProductTree({
   const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
   const { root, path, current, opened, grouping, group, toggle, select, collapse, activeKey } =
-    useTreeSelection(product, tree, view === "settings");
+    useTreeSelection(product, tree, view === "inbox" || view === "settings");
   useProductEntry(accountId, product.id, tree, path.length > 0, workspace.role !== "viewer");
   const release = tree.releases.find((item) => item.id === current.release);
   const allProducts = (
@@ -774,6 +776,15 @@ export function ProductTree({
             contentKey={view ? view + "/" + current.key : detailKey}
             explorer={
               <OrderedExplorer
+                renderInbox={(close) => (
+                  <InboxLink
+                    workspace={workspace}
+                    product={product}
+                    tree={tree}
+                    close={close}
+                    active={view === "inbox"}
+                  />
+                )}
                 renderFooter={(close) => (
                   <div className="mt-4 border-t border-divider pt-2">
                     <Link
