@@ -699,7 +699,7 @@ function Scope({
           {filtered.name} ×
         </button>
       )}
-      {!inline && (
+      {!inline && !path.length && (
         <button className="px-1 py-1 text-link hover:underline" onClick={() => select("product")}>
           Show whole product
         </button>

@@ -20,7 +20,7 @@ export function ScopeLink({
     <Link
       to="/workspaces/$workspaceId/products/$productId"
       params={{ workspaceId: workspace.id, productId: product.id }}
-      search={{ view: "backlog" }}
+      search={({ sprint, board, planning }) => ({ view: "backlog", sprint, board, planning })}
       hash={current.key}
       className="inline-flex min-h-10 items-center gap-2 rounded-md text-sm font-medium text-link hover:underline"
     >
