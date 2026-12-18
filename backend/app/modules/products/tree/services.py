@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.modules.products.public import Develop, pin_policy, require_decision
 from app.modules.products.tree import repositories as repo
+from app.modules.products.tree import versions
 from app.modules.products.tree.entities import (
     Criterion,
     Epic,
@@ -203,6 +204,7 @@ async def save_specification(
     if spec is None:
         spec = await tree.create_specification(pbi)
     await _require_editable(tree, pbi, edit)
+    await versions.preserve(tree, spec)
     criteria = await tree.criteria(spec.id)
     if isinstance(edit, TaskChange):
         await _edit_task(tree, spec.id, criteria, edit)
@@ -210,9 +212,7 @@ async def save_specification(
         spec.goal = edit.goal
     else:
         _edit_context(tree, spec, criteria, edit)
-    spec.revision += 1
-    await tree.flush_specification()
-    return await tree.load_specification(spec)
+    return await versions.advance(tree, spec)
 
 
 async def create_sprint(tree: repo.TreeWriter, name: str) -> Sprint:
@@ -294,7 +294,8 @@ async def _require_editable(
     if latest.get(None) == "cancelled":
         raise SpecificationChanged()
     if isinstance(edit, TaskChange) and edit.id is None:
-        if latest.get(None) in ("in_review", "implemented"):
+        # Completed children can advance the parent without a direct PBI event.
+        if history[-1].parent_after in ("in_review", "implemented"):
             raise SpecificationChanged()
         return
     affected = [latest.get(edit.id)] if isinstance(edit, TaskChange) else list(latest.values())

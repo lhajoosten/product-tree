@@ -126,9 +126,12 @@ async def _relocate(tree: TreeWriter, command: Relocate) -> None:
         key for key in command.original if key != request.id
     ]:
         raise UndoUnavailable()
+    if isinstance(request, MoveTask):
+        await moving.move_task(tree, request, restore_order=command.original)
+        return
     await moving.move(tree, request)
     await tree.operation.db.flush()
-    parent = request.destination.id if isinstance(request, MoveTask) else request.destination_id
+    parent = request.destination_id
     positions = {identifier: i for i, identifier in enumerate(command.original)}
     for row in await tree.siblings(request.kind, parent):
         row.sort_index = positions[row.id]

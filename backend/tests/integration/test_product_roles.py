@@ -385,10 +385,15 @@ async def _execution(r: Roles) -> None:
             assert response.status_code == 200, response.text
             view = response.json()
     assert view["parent"]["stage"] == "implemented"
+    assert (
+        await r.owner.put(spec, json={**edit, "revision": 3, "name": "Extra scope"})
+    ).status_code == 409
     assert view["version"] == 8
     reviewed = (await r.owner.get(spec)).json()
     goal = {"kind": "goal", "revision": reviewed["revision"], "goal": "Change"}
     assert (await r.owner.put(spec, json=goal)).status_code == 409
+    assert (await r.editor.get(spec + "/versions/3")).json() == reviewed
+    assert len((await r.owner.get(spec + "/versions")).json()) == 3
     assert (await r.owner.get(spec)).json() == reviewed
     rename_url = f"{r.root}/products/{r.first}/tree/name"
     for target in (
@@ -430,6 +435,11 @@ async def _execution(r: Roles) -> None:
             await r.owner.put(f"{r.root}/products/{r.first}/tree/move", json=move)
         ).status_code == 409
     assert (await r.owner.get(spec)).json() == reviewed
+    assert (
+        await r.owner.put(spec, json={**edit, "revision": 3, "name": "Extra scope"})
+    ).status_code == 200
+    assert (await r.editor.get(spec + "/versions/3")).json() == reviewed
+    assert len((await r.owner.get(spec + "/versions")).json()) == 4
 
 
 async def _policy_requests(r: Roles) -> None:

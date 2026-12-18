@@ -268,6 +268,14 @@ async def _specification_flow(
     ).status_code == 409
     created = (await owner.put(url, json=task)).json()
     task_id = created["tasks"][0]["id"]
+    versions = url + "/versions"
+    assert (await viewer.get(versions + "/1")).json() == saved
+    assert (await owner.get(other + path + "/versions/1")).status_code == 404
+    assert (await viewer.get(versions + "/3")).status_code == 404
+    metadata = (await viewer.get(versions)).json()
+    assert [v["revision"] for v in metadata] == [2, 1]
+    assert metadata[0]["actor_id"]
+    assert metadata[0]["saved_at"]
     await _task_blocker(owner, viewer, tree, other, pbi, task_id)
     assert (await owner.put(url, json=task)).status_code == 409
     assert (
@@ -321,6 +329,14 @@ async def _specification_flow(
     updated = (await viewer.get(url)).json()
     assert updated["revision"] == 6
     assert {**a, "name": "Hold"} in updated["tasks"]
+    # Simulate the current (pre-upgrade) baseline without attributable history.
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "DELETE FROM specification_versions WHERE revision=6 AND spec_id IN (SELECT id FROM pbi_specifications WHERE pbi_id=:pbi)"
+            ),
+            {"pbi": UUID(pbi)},
+        )
     goal = {"kind": "goal", "revision": 6, "goal": "Reserve available portions only"}
     assert (await viewer.put(url, json=goal)).status_code == 403
     assert (await owner.put(other + path, json=goal)).status_code == 404
@@ -333,6 +349,14 @@ async def _specification_flow(
     }
     assert (await owner.put(url, json={**goal, "goal": "Conflict"})).status_code == 409
     assert (await viewer.get(url)).json() == {**updated, "goal": goal["goal"], "revision": 7}
+    assert (await viewer.get(versions + "/2")).json() == created
+    assert (await viewer.get(versions + "/6")).json() == updated
+    assert (await viewer.get(versions)).json()[1] == {
+        "revision": 6,
+        "actor_id": None,
+        "saved_at": None,
+    }
+    assert len((await owner.get(versions)).json()) == 7
     await _rename(owner, viewer, tree, other)
     expected = [row["id"] for row in (await owner.get(url)).json()["tasks"]]
     request = {
@@ -377,6 +401,8 @@ async def _trash(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str)
     spec = (await owner.get(f"{tree}/pbis/{task['pbi_id']}/specification")).json()
     assert spec["tasks"] == []
     assert spec["criteria"]
+    past = f"{tree}/pbis/{task['pbi_id']}/specification/versions/{spec['revision'] - 1}"
+    assert (await viewer.get(past)).json()["tasks"] == []
     # A PBI retirement must hide active tasks without adopting the earlier deletion.
     parent = task["pbi_id"]
     new_task = {
@@ -400,6 +426,7 @@ async def _trash(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str)
         )
     ).status_code == 200
     assert all(t["pbi_id"] != parent for t in (await viewer.get(tree)).json()["tasks"])
+    assert (await viewer.get(past)).status_code == 404
     await _recover_tasks(owner, viewer, tree, parent, task["id"])
 
 
@@ -418,6 +445,10 @@ async def _recover_tasks(
     assert (await owner.put(recovery + retired_task["id"])).status_code == 204
     restored = (await owner.get(f"{tree}/pbis/{parent}/specification")).json()
     assert any(b["task_id"] == task_id for b in (await viewer.get(tree)).json()["blockers"])
+    versions = f"{tree}/pbis/{parent}/specification/versions/"
+    assert (await viewer.get(versions + str(restored["revision"]))).json() == restored
+    prior = (await viewer.get(versions + str(restored["revision"] - 1))).json()
+    assert all(t["id"] != task_id for t in prior["tasks"])
     assert next(t for t in restored["tasks"] if t["id"] == task_id)["criterion_ids"]
 
 
@@ -605,6 +636,9 @@ async def _move_task(
     assert (await owner.post(f"{tree}/undo/{token}")).status_code == 204
     restored = (await owner.get(source)).json()
     assert restored["tasks"] == current["tasks"]
+    previous = (await viewer.get(source + "/versions/" + str(current["revision"] + 1))).json()
+    assert previous["tasks"] == current["tasks"][1:]
+    assert (await viewer.get(source + "/versions/" + str(restored["revision"]))).json() == restored
     assert restored["revision"] == current["revision"] + 2
     replay = {
         **command,

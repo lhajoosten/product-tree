@@ -204,6 +204,20 @@ class PbiSpecification(Base):
     )
 
 
+class SpecificationVersion(Base):
+    """Append-only copies. Legacy baselines have no trustworthy author or save time."""
+
+    __tablename__ = "specification_versions"
+    spec_id: Mapped[UUID] = mapped_column(ForeignKey(PbiSpecification.id), primary_key=True)
+    revision: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"))
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    snapshot: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        CheckConstraint("(actor_id IS NULL) = (saved_at IS NULL)", name="ck_version_attribution"),
+    )
+
+
 class Criterion(Base):
     """Position provides a readable number, while links always use the ID."""
 

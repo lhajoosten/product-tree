@@ -29,6 +29,7 @@ from app.modules.products.tree.entities import (
     ReleaseEpic,
     ReleaseFeature,
     Retirement,
+    SpecificationVersion,
     Sprint,
     SprintMembership,
     Task,
@@ -41,6 +42,7 @@ from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceN
 from app.platform.persistence import Reader, Writer, translate_unique
 from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import defer
 
 
 @dataclass(frozen=True)
@@ -307,6 +309,37 @@ class TreeReader(Reader):
             tasks=[TaskRow(identifier, name, pbi) for identifier, name, pbi in tasks],
         )
 
+    async def version_index(self, pbi: UUID) -> list[SpecificationVersion]:
+        """Scope all reads through the active PBI, omitting large payloads."""
+        spec = await self.find_specification(pbi)
+        if not spec:
+            return []
+        return await self._list(
+            select(SpecificationVersion)
+            .options(defer(SpecificationVersion.snapshot))
+            .where(SpecificationVersion.spec_id == spec.id)
+            .order_by(SpecificationVersion.revision.desc())
+        )
+
+    async def version(self, spec: UUID, revision: int) -> SpecificationVersion | None:
+        """Read a copy for a specification already scoped by find_specification."""
+        return await self._session.get(SpecificationVersion, (spec, revision))
+
+    async def visible_tasks(self, ids: list[UUID]) -> set[UUID]:
+        """A saved copy never becomes an alternate way to access retired work."""
+        rows = await self._session.scalars(
+            select(Task.id)
+            .join(PbiSpecification)
+            .join(Pbi)
+            .where(
+                PbiSpecification.product_id == self.product.id,
+                Task.id.in_(ids),
+                Task.retirement_id.is_(None),
+                Pbi.retirement_id.is_(None),
+            )
+        )
+        return set(rows)
+
     async def find_specification(self, pbi: UUID) -> PbiSpecification | None:
         """Check PBI ownership before looking up its optional draft."""
         await self.require_item(Pbi, pbi)
@@ -528,6 +561,18 @@ class TreeWriter(TreeReader, Writer):
     async def remove_sprint_membership(self, membership: SprintMembership) -> None:
         """Remove the reviewed sprint membership."""
         await self._delete(membership)
+
+    def record_version(self, spec: PbiSpecification, snapshot: str, *, baseline: bool) -> None:
+        """Store the full content in the transaction that advanced it."""
+        self._add(
+            SpecificationVersion(
+                spec_id=spec.id,
+                revision=spec.revision,
+                snapshot=snapshot,
+                actor_id=None if baseline else self.operation.access.account_id,
+                saved_at=None if baseline else datetime.now(UTC),
+            )
+        )
 
     async def flush_specification(self) -> None:
         """Flush before reading back the updated specification."""

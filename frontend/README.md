@@ -1022,3 +1022,17 @@ task while a report is open. Reports follow the task on a move and remain in its
 history after resolution. They are informational and grant no execution actions.
 The execution response supplies missing first-start requirements under the
 effective policy. Only its allowed actions are offered.
+
+### Saved specification versions
+
+Open Version history from a PBI or task to inspect the read-only specification,
+criteria, task links and execution decisions for that revision. Each new save
+records its actor and time. The first edit of an older specification retains
+its previous content without attributing it to the new editor. Unrecorded older
+versions are unavailable. Task order alone is a presentation preference.
+Hidden tasks stay hidden in historical views.
+
+The action panel identifies the revision a new decision will use. Earlier
+events and evidence stay attached to their original revisions. Reopen reviewed
+work explicitly before changing protected content. Conflicting saves preserve
+the proposed text for comparison with the latest saved version.

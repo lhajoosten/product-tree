@@ -1,3 +1,4 @@
+import { VersionHistory } from "./VersionHistory";
 import { useWorkEditor } from "../hooks/use-work-editor";
 import { SpecificationQuestion } from "./SpecificationQuestion";
 import { useDraftEditor, type Mode } from "../hooks/use-draft-editor";
@@ -126,11 +127,13 @@ function DraftHeader({
   task,
   mode,
   revision,
+  children,
   isDraft,
 }: {
   task?: TaskDetail;
   mode?: Mode;
   revision: number;
+  children?: ReactNode;
   isDraft: boolean;
 }) {
   const heading = task ? "Task details" : mode === "task" ? "New task" : "Specification";
@@ -138,9 +141,12 @@ function DraftHeader({
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
       <h2 className="section-title">{heading}</h2>
-      <span className="metadata">
-        {label} · Revision {revision}
-      </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="metadata">
+          {label} · Revision {revision}
+        </span>
+        {children}
+      </div>
     </div>
   );
 }
@@ -168,12 +174,9 @@ function DraftBody({
 
   return (
     <section data-layout="draft" className="mt-6 border-t border-divider pt-5">
-      <DraftHeader
-        task={selected}
-        mode={active?.mode}
-        revision={draft.revision}
-        isDraft={isDraft}
-      />
+      <DraftHeader task={selected} mode={active?.mode} revision={draft.revision} isDraft={isDraft}>
+        {!active && <VersionHistory accountId={accountId} path={path} draft={latest} />}
+      </DraftHeader>
       {active ? (
         <DraftEditor
           accountId={accountId}

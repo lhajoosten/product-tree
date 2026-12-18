@@ -6,11 +6,15 @@ from uuid import UUID
 
 from app.modules.products.public import CardBackground, EstimateRule, ProductIcon, StartRequirement
 from app.modules.products.tree.lifecycle import Action, Stage
+from app.modules.products.tree.specification import (
+    Context,
+    Name,
+    Notes,
+    SavedSpecification,
+    TaskFields,
+)
 from app.platform.config import settings
 from pydantic import BaseModel, Field, StringConstraints, model_validator
-
-type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-
 
 type DescriptionText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)
@@ -443,19 +447,6 @@ class BacklogSwap(BaseModel, extra="forbid"):
         return self
 
 
-type Notes = Annotated[str, StringConstraints(max_length=10000)]
-
-
-class Context(BaseModel, extra="forbid"):
-    """All sections may be incomplete while drafting."""
-
-    goal: Notes
-    scope: Notes
-    rules: Notes
-    examples: Notes
-    questions: Notes
-
-
 class CriterionEdit(BaseModel, extra="forbid"):
     """Null appends a criterion. Existing wording can change without retargeting links."""
 
@@ -479,15 +470,6 @@ class SpecificationEdit(Context):
     criteria: list[CriterionEdit]
 
 
-class TaskFields(BaseModel, extra="forbid"):
-    """The intended change, boundaries and explicit criteria for one task."""
-
-    name: Name
-    change: Notes
-    limits: Notes
-    criterion_ids: list[UUID]
-
-
 class TaskEdit(TaskFields):
     """Null creates a new task under the addressed PBI."""
 
@@ -503,26 +485,18 @@ class TaskEdit(TaskFields):
         return self
 
 
-class TaskDetail(TaskFields):
-    """An individually addressable task."""
+class Specification(SavedSpecification):
+    """The saved content plus current runtime capabilities."""
 
-    id: UUID
-
-
-class CriterionDetail(BaseModel, from_attributes=True):
-    """A stable target for task links."""
-
-    id: UUID
-    text: str
+    can_ask: bool = Field(default_factory=lambda: settings.local_agents)
 
 
-class Specification(Context):
-    """One consistent revision of a PBI and its optional decomposition."""
+class RevisionSummary(BaseModel, from_attributes=True):
+    """One retained specification. Legacy baselines lack attribution."""
 
     revision: int
-    criteria: list[CriterionDetail]
-    tasks: list[TaskDetail]
-    can_ask: bool = Field(default_factory=lambda: settings.local_agents)
+    actor_id: UUID | None
+    saved_at: datetime | None
 
 
 class ExecutionEdit(BaseModel, extra="forbid"):

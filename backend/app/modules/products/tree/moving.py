@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from app.modules.products.tree import versions
 from app.modules.products.tree.entities import Epic, Feature, Pbi
 from app.modules.products.tree.exceptions import MoveChanged
 from app.modules.products.tree.execution import progress
@@ -69,7 +70,10 @@ async def _check_parent(tree: TreeWriter, parent: TaskParent, leaving: UUID | No
         raise MoveChanged()
 
 
-async def _task(tree: TreeWriter, change: MoveTask) -> None:
+async def move_task(
+    tree: TreeWriter, change: MoveTask, *, restore_order: list[UUID] | None = None
+) -> None:
+    """Finish undo ordering before freezing the destination revision."""
     if change.source.id == change.destination.id:
         raise MoveChanged()
     await _check_parent(tree, change.source, change.id)
@@ -85,10 +89,17 @@ async def _task(tree: TreeWriter, change: MoveTask) -> None:
         c.id for c in await tree.criteria(dest.id)
     ):
         raise MoveChanged()
+    await versions.preserve(tree, source)
+    await versions.preserve(tree, dest)
     task.sort_index = None
-    source.revision += 1
-    dest.revision += 1
     await tree.save_task(dest.id, task, task.name, task.change, task.limits, tuple(links))
+    if restore_order is not None:
+        await tree.flush_specification()
+        positions = {identifier: i for i, identifier in enumerate(restore_order)}
+        for sibling in await tree.siblings("task", change.destination.id):
+            sibling.sort_index = positions[sibling.id]
+    await versions.advance(tree, source)
+    await versions.advance(tree, dest)
 
 
 async def move(tree: TreeWriter, change: MoveFeature | MovePbi | MoveTask) -> None:
@@ -98,4 +109,4 @@ async def move(tree: TreeWriter, change: MoveFeature | MovePbi | MoveTask) -> No
     elif isinstance(change, MovePbi):
         await _pbi(tree, change)
     else:
-        await _task(tree, change)
+        await move_task(tree, change)

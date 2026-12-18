@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from app.modules.products.public import CardBackground, ProductIcon, ProductView
+from app.modules.products.tree import versions
 from app.modules.products.tree.execution import Progress, parent_stage
 from app.modules.products.tree.lifecycle import Stage
 from app.modules.products.tree.repositories import SpecificationRows, TreeRows
@@ -10,7 +11,6 @@ from app.modules.products.tree.schemas import (
     Activity,
     BacklogPosition,
     Blocker,
-    CriterionDetail,
     Draft,
     Execution,
     GoalEdit,
@@ -22,7 +22,6 @@ from app.modules.products.tree.schemas import (
     Specification,
     SpecificationEdit,
     SprintPlan,
-    TaskDetail,
     TaskEdit,
     TaskSummary,
     TreeSnapshot,
@@ -138,38 +137,8 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
 
 
 def specification(rows: SpecificationRows | None) -> Specification:
-    """An untouched PBI is an empty draft with revision zero."""
-    if rows is None:
-        return Specification(
-            revision=0,
-            goal="",
-            scope="",
-            rules="",
-            examples="",
-            questions="",
-            criteria=[],
-            tasks=[],
-        )
-    spec = rows.spec
-    return Specification(
-        revision=spec.revision,
-        goal=spec.goal,
-        scope=spec.scope,
-        rules=spec.rules,
-        examples=spec.examples,
-        questions=spec.questions,
-        criteria=[CriterionDetail.model_validate(c) for c in rows.criteria],
-        tasks=[
-            TaskDetail(
-                id=t.id,
-                name=t.name,
-                change=t.change,
-                limits=t.limits,
-                criterion_ids=rows.links.get(t.id, []),
-            )
-            for t in rows.tasks
-        ],
-    )
+    """Combine content with runtime capabilities only at the API boundary."""
+    return Specification.model_validate(versions.specification(rows), from_attributes=True)
 
 
 def execution_view(view: Progress) -> Execution:

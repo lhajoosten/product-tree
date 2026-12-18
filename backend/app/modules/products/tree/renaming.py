@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from app.modules.products.public import rename_product
+from app.modules.products.tree import versions
 from app.modules.products.tree.entities import Epic, Feature, Pbi, Release, Sprint
 from app.modules.products.tree.exceptions import NameChanged, SpecificationChanged
 from app.modules.products.tree.execution import progress
@@ -32,8 +33,9 @@ async def rename(tree: TreeWriter, change: RenameItem | RenameTask) -> None:
             raise WorkspaceResourceNotFound()
         await _editable(tree, change.pbi_id, task.id)
         _check(task.name, change.expected_name)
-        spec.revision += 1
+        await versions.preserve(tree, spec)
         await tree.rename(task, change.name)
+        await versions.advance(tree, spec)
         return
     if change.kind == "product":
         if change.id != tree.product.id:
