@@ -10,6 +10,7 @@ import { tv } from "tailwind-variants";
 import { ProductChoices } from "./ProductChoices";
 import { Creation } from "../lib/creation";
 import { CreationDialog } from "./CreateWork";
+import { releaseSubtitle } from "../lib/release-subtitle";
 import { Releases } from "./Releases";
 import { useCreateFocus } from "../hooks/use-create-focus";
 import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
@@ -735,7 +736,6 @@ export function ProductTree({
   const { root, path, current, opened, grouping, group, toggle, select, collapse, activeKey } =
     useTreeSelection(product, tree, view === "inbox" || view === "settings");
   useProductEntry(accountId, product.id, tree, path.length > 0, workspace.role !== "viewer");
-  const release = tree.releases.find((item) => item.id === current.release);
   const allProducts = (
     <Link
       to="/workspaces/$workspaceId"
@@ -841,7 +841,7 @@ export function ProductTree({
                 onSelect={select}
                 background={tree.background}
                 icon={tree.icon}
-                subtitle={release ? "Draft " + release.name : "No releases published"}
+                subtitle={releaseSubtitle(tree.releases, current.release)}
                 onCollapse={collapse}
               />
             }

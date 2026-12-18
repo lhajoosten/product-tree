@@ -119,7 +119,7 @@ def recovery_router() -> APIRouter:
         return retirement.entries(await recovery.visible(op))
 
     @router.put("/{record_id}", status_code=204, dependencies=[operation("workspace.restore")])
-    @raises(WorkspaceResourceNotFound, RestoreConflict, RestoreParent)
+    @raises(WorkspaceResourceNotFound, RestoreConflict, RestoreParent, ReleaseBlocked)
     async def restore_workspace_item(record_id: UUID, op: RecoveryAccess) -> None:
         """Recheck visibility and lock the current product before restoring."""
         await recovery.restore_visible(op, record_id)
@@ -263,6 +263,7 @@ def tree_router() -> APIRouter:
         BacklogChanged,
         MoveChanged,
         UndoUnavailable,
+        ReleaseBlocked,
     )
     async def undo_change(product_id: UUID, token: UUID, op: RecoveryAccess) -> None:
         """Reverse one recent eligible change made by this actor."""

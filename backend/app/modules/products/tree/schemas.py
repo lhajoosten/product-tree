@@ -14,7 +14,7 @@ from app.modules.products.tree.specification import (
     TaskFields,
 )
 from app.platform.config import settings
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
 type DescriptionText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)
@@ -349,10 +349,28 @@ class ReleaseAssessment(BaseModel):
     accepted: ReleaseAcceptance | None
 
 
+class PublicationEvent(BaseModel, extra="forbid"):
+    """Provider sequence orders deliveries independently of arrival time."""
+
+    event_id: UUID
+    sequence: int = Field(ge=1)
+    source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    occurred_at: AwareDatetime
+    state: Literal["awaiting", "failed", "confirmed"]
+
+
+class PublicationRecord(BaseModel, extra="forbid"):
+    """Only the trusted reconciler may populate this private record."""
+
+    acceptance: ReleaseAcceptance
+    events: list[PublicationEvent]
+
+
 class ReleasePlan(Item):
     """Planning metadata, independent of delivery or acceptance."""
 
     accepted: ReleaseAcceptance | None = None
+    publication: list[PublicationEvent] = Field(default_factory=list)
     promise: str | None = None
     target_date: date | None = None
     version: int = 0
