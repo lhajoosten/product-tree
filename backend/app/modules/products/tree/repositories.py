@@ -423,6 +423,12 @@ class TreeReader(Reader):
             )
         )
 
+    async def has_active_sprint(self) -> bool:
+        """Read under the same product lock as the transition."""
+        return await self._exists(
+            select(Sprint.id).where(Sprint.product_id == self.product.id, Sprint.state == "active")
+        )
+
     async def sprint_name_taken(self, name: str) -> bool:
         """Compare names with the same normalization as the unique index."""
         return await self._exists(

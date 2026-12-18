@@ -36,6 +36,7 @@ from app.modules.products.tree.exceptions import (
     RestoreConflict,
     RestoreParent,
     SpecificationChanged,
+    SprintChanged,
     SprintConflict,
     SprintNameTaken,
     UndoUnavailable,
@@ -46,6 +47,7 @@ from app.modules.products.tree.schemas import (
     BlockerMessage,
     Duplicate,
     EditIdea,
+    EditSprint,
     EpicDescription,
     EstimateEdit,
     Execution,
@@ -85,7 +87,9 @@ from app.modules.products.tree.schemas import (
     Specification,
     SpecificationEdit,
     SprintAssignment,
+    SprintSummary,
     SprintTransfer,
+    StartSprint,
     TaskEdit,
     TreeChange,
     TreeSnapshot,
@@ -415,9 +419,30 @@ def tree_router() -> APIRouter:
         dependencies=[operation("tree.create_sprint")],
     )
     @raises(WorkspaceResourceNotFound, SprintNameTaken)
-    async def plan_sprint(body: NewSprint, tree: EditTree) -> Item:
+    async def plan_sprint(body: NewSprint, tree: EditTree) -> SprintSummary:
         """Create an empty sprint for this product."""
-        return Item.model_validate(await services.create_sprint(tree, body.name))
+        return SprintSummary.model_validate(await services.create_sprint(tree, body.name))
+
+    @router.put(
+        "/sprints/{sprint_id}",
+        operation_id="updateSprint",
+        status_code=204,
+        dependencies=[operation("tree.sprint.update")],
+    )
+    @raises(WorkspaceResourceNotFound, SprintChanged)
+    async def update_sprint(
+        sprint_id: UUID, body: EditSprint | StartSprint, tree: EditTree
+    ) -> None:
+        """Edit details or explicitly start a sprint."""
+        plan = await services.reviewed_sprint(tree, sprint_id, body.version)
+        if isinstance(body, StartSprint):
+            await services.start_sprint(tree, plan)
+        else:
+            plan.goal = body.goal
+            plan.start_date = body.start_date
+            plan.end_date = body.end_date
+            plan.capacity_minutes = body.capacity_minutes
+        plan.version += 1
 
     @router.put(
         "/pbis/{pbi_id}/sprint",

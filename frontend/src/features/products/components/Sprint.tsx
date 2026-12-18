@@ -6,6 +6,7 @@ import { useAppForm, useStore } from "@/core/form/use-app-form";
 import { FormTextField } from "@/core/form/fields";
 import { Button } from "@/core/ui/Button";
 import { List } from "@/core/icons";
+import { SprintDetails } from "./SprintDetails";
 import { SprintProgress } from "./SprintProgress";
 import { SprintBoard } from "./SprintBoard";
 import { estimateLabel, needsPlanningEstimate } from "./Estimate";
@@ -113,7 +114,10 @@ function NewSprint({
 
 function PlanPicker({ plans, selected, choose }: PickerProps) {
   if (!plans.length) return <p>No sprints yet.</p>;
-  const options = plans.map((plan) => ({ value: plan.id, label: plan.name }));
+  const options = plans.map((plan) => ({
+    value: plan.id,
+    label: plan.name + " · " + (plan.state === "active" ? "Active" : "Planned"),
+  }));
   if (!selected) options.unshift({ value: "", label: "Choose a sprint" });
   return (
     <Select
@@ -347,11 +351,15 @@ function SprintItems({
         <PlanPicker plans={tree.sprints ?? []} selected={plan} choose={choose} />
         <SprintModes editable={editable} current={current} choose={mode} busy={busy} />
       </div>
-      <SprintProgress
-        planned={planned}
-        plan={plan}
-        outside={plan.pbi_ids.length - planned.length}
-      />
+      <SprintProgress planned={planned} plan={plan} outside={plan.pbi_ids.length - planned.length}>
+        <SprintDetails
+          plan={plan}
+          workspace={workspace}
+          accountId={accountId}
+          productId={productId}
+          active={tree.sprints?.find((s) => s.state === "active")}
+        />
+      </SprintProgress>
       {current !== "Board" && (
         <p className="mt-3 text-sm text-muted">
           {planned.length} of {backlog.length} {backlog.length === 1 ? "PBI" : "PBIs"} in this

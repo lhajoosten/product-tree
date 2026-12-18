@@ -146,3 +146,11 @@ class IdeaChanged(ConflictException):
 
     code = "idea_changed"
     message = "The idea has changed. Reopen it before trying again."
+
+
+@final
+class SprintChanged(ConflictException):
+    """The reviewed plan or active sprint has changed."""
+
+    code = "sprint_changed"
+    message = "Review the current plan. Only one sprint can be active per product."

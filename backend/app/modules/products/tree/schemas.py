@@ -1,6 +1,6 @@
 """Creation and planning contracts for the product explorer."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -299,7 +299,46 @@ class NewSprint(BaseModel, extra="forbid"):
     name: Name
 
 
-class SprintPlan(Item):
+class EditSprint(BaseModel, extra="forbid"):
+    """Set or clear the optional plan details."""
+
+    kind: Literal["edit"]
+    version: int = Field(ge=0)
+    goal: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+        | None
+    )
+    start_date: date | None
+    end_date: date | None
+    capacity_minutes: int | None = Field(gt=0, le=2147483647, strict=True)
+
+    @model_validator(mode="after")
+    def schedule(self) -> EditSprint:
+        """A single known date is allowed."""
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("End date must be on or after start date.")
+        return self
+
+
+class StartSprint(BaseModel, extra="forbid"):
+    """Selection alone never changes lifecycle state."""
+
+    kind: Literal["start"]
+    version: int = Field(ge=0)
+
+
+class SprintSummary(Item):
+    """Older recovery snapshots represent undated plans."""
+
+    goal: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    capacity_minutes: int | None = None
+    version: int = 0
+    state: Literal["planned", "active"] = "planned"
+
+
+class SprintPlan(SprintSummary):
     """References to existing backlog work."""
 
     pbi_ids: list[UUID]

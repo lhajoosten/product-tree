@@ -131,7 +131,17 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
             for p in rows.pbis
         ],
         sprints=[
-            SprintPlan(id=s.id, name=s.name, pbi_ids=rows.sprint_members.get(s.id, []))
+            SprintPlan(
+                id=s.id,
+                name=s.name,
+                goal=s.goal,
+                start_date=s.start_date,
+                end_date=s.end_date,
+                capacity_minutes=s.capacity_minutes,
+                version=s.version,
+                state=s.state,
+                pbi_ids=rows.sprint_members.get(s.id, []),
+            )
             for s in rows.sprints
         ],
         tasks=tasks,

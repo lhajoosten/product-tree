@@ -1,5 +1,6 @@
 import { requireSuccess } from "./failure";
 import {
+  updateSprint,
   editObjectiveApiWorkspacesWorkspaceIdProductsProductIdTreeObjectivePut,
   recordBlockerApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdTasksTaskIdBlockersPost as recordBlocker,
   resolveBlockerApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdTasksTaskIdBlockersBlockerIdResolutionPut as resolveBlocker,
@@ -22,6 +23,7 @@ import {
 import type {
   DescribeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPutData,
   DuplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePostData,
+  UpdateSprintData,
   ObjectiveEdit,
   NewNote,
   SiblingOrder,
@@ -239,4 +241,8 @@ export async function saveBlocker(
     ? await resolveBlocker({ path: { ...path, blocker_id: resolve }, body })
     : await recordBlocker({ path, body });
   requireSuccess(result);
+}
+
+export async function reviseSprint(path: UpdateSprintData["path"], body: UpdateSprintData["body"]) {
+  requireSuccess(await updateSprint({ path, body }));
 }

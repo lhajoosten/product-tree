@@ -18,6 +18,7 @@ import {
   zSprintAssignment,
   zSprintTransfer,
   zNewSprint,
+  zUpdateSprintBody,
   zSpecificationEdit,
   zGoalEdit,
   zTaskEdit,
@@ -4696,4 +4697,61 @@ test("scoped backlog preserves the chosen sprint and list mode through inspectio
   await expect(chip).toBeVisible();
   await expect(page.getByText("1 sprint PBI outside this selection.")).toBeVisible();
   await expect(button("Planning")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("sprint planning keeps legacy membership, validates dates and starts explicitly", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const earlier = { id: crypto.randomUUID(), name: "Earlier", pbi_ids: [] };
+  const delivery = { id: crypto.randomUUID(), name: "Delivery week", pbi_ids: [tree.pbis[0].id] };
+  tree.sprints = [earlier, delivery];
+  const state = await open(page, tree, "?view=sprint&sprint=" + delivery.id);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  let writes = 0;
+  await page.route("**/tree/sprints/" + delivery.id, (route) => {
+    const body = zUpdateSprintBody.parse(route.request().postDataJSON());
+    expect(body.version).toBe(writes);
+    writes++;
+    if (body.kind === "start") Object.assign(delivery, { state: "active", version: writes });
+    else
+      Object.assign(delivery, {
+        goal: body.goal,
+        start_date: body.start_date,
+        end_date: body.end_date,
+        capacity_minutes: body.capacity_minutes,
+        version: writes,
+      });
+    return route.fulfill({ status: 204 });
+  });
+  await expect(page.getByText(/No dates · No capacity set/)).toBeVisible();
+  await button("Edit plan").press("Enter");
+  await page.getByLabel("Sprint goal").fill("Finish checkout");
+  await page.getByLabel("Start date").fill("2026-12-10");
+  await page.getByLabel("End date").fill("2026-12-09");
+  await expect(button("Save plan")).toBeDisabled();
+  await expect(page.getByRole("alert")).toContainText("End date");
+  await page.getByLabel("End date").fill("2026-12-22");
+  await page.getByLabel("Capacity (minutes)").fill("900");
+  await button("Save plan").click();
+  await expect(page.getByText("Finish checkout", { exact: true })).toBeVisible();
+  expect(writes).toBe(1);
+  page.once("dialog", (d) => d.dismiss());
+  await button("Start sprint").click();
+  expect(writes).toBe(1);
+  page.once("dialog", (d) => d.accept());
+  await button("Start sprint").click();
+  await expect(button("Start sprint")).toHaveCount(0);
+  await page.goto(url + "?view=sprint");
+  await expect(page.getByRole("combobox", { name: "Selected sprint" })).toHaveValue(delivery.id);
+  await button("Planning").click();
+  await expect(button("Remove Card from Delivery week")).toBeVisible();
+  await page.getByRole("combobox", { name: "Selected sprint" }).selectOption(earlier.id);
+  await expect(page.getByText("Delivery week is active")).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Selected sprint" })).toHaveValue(earlier.id);
+  await expect(button("Edit plan")).toHaveCount(0);
+  await expect(button("Start sprint")).toHaveCount(0);
+  expect(writes).toBe(2);
 });

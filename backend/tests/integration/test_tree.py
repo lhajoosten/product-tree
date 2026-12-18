@@ -989,6 +989,65 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
     assert (await owner.get(tree)).json()["sprints"] == after["sprints"]
     await _transfer_checks(owner, viewer, tree, a, second["id"], sprint["id"], foreign["id"])
 
+    await _sprint_lifecycle(owner, viewer, tree, sprint["id"], second["id"], foreign["id"])
+
+
+async def _sprint_lifecycle(
+    owner: httpx.AsyncClient,
+    viewer: httpx.AsyncClient,
+    tree: str,
+    first: str,
+    second: str,
+    foreign: str,
+) -> None:
+    before = (await owner.get(tree)).json()["sprints"]
+    assert all(
+        plan["state"] == "planned"
+        and plan["start_date"] is None
+        and plan["capacity_minutes"] is None
+        for plan in before
+    )
+    endpoint = tree + "/sprints/"
+    path = endpoint + first
+    edit = {
+        "kind": "edit",
+        "version": 0,
+        "goal": "One pickup",
+        "capacity_minutes": 1,
+        "start_date": "2026-12-10",
+        "end_date": "2026-12-22",
+    }
+    assert (await viewer.put(path, json=edit)).status_code == 403
+    assert (await owner.put(endpoint + foreign, json=edit)).status_code == 404
+    for changes in (
+        {"capacity_minutes": -1},
+        {"end_date": "2026-12-09"},
+        {"start_date": "2026-02-29"},
+    ):
+        assert (await owner.put(path, json={**edit, **changes})).status_code == 422
+    assert (await owner.put(path, json=edit)).status_code == 204
+    assert (await owner.put(path, json=edit)).status_code == 409
+    start = {"kind": "start", "version": 1}
+    assert (await viewer.put(path, json=start)).status_code == 403
+    async with _client() as rival:
+        rival.cookies.update(owner.cookies)
+        responses = await asyncio.gather(
+            owner.put(path, json=start),
+            rival.put(endpoint + second, json={"kind": "start", "version": 0}),
+        )
+    assert sorted(response.status_code for response in responses) == [204, 409]
+    plans = (await viewer.get(tree)).json()["sprints"]
+    assert sum(plan["state"] == "active" for plan in plans) == 1
+    assert [plan["pbi_ids"] for plan in plans] == [plan["pbi_ids"] for plan in before]
+    assert plans[0]["capacity_minutes"] == 1
+    assert plans[0]["goal"] == "One pickup"
+    assert plans[0]["end_date"] == "2026-12-22"
+    active = next(plan for plan in plans if plan["state"] == "active")
+    impact = (
+        await owner.post(tree + "/impact", json={"kind": "sprint", "id": active["id"]})
+    ).json()
+    assert impact["blocked"] == "Close the active sprint first."
+
 
 async def _transfer_checks(
     owner: httpx.AsyncClient,

@@ -1,6 +1,7 @@
 """Product-local planning and draft rules under an existing product lock."""
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import UUID
 
 from app.modules.products.public import Develop, pin_policy, require_decision
@@ -21,6 +22,7 @@ from app.modules.products.tree.exceptions import (
     EstimateChanged,
     EstimateRequired,
     SpecificationChanged,
+    SprintChanged,
     SprintConflict,
     SprintNameTaken,
 )
@@ -213,6 +215,23 @@ async def save_specification(
     else:
         _edit_context(tree, spec, criteria, edit)
     return await versions.advance(tree, spec)
+
+
+async def reviewed_sprint(tree: repo.TreeWriter, identifier: UUID, version: int) -> Sprint:
+    """Reject concurrent changes to the displayed plan."""
+    plan = await tree.require_item(Sprint, identifier)
+    if plan.version != version:
+        raise SprintChanged()
+    return plan
+
+
+async def start_sprint(tree: repo.TreeWriter, plan: Sprint) -> None:
+    """Serialize starts across the entire product. Capacity stays advisory."""
+    if plan.state != "planned" or await tree.has_active_sprint():
+        raise SprintChanged()
+    plan.state = "active"
+    plan.started_at = datetime.now(UTC)
+    plan.started_by = tree.operation.access.account_id
 
 
 async def create_sprint(tree: repo.TreeWriter, name: str) -> Sprint:

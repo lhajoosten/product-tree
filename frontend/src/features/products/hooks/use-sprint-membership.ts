@@ -1,4 +1,4 @@
-import type { TreeSnapshot } from "@/api/generated/types.gen";
+import type { SprintPlan } from "@/api/generated/types.gen";
 import { useAppMutation, writeQuery } from "@/core/query/query";
 import { assignSprint, transferSprint } from "@/api/tree";
 import { useTreeWrite } from "./use-tree-write";
@@ -7,7 +7,10 @@ type Membership = { id: string; sprint: string; included: boolean };
 
 export type SprintChange = Membership | { id: string; sprint: string; source: string };
 
-function preview(sprints: TreeSnapshot["sprints"], { id, sprint, included }: Membership) {
+function preview<T extends SprintPlan>(
+  sprints: T[] | undefined,
+  { id, sprint, included }: Membership,
+) {
   const plans = sprints ?? [];
   if (included && plans.some((plan) => plan.pbi_ids.includes(id))) return plans;
   return plans.map((plan) =>

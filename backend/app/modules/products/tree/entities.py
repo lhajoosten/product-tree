@@ -1,6 +1,7 @@
 """Product-local hierarchy, explicit release scope and PBI records."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 from app.modules.products.tree.lifecycle import Action, Stage
@@ -284,6 +285,24 @@ class Sprint(NamedItem, Base):
     """A named selection of work across product branches."""
 
     __tablename__ = "sprints"
+    goal: Mapped[str | None] = mapped_column(Text)
+    start_date: Mapped[date | None]
+    end_date: Mapped[date | None]
+    capacity_minutes: Mapped[int | None]
+    state: Mapped[Literal["planned", "active"]] = mapped_column(
+        String(12), server_default="planned"
+    )
+    version: Mapped[int] = mapped_column(server_default="0")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_by: Mapped[UUID | None]
+    __table_args__ = (
+        CheckConstraint("capacity_minutes > 0", name="ck_sprint_capacity"),
+        CheckConstraint("start_date <= end_date", name="ck_sprint_dates"),
+        CheckConstraint("state IN ('planned','active')", name="ck_sprint_state"),
+    )
+
+
+Index("uq_active_sprint", Sprint.product_id, unique=True, postgresql_where=Sprint.state == "active")
 
 
 Index(
