@@ -1,4 +1,4 @@
-import { Descriptions } from "./Descriptions";
+import { FeaturePage } from "./FeaturePage";
 import { Renaming } from "../lib/renaming";
 import { RecoveryButton, RetirementProvider } from "./Retirement";
 import { OrderedExplorer } from "./Reorder";
@@ -363,7 +363,9 @@ function ReturnToList() {
           ? "Back to releases"
           : origin.search.view === "sprint"
             ? "Back to sprint"
-            : "Back to overview"}
+            : origin.hash.includes("/feature/")
+              ? "Back to feature"
+              : "Back to overview"}
     </button>
   );
 }
@@ -442,7 +444,7 @@ function BranchCreation(props: DetailProps) {
   const { current, workspace } = props;
   const { create } = useSearch({ from: productRoute });
   if (workspace.role === "viewer") return null;
-  const label = current.kind === "feature" ? "New PBI" : "Add to " + current.name;
+  const label = "Add to " + current.name;
   return (
     <details key={current.key} open={create ? true : undefined} className="mt-4">
       <summary className="cursor-pointer text-sm font-semibold text-link">{label}</summary>
@@ -454,6 +456,7 @@ type OverviewProps = DetailProps & { choice: MeasureChoice };
 function BranchDetails(props: OverviewProps) {
   const { open } = useContext(Creation);
   const { workspace, tree, current, select } = props;
+  if (current.kind === "feature") return <FeaturePage key={current.key} {...props} />;
   if (current.kind === "epic") return <EpicPage key={current.key} {...props} />;
   const items = backlogItems(tree, current);
   if (current.kind === "product")
@@ -473,7 +476,6 @@ function BranchDetails(props: OverviewProps) {
     );
   return (
     <>
-      <Descriptions key={current.key} {...props} />
       <StructureCounts root={false} tree={tree} count={items.length} />
       {!!items.length && <ProgressBreakdown items={items} {...props.choice} />}
       {current.kind === "unscheduled" && (
@@ -541,6 +543,9 @@ function Details(props: OverviewProps) {
             create={props.workspace.role === "viewer" ? undefined : open}
           />
         </div>
+        {current.kind === "feature" && props.workspace.role !== "viewer" && (
+          <NewWorkButton label="New PBI" onClick={() => open("pbi", current.key)} />
+        )}
         {current.kind === "epic" && props.workspace.role !== "viewer" && (
           <NewWorkButton label="New feature" onClick={() => open("feature", current.key)} />
         )}

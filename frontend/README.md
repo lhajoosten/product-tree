@@ -715,6 +715,11 @@ An epic explains the problem, desired outcome and success measure. Its
 contributing features show each capability and scoped open work. Use New
 feature to create under the epic or Manage release scope to include an
 existing feature. View backlog keeps the current epic and release filter.
+
+Feature pages explain capability, scope, exclusions, business rules and examples.
+These edits leave revisioned PBI specifications untouched. Inspect delivery
+work in place or open the feature backlog to change priority. New PBI starts
+with the selected feature and release.
 Open **Progress details** to switch between counts and estimated effort.
 Choose **Create work** for a new PBI, epic, feature, release, sprint or product.
 **New PBI** focuses the title and uses the selected feature when available.

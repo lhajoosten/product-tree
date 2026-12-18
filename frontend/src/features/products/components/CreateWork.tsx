@@ -190,8 +190,12 @@ function Receipt({
     close();
     if (kind === "sprint")
       return void navigate({ search: { view: "sprint", sprint: item.id }, hash: "product" });
-    if (kind === "feature" && release)
-      return void navigate({ search: {}, hash: release + "/feature/" + item.id });
+    const scope = props.request.key?.split("/")[0];
+    if ((kind === "feature" || kind === "pbi") && scope && scope !== "product")
+      return void navigate({
+        search: {},
+        hash: (release || "unscheduled") + "/" + kind + "/" + item.id,
+      });
     return void navigate({
       search: kind === "release" ? { view: "releases" } : {},
       hash: kind === "release" ? item.id : "product/" + kind + "/" + item.id,
