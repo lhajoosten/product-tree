@@ -5058,3 +5058,53 @@ test("release acceptance requires an exact owner confirmation and preserves lock
   await verifyPublication(page, release);
   expect(writes).toBe(2);
 });
+
+test("long sprint names keep planning and board controls usable across System themes", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const sprint = {
+    id: crypto.randomUUID(),
+    name: "Delivery".repeat(12),
+    pbi_ids: [tree.pbis[0].id],
+  };
+  tree.sprints = [sprint];
+  tree.pbis[0].name = "Reserve".repeat(14);
+  tree.pbis[1].name = "Reminder".repeat(12);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await open(page, tree, "?view=sprint&planning=true&sprint=" + sprint.id);
+  const content = page.getByRole("region", { name: "Product content" });
+  const search = page.getByRole("searchbox", { name: "Find candidates" });
+  await expect(search).toBeVisible();
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: width === 768 ? "dark" : "light" });
+    await expect(page.locator("html")).toHaveCSS("color-scheme", width === 768 ? "dark" : "light");
+    await search.focus();
+    await expect(search).toBeFocused();
+    await expect.poll(() => content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    const edit = content.getByRole("button", { name: "Edit plan", exact: true });
+    await edit.scrollIntoViewIfNeeded();
+    const before = await edit.boundingBox();
+    await edit.hover();
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    expect(await edit.boundingBox()).toEqual(before);
+    await edit.press("Enter");
+    const modal = page.getByRole("dialog", { name: "Edit sprint plan" });
+    await expect(modal).toBeInViewport({ ratio: 1 });
+    await expect(modal.getByLabel("Sprint goal")).toBeFocused();
+    await modal.getByLabel("Start date").fill("2026-12-10");
+    await modal.getByLabel("End date").fill("2026-12-09");
+    await expect(modal.getByRole("alert")).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Save plan" })).toBeDisabled();
+    expect(await modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeFocused();
+    const board = content.getByRole("button", { name: "Board", exact: true });
+    await board.press("Enter");
+    await expect(content.getByRole("region", { name: "Sprint work" })).toBeVisible();
+    await expect.poll(() => content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await content.getByRole("button", { name: "Planning", exact: true }).press("Enter");
+    await expect(search).toBeVisible();
+  }
+});
