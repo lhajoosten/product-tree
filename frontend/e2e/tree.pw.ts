@@ -695,6 +695,10 @@ test("board actions open the same PBI without expanding execution controls", asy
   tree.sprints = [sprint];
   await open(page, tree, "?view=sprint&sprint=" + sprint.id + "&board=true");
   const card = page.getByRole("article", { name: "Card", exact: true });
+  await page.getByRole("button", { name: "Show individual tasks" }).click();
+  await expect(page.getByText("0 of 0 tasks completed · 1 PBI without tasks")).toBeVisible();
+  await expect(card.getByText("PBI without tasks")).toBeVisible();
+  await page.getByRole("button", { name: "Group by PBI" }).click();
   await card.getByRole("button", { name: "Actions for Card" }).press("Enter");
   await expect(card.getByRole("button", { name: "Card", exact: true })).toHaveAttribute(
     "aria-expanded",
@@ -2446,8 +2450,9 @@ test("task lanes retain direct work, exact status and parent navigation for a re
   await expect(card(parent.name)).toContainText(review.name);
   await board.getByRole("button", { name: "Show individual tasks", exact: true }).press("Enter");
   await expect(board.getByRole("article")).toHaveCount(4);
-  await expect(board.getByText("4 work items")).toBeVisible();
-  await expect(card(direct.name)).toContainText("PBI without tasks");
+  await expect(board.getByText("1 of 3 tasks completed · 1 PBI without tasks")).toBeVisible();
+  await expect(card(direct.name).getByText("PBI without tasks")).toBeVisible();
+  await expect(board.getByRole("button", { name: /Next action/ })).toHaveCount(0);
   await expect(card(review.name)).toContainText("In review");
   await expect(card(done.name)).toContainText("Completed");
   await expect(
@@ -2561,6 +2566,11 @@ test("task submission moves lanes only after confirmation and still needs indepe
   await expect(board.getByText("Evidence · " + evidence)).toBeVisible();
   await expect(button("Reopen")).toBeEnabled();
   await expect(button("Confirm implementation")).toHaveCount(0);
+  await button("Group by PBI").click();
+  await expect(button(item.name)).toHaveAttribute("aria-expanded", "true");
+  await expect(board.getByText("Evidence · " + evidence)).toBeVisible();
+  await button("Show individual tasks").click();
+  await expect(button(task.name)).toHaveAttribute("aria-expanded", "true");
   await button("Group by PBI").click();
   await expect(board.getByRole("article", { name: item.name })).toContainText("In review");
   expect(writes).toBe(1);

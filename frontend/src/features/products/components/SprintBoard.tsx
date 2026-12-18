@@ -101,7 +101,15 @@ function CardActions({
   );
 }
 
-function CardFooter({ card, feature }: { card: Card; feature?: string }) {
+function CardFooter({
+  card,
+  feature,
+  individual,
+}: {
+  card: Card;
+  feature?: string;
+  individual: boolean;
+}) {
   const { task, item, tasks, stage } = card;
   const completed = tasks.filter((child) => child.stage === "completed").length;
   return (
@@ -118,7 +126,11 @@ function CardFooter({ card, feature }: { card: Card; feature?: string }) {
       ) : (
         <span>{feature}</span>
       )}
-      {!tasks.length && <span className="sr-only">PBI without tasks</span>}
+      {!tasks.length && (
+        <span data-individual={individual} className="text-xs data-[individual=false]:sr-only">
+          PBI without tasks
+        </span>
+      )}
       <span className="flex flex-wrap items-center gap-2">
         {!task && tasks.length > 0 && (
           <span className="inline-flex items-center gap-1">
@@ -190,6 +202,7 @@ function BoardAction({
 }
 
 function WorkCard({
+  individual,
   inspect,
   visibleIds,
   reference,
@@ -201,6 +214,7 @@ function WorkCard({
   toggle,
   selection,
 }: {
+  individual: boolean;
   inspect: ReturnType<typeof usePbiInspection>["select"];
   visibleIds: string[];
   reference: string;
@@ -272,7 +286,7 @@ function WorkCard({
           {work.name}
         </button>
       </h4>
-      <CardFooter card={card} feature={feature} />
+      <CardFooter individual={individual} card={card} feature={feature} />
       {blockers.map((b) => (
         <p key={b.id} className="mt-2 text-sm text-warning wrap-anywhere">
           Blocked · {b.text}
@@ -292,6 +306,21 @@ function visibleLanes(cards: Card[]) {
     .filter(({ lane, group }) => group.length || (lane !== "cancelled" && lane !== "implemented"));
 }
 
+function TaskCount({ cards }: { cards: Card[] }) {
+  const tasks = cards.filter((c) => c.task);
+  const standalone = cards.length - tasks.length;
+  return (
+    <>
+      {tasks.filter((c) => c.stage === "completed").length} of {tasks.length} tasks completed
+      {standalone > 0 && (
+        <>
+          {" "}
+          · {standalone} {standalone === 1 ? "PBI" : "PBIs"} without tasks
+        </>
+      )}
+    </>
+  );
+}
 export function SprintBoard(props: Props) {
   const list = useRestoreRow();
   const inspector = usePbiInspection(props.items, props.tree.pbis, list);
@@ -309,6 +338,7 @@ export function SprintBoard(props: Props) {
   const cards = boardCards(props.items, props.tree, individual);
   const visibleIds = cards.map(({ item, task }) => task?.id ?? item.id);
   const columns = visibleLanes(cards);
+  const active = individual ? (selected ?? opened) : opened;
   const features = new Map(props.tree.features.map((f) => [f.id, f.name]));
   const releases = new Map(props.tree.releases.map((r) => [r.id, r.name]));
   return (
@@ -316,16 +346,20 @@ export function SprintBoard(props: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           className="flex items-center gap-2 rounded-lg border border-divider px-3 py-2 font-semibold hover:bg-hover"
-          onClick={() => {
-            open(undefined);
-            setIndividual(!individual);
-          }}
+          aria-pressed={individual}
+          onClick={() => setIndividual(!individual)}
         >
           <ListChecks size={18} aria-hidden="true" />
           {individual ? "Group by PBI" : "Show individual tasks"}
         </button>
         <p className="text-sm text-muted">
-          {cards.length} {cards.length === 1 ? "work item" : "work items"}
+          {individual ? (
+            <TaskCount cards={cards} />
+          ) : (
+            <>
+              {cards.length} {cards.length === 1 ? "work item" : "work items"}
+            </>
+          )}
         </p>
       </div>
       {!cards.length ? (
@@ -347,6 +381,7 @@ export function SprintBoard(props: Props) {
                   const id = card.task?.id ?? card.item.id;
                   return (
                     <WorkCard
+                      individual={individual}
                       inspect={inspector.select}
                       visibleIds={visibleIds}
                       reference={card.task ? taskCode(id) : pbiCode(id)}
@@ -356,10 +391,13 @@ export function SprintBoard(props: Props) {
                       feature={features.get(card.item.feature_id)}
                       release={releases.get(card.item.release_id ?? "")}
                       selection={{ selected, select }}
-                      expanded={opened === id}
+                      expanded={active === id}
                       toggle={(child) => {
-                        open(opened === id ? undefined : id);
-                        select(child);
+                        if (active === id) open(undefined);
+                        else {
+                          open(card.item.id);
+                          select(card.task?.id ?? child);
+                        }
                       }}
                     />
                   );
