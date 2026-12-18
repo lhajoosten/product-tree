@@ -16,6 +16,8 @@ class ProductView:
     name: str
     icon: str
     background: str
+    purpose: str | None = None
+    objective: str | None = None
 
 
 type ProductRole = Literal[

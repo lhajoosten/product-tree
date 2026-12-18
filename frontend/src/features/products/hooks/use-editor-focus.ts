@@ -6,6 +6,7 @@ export function useEditorFocus(
   dirty: boolean,
   stateRef?: RefObject<"dirty" | "busy" | undefined>,
   busy = false,
+  block: ScrollLogicalPosition = "start",
 ) {
   useLayoutEffect(() => {
     if (!stateRef) return undefined;
@@ -22,8 +23,8 @@ export function useEditorFocus(
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const element = form.current;
-    element?.scrollIntoView({ block: "start" });
+    element?.scrollIntoView({ block });
     element?.querySelector<HTMLElement>("input,textarea")?.focus({ preventScroll: true });
-  }, []);
+  }, [block]);
   return form;
 }

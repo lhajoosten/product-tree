@@ -12,6 +12,40 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 type Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
+type DescriptionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)
+]
+
+
+class DescriptionEdit(BaseModel, extra="forbid"):
+    """Match only the field displayed when editing started. Null clears it."""
+
+    id: UUID
+    expected: DescriptionText | None
+    value: DescriptionText | None
+
+
+class ProductDescription(DescriptionEdit):
+    """Update one product field."""
+
+    kind: Literal["product"]
+    field: Literal["purpose", "objective"]
+
+
+class EpicDescription(DescriptionEdit):
+    """Update one epic field."""
+
+    kind: Literal["epic"]
+    field: Literal["problem", "outcome", "measure"]
+
+
+class FeatureDescription(DescriptionEdit):
+    """Update one feature field."""
+
+    kind: Literal["feature"]
+    field: Literal["capability", "scope", "exclusions", "rules", "examples"]
+
+
 class CopyName(BaseModel, extra="forbid"):
     """Match the source label shown when the copy was opened."""
 
@@ -191,11 +225,23 @@ class Item(BaseModel, from_attributes=True):
 class ScopedEpic(Item):
     """One epic regardless of its release count."""
 
+    problem: str | None = None
+    outcome: str | None = None
+    measure: str | None = None
+
     release_ids: list[UUID]
 
 
-class ScopedFeature(ScopedEpic):
+class ScopedFeature(Item):
     """One feature regardless of its release count."""
+
+    capability: str | None = None
+    scope: str | None = None
+    exclusions: str | None = None
+    rules: str | None = None
+    examples: str | None = None
+
+    release_ids: list[UUID]
 
     epic_id: UUID
 
@@ -267,6 +313,9 @@ class TreeSnapshot(BaseModel):
 
     icon: ProductIcon
     background: CardBackground
+    purpose: str | None = None
+    objective: str | None = None
+
     releases: list[Item]
     epics: list[ScopedEpic]
     features: list[ScopedFeature]

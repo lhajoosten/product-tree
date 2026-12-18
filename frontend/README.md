@@ -699,6 +699,12 @@ Use **New epic** and **New release** at the top of Overview. The header
 **Create** menu offers shortcuts across views. In the PBI drawer, **Add task**
 sits beside the count. Use each task’s menu to open it or manage eligible work.
 
+Owners and Editors can add, edit or clear optional product purpose and objective,
+epic problem, outcome and measure, and feature capability, scope, exclusions,
+rules and example. Creation still needs only a name. Save checks the original
+field value. A conflict keeps your draft open so you can copy it before
+cancelling to review the saved value. Viewers can read these fields.
+
 Overview groups features under each epic. Use the adjacent actions to add work.
 Open **Progress details** to switch between counts and estimated effort.
 Choose **Create work** for a new PBI, epic, feature, release, sprint or product.

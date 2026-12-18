@@ -54,6 +54,10 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     message:
       "This move is no longer available. Close and reopen Move to review both parents, planning and task progress.",
   },
+  description_changed: {
+    kind: "error",
+    message: "This description changed. Copy your draft and cancel to review the saved value.",
+  },
   name_changed: {
     kind: "error",
     message: "This name changed. Close Rename and review the current name before trying again.",

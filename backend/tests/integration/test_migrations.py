@@ -153,3 +153,50 @@ def test_profile_migration_preserves_unverified_accounts() -> None:
             await engine.dispose()
 
     asyncio.run(run())
+
+
+@pytest.mark.integration
+def test_descriptions_migrate_existing_branches() -> None:
+    """Title-only records survive both directions with no fictional descriptions."""
+
+    def upgrade(connection: Connection) -> None:
+        connection.execute(text("CREATE SCHEMA description_probe"))
+        connection.execute(text("SET LOCAL search_path TO description_probe"))
+        config = runner.migration_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0027_product_undo")
+        connection.execute(
+            text("INSERT INTO workspaces(id,name) VALUES(gen_random_uuid(),'Studio')")
+        )
+        connection.execute(
+            text(
+                "INSERT INTO products(id,name,workspace_id) SELECT gen_random_uuid(),'Meals',id FROM workspaces"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO epics(id,name,product_id) SELECT gen_random_uuid(),'Ordering',id FROM products"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO features(id,name,product_id,epic_id) SELECT gen_random_uuid(),'Checkout',product_id,id FROM epics"
+            )
+        )
+        command.upgrade(config, "0028_descriptions")
+        assert connection.execute(
+            text(
+                "SELECT p.name,e.name,f.name,p.purpose,e.problem,f.capability FROM products p JOIN epics e ON p.id=e.product_id JOIN features f ON e.id=f.epic_id"
+            )
+        ).one() == ("Meals", "Ordering", "Checkout", None, None, None)
+        command.downgrade(config, "0027_product_undo")
+        assert connection.scalar(text("SELECT name FROM features")) == "Checkout"
+
+    async def run() -> None:
+        try:
+            async with engine.connect() as connection:
+                await connection.run_sync(upgrade)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())

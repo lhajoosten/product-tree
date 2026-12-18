@@ -61,16 +61,30 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
         children.setdefault(task.pbi_id, []).append(stage)
         tasks.append(TaskSummary(id=task.id, name=task.name, pbi_id=task.pbi_id, stage=stage))
     return TreeSnapshot(
+        purpose=product.purpose,
+        objective=product.objective,
         icon=TypeAdapter(ProductIcon).validate_python(product.icon),
         background=TypeAdapter(CardBackground).validate_python(product.background),
         releases=[Item.model_validate(r) for r in rows.releases],
         epics=[
-            ScopedEpic(id=e.id, name=e.name, release_ids=rows.epic_scope.get(e.id, []))
+            ScopedEpic(
+                id=e.id,
+                problem=e.problem,
+                outcome=e.outcome,
+                measure=e.measure,
+                name=e.name,
+                release_ids=rows.epic_scope.get(e.id, []),
+            )
             for e in rows.epics
         ],
         features=[
             ScopedFeature(
                 id=f.id,
+                capability=f.capability,
+                scope=f.scope,
+                exclusions=f.exclusions,
+                rules=f.rules,
+                examples=f.examples,
                 name=f.name,
                 epic_id=f.epic_id,
                 release_ids=rows.feature_scope.get(f.id, []),

@@ -1,5 +1,6 @@
 import { requireSuccess } from "./failure";
 import {
+  describeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPut,
   duplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePost,
   orderItemsApiWorkspacesWorkspaceIdProductsProductIdTreeOrderPut,
   moveItemApiWorkspacesWorkspaceIdProductsProductIdTreeMovePut,
@@ -14,6 +15,7 @@ import {
   reschedulePbiApiWorkspacesWorkspaceIdProductsProductIdTreePbisPbiIdReleasePut,
 } from "./generated/sdk.gen";
 import type {
+  DescribeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPutData,
   DuplicateItemApiWorkspacesWorkspaceIdProductsProductIdTreeDuplicatePostData,
   SiblingOrder,
   PriorityOrder,
@@ -31,6 +33,21 @@ import type {
 import { zTreeSnapshot, zItem } from "./generated/zod.gen";
 
 export type TreeChange = ChangeTreeApiWorkspacesWorkspaceIdProductsProductIdTreePostData["body"];
+
+export type DescriptionEdit =
+  DescribeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPutData["body"];
+
+export async function describeItem(
+  workspace_id: string,
+  product_id: string,
+  body: DescriptionEdit,
+) {
+  const result = await describeItemApiWorkspacesWorkspaceIdProductsProductIdTreeDescriptionPut({
+    path: { workspace_id, product_id },
+    body,
+  });
+  requireSuccess(result);
+}
 
 export async function readTree(workspace_id: string, product_id: string, signal: AbortSignal) {
   const result = await readTreeApiWorkspacesWorkspaceIdProductsProductIdTreeGet({
