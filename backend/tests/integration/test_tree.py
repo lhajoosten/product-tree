@@ -813,6 +813,32 @@ async def _rename(
         assert {**item, "name": "New"} in after[group]
 
 
+async def _release_plan(
+    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: str, first: str, foreign: str
+) -> None:
+    endpoint = url + "/releases/"
+    before = (await owner.get(url)).json()
+    original = before["releases"][0]
+    assert original["promise"] is None
+    assert original["target_date"] is None
+    edit = {"version": 0, "promise": "Ship checkout", "target_date": "2026-12-23"}
+    assert (await viewer.put(endpoint + first, json=edit)).status_code == 403
+    assert (await owner.put(endpoint + foreign, json=edit)).status_code == 404
+    assert (
+        await owner.put(endpoint + first, json={**edit, "target_date": "2026-02-29"})
+    ).status_code == 422
+    assert (await owner.put(endpoint + first, json=edit)).status_code == 204
+    assert (await owner.put(endpoint + first, json=edit)).status_code == 409
+    updated = (await viewer.get(url)).json()
+    assert updated == {
+        **before,
+        "releases": [{**original, **edit, "version": 1}, *before["releases"][1:]],
+    }
+    clear = {"version": 1, "promise": None, "target_date": None}
+    assert (await owner.put(endpoint + first, json=clear)).status_code == 204
+    assert (await owner.get(url)).json()["releases"][0] == {**original, "version": 2}
+
+
 async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
     _, _, workspace, _ = await _bootstrap(owner)
     root = f"/api/workspaces/{workspace}"
@@ -843,6 +869,7 @@ async def _assignment_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) 
     key = Authenticator()
     await _enroll(viewer, invite.json()["token"], "Viewer", key)
     assert (await _sign_in(viewer, key)).status_code == 204
+    await _release_plan(owner, viewer, url, first, foreign)
     before = (await owner.get(url)).json()
     assert (await viewer.put(target, json=move)).status_code == 403
     assert (await owner.put(target, json={"release_id": second})).status_code == 422

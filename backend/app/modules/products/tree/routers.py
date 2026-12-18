@@ -49,6 +49,7 @@ from app.modules.products.tree.schemas import (
     CloseSprint,
     Duplicate,
     EditIdea,
+    EditRelease,
     EditSprint,
     EpicDescription,
     EstimateEdit,
@@ -424,6 +425,20 @@ def tree_router() -> APIRouter:
     async def plan_sprint(body: NewSprint, tree: EditTree) -> SprintSummary:
         """Create an empty sprint for this product."""
         return SprintSummary.model_validate(await services.create_sprint(tree, body.name))
+
+    @router.put(
+        "/releases/{release_id}",
+        operation_id="updateRelease",
+        status_code=204,
+        dependencies=[operation("tree.release.update")],
+    )
+    @raises(WorkspaceResourceNotFound, DescriptionChanged)
+    async def update_release(release_id: UUID, body: EditRelease, tree: EditTree) -> None:
+        """Edit a release promise and target together."""
+        release = await services.reviewed_release(tree, release_id, body.version)
+        release.promise = body.promise
+        release.target_date = body.target_date
+        release.version += 1
 
     @router.put(
         "/sprints/{sprint_id}",

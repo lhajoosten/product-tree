@@ -18,6 +18,7 @@ import {
   zSprintAssignment,
   zSprintTransfer,
   zNewSprint,
+  zUpdateReleaseBody,
   zUpdateSprintBody,
   zSpecificationEdit,
   zGoalEdit,
@@ -4874,4 +4875,39 @@ test("close reviews all outcomes, rejects a stale preview and keeps history on r
   await expect(button("Close sprint")).toHaveCount(0);
   await expect(button("Planning")).toHaveCount(0);
   expect(writes).toBe(2);
+});
+
+test("release promise survives conflicts and reload without changing scope", async ({ page }) => {
+  const { tree } = plan();
+  tree.releases = structuredClone(tree.releases);
+  const original = structuredClone(tree.pbis);
+  let writes = 0;
+  await page.route("**/tree/releases/" + first.id, (r) => {
+    const body = zUpdateReleaseBody.parse(r.request().postDataJSON());
+    expect(body).toEqual({ version: 0, promise: "Deliver checkout", target_date: "2020-12-01" });
+    if (++writes === 1) return problem(r, 409, "description_changed");
+    Object.assign(tree.releases[0], { ...body, version: 1 });
+    return r.fulfill({ status: 204 });
+  });
+  const state = await open(page, tree, "?view=releases#product");
+  const card = page.getByRole("region", { name: first.name, exact: true });
+  await expect(card).toContainText("No target date");
+  await card.getByRole("button", { name: "Edit promise" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Edit release promise" });
+  const text = dialog.getByLabel("Delivery promise");
+  await text.fill("Deliver checkout");
+  await dialog.getByLabel("Target date").fill("2020-12-01");
+  const save = dialog.getByRole("button", { name: "Save promise" });
+  await save.click();
+  await expect(dialog.getByRole("alert").filter({ hasText: /description changed/ })).toBeVisible();
+  await expect(text).toHaveValue("Deliver checkout");
+  await save.click();
+  await expect(card).toContainText("Overdue · 2020-12-01");
+  await card.getByRole("button", { name: "View scope" }).click();
+  await expect(page.getByText("Deliver checkout", { exact: true })).toBeVisible();
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByText("Deliver checkout", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit promise" })).toHaveCount(0);
+  expect(tree.pbis).toEqual(original);
 });

@@ -16,8 +16,8 @@ from app.modules.products.tree.schemas import (
     GoalEdit,
     HistoryEntry,
     IdeaSummary,
-    Item,
     Note,
+    ReleasePlan,
     ScopedEpic,
     ScopedFeature,
     Specification,
@@ -94,7 +94,7 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
         objective=product.objective,
         icon=TypeAdapter(ProductIcon).validate_python(product.icon),
         background=TypeAdapter(CardBackground).validate_python(product.background),
-        releases=[Item.model_validate(r) for r in rows.releases],
+        releases=[ReleasePlan.model_validate(r) for r in rows.releases],
         epics=[
             ScopedEpic(
                 id=e.id,

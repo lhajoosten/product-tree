@@ -1072,3 +1072,5 @@ Individual task mode counts completed tasks separately from PBI progress. Items 
 Restoring a cancelled PBI from a closed sprint returns it to the unplanned backlog. The original cancellation remains in sprint history.
 
 Owners and Editors can close an active sprint after reviewing all members, including items outside the Explorer selection. Done and cancelled work stays. Other PBIs move to a planned sprint or the unplanned backlog. Hidden members must first be restored. A closed sprint shows the original outcomes, independent of later edits.
+
+Release plans allow a promise and a date without requiring either. Overview leads with the earliest target, falling back to name order for undated plans. Overdue compares calendar dates in the browser's local time zone. A target is never a publication date.

@@ -62,6 +62,9 @@ class Release(NamedItem, Base):
     """A planning scope, independent of work ownership."""
 
     __tablename__ = "releases"
+    promise: Mapped[str | None] = mapped_column(Text)
+    target_date: Mapped[date | None]
+    version: Mapped[int] = mapped_column(server_default="0")
 
 
 class Epic(NamedItem, Base):

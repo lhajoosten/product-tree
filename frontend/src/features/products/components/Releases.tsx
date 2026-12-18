@@ -1,3 +1,4 @@
+import { ReleasePromise } from "./ReleasePromise";
 import { NewWorkButton } from "./NewWorkButton";
 import { ItemTitle } from "./Rename";
 import { BranchActions } from "./ItemActions";
@@ -69,7 +70,8 @@ function Choices({ current, tree, product, select }: Props) {
   );
 }
 
-function ReleaseOverview({ tree, select, editor }: Props) {
+function ReleaseOverview(props: Props) {
+  const { tree, select, editor } = props;
   const { open } = useContext(Creation);
   const groups = new Map<string | null, Draft[]>();
   for (const pbi of tree.pbis) {
@@ -124,6 +126,7 @@ function ReleaseOverview({ tree, select, editor }: Props) {
                   create={editor ? open : undefined}
                 />
               </div>
+              {release.id && <ReleasePromise {...props} id={release.id} />}
               <ProgressSummary planned={items} />
               <Distribution items={items} tree={tree} />
             </section>
@@ -144,6 +147,9 @@ export function Releases(props: Props) {
     <div data-product-body data-release-view className={productBody()}>
       <PageHeading focus>Releases</PageHeading>
       <AccessFeedback />
+      {current.release && (
+        <ReleasePromise key={current.release} {...props} id={current.release} detail />
+      )}
       <Choices {...props} />
       {!tree.releases.length && (
         <p className="mt-4 text-muted">No releases yet. Work can stay unscheduled.</p>

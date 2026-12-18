@@ -19,6 +19,7 @@ from app.modules.products.tree.entities import (
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
+    DescriptionChanged,
     EstimateChanged,
     EstimateRequired,
     SpecificationChanged,
@@ -27,6 +28,14 @@ from app.modules.products.tree.exceptions import (
     SprintNameTaken,
 )
 from app.modules.workspaces.public import WorkspaceOperation
+
+
+async def reviewed_release(tree: repo.TreeWriter, identifier: UUID, version: int) -> Release:
+    """Load editable release metadata under the product lock."""
+    release = await tree.require_item(Release, identifier)
+    if release.version != version:
+        raise DescriptionChanged()
+    return release
 
 
 async def create_release(tree: repo.TreeWriter, name: str) -> Release:
