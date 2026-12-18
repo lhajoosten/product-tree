@@ -53,7 +53,8 @@ function defaults({ request, current, tree, product }: Props): Fields {
   return {
     name: "",
     parent: path.find((node) => node.kind === parentOf(request.kind))?.id ?? "",
-    release: tree.releases.find((r) => request.key?.split("/")[0] === r.id)?.id ?? "",
+    release:
+      tree.releases.find((r) => !r.accepted && request.key?.split("/")[0] === r.id)?.id ?? "",
   };
 }
 export function parents(tree: TreeSnapshot, kind: "feature" | "epic") {
@@ -128,7 +129,7 @@ function Planning({
         options={[
           { label: "No release", value: "" },
           ...tree.releases
-            .filter((r) => feature?.release_ids.includes(r.id))
+            .filter((r) => !r.accepted && feature?.release_ids.includes(r.id))
             .map((r) => ({ label: r.name, value: r.id })),
         ]}
       />

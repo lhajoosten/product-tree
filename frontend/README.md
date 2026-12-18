@@ -1076,3 +1076,5 @@ Owners and Editors can close an active sprint after reviewing all members, inclu
 Release plans allow a promise and a date without requiring either. Overview leads with the earliest target, falling back to name order for undated plans. Overdue compares calendar dates in the browser's local time zone. A target is never a publication date.
 
 Release detail groups scoped work by recorded status. The whole-release assessment includes all visible branches, counts only Approved for release or Done as resolved and excludes cancelled work. Sprint scheduling is advisory. Missing verification is never treated as approval.
+
+Release acceptance requires an Owner and trusted evidence for the entire candidate and current policy. Live acceptance stays blocked pending #27, #86 and #93. Isolated tests supply verified records only at the server decision boundary. A saved acceptance locks release membership and specification and execution revisions. It does not publish or deploy.

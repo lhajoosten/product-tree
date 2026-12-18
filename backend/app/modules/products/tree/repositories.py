@@ -175,6 +175,33 @@ class TreeReader(Reader):
             or 0
         )
 
+    async def accepted_releases(self) -> list[Release]:
+        """Get the releases that must survive this write unchanged."""
+        return await self._list(
+            select(Release).where(
+                Release.product_id == self.product.id, Release.acceptance_record.is_not(None)
+            )
+        )
+
+    async def release_versions(self) -> dict[UUID, tuple[int, int]]:
+        """Read both version counters in a single product-scoped query."""
+        latest = (
+            select(func.max(ExecutionEvent.version))
+            .where(ExecutionEvent.product_id == Pbi.product_id, ExecutionEvent.pbi_id == Pbi.id)
+            .scalar_subquery()
+        )
+        spec = (
+            select(PbiSpecification.revision)
+            .where(PbiSpecification.product_id == Pbi.product_id, PbiSpecification.pbi_id == Pbi.id)
+            .scalar_subquery()
+        )
+        result = await self._session.execute(
+            select(Pbi.id, spec, latest).where(
+                Pbi.product_id == self.product.id, Pbi.release_id.is_not(None)
+            )
+        )
+        return {pbi: (revision or 0, version or 0) for pbi, revision, version in result}
+
     async def hidden_members(self, plan: UUID, *, sprint: bool) -> bool:
         """A hidden member must retain a valid assignment for its own recovery."""
         member = (
@@ -621,6 +648,10 @@ class TreeWriter(TreeReader, Writer):
                 saved_at=None if baseline else datetime.now(UTC),
             )
         )
+
+    async def flush_release_scope(self) -> None:
+        """Check writes inside the same transaction before the workspace commits."""
+        await self._flush()
 
     async def flush_specification(self) -> None:
         """Flush before reading back the updated specification."""

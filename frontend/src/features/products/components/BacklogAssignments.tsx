@@ -40,14 +40,16 @@ function ReleaseCell({ item, tree, busy, edit }: Props) {
   const release = tree.releases.find((r) => r.id === item.release_id);
   return (
     <div className="col-start-2 min-w-0 text-sm @min-[41rem]:col-auto">
-      {edit && tree.releases.length > 0 ? (
+      {edit && !release?.accepted && tree.releases.some((r) => !r.accepted) ? (
         <Select
           variant="compact"
           label={"Release for " + item.name}
           value={item.release_id ?? ""}
           options={[
             { value: "", label: "No release" },
-            ...tree.releases.map((r) => ({ value: r.id, label: r.name })),
+            ...tree.releases
+              .filter((r) => !r.accepted)
+              .map((r) => ({ value: r.id, label: r.name })),
           ]}
           disabled={busy}
           onValueChange={(value) => {

@@ -62,6 +62,7 @@ class Release(NamedItem, Base):
     """A planning scope, independent of work ownership."""
 
     __tablename__ = "releases"
+    acceptance_record: Mapped[str | None] = mapped_column(Text)
     promise: Mapped[str | None] = mapped_column(Text)
     target_date: Mapped[date | None]
     version: Mapped[int] = mapped_column(server_default="0")

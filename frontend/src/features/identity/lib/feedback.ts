@@ -58,6 +58,10 @@ const problems: Partial<Record<ApiFailure["code"], Omit<IdentityFeedback, "reque
     kind: "error",
     message: "This entry has already been resolved. Review the saved history.",
   },
+  release_blocked: {
+    kind: "error",
+    message: "Release scope locked or verification changed. Review the current release.",
+  },
   description_changed: {
     kind: "error",
     message: "This description changed. Copy your draft and cancel to review the saved value.",

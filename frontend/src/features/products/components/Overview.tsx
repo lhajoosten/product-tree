@@ -169,6 +169,7 @@ function Plans({ workspace, product, tree }: Props) {
   const sprints = tree.sprints ?? [];
   const outside = outsideSprint(tree);
   const next = tree.releases
+    .filter((r) => !r.accepted)
     .toSorted((a, b) => (a.target_date ?? "never").localeCompare(b.target_date ?? "never"))
     .slice(0, 1);
   return (
@@ -242,9 +243,7 @@ function Plans({ workspace, product, tree }: Props) {
             <Glyph icon="right" />
           </Link>
         ))}
-        {!tree.releases.length && (
-          <p className="text-sm text-muted">This product has no releases yet</p>
-        )}
+        {!next.length && <p className="text-sm text-muted">No upcoming release</p>}
       </section>
     </div>
   );

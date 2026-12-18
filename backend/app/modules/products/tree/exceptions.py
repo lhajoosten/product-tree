@@ -154,3 +154,11 @@ class SprintChanged(ConflictException):
 
     code = "sprint_changed"
     message = "Check the latest plan, membership and archived work. Only one sprint can be active."
+
+
+@final
+class ReleaseBlocked(ConflictException):
+    """Release authorization or the reviewed scope no longer permits this write."""
+
+    code = "release_blocked"
+    message = "The release is locked or the reviewed candidate is no longer eligible."

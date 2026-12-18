@@ -1,4 +1,5 @@
-import type { Draft, TreeSnapshot } from "@/api/generated/types.gen";
+import { Acceptance } from "./ReleaseAcceptance";
+import type { Draft, TreeSnapshot, WorkspaceSummary } from "@/api/generated/types.gen";
 import type { Branch } from "../lib/hierarchy";
 
 function approved(item: Draft) {
@@ -19,7 +20,13 @@ export function Readiness({
   tree,
   current,
   select,
+  accountId,
+  workspace,
+  productId,
 }: {
+  accountId: string;
+  workspace: WorkspaceSummary;
+  productId: string;
   tree: TreeSnapshot;
   current: Branch;
   select: (key: string) => void;
@@ -39,13 +46,15 @@ export function Readiness({
       {outstanding.length + finished.length === 0 ? (
         <p className="mt-3">No active scope to accept.</p>
       ) : (
-        <>
-          <p className="mt-3 font-medium">Acceptance unavailable</p>
-          <p className="mt-1 text-muted">
-            Verified evidence and release decisions are unavailable. Open a PBI to inspect its work
-            and recorded evidence.
-          </p>
-        </>
+        release && (
+          <Acceptance
+            id={release}
+            accountId={accountId}
+            workspace={workspace}
+            productId={productId}
+            accepted={tree.releases.find((r) => r.id === release)?.accepted}
+          />
+        )
       )}
       {outside > 0 && (
         <p className="mt-3 border-t border-divider pt-3 text-muted">

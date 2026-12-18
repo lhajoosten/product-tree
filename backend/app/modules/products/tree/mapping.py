@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.modules.products.public import CardBackground, ProductIcon, ProductView
 from app.modules.products.tree import versions
+from app.modules.products.tree.entities import Release
 from app.modules.products.tree.execution import Progress, parent_stage
 from app.modules.products.tree.lifecycle import Stage
 from app.modules.products.tree.repositories import SpecificationRows, TreeRows
@@ -17,6 +18,7 @@ from app.modules.products.tree.schemas import (
     HistoryEntry,
     IdeaSummary,
     Note,
+    ReleaseAcceptance,
     ReleasePlan,
     ScopedEpic,
     ScopedFeature,
@@ -76,6 +78,14 @@ def _activity(rows: TreeRows) -> list[Activity]:
     ]
 
 
+def release_plan(row: Release) -> ReleasePlan:
+    """The frozen scope is never projected from mutable items."""
+    plan = ReleasePlan.model_validate(row)
+    if row.acceptance_record:
+        plan.accepted = ReleaseAcceptance.model_validate_json(row.acceptance_record)
+    return plan
+
+
 def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
     """Expose each structural identity once, including empty scope lists."""
     stages = {(t.pbi_id, t.task_id): t.result for t in rows.transitions}
@@ -94,7 +104,7 @@ def snapshot(product: ProductView, rows: TreeRows) -> TreeSnapshot:
         objective=product.objective,
         icon=TypeAdapter(ProductIcon).validate_python(product.icon),
         background=TypeAdapter(CardBackground).validate_python(product.background),
-        releases=[ReleasePlan.model_validate(r) for r in rows.releases],
+        releases=[release_plan(r) for r in rows.releases],
         epics=[
             ScopedEpic(
                 id=e.id,

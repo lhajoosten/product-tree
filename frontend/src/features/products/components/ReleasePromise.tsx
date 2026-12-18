@@ -39,11 +39,11 @@ export function ReleasePromise(props: Props) {
         <div className="min-w-0">
           {detail && <h2 className="text-xl font-semibold wrap-anywhere">{plan.name}</h2>}
           <span className="text-sm text-muted">
-            Planned · {target(plan.target_date)} ·{" "}
+            {plan.accepted ? "Accepted · Scope locked" : "Planned"} · {target(plan.target_date)} ·{" "}
             {count ? count + " " + (count === 1 ? "PBI" : "PBIs") : "No PBIs planned"}
           </span>
         </div>
-        {workspace.role !== "viewer" && (
+        {!plan.accepted && workspace.role !== "viewer" && (
           <button
             className="min-h-9 rounded-md px-2 text-sm text-link hover:bg-hover"
             aria-haspopup="dialog"
