@@ -53,7 +53,7 @@ export function SpecificationSummary({
         ["Limits", task.limits],
       ]
     : sections
-        .filter(([key]) => !compact || key === "goal" || (key === "rules" && draft.rules))
+        .filter(([key]) => key === "goal" || (compact && key === "rules" && draft.rules))
         .map(([key, label]) => [label, draft[key]]);
   return (
     <>
@@ -72,7 +72,26 @@ export function SpecificationSummary({
       </dl>
       <Criteria draft={draft} task={task} />
       {(!goal || !editing) && children}
+      {!compact && !task && <SpecificationContext draft={draft} />}
     </>
+  );
+}
+
+function SpecificationContext({ draft }: { draft: Specification }) {
+  const extra = sections.filter(([key]) => key !== "goal" && draft[key].trim());
+  if (!extra.length) return null;
+  return (
+    <section className="mt-6 border-t border-divider pt-4">
+      <h3 className="text-base font-semibold">Supporting details</h3>
+      <dl className="mt-3 grid gap-3 text-sm">
+        {extra.map(([field, label]) => (
+          <div key={field}>
+            <dt className="font-semibold">{label}</dt>
+            <dd className="mt-1 whitespace-pre-wrap wrap-anywhere text-muted">{draft[field]}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

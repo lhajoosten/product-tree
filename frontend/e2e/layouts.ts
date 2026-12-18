@@ -98,6 +98,17 @@ export async function prepareLayouts(page: Page) {
   );
   await page.route("**/api" + product + "/roles", (route) => route.fulfill({ json: [] }));
   await page.route("**/api" + product + "/tree", (route) => route.fulfill({ json: tree }));
+  await page.route("**/api" + product + "/tree/pbis/*/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: draft.revision,
+        parent: { stage: "draft", task_id: null, actions: [] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
   await page.route("**/api" + product + "/tree/pbis/*/specification", (route) =>
     route.fulfill({ json: draft }),
   );

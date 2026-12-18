@@ -1196,6 +1196,17 @@ test("requires a planning estimate only for an unestimated addition", async ({ p
   const { tree, item, link } = plan();
   item.estimate_rule = "before_planning";
   tree.sprints = [{ id: crypto.randomUUID(), name: "Now", pbi_ids: [] }];
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: 0,
+        parent: { stage: "draft", task_id: null, actions: [] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
   await page.route("**/api" + url + "/tree/pbis/" + item.id + "/estimate", (route) => {
     const edit = zEstimateEdit.parse(route.request().postDataJSON());
     expect(edit).toEqual({ expected_minutes: null, estimate_minutes: 35 });
@@ -4146,4 +4157,58 @@ test("board inspector leads with the authorised action and restores the card", a
   await page.goBack();
   await expect(trigger).toBeFocused();
   await expect(page.getByRole("button", { name: "Show individual tasks" })).toBeVisible();
+});
+
+test("full PBI separates saved content from delivery evidence and protects reviewed work", async ({
+  page,
+}) => {
+  const { tree, item, link } = plan();
+  item.stage = "implemented";
+  const draft = {
+    ...emptySpecification(),
+    revision: 4,
+    goal: "Reserve stock only once",
+    rules: "One order per basket",
+    criteria: [{ id: crypto.randomUUID(), text: "Only one pickup number" }],
+  };
+  const event = {
+    version: 1,
+    task_id: null,
+    action: "submit_non_code",
+    actor_id: crypto.randomUUID(),
+    occurred_at: new Date().toISOString(),
+    previous: "in_progress",
+    result: "in_review",
+    parent_before: "in_progress",
+    parent_after: "in_review",
+    reason: "Checked two simultaneous orders",
+    spec_revision: 3,
+    policy_revision: 2,
+  };
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 1,
+        spec_revision: 4,
+        parent: { task_id: null, stage: "implemented", actions: [] },
+        tasks: [],
+        history: [event],
+      },
+    }),
+  );
+  await open(page, tree, link("product"), draft);
+  const content = page.getByRole("region", { name: "Product content" });
+  const evidence = content.getByRole("region", { name: "Delivery evidence" });
+  await expect(evidence).toContainText("Latest event · Revision 3");
+  await expect(evidence).toContainText("Checked two simultaneous orders");
+  await expect(evidence).toContainText("Policy 2");
+  await expect(evidence).toContainText("Earlier revision");
+  await expect(content.getByText("Saved · Revision 4")).toBeVisible();
+  await expect(content.getByRole("button", { name: "Edit specification" })).toHaveCount(0);
+  await expect(content.getByRole("button", { name: "Add task", exact: true })).toHaveCount(0);
+  await expect(content.getByRole("checkbox")).toHaveCount(0);
+  const text = await content.innerText();
+  expect(text.indexOf(draft.goal)).toBeGreaterThan(-1);
+  expect(text.indexOf("Only one pickup number")).toBeGreaterThan(text.indexOf(draft.goal));
+  expect(text.indexOf(draft.rules)).toBeGreaterThan(text.indexOf("No tasks yet"));
 });

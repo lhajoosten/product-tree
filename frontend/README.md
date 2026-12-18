@@ -760,7 +760,11 @@ available execution actions, goal, criteria, task progress and planning.
 Actions use the same confirmation, version and evidence checks as full detail. A failed specification read can be retried
 inside the panel. Use **Open full PBI** for the complete specification.
 Escape returns focus to the selected row without moving the list.
-The full item opens with the specification and linked tasks. Planning and
+The full PBI opens with the goal, criteria and linked tasks. Supporting details
+follow the tasks. Delivery evidence distinguishes the saved revision from
+the latest execution event. Non-code submissions include the recorded revision
+and policy when available. They do not establish criterion verification or
+PBI approval. Planning and
 history sit alongside the text on wide screens and below it on smaller
 screens. Use **Back to backlog** or **Back to sprint** in the same visit to
 restore the original selection, view and scroll position.

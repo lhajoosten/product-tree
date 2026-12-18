@@ -1,3 +1,4 @@
+import { canAddTask } from "../lib/work-edits";
 import { itemScope } from "../lib/hierarchy";
 import { ItemTitle } from "./Rename";
 import { ItemActions } from "./ItemActions";
@@ -139,7 +140,7 @@ function Inspection(props: Props) {
           scope={itemScope(props.byProduct, item.release_id)}
           dismiss={props.onDismiss}
           add={
-            editable && !["cancelled", "implemented", "in_review"].includes(item.stage ?? "draft")
+            editable && canAddTask(item)
               ? () => setEdit({ mode: "task", draft: result.data })
               : undefined
           }
