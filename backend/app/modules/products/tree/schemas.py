@@ -299,6 +299,22 @@ class NewSprint(BaseModel, extra="forbid"):
     name: Name
 
 
+class ReleasePlan(Item):
+    """Planning metadata, independent of delivery or acceptance."""
+
+    promise: str | None = None
+    target_date: date | None = None
+    version: int = 0
+
+
+class EditRelease(BaseModel, extra="forbid"):
+    """Match the opened version even when clearing both fields."""
+
+    promise: DescriptionText | None
+    target_date: date | None
+    version: int = Field(ge=0)
+
+
 class EditSprint(BaseModel, extra="forbid"):
     """Set or clear the optional plan details."""
 
@@ -513,7 +529,7 @@ class TreeSnapshot(BaseModel):
     purpose: str | None = None
     objective: str | None = None
 
-    releases: list[Item]
+    releases: list[ReleasePlan]
     epics: list[ScopedEpic]
     features: list[ScopedFeature]
     pbis: list[Draft]

@@ -168,6 +168,9 @@ function Plans({ workspace, product, tree }: Props) {
   const params = { workspaceId: workspace.id, productId: product.id };
   const sprints = tree.sprints ?? [];
   const outside = outsideSprint(tree);
+  const next = tree.releases
+    .toSorted((a, b) => (a.target_date ?? "never").localeCompare(b.target_date ?? "never"))
+    .slice(0, 1);
   return (
     <div className="min-w-0 space-y-4">
       <section className="rounded-xl bg-inset p-4">
@@ -210,9 +213,9 @@ function Plans({ workspace, product, tree }: Props) {
       <section className="rounded-xl bg-inset p-4">
         <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted">
           <Package size={16} aria-hidden="true" />
-          Release scope
+          Next release
         </h2>
-        {tree.releases.map((r) => (
+        {next.map((r) => (
           <Link
             className={row()}
             key={r.id}
@@ -223,6 +226,12 @@ function Plans({ workspace, product, tree }: Props) {
           >
             <span className="flex-1 font-semibold wrap-anywhere">
               {r.name}
+              <span className="block font-normal text-muted">
+                {r.target_date ? "Target · " + r.target_date : "No target date"}
+              </span>
+              {r.promise && (
+                <span className="mt-1 block line-clamp-3 font-normal">{r.promise}</span>
+              )}
               {outside.has(r.id) && (
                 <span className="block font-normal text-muted">
                   {outside.get(r.id)} outside a sprint
