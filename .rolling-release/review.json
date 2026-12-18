@@ -4,160 +4,82 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "abb5207fcd7e17184c7cef59506ab29fb553a706",
-  "source": "262badc5d76eb28ae46ed5a3466c731156ead22b",
-  "previousVersion": "0.7.1",
+  "baseline": "a7e63a4daf1f57df75887065f7f29805d306f9a6",
+  "source": "d381f4dda492690bdc5bda8e0671733cc506306b",
+  "previousVersion": "0.8.0",
   "changes": [
     {
-      "number": 358,
-      "title": "chore(ui): update dynamic page title rendering",
+      "number": 427,
+      "title": "feat(products): separate settings and align work controls",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 359,
-      "title": "feat(authn): share secure setup for invited users and first owners",
+      "number": 429,
+      "title": "feat(products): edit product, epic and feature descriptions",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 361,
-      "title": "feat(workspaces): invite teammates by email and manage pending invites",
+      "number": 430,
+      "title": "feat(products): lead overview with objectives and decisions",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 405,
-      "title": "feat(products): streamline the directory and manage access on demand",
+      "number": 431,
+      "title": "feat(products): explain epic outcomes and contributing features",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 406,
-      "title": "feat(authn)!: guide first-run setup with a one-time installation secret",
+      "number": 433,
+      "title": "fix(products): edit the objective and purpose in one dialog",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 407,
-      "title": "feat(products): open Overview first and show the current view",
+      "number": 434,
+      "title": "feat(products): connect feature scope to delivery work",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 408,
-      "title": "feat(products): share contextual actions across work items",
+      "number": 435,
+      "title": "feat(products): record branch questions and decisions",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 409,
-      "title": "feat(products): edit estimates inline and confirm sprint transfers",
+      "number": 436,
+      "title": "feat(products): bring work decisions into the PBI inspector",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 410,
-      "title": "test(agents): evaluate specification answers and retrieved evidence",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 412,
-      "title": "feat(products): rename work and plans without replacing identities",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 414,
-      "title": "fix(accounts): show saved password methods during setup outages",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 415,
-      "title": "fix(products): center view tabs and switch from Explorer",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 416,
-      "title": "feat(products): edit a PBI goal without resubmitting its specification",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 417,
-      "title": "feat(products): move features, PBIs and draft tasks between parents",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 418,
-      "title": "feat(products): reorder siblings and visible backlog positions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 419,
-      "title": "feat(products): duplicate work with an explicit copy preview",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 420,
-      "title": "feat(products): archive feature branches outside active work",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 421,
-      "title": "chore(ci): pin Rolling Release workflows to v1.0.0",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 422,
-      "title": "feat(products): preview impact and move eligible items to trash",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 423,
-      "title": "feat(products): relocate children and retire branches safely",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 424,
-      "title": "feat(products): restore work from archive and trash",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 425,
-      "title": "feat(products): undo recent moves, reorders and retirements",
+      "number": 437,
+      "title": "feat(products): show delivery evidence alongside saved PBIs",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.8.0",
+  "version": "0.9.0",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "f75c3f44fccf6292cdc17229cb8dda4f289788a01cfe7699ec5ef1970ad1967d"
+      "sha256": "547194e0cd38d04bda8d58f18f3ad49aa7f0d3cc5cdf37592f82139c5d08ddbd"
     },
     {
       "path": "backend/pyproject.toml",
-      "sha256": "791d5d9150f94ed8c46bc2d9b67ee401790ff49d8eaaba68c63b8905c7cf7c5d"
+      "sha256": "4cd8d57a4a690ffc20a310653b56c0d448239c3e62900c2090210160068476ac"
     },
     {
       "path": "backend/uv.lock",
-      "sha256": "7d73c64c8d301ba60cfd01492510fee9f380522a13adeb84d55e34177519a6a3"
+      "sha256": "3bf34c166a8fb3514f6380282476d3b537fc03bf6992a8018f2248606fc74368"
     },
     {
       "path": "frontend/package.json",
-      "sha256": "dbcab4e74ac120e9e63cf74974548a1b9d330617e11985119bd34291ea01729a"
+      "sha256": "ce1356935ae06f468425c25c0f4e6955d602c29330cc4aec1bde087fa086f4e8"
     }
   ]
 }
