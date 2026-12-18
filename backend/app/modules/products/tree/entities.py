@@ -343,3 +343,10 @@ class IdeaVersion(Base):
     title: Mapped[str] = mapped_column(String(120))
     source: Mapped[str] = mapped_column(String(240))
     context: Mapped[str] = mapped_column(Text)
+    pbi_id: Mapped[UUID | None]
+    created_in: Mapped[UUID | None]
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["product_id", "pbi_id"], [Pbi.product_id, Pbi.id], name="fk_idea_outcome"
+        ),
+    )

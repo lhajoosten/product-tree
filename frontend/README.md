@@ -1043,3 +1043,8 @@ Open Inbox from the Explorer, Overview or Backlog. Only a title is needed.
 Ideas stay outside delivery totals. Open an idea to read its history or edit
 it. Owners and Editors can recover archived ideas from Inbox → Archived ideas.
 Viewers can read active ideas.
+
+Use Refine to create a draft at the top of the global backlog, or link a PBI
+without changing its plan. The new draft starts with the idea's context as
+its goal. An epic or feature you explicitly save stays if you cancel refinement.
+Refined ideas retain their history and link under Refined ideas.
