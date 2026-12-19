@@ -6,3 +6,40 @@ updates:
     patch: propose
     other: report
     prereleases: false
+  groups:
+    frontend-react:
+      ecosystem: npm
+      packages: [react, react-dom]
+      manifests: [frontend/package.json]
+    frontend-tailwind:
+      ecosystem: npm
+      packages: ['@tailwindcss/vite', tailwindcss]
+      manifests: [frontend/package.json]
+    frontend-vitest:
+      ecosystem: npm
+      packages: ['@vitest/coverage-v8', vitest]
+      manifests: [frontend/package.json]
+    frontend-oxlint:
+      ecosystem: npm
+      packages: ['@oxlint/plugins', oxlint]
+      manifests: [frontend/package.json]
+    backend-langchain:
+      ecosystem: python
+      packages: [langchain, langchain-core, langchain-openai, langgraph]
+      manifests: [backend/pyproject.toml]
+    backend-opentelemetry:
+      ecosystem: python
+      packages: [opentelemetry-api, opentelemetry-sdk, opentelemetry-exporter-otlp-proto-http]
+      manifests: [backend/pyproject.toml]
+    backend-database:
+      ecosystem: python
+      packages: [alembic, psycopg, sqlalchemy]
+      manifests: [backend/pyproject.toml]
+    backend-http-runtime:
+      ecosystem: python
+      packages: [anyio, fastapi, httpx, uvicorn]
+      manifests: [backend/pyproject.toml]
+    backend-testing:
+      ecosystem: python
+      packages: [pytest, pytest-cov]
+      manifests: [backend/pyproject.toml]
