@@ -91,7 +91,7 @@ def _boundary_violations(graph: ImportGraph) -> list[str]:
 class CapabilityBoundaries(Contract):
     """Only public.py is available to other capabilities by default."""
 
-    def check(self, graph: ImportGraph, verbose: bool) -> ContractCheck:
+    def check(self, graph: ImportGraph, verbose: bool, **_kwargs: object) -> ContractCheck:
         """Check package ownership even for new and nested implementation files."""
         violations: list[str] = []
         if MODULES in graph.modules:
