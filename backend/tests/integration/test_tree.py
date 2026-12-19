@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from unittest.mock import patch
 from uuid import UUID, uuid4
@@ -18,6 +19,40 @@ from sqlalchemy import text
 
 from .browser import ORIGIN, Authenticator, _bootstrap, _clear_identity, _client, _enroll, _sign_in
 from .database import engine
+
+
+@dataclass(frozen=True)
+class TreeClients:
+    """Signed-in owner and collaborator used for authorization comparisons."""
+
+    owner: httpx.AsyncClient
+    collaborator: httpx.AsyncClient
+
+
+@dataclass(frozen=True)
+class SprintTargets:
+    """The source, destination and foreign sprint IDs under test."""
+
+    source: str
+    destination: str
+    foreign: str
+
+
+@dataclass(frozen=True)
+class RecoveryScope:
+    """Workspace and product endpoints used during branch recovery."""
+
+    root: str
+    url: str
+
+
+@dataclass(frozen=True)
+class RetirementTargets:
+    """The product and its two PBIs participating in retirement and undo."""
+
+    first: str
+    second: str
+    product_id: str
 
 
 async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> None:
@@ -87,8 +122,9 @@ async def _tree_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> Non
     assert (await viewer.get(url)).json() == saved
     assert (await owner.get(other)).json()["pbis"] == []
     await _descriptions(owner, viewer, url, other)
-    await _discussion(owner, viewer, url, other, epic, feature)
-    await _specification_flow(owner, viewer, url, other, draft, saved["pbis"][1]["id"])
+    clients = TreeClients(owner, viewer)
+    await _discussion(clients, url, other, epic, feature)
+    await _specification_flow(clients, url, other, draft, saved["pbis"][1]["id"])
 
 
 async def _inbox(
@@ -170,13 +206,13 @@ async def _objective(owner: httpx.AsyncClient, viewer: httpx.AsyncClient, url: s
 
 
 async def _discussion(
-    owner: httpx.AsyncClient,
-    viewer: httpx.AsyncClient,
+    clients: TreeClients,
     url: str,
     other: str,
     epic: str,
     feature: str,
 ) -> None:
+    owner, viewer = clients.owner, clients.collaborator
     endpoint = url + "/notes"
     question = {"kind": "epic", "id": epic, "text": "  How long can we hold a meal?  "}
     assert (await viewer.get(url)).json()["notes"] == []
@@ -248,9 +284,8 @@ async def _descriptions(
     assert (await viewer.get(url)).json()["purpose"] is None
 
 
-async def _task_blocker(
-    owner: httpx.AsyncClient, viewer: httpx.AsyncClient, tree: str, other: str, pbi: str, task: str
-) -> None:
+async def _task_blocker(clients: TreeClients, tree: str, other: str, pbi: str, task: str) -> None:
+    owner, viewer = clients.owner, clients.collaborator
     path = f"/pbis/{pbi}/tasks/{task}/blockers"
     note = {"text": "  Waiting for the kitchen  "}
     assert (await viewer.post(tree + path, json=note)).status_code == 403
@@ -277,13 +312,13 @@ async def _task_blocker(
 
 
 async def _specification_flow(
-    owner: httpx.AsyncClient,
-    viewer: httpx.AsyncClient,
+    clients: TreeClients,
     tree: str,
     other: str,
     pbi: str,
     sibling: str,
 ) -> None:
+    owner, viewer = clients.owner, clients.collaborator
     path = f"/pbis/{pbi}/specification"
     url = tree + path
     assert (await owner.get(other + path)).status_code == 404
@@ -335,7 +370,7 @@ async def _specification_flow(
     assert [v["revision"] for v in metadata] == [2, 1]
     assert metadata[0]["actor_id"]
     assert metadata[0]["saved_at"]
-    await _task_blocker(owner, viewer, tree, other, pbi, task_id)
+    await _task_blocker(clients, tree, other, pbi, task_id)
     assert (await owner.put(url, json=task)).status_code == 409
     assert (
         await owner.put(
@@ -1114,9 +1149,16 @@ async def _sprint_flow(owner: httpx.AsyncClient, viewer: httpx.AsyncClient) -> N
         )
     ).status_code == 204
     assert (await owner.get(tree)).json()["sprints"] == after["sprints"]
-    await _transfer_checks(owner, viewer, tree, a, second["id"], sprint["id"], foreign["id"])
+    await _transfer_checks(
+        TreeClients(owner, viewer),
+        tree,
+        a,
+        SprintTargets(second["id"], sprint["id"], foreign["id"]),
+    )
 
-    await _sprint_lifecycle(owner, viewer, tree, sprint["id"], second["id"], foreign["id"])
+    await _sprint_lifecycle(
+        TreeClients(owner, viewer), tree, sprint["id"], second["id"], foreign["id"]
+    )
 
     await _restore_closed_work(owner, tree, await work("Reschedule"))
 
@@ -1159,13 +1201,13 @@ async def _restore_closed_work(owner: httpx.AsyncClient, tree: str, pbi: str) ->
 
 
 async def _sprint_lifecycle(
-    owner: httpx.AsyncClient,
-    viewer: httpx.AsyncClient,
+    clients: TreeClients,
     tree: str,
     first: str,
     second: str,
     foreign: str,
 ) -> None:
+    owner, viewer = clients.owner, clients.collaborator
     before = (await owner.get(tree)).json()["sprints"]
     assert all(
         plan["state"] == "planned"
@@ -1300,14 +1342,13 @@ async def _close_to_backlog(
 
 
 async def _transfer_checks(
-    owner: httpx.AsyncClient,
-    viewer: httpx.AsyncClient,
+    clients: TreeClients,
     tree: str,
     pbi: str,
-    source: str,
-    destination: str,
-    foreign: str,
+    targets: SprintTargets,
 ) -> None:
+    owner, viewer = clients.owner, clients.collaborator
+    source, destination, foreign = targets.source, targets.destination, targets.foreign
     path = f"{tree}/pbis/{pbi}/sprint/transfer"
     move = {"source_id": source, "destination_id": destination}
     assert (await viewer.put(path, json=move)).status_code == 403
@@ -1719,20 +1760,24 @@ async def _branch_flow(owner: httpx.AsyncClient, editor: httpx.AsyncClient) -> N
     assert (await owner.put(end, json={**whole, "state": "archived"})).status_code == 200
     assert (await editor.get(url)).status_code == 404
     assert (await owner.get(f"{root}/products")).json() == []
-    await _recover_branch(owner, editor, root, url, first, dest, sprint)
-    await _undo_retirements(owner, editor, root, url, first, second, product["id"], review)
+    await _recover_branch(TreeClients(owner, editor), RecoveryScope(root, url), first, dest, sprint)
+    await _undo_retirements(
+        TreeClients(owner, editor),
+        RecoveryScope(root, url),
+        RetirementTargets(first, second, product["id"]),
+        review,
+    )
 
 
 async def _undo_retirements(
-    owner: httpx.AsyncClient,
-    editor: httpx.AsyncClient,
-    root: str,
-    url: str,
-    first: str,
-    second: str,
-    product_id: str,
+    clients: TreeClients,
+    scope: RecoveryScope,
+    targets: RetirementTargets,
     review: Callable[[str, str], Awaitable[dict[str, object]]],
 ) -> None:
+    owner, editor = clients.owner, clients.collaborator
+    root, url = scope.root, scope.url
+    first, second, product_id = targets.first, targets.second, targets.product_id
     end = url + "/retire"
     recover = url + "/recovery/"
     restore = root + "/recovery"
@@ -1771,14 +1816,14 @@ async def _undo_retirements(
 
 
 async def _recover_branch(
-    owner: httpx.AsyncClient,
-    editor: httpx.AsyncClient,
-    root: str,
-    url: str,
+    clients: TreeClients,
+    scope: RecoveryScope,
     first: str,
     dest: str,
     sprint: str,
 ) -> None:
+    owner, editor = clients.owner, clients.collaborator
+    root, url = scope.root, scope.url
     restore = root + "/recovery"
     assert (await editor.get(restore)).json() == []
     entries = (await owner.get(restore)).json()

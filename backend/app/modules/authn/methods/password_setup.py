@@ -151,25 +151,34 @@ async def _pending(
     return pending
 
 
+@dataclass(frozen=True)
+class PasswordConfirmation:
+    """New password and authenticator proof bound to a pending enrollment."""
+
+    identifier: UUID
+    password: str = field(repr=False)
+    code: str = field(repr=False)
+
+
 async def finish_setup(
-    db: AsyncSession, token: str | None, account: UUID, identifier: UUID, password: str, code: str
+    db: AsyncSession, token: str | None, account: UUID, confirmation: PasswordConfirmation
 ) -> None:
     """Hash outside locks, then recheck the session, setup and proof under lock."""
     async with transaction(db):
         session, email = await _owner(db, token, account)
-        await _pending(db, account, session, identifier)
+        await _pending(db, account, session, confirmation.identifier)
     await limit_attempts(db, "password-setup", str(account), limit=10)
-    stored = await new_password(password, email)
+    stored = await new_password(confirmation.password, email)
     async with transaction(db):
         session, _ = await _owner(db, token, account)
-        pending = await _pending(db, account, session, identifier)
-        seed = open_seed(account, identifier, pending.encrypted_seed)
-        step = totp_step(seed, code, now())
+        pending = await _pending(db, account, session, confirmation.identifier)
+        seed = open_seed(account, confirmation.identifier, pending.encrypted_seed)
+        step = totp_step(seed, confirmation.code, now())
         if step is not None:
             await db.merge(
                 PasswordMethod(
                     account_id=account,
-                    version=identifier,
+                    version=confirmation.identifier,
                     password_hash=stored,
                     encrypted_seed=pending.encrypted_seed,
                     last_step=step,

@@ -6,7 +6,7 @@ from app.modules.products.tree import versions
 from app.modules.products.tree.entities import Epic, Feature, Pbi
 from app.modules.products.tree.exceptions import MoveChanged
 from app.modules.products.tree.execution import progress
-from app.modules.products.tree.repositories import TreeWriter
+from app.modules.products.tree.repositories import TaskContent, TreeWriter
 from app.modules.products.tree.schemas import (
     MoveFeature,
     MovePbi,
@@ -92,7 +92,9 @@ async def move_task(
     await versions.preserve(tree, source)
     await versions.preserve(tree, dest)
     task.sort_index = None
-    await tree.save_task(dest.id, task, task.name, task.change, task.limits, tuple(links))
+    await tree.save_task(
+        dest.id, task, TaskContent(task.name, task.change, task.limits, tuple(links))
+    )
     if restore_order is not None:
         await tree.flush_specification()
         positions = {identifier: i for i, identifier in enumerate(restore_order)}

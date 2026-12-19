@@ -9,6 +9,7 @@ type Props<T extends object> = {
   error?: string;
   empty?: string;
 };
+const indicators = { asc: " ↑", desc: " ↓" } as const;
 const directions = { asc: "ascending", desc: "descending" } as const;
 
 function Headers<T extends object>({ table }: { table: AppTable<T> }) {
@@ -16,34 +17,9 @@ function Headers<T extends object>({ table }: { table: AppTable<T> }) {
     <thead>
       {table.getHeaderGroups().map((group) => (
         <tr key={group.id}>
-          {group.headers.map((header) => {
-            const { column } = header;
-            const sorted = column.getIsSorted();
-            const content = <FlexRender header={header} />;
-            return (
-              <th
-                key={header.id}
-                colSpan={header.colSpan}
-                scope={header.colSpan > 1 ? "colgroup" : "col"}
-                aria-sort={sorted ? directions[sorted] : undefined}
-              >
-                {header.isPlaceholder ? null : column.getCanSort() ? (
-                  <button
-                    type="button"
-                    className="rounded px-1 hover:underline"
-                    onClick={column.getToggleSortingHandler()}
-                  >
-                    {content}
-                    <span aria-hidden="true">
-                      {sorted === "asc" ? " ↑" : sorted === "desc" ? " ↓" : " ↕"}
-                    </span>
-                  </button>
-                ) : (
-                  content
-                )}
-              </th>
-            );
-          })}
+          {group.headers.map((header) => (
+            <ColumnHeader key={header.id} header={header} />
+          ))}
         </tr>
       ))}
     </thead>
@@ -111,5 +87,35 @@ export function DataTable<T extends object>({
         </div>
       )}
     </>
+  );
+}
+
+function ColumnHeader<T extends object>({
+  header,
+}: {
+  header: ReturnType<AppTable<T>["getHeaderGroups"]>[number]["headers"][number];
+}) {
+  const { column } = header;
+  const sorted = column.getIsSorted();
+  const content = <FlexRender header={header} />;
+  return (
+    <th
+      colSpan={header.colSpan}
+      scope={header.colSpan > 1 ? "colgroup" : "col"}
+      aria-sort={sorted ? directions[sorted] : undefined}
+    >
+      {header.isPlaceholder ? null : column.getCanSort() ? (
+        <button
+          type="button"
+          className="rounded px-1 hover:underline"
+          onClick={column.getToggleSortingHandler()}
+        >
+          {content}
+          <span aria-hidden="true">{sorted ? indicators[sorted] : " ↕"}</span>
+        </button>
+      ) : (
+        content
+      )}
+    </th>
   );
 }

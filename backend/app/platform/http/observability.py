@@ -136,21 +136,29 @@ class RequestEvent:
             dependencies=self.state.dependencies or None,
         )
 
-    def emit(self, scope: Scope, telemetry: Telemetry | None, span: Span | None) -> None:
+    def emit(self, scope: Scope, trace: ActiveTrace | None) -> None:
         """Write one complete JSON line without disrupting the original outcome."""
         try:
-            event = self.snapshot(scope, span)
+            event = self.snapshot(scope, trace.span if trace else None)
             line = event.model_dump_json(by_alias=True, exclude_none=True)
             try:
                 sys.stdout.write(line + "\n")
                 sys.stdout.flush()
             except OSError, ValueError:
                 logger.error("Could not write HTTP event to stdout")
-            if telemetry and span:
-                telemetry.record(span, event, line)
+            if trace:
+                trace.telemetry.record(trace.span, event, line)
         except Exception:
             # Serialization and SDK failures must not change the HTTP result.
             logger.error("Could not emit HTTP event")
+
+
+@dataclass(frozen=True)
+class ActiveTrace:
+    """A recording span and its owning telemetry instance."""
+
+    telemetry: Telemetry
+    span: Span
 
 
 class WideEventMiddleware:
@@ -168,7 +176,7 @@ class WideEventMiddleware:
             return
         telemetry = scope.get("state", {}).get("telemetry")
         if not isinstance(telemetry, Telemetry):
-            await self._observe(scope, receive, send, None, None)
+            await self._observe(scope, receive, send, None)
             return
         # Accept only W3C parent identifiers. Never copy baggage or vendor state.
         parent = Headers(scope=scope).get("traceparent", "")
@@ -180,15 +188,14 @@ class WideEventMiddleware:
             record_exception=False,
             set_status_on_exception=False,
         ) as span:
-            await self._observe(scope, receive, send, telemetry, span)
+            await self._observe(scope, receive, send, ActiveTrace(telemetry, span))
 
     async def _observe(
         self,
         scope: Scope,
         receive: Receive,
         send: Send,
-        telemetry: Telemetry | None,
-        span: Span | None,
+        trace: ActiveTrace | None,
     ) -> None:
         event = RequestEvent(Contributions(self.registry))
         scope.setdefault("state", {})["request_id"] = event.request_id
@@ -211,4 +218,4 @@ class WideEventMiddleware:
                 logger.error("Unhandled request failure")
                 raise
             finally:
-                event.emit(scope, telemetry, span)
+                event.emit(scope, trace)

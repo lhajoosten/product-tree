@@ -1,12 +1,16 @@
 """Coordinate authentication transactions, rate limits and single-use challenges."""
 
-from uuid import UUID
-
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.config import BrowserIdentity
-from app.modules.authn.contracts import WorkspaceOperations, WorkspaceView
+from app.modules.authn.contracts import (
+    CeremonyProof,
+    SessionClient,
+    WorkspaceOperations,
+    WorkspaceView,
+)
 from app.modules.authn.exceptions import AuthenticationRequired
 from app.modules.authn.methods.webauthn import (
+    AssertionSession,
     Options,
     assertion_options,
     consume_ceremony,
@@ -55,19 +59,19 @@ async def complete_sign_in(
     db: AsyncSession,
     config: BrowserIdentity,
     peer: str,
-    identifier: UUID,
-    credential: str,
-    previous: str | None,
-    device: str,
+    proof: CeremonyProof,
+    client: SessionClient,
 ) -> str:
     """Release the first account lock before revoking a possibly unrelated session."""
     await limit_attempts(db, "sign_in_verify", peer, limit=60)
-    ceremony = await consume_ceremony(db, identifier, "sign_in")
+    ceremony = await consume_ceremony(db, proof.identifier, "sign_in")
     async with transaction(db):
-        token = await finish_assertion(db, config, ceremony, credential, device=device)
-    if previous is not None:
+        token = await finish_assertion(
+            db, config, ceremony, proof.credential, AssertionSession(device=client.device)
+        )
+    if client.token is not None:
         async with transaction(db):
-            await remove_session(db, previous)
+            await remove_session(db, client.token)
     return token
 
 
@@ -85,13 +89,14 @@ async def complete_reauthentication(
     db: AsyncSession,
     config: BrowserIdentity,
     peer: str,
-    identifier: UUID,
-    credential: str,
+    proof: CeremonyProof,
     token: str | None,
 ) -> str:
     """Verify and rotate the same session."""
     await limit_attempts(db, "reauth_verify", peer, limit=60)
-    ceremony = await consume_ceremony(db, identifier, "reauthenticate")
+    ceremony = await consume_ceremony(db, proof.identifier, "reauthenticate")
     async with transaction(db):
         _, session = await browser_session(db, token)
-        return await finish_assertion(db, config, ceremony, credential, session)
+        return await finish_assertion(
+            db, config, ceremony, proof.credential, AssertionSession(session=session)
+        )
