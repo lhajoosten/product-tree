@@ -4,208 +4,52 @@
   "publishImage": false,
   "repository": "lhajoosten/product-tree",
   "branch": "main",
-  "baseline": "a7e63a4daf1f57df75887065f7f29805d306f9a6",
-  "source": "f5f2b880676ba3e4a486669f12f5058779465adf",
-  "previousVersion": "0.8.0",
+  "baseline": "8fb755afeff2f9bc31ad5f22af15ad8cca7c7d9f",
+  "source": "3c809dbbaf740bf7b618dbae4c5bfe5b05c21045",
+  "previousVersion": "0.9.0",
   "changes": [
     {
-      "number": 427,
-      "title": "feat(products): separate settings and align work controls",
+      "number": 461,
+      "title": "chore(deps): Update import-linter from 2.17 to 2.18",
+      "author": "up-keep-bot[bot]",
+      "requiredAction": null
+    },
+    {
+      "number": 474,
+      "title": "chore(ci): pin upkeep v0.11.0",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 429,
-      "title": "feat(products): edit product, epic and feature descriptions",
+      "number": 475,
+      "title": "fix(backend): accept import-linter contract check options",
       "author": "lhajoosten",
       "requiredAction": null
     },
     {
-      "number": 430,
-      "title": "feat(products): lead overview with objectives and decisions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 431,
-      "title": "feat(products): explain epic outcomes and contributing features",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 433,
-      "title": "fix(products): edit the objective and purpose in one dialog",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 434,
-      "title": "feat(products): connect feature scope to delivery work",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 435,
-      "title": "feat(products): record branch questions and decisions",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 436,
-      "title": "feat(products): bring work decisions into the PBI inspector",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 437,
-      "title": "feat(products): show delivery evidence alongside saved PBIs",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 438,
-      "title": "chore(ci): pin Lint Gate v0.8.0 and report nesting and parameter counts",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 440,
-      "title": "fix(products): guard PBI edits and restore task evidence and focus",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 442,
-      "title": "feat(products): connect task detail to criterion coverage",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 443,
-      "title": "ci(release): upgrade Rolling Release to v1.1.0",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 444,
-      "title": "feat(products): track task blockers and explain start requirements",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 445,
-      "title": "feat(products): preserve saved specifications and revision evidence",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 446,
-      "title": "feat(products): capture and recover ideas in the product inbox",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 447,
-      "title": "feat(products): refine an idea into one new or existing PBI",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 448,
-      "title": "feat(products): default to open work and expose backlog gaps",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 449,
-      "title": "fix(products): retain backlog scope and sprint selection across views",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 450,
-      "title": "feat(products): edit sprint plans and start one active sprint",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 451,
-      "title": "feat(products): show full sprint capacity and searchable candidates",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 452,
-      "title": "feat(products): surface blockers and next steps on sprint cards",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 453,
-      "title": "feat(products): separate task totals and preserve board selection",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 454,
-      "title": "feat(products): close active sprints with reviewed carry-over",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 455,
-      "title": "feat(products): add release promises and target dates",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 456,
-      "title": "feat(products): separate release readiness from sprint planning",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 457,
-      "title": "feat(products): guard release acceptance with verified scope",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 458,
-      "title": "feat(products): show confirmed publication history for approved scope",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 459,
-      "title": "fix(products): restore the empty overview and verify V3 journeys",
-      "author": "lhajoosten",
-      "requiredAction": null
-    },
-    {
-      "number": 460,
-      "title": "test(frontend): verify narrow planning controls and focus return",
+      "number": 476,
+      "title": "ci(quality): enforce lint and configure dependency maintenance",
       "author": "lhajoosten",
       "requiredAction": null
     }
   ],
-  "version": "0.9.0",
+  "version": "0.9.1",
   "files": [
     {
       "path": "CHANGELOG.md",
-      "sha256": "a096e030aca7f5fc0a33918e426497a3643623d0023b01ad0d6a59fd71586f9d"
+      "sha256": "aaafe0e639aadb1a45c678b0a61e2fc7a2c27ad6318646d13c551f89e939acdc"
     },
     {
       "path": "backend/pyproject.toml",
-      "sha256": "4cd8d57a4a690ffc20a310653b56c0d448239c3e62900c2090210160068476ac"
+      "sha256": "bc574d75f6c3c0e5225c27a62cb8aa9420359825479572a85c29bb92638be15c"
     },
     {
       "path": "backend/uv.lock",
-      "sha256": "3bf34c166a8fb3514f6380282476d3b537fc03bf6992a8018f2248606fc74368"
+      "sha256": "c2842726ae33db603a0facad1c85e7d57f632d6ed0b467b13742ccfe1f0a8696"
     },
     {
       "path": "frontend/package.json",
-      "sha256": "ce1356935ae06f468425c25c0f4e6955d602c29330cc4aec1bde087fa086f4e8"
+      "sha256": "afd99993480d22f3c45013b770be301f4c665bc33b70658a01c592a00f4396f5"
     }
   ]
 }
