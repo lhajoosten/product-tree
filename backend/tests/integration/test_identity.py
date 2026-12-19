@@ -29,10 +29,10 @@ from app.modules.workspaces.entities import Membership, Workspace
 from app.platform.config import settings
 from app.platform.database import transaction
 from fastapi.testclient import TestClient
-from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.telemetry import log_records
 
 from .browser import (
     COOKIE,
@@ -665,13 +665,7 @@ def test_workspace_export(collector: dict[str, list[bytes]]) -> None:
                 assert response.status_code == 409
             finally:
                 client.portal.call(_clear_identity)
-    records = [
-        record
-        for data in collector["/v1/logs"]
-        for resource in ExportLogsServiceRequest.FromString(data).resource_logs
-        for scope in resource.scope_logs
-        for record in scope.log_records
-    ]
+    records = log_records(collector["/v1/logs"])
     [record] = records
     event = json.loads(record.body.string_value)
     assert event["domain"]["authorization"] == {

@@ -138,6 +138,12 @@ def _render(
     return JSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
 
 
+def _parameter_fields(source: str, alias: str, annotation: object) -> set[str]:
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return {field.alias or name for name, field in annotation.model_fields.items()}
+    return {alias} if source != "body" else set()
+
+
 def _declared_fields(request: Request) -> dict[str, set[str]]:
     route = request.scope.get("route")
     if not isinstance(route, APIRoute):
@@ -153,13 +159,9 @@ def _declared_fields(request: Request) -> dict[str, set[str]]:
     fields: dict[str, set[str]] = {source: set() for source in sources}
     for source, parameters in sources.items():
         for param in parameters:
-            model = param.field_info.annotation
-            if isinstance(model, type) and issubclass(model, BaseModel):
-                fields[source].update(
-                    field.alias or name for name, field in model.model_fields.items()
-                )
-            elif source != "body":
-                fields[source].add(param.alias)
+            fields[source].update(
+                _parameter_fields(source, param.alias, param.field_info.annotation)
+            )
     return fields
 
 

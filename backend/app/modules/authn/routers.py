@@ -2,11 +2,13 @@
 
 from app.modules.authn import services
 from app.modules.authn.attempts import limit_attempts
-from app.modules.authn.contracts import WorkspaceOperations
+from app.modules.authn.contracts import CeremonyProof, SessionClient, WorkspaceOperations
 from app.modules.authn.dependencies import (
     Browser,
+    BrowserSessionContext,
     Database,
     IdentityRoute,
+    MailDelivery,
     SessionToken,
     clear_session,
     set_session,
@@ -34,9 +36,8 @@ from app.modules.authn.setup_routes import setup_routes
 from app.modules.authz.public import PermissionDenied
 from app.modules.identity.public import IdentityConflict
 from app.platform.exceptions import raises
-from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation
-from fastapi import APIRouter, BackgroundTasks, Request, Response
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 
 _REGISTRATION = (
@@ -94,7 +95,11 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     ) -> Options:
         """Start passkey enrollment or replacement using an authorized grant."""
         return await registration.start_registration(
-            db, config, source(request), body.token, body.name, body.purpose, workspaces
+            db,
+            config,
+            source(request),
+            registration.RegistrationRequest(body.token, body.name, body.purpose),
+            workspaces,
         )
 
     @router.post(
@@ -108,7 +113,11 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     ) -> None:
         """Register a passkey without issuing a signed-in session."""
         await registration.complete_registration(
-            db, config, source(request), body.ceremony_id, body.credential_json, workspaces
+            db,
+            config,
+            source(request),
+            CeremonyProof(body.ceremony_id, body.credential_json),
+            workspaces,
         )
 
     @router.post(
@@ -129,22 +138,19 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     async def complete_sign_in(
         body: CeremonyFinish,
         request: Request,
-        previous: SessionToken,
         response: Response,
+        browser: BrowserSessionContext,
         db: Database,
-        config: Browser,
     ) -> None:
         """Issue a fresh session after the current passkey has been verified."""
         token = await services.complete_sign_in(
             db,
-            config,
+            browser.config,
             source(request),
-            body.ceremony_id,
-            body.credential_json,
-            previous,
-            device_label(request.headers.get("user-agent", "")),
+            CeremonyProof(body.ceremony_id, body.credential_json),
+            SessionClient(browser.token, device_label(request.headers.get("user-agent", ""))),
         )
-        set_session(response, config, token)
+        set_session(response, browser.config, token)
 
     @router.post(
         "/reauthentication/options",
@@ -166,16 +172,19 @@ def authentication_router(workspaces: WorkspaceOperations) -> APIRouter:
     async def complete_reauthentication(
         body: CeremonyFinish,
         request: Request,
-        previous: SessionToken,
         response: Response,
+        browser: BrowserSessionContext,
         db: Database,
-        config: Browser,
     ) -> None:
         """Rotate the authenticated session after fresh user verification."""
         token = await services.complete_reauthentication(
-            db, config, source(request), body.ceremony_id, body.credential_json, previous
+            db,
+            browser.config,
+            source(request),
+            CeremonyProof(body.ceremony_id, body.credential_json),
+            browser.token,
         )
-        set_session(response, config, token)
+        set_session(response, browser.config, token)
 
     recovery_routes(router, workspaces)
     setup_routes(router, workspaces)
@@ -207,13 +216,14 @@ def recovery_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
         request: Request,
         config: Browser,
         db: Database,
-        database: RequestDatabase,
-        tasks: BackgroundTasks,
+        delivery: MailDelivery,
     ) -> None:
         """Limit attempts even for unknown addresses."""
         await limit_attempts(db, "link-peer", source(request), limit=12)
         await limit_attempts(db, "link-email", body.email.casefold(), limit=3)
-        tasks.add_task(guided_recovery.deliver_link, database.sessions, body.email, config.origin)
+        delivery.tasks.add_task(
+            guided_recovery.deliver_link, delivery.database.sessions, body.email, config.origin
+        )
 
     @router.post("/recovery/redeem", dependencies=[operation("auth.recovery.redeem")])
     @raises(AuthenticationRateLimited, AuthenticationFailed)
@@ -232,5 +242,9 @@ def recovery_routes(router: APIRouter, workspaces: WorkspaceOperations) -> None:
     ) -> IssuedCodes:
         """Return new codes only after a complete replacement."""
         return await registration.complete_recovery(
-            db, config, source(request), body.ceremony_id, body.credential_json, workspaces
+            db,
+            config,
+            source(request),
+            CeremonyProof(body.ceremony_id, body.credential_json),
+            workspaces,
         )

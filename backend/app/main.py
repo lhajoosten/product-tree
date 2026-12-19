@@ -13,7 +13,7 @@ from app.modules.workspaces import routers as workspaces
 from app.modules.workspaces.events import AuthorizationContext, MembershipContext, WorkspaceContext
 from app.platform.config import settings
 from app.platform.http import health
-from app.platform.http.application import Application
+from app.platform.http.application import Application, HTTPPolicy
 from app.platform.http.errors import (
     ExceptionRegistry,
     database_bindings,
@@ -41,24 +41,26 @@ def create_app() -> Application:
         ("domain.membership", MembershipContext),
     )
     api = Application(
-        schema_aliases=(
-            (
-                "PermissionDeniedProblemOrRequestOriginRejectedProblem",
-                "RequestOriginRejectedProblemOrPermissionDeniedProblem",
+        policy=HTTPPolicy(
+            schema_aliases=(
+                (
+                    "PermissionDeniedProblemOrRequestOriginRejectedProblem",
+                    "RequestOriginRejectedProblemOrPermissionDeniedProblem",
+                ),
+                (
+                    "FreshAuthenticationRequiredProblemOrPermissionDeniedProblemOrRequestOriginRejectedProblem",
+                    "PermissionDeniedProblemOrRequestOriginRejectedProblemOrFreshAuthenticationRequiredProblem",
+                ),
+                (
+                    "IntegrityProblemOrIdentityConflictProblemOrLastOwnerRequiredProblem",
+                    "IntegrityProblemOrLastOwnerRequiredProblemOrIdentityConflictProblem",
+                ),
             ),
-            (
-                "FreshAuthenticationRequiredProblemOrPermissionDeniedProblemOrRequestOriginRejectedProblem",
-                "PermissionDeniedProblemOrRequestOriginRejectedProblemOrFreshAuthenticationRequiredProblem",
-            ),
-            (
-                "IntegrityProblemOrIdentityConflictProblemOrLastOwnerRequiredProblem",
-                "IntegrityProblemOrLastOwnerRequiredProblemOrIdentityConflictProblem",
-            ),
+            response_policy=private_responses,
         ),
         failures=failures,
         events=events,
         lifespan=lifespan,
-        response_policy=private_responses,
     )
     for router in (health.router, *routers):
         api.include_router(router, prefix="/api")

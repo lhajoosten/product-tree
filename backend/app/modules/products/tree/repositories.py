@@ -47,6 +47,16 @@ from sqlalchemy.orm import defer
 
 
 @dataclass(frozen=True)
+class TaskContent:
+    """Editable task content and its links within a specification."""
+
+    name: str
+    change: str
+    limits: str
+    criterion_ids: tuple[UUID, ...]
+
+
+@dataclass(frozen=True)
 class TaskRow:
     """Fields needed for the explorer without loading the complete specification."""
 
@@ -721,10 +731,7 @@ class TreeWriter(TreeReader, Writer):
         self,
         spec: UUID,
         task: Task | None,
-        name: str,
-        change: str,
-        limits: str,
-        criterion_ids: tuple[UUID, ...],
+        content: TaskContent,
     ) -> None:
         """Replace the links of exactly one task within its draft."""
         if task is None:
@@ -738,10 +745,11 @@ class TreeWriter(TreeReader, Writer):
             )
             # Remove links before changing the composite key on a parent move.
             task.spec_id = spec
-        task.name, task.change, task.limits = name, change, limits
+        task.name, task.change, task.limits = content.name, content.change, content.limits
         await self._flush()
         self._add_all(
-            TaskCriterion(spec_id=spec, task_id=task.id, criterion_id=c) for c in criterion_ids
+            TaskCriterion(spec_id=spec, task_id=task.id, criterion_id=c)
+            for c in content.criterion_ids
         )
 
     def add_to_sprint(self, pbi: UUID, sprint: UUID) -> None:

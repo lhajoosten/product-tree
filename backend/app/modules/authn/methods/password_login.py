@@ -1,9 +1,11 @@
 """A password proof grants only an attempt at the second factor."""
 
+from dataclasses import dataclass, field
 from typing import Literal
 from uuid import UUID, uuid4
 
 from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.contracts import SessionClient
 from app.modules.authn.entities import PasswordChallenge, PasswordMethod, Session
 from app.modules.authn.exceptions import (
     AuthenticationFailed,
@@ -31,6 +33,25 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 type Purpose = Literal["sign_in", "reauthenticate"]
+
+
+@dataclass(frozen=True)
+class PasswordCredentials:
+    """First-factor credentials bound to the requested authentication purpose."""
+
+    purpose: Purpose
+    email: str
+    password: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class PasswordVerification:
+    """Second-factor proof bound to the browser challenge."""
+
+    identifier: UUID
+    purpose: Purpose
+    browser: str = field(repr=False)
+    code: str = field(repr=False)
 
 
 def login_enabled() -> bool:
@@ -79,21 +100,21 @@ async def _same_session(db: AsyncSession, token: str | None, account: UUID) -> S
 
 
 async def start_login(
-    db: AsyncSession, peer: str, token: str | None, purpose: Purpose, email: str, password: str
+    db: AsyncSession, peer: str, token: str | None, credentials: PasswordCredentials
 ) -> tuple[UUID, str]:
     """Never set a session on completion of the password step."""
     encryption_key()
     await limit_attempts(db, "password-peer", peer, limit=30)
-    await limit_attempts(db, "password-address", email.casefold(), limit=10)
-    account, version = await _lookup(db, email, password)
+    await limit_attempts(db, "password-address", credentials.email.casefold(), limit=10)
+    account, version = await _lookup(db, credentials.email, credentials.password)
     browser, key = issue_secret()
     identifier = uuid4()
     async with transaction(db):
         await _active(db, account, version)
         current = await verified_address(db, account)
-        if current is None or current != email:
+        if current is None or current != credentials.email:
             raise AuthenticationFailed()
-        if purpose == "reauthenticate":
+        if credentials.purpose == "reauthenticate":
             await _same_session(db, token, account)
         db.add(
             PasswordChallenge(
@@ -102,7 +123,7 @@ async def start_login(
                 version=version,
                 browser_digest=key,
                 session_digest=digest(token) if token else None,
-                purpose=purpose,
+                purpose=credentials.purpose,
                 attempts=0,
                 expires_at=now() + CEREMONY_LIMIT,
             )
@@ -148,8 +169,7 @@ async def _complete(
     proof: PasswordChallenge,
     method: PasswordMethod,
     code: str,
-    token: str | None,
-    device: str,
+    client: SessionClient,
 ) -> str | None:
     seed = open_seed(method.account_id, method.version, method.encrypted_seed)
     step = totp_step(seed, code, now(), last_step=method.last_step)
@@ -162,29 +182,27 @@ async def _complete(
     await db.delete(proof)
     record_authenticated_user(method.account_id, "password_totp")
     if proof.purpose == "reauthenticate":
-        session = await _same_session(db, token, method.account_id)
+        session = await _same_session(db, client.token, method.account_id)
         return rotate_session(session)
-    return create_session(db, method.account_id, device)
+    return create_session(db, method.account_id, client.device)
 
 
 async def finish_login(
     db: AsyncSession,
     peer: str,
-    token: str | None,
-    browser: str,
-    identifier: UUID,
-    purpose: Purpose,
-    code: str,
-    device: str,
+    verification: PasswordVerification,
+    client: SessionClient,
 ) -> str:
     """Consume the step atomically with issuing or rotating the session."""
     await limit_attempts(db, "totp-peer", peer, limit=40)
     async with transaction(db):
-        proof, method = await _challenge(db, identifier, browser, token, purpose)
-        result = await _complete(db, proof, method, code, token, device)
+        proof, method = await _challenge(
+            db, verification.identifier, verification.browser, client.token, verification.purpose
+        )
+        result = await _complete(db, proof, method, verification.code, client)
     if result is None:
         raise AuthenticationFailed()
-    if purpose == "sign_in" and token:
+    if verification.purpose == "sign_in" and client.token:
         async with transaction(db):
-            await remove_session(db, token)
+            await remove_session(db, client.token)
     return result

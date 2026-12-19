@@ -1,5 +1,6 @@
 """Authentication operations available to other capabilities."""
 
+from app.modules.authn.contracts import CeremonyProof as CeremonyProof
 from app.modules.authn.contracts import Invitation as Invitation
 from app.modules.authn.contracts import WorkspaceView as WorkspaceView
 from app.modules.authn.exceptions import AuthenticationFailed as AuthenticationFailed
@@ -11,6 +12,7 @@ from app.modules.authn.exceptions import FreshAuthenticationRequired as FreshAut
 from app.modules.authn.exceptions import LastPasskeyRequired as LastPasskeyRequired
 from app.modules.authn.exceptions import PasswordRejected as PasswordRejected
 from app.modules.authn.exceptions import RequestOriginRejected as RequestOriginRejected
+from app.modules.authn.methods.passkeys import PasskeyEnrollment as PasskeyEnrollment
 from app.modules.authn.methods.passkeys import PasskeyList as PasskeyList
 from app.modules.authn.methods.passkeys import complete_passkey as complete_passkey
 from app.modules.authn.methods.passkeys import list_passkeys as list_passkeys
@@ -18,6 +20,7 @@ from app.modules.authn.methods.passkeys import rename_passkey as rename_passkey
 from app.modules.authn.methods.passkeys import revoke_passkey as revoke_passkey
 from app.modules.authn.methods.passkeys import start_passkey as start_passkey
 from app.modules.authn.methods.password_setup import AuthenticatorSetup as AuthenticatorSetup
+from app.modules.authn.methods.password_setup import PasswordConfirmation as PasswordConfirmation
 from app.modules.authn.methods.password_setup import PasswordStatus as PasswordStatus
 from app.modules.authn.methods.password_setup import begin_setup as begin_setup
 from app.modules.authn.methods.password_setup import cancel_setup as cancel_setup

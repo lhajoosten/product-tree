@@ -1,14 +1,16 @@
 """Shared transport enforcement for browser identity and workspace routes."""
 
+from dataclasses import dataclass, field
 from typing import Annotated, override
 
 from app.modules.authn.config import BrowserIdentity, configured_browser_identity
 from app.modules.authn.exceptions import AuthenticationUnavailable, RequestOriginRejected
 from app.platform.config import settings
 from app.platform.exceptions import Failures, raises
-from app.platform.http.database import get_session
+from app.platform.http.database import Database as DatabaseResources
+from app.platform.http.database import RequestDatabase, get_session
 from app.platform.http.errors import ApplicationRoute
-from fastapi import Depends, Request, Response
+from fastapi import BackgroundTasks, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -68,6 +70,38 @@ async def _session_token(request: Request, config: Browser) -> str | None:
 
 
 type SessionToken = Annotated[str | None, Depends(_session_token)]
+
+
+@dataclass(frozen=True)
+class BrowserSession:
+    """Origin-checked browser configuration and existing session cookie."""
+
+    config: BrowserIdentity
+    token: str | None = field(repr=False)
+
+
+async def _browser_session(config: Browser, token: SessionToken) -> BrowserSession:
+    return BrowserSession(config, token)
+
+
+type BrowserSessionContext = Annotated[BrowserSession, Depends(_browser_session)]
+
+
+@dataclass(frozen=True)
+class BackgroundDelivery:
+    """Request-scoped delivery scheduler and access to independent database sessions."""
+
+    database: DatabaseResources
+    tasks: BackgroundTasks
+
+
+async def _background_delivery(
+    database: RequestDatabase, tasks: BackgroundTasks
+) -> BackgroundDelivery:
+    return BackgroundDelivery(database, tasks)
+
+
+type MailDelivery = Annotated[BackgroundDelivery, Depends(_background_delivery)]
 
 
 def source(request: Request) -> str:

@@ -1,6 +1,6 @@
-"""Immutable values shared across the account and workspace boundary."""
+"""Authentication contracts for credentials, sessions and workspace operations."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -54,3 +54,28 @@ class WorkspaceOperations(Protocol):
     ) -> None:
         """Create the first workspace or apply a verified invitation."""
         ...
+
+
+@dataclass(frozen=True)
+class CeremonyProof:
+    """The pending ceremony and its browser credential response."""
+
+    identifier: UUID
+    credential: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class EnrollmentIdentity:
+    """Prospective account and optional first workspace."""
+
+    account_id: UUID
+    name: str
+    workspace_name: str | None = None
+
+
+@dataclass(frozen=True)
+class SessionClient:
+    """The session being replaced or renewed and the new session's device label."""
+
+    token: str | None = field(repr=False)
+    device: str

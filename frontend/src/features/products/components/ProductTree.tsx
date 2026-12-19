@@ -414,18 +414,16 @@ function WorkDetails({ accountId, current, tree, workspace, product, select }: D
 function ReturnToList() {
   const { origin, back } = useListOrigin();
   if (!origin) return null;
+  const view = origin.search.view;
+  let label = "Back to overview";
+  if (view === "backlog") label = "Back to backlog";
+  else if (view === "releases") label = "Back to releases";
+  else if (view === "sprint") label = "Back to sprint";
+  else if (origin.hash.includes("/feature/")) label = "Back to feature";
   return (
     <button className="mb-4 text-sm font-medium text-link hover:underline" onClick={back}>
       <span aria-hidden="true">← </span>
-      {origin.search.view === "backlog"
-        ? "Back to backlog"
-        : origin.search.view === "releases"
-          ? "Back to releases"
-          : origin.search.view === "sprint"
-            ? "Back to sprint"
-            : origin.hash.includes("/feature/")
-              ? "Back to feature"
-              : "Back to overview"}
+      {label}
     </button>
   );
 }

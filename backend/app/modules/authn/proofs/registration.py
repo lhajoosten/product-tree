@@ -1,10 +1,13 @@
 """Grant-scoped registration and complete credential replacement."""
 
+from dataclasses import dataclass, field
 from uuid import UUID, uuid4
 
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.config import BrowserIdentity
 from app.modules.authn.contracts import (
+    CeremonyProof,
+    EnrollmentIdentity,
     Invitation,
     RegistrationPurpose,
     WorkspaceOperations,
@@ -46,49 +49,54 @@ from webauthn import (
 )
 
 
+@dataclass(frozen=True)
+class RegistrationRequest:
+    """Grant token and requested prospective identity and purpose."""
+
+    token: str = field(repr=False)
+    name: str | None
+    purpose: RegistrationPurpose | None
+
+
 async def start_registration(
     db: AsyncSession,
     config: BrowserIdentity,
     peer: str,
-    token: str,
-    name: str | None,
-    purpose: RegistrationPurpose | None,
+    request: RegistrationRequest,
     workspaces: WorkspaceOperations,
 ) -> Options:
     """Check grant scope before creating a registration challenge."""
     await limit_attempts(db, "registration_options", peer, limit=20)
     async with transaction(db):
-        return await _registration_options(db, config, token, name, purpose, workspaces)
+        return await _registration_options(db, config, request, workspaces)
 
 
 async def complete_registration(
     db: AsyncSession,
     config: BrowserIdentity,
     peer: str,
-    identifier: UUID,
-    credential: str,
+    proof: CeremonyProof,
     workspaces: WorkspaceOperations,
 ) -> None:
     """Consume the challenge independently of the atomic enrollment transaction."""
     await limit_attempts(db, "registration_verify", peer, limit=20)
-    ceremony = await consume_ceremony(db, identifier, "register")
+    ceremony = await consume_ceremony(db, proof.identifier, "register")
     async with transaction(db):
-        await _finish_registration(db, config, ceremony, credential, workspaces)
+        await _finish_registration(db, config, ceremony, proof.credential, workspaces)
 
 
 async def complete_recovery(
     db: AsyncSession,
     config: BrowserIdentity,
     peer: str,
-    identifier: UUID,
-    credential: str,
+    proof: CeremonyProof,
     workspaces: WorkspaceOperations,
 ) -> IssuedCodes:
     """Rotate backups in the same transaction as full replacement."""
     await limit_attempts(db, "registration_verify", peer, limit=20)
-    ceremony = await consume_ceremony(db, identifier, "register")
+    ceremony = await consume_ceremony(db, proof.identifier, "register")
     async with transaction(db):
-        account = await _finish_registration(db, config, ceremony, credential, workspaces)
+        account = await _finish_registration(db, config, ceremony, proof.credential, workspaces)
 
         if account is None:
             raise AuthenticationFailed()
@@ -98,25 +106,23 @@ async def complete_recovery(
 async def _registration_options(
     db: AsyncSession,
     config: BrowserIdentity,
-    token: str,
-    name: str | None,
-    purpose: RegistrationPurpose | None,
+    request: RegistrationRequest,
     workspaces: WorkspaceOperations,
 ) -> Options:
     """Create registration options only for a valid scoped grant."""
-    key = digest(token)
+    key = digest(request.token)
     grant = await current_grant(db, key, workspaces, start_ceremony=True)
     if grant.requires_email or grant.first_run:
         raise AuthenticationFailed()
     # Older clients omit purpose. An explicit choice must match the grant before any prompt.
     expected: RegistrationPurpose = "recovery" if grant.kind == "recovery" else "enrollment"
-    if purpose is not None and purpose != expected:
+    if request.purpose is not None and request.purpose != expected:
         raise AuthenticationFailed()
     if grant.kind == "recovery" and grant.account_id is not None:
         account = await active_account(db, grant.account_id)
         account_id, name = account.id, account.name
     else:
-        account_id = uuid4()
+        account_id, name = uuid4(), request.name
     if name is None:
         raise AuthenticationFailed()
 
@@ -164,7 +170,9 @@ async def _finish_registration(
     if grant.kind == "recovery":
         await _replace_credentials(db, grant, ceremony.account_id)
     else:
-        await enroll_for_grant(db, grant, ceremony.account_id, ceremony.account_name, workspaces)
+        await enroll_for_grant(
+            db, grant, EnrollmentIdentity(ceremony.account_id, ceremony.account_name), workspaces
+        )
 
     AuthenticationWriter(db).stage(passkey)
     await AuthenticationWriter(db).discard(grant)
@@ -174,26 +182,24 @@ async def _finish_registration(
 async def enroll_for_grant(
     db: AsyncSession,
     grant: Grant,
-    account_id: UUID,
-    name: str,
+    identity: EnrollmentIdentity,
     workspaces: WorkspaceOperations,
-    workspace_name: str | None = None,
 ) -> None:
     """Apply the grant within the same credential transaction."""
-    await enroll_account(db, account_id, name)
+    await enroll_account(db, identity.account_id, identity.name)
     if grant.kind == "bootstrap":
         db.add(BootstrapState(singleton=True))
         if grant.first_run:
-            if not workspace_name:
+            if not identity.workspace_name:
                 raise AuthenticationFailed()
-            await workspaces.create_first(db, account_id, workspace_name)
+            await workspaces.create_first(db, identity.account_id, identity.workspace_name)
             return
         invitation = None
     elif grant.kind == "invite" and grant.workspace_id is not None and grant.role is not None:
         invitation = Invitation(grant.workspace_id, grant.role)
     else:
         raise AuthenticationFailed()
-    await workspaces.enroll(db, account_id, invitation)
+    await workspaces.enroll(db, identity.account_id, invitation)
 
 
 async def _replace_credentials(db: AsyncSession, grant: Grant, account_id: UUID) -> None:

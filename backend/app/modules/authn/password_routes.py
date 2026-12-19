@@ -3,10 +3,12 @@
 from uuid import UUID
 
 from app.modules.authn.attempts import limit_attempts
+from app.modules.authn.contracts import SessionClient
 from app.modules.authn.dependencies import (
     Browser,
+    BrowserSessionContext,
     Database,
-    SessionToken,
+    MailDelivery,
     session_cookie,
     set_session,
     source,
@@ -18,6 +20,8 @@ from app.modules.authn.exceptions import (
     PasswordRejected,
 )
 from app.modules.authn.methods.password_login import (
+    PasswordCredentials,
+    PasswordVerification,
     Purpose,
     cancel_login,
     finish_login,
@@ -28,9 +32,8 @@ from app.modules.authn.proofs.password_reset import deliver_reset, reset_passwor
 from app.modules.authn.schemas import Token
 from app.modules.authn.sessions import device_label
 from app.platform.exceptions import raises
-from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation
-from fastapi import APIRouter, BackgroundTasks, Request, Response
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -71,18 +74,20 @@ def password_routes(router: APIRouter) -> None:
         body: PasswordStart,
         request: Request,
         response: Response,
-        config: Browser,
+        browser: BrowserSessionContext,
         db: Database,
-        token: SessionToken,
     ) -> Challenge:
         """Set a short-lived browser binding, never a partial session."""
         identifier, binding = await start_login(
-            db, source(request), token, body.purpose, body.email, body.password
+            db,
+            source(request),
+            browser.token,
+            PasswordCredentials(body.purpose, body.email, body.password),
         )
         response.set_cookie(
-            session_cookie(config) + "_challenge",
+            session_cookie(browser.config) + "_challenge",
             binding,
-            secure=config.secure,
+            secure=browser.config.secure,
             httponly=True,
             samesite="strict",
             path="/",
@@ -98,24 +103,21 @@ def password_routes(router: APIRouter) -> None:
         body: PasswordFinish,
         request: Request,
         response: Response,
-        config: Browser,
+        browser: BrowserSessionContext,
         db: Database,
-        token: SessionToken,
     ) -> None:
         """Exchange a valid second factor for an ordinary browser session."""
-        name = session_cookie(config) + "_challenge"
+        name = session_cookie(browser.config) + "_challenge"
         value = await finish_login(
             db,
             source(request),
-            token,
-            request.cookies.get(name, ""),
-            body.challenge_id,
-            body.purpose,
-            body.code,
-            device_label(request.headers.get("user-agent", "")),
+            PasswordVerification(
+                body.challenge_id, body.purpose, request.cookies.get(name, ""), body.code
+            ),
+            SessionClient(browser.token, device_label(request.headers.get("user-agent", ""))),
         )
-        response.delete_cookie(name, secure=config.secure, httponly=True, samesite="strict")
-        set_session(response, config, value)
+        response.delete_cookie(name, secure=browser.config.secure, httponly=True, samesite="strict")
+        set_session(response, browser.config, value)
 
     @router.post(
         "/password/cancel", status_code=204, dependencies=[operation("auth.password.cancel")]
@@ -155,13 +157,14 @@ def reset_routes(router: APIRouter) -> None:
         request: Request,
         config: Browser,
         db: Database,
-        database: RequestDatabase,
-        tasks: BackgroundTasks,
+        delivery: MailDelivery,
     ) -> None:
         """Bound requests before scheduling any account-specific work."""
         await limit_attempts(db, "reset-peer", source(request), limit=12)
         await limit_attempts(db, "reset-email", body.email.casefold(), limit=3)
-        tasks.add_task(deliver_reset, database.sessions, body.email, config.origin)
+        delivery.tasks.add_task(
+            deliver_reset, delivery.database.sessions, body.email, config.origin
+        )
 
     @router.post(
         "/password/reset/confirm", status_code=204, dependencies=[operation("auth.reset.confirm")]

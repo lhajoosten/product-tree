@@ -25,12 +25,14 @@ from app.modules.authn.public import (
     AuthenticationRequired,
     AuthenticationUnavailable,
     AuthenticatorSetup,
+    CeremonyProof,
     CodeStatus,
     EmailDeliveryFailed,
     FreshAuthenticationRequired,
     IssuedCodes,
     LastPasskeyRequired,
     Options,
+    PasskeyEnrollment,
     PasskeyList,
     PasswordRejected,
     PasswordStatus,
@@ -51,6 +53,7 @@ from app.modules.authn.public import (
     revoke_sessions,
     start_passkey,
 )
+from app.modules.authn.public import PasswordConfirmation as PasswordSetupConfirmation
 from app.modules.identity.public import EmailUnavailable, IdentityConflict
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
@@ -142,10 +145,11 @@ def _passkey_routes(router: APIRouter) -> None:
             db,
             config,
             token,
-            body.expected_account_id,
-            body.ceremony_id,
-            body.credential_json,
-            body.label,
+            PasskeyEnrollment(
+                body.expected_account_id,
+                CeremonyProof(body.ceremony_id, body.credential_json),
+                body.label,
+            ),
         )
 
     @router.patch(
@@ -242,7 +246,10 @@ def _password_routes(router: APIRouter) -> None:
     ) -> None:
         """Confirm an authenticator before replacing a sign-in method."""
         await finish_setup(
-            db, token, body.expected_account_id, body.setup_id, body.password, body.code
+            db,
+            token,
+            body.expected_account_id,
+            PasswordSetupConfirmation(body.setup_id, body.password, body.code),
         )
 
     @router.post(
