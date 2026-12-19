@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.9.1
+
+### 🐛 Fixes
+
+- accept import-linter contract check options ([#475](https://github.com/lhajoosten/product-tree/pull/475)) by [@lhajoosten](https://github.com/lhajoosten)
+
+### 🔧 Internal maintenance
+
+- Update import-linter from 2.17 to 2.18 ([#461](https://github.com/lhajoosten/product-tree/pull/461)) by [@up-keep-bot&#91;bot&#93;](https://github.com/up-keep-bot%5Bbot%5D)
+- pin upkeep v0.11.0 ([#474](https://github.com/lhajoosten/product-tree/pull/474)) by [@lhajoosten](https://github.com/lhajoosten)
+
+[Full changelog v0.9.0...v0.9.1](https://github.com/lhajoosten/product-tree/compare/v0.9.0...v0.9.1)
+
 ## v0.9.0
 
 ### ✨ Features
