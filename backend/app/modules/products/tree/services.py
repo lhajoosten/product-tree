@@ -202,7 +202,9 @@ async def _edit_task(
         task = await tree.find_task(spec, edit.id)
         if task is None:
             raise SpecificationChanged()
-    await tree.save_task(spec, task, edit.name, edit.change, edit.limits, edit.criterion_ids)
+    await tree.save_task(
+        spec, task, repo.TaskContent(edit.name, edit.change, edit.limits, edit.criterion_ids)
+    )
 
 
 async def save_specification(

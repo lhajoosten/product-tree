@@ -10,8 +10,8 @@ from app.platform.observability.telemetry import Telemetry
 from langchain_core.language_models import BaseChatModel
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage
-from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from scripts.evaluate_specification import Evidence, datasets, evaluate
+from tests.telemetry import trace_spans
 
 
 class ScriptedModel(FakeMessagesListChatModel):
@@ -107,13 +107,7 @@ def test_trace(
     for raw in batches + openlit_collector["/v1/traces"]:
         for private in (case.question, suite.draft.rules, "private-output", case.expected):
             assert private.encode() not in raw
-    spans = [
-        span
-        for batch in batches
-        for resource in ExportTraceServiceRequest.FromString(batch).resource_spans
-        for scope in resource.scope_spans
-        for span in scope.spans
-    ]
+    spans = trace_spans(batches)
     assert {int.from_bytes(span.trace_id) for span in spans} == {trace_id}
     assert {"chat", "execute_tool"} <= {span.name for span in spans}
     parent = next(span for span in spans if span.name == "specification-eval")

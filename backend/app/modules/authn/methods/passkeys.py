@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.config import BrowserIdentity
+from app.modules.authn.contracts import CeremonyProof
 from app.modules.authn.entities import Ceremony, Passkey, Session
 from app.modules.authn.exceptions import AuthenticationFailed, LastPasskeyRequired
 from app.modules.authn.methods.password_setup import usable_password
@@ -93,23 +94,29 @@ async def start_passkey(
         return Options(identifier, options_to_json(options))
 
 
+@dataclass(frozen=True)
+class PasskeyEnrollment:
+    """The account and ceremony selected for the new labeled credential."""
+
+    expected: UUID
+    proof: CeremonyProof
+    label: str
+
+
 async def complete_passkey(
     db: AsyncSession,
     config: BrowserIdentity,
     token: str | None,
-    expected: UUID,
-    identifier: UUID,
-    credential: str,
-    label: str,
+    enrollment: PasskeyEnrollment,
 ) -> None:
     """Consume once and recheck freshness after the platform prompt."""
-    ceremony = await consume_ceremony(db, identifier, "add_passkey")
+    ceremony = await consume_ceremony(db, enrollment.proof.identifier, "add_passkey")
     async with transaction(db):
-        owner, session = await _owner(db, token, expected)
+        owner, session = await _owner(db, token, enrollment.expected)
         if ceremony.account_id != owner.id or ceremony.session_digest != session.digest:
             raise AuthenticationFailed()
-        key = await verified_passkey(db, config, ceremony, credential)
-        key.label = label
+        key = await verified_passkey(db, config, ceremony, enrollment.proof.credential)
+        key.label = enrollment.label
         db.add(key)
 
 

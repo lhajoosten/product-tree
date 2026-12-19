@@ -149,14 +149,20 @@ def _check_top_level(data: bytes) -> None:
         raise AuthenticationFailed()
 
 
+@dataclass(frozen=True)
+class AssertionSession:
+    """Choose session rotation or new-session issuance after verification."""
+
+    session: Session | None = None
+    device: str = "Browser"
+
+
 async def finish_assertion(
     db: AsyncSession,
     config: BrowserIdentity,
     ceremony: Ceremony,
     credential_json: str,
-    session: Session | None = None,
-    *,
-    device: str = "Browser",
+    target: AssertionSession,
 ) -> str:
     """Verify against the stored credential and rotate the session on reauthentication."""
     try:
@@ -165,7 +171,7 @@ async def finish_assertion(
     except _UNTRUSTED_CREDENTIAL_ERRORS as exc:
         raise AuthenticationFailed() from exc
     account_id = await AuthenticationReader(db).credential_owner(credential.raw_id)
-    _check_assertion_scope(account_id, credential.response.user_handle, ceremony, session)
+    _check_assertion_scope(account_id, credential.response.user_handle, ceremony, target.session)
 
     try:
         await active_account(db, account_id)
@@ -190,11 +196,11 @@ async def finish_assertion(
     record_authenticated_user(account_id, "passkey")
     passkey.sign_count = verified.new_sign_count
     passkey.last_used_at = now()
-    if session is not None:
+    if target.session is not None:
         # Keep the original absolute lifetime when renewing proof of presence.
-        token = rotate_session(session)
+        token = rotate_session(target.session)
     else:
-        token = create_session(db, account_id, device)
+        token = create_session(db, account_id, target.device)
     return token
 
 

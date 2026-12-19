@@ -119,7 +119,7 @@ async function execute<R, V, C>(
     }
 
     if (result === false) batch.rollback();
-    await afterWrite(options, variables, ctx, context, result, reconcile);
+    await afterWrite(options, { variables, ctx, context, result }, reconcile);
     return result;
   } finally {
     batch.release();
@@ -128,10 +128,12 @@ async function execute<R, V, C>(
 
 async function afterWrite<R, V, C>(
   options: Options<R, V, C>,
-  variables: V,
-  ctx: MutationFunctionContext,
-  context: C | undefined,
-  result: R,
+  {
+    variables,
+    ctx,
+    context,
+    result,
+  }: { variables: V; ctx: MutationFunctionContext; context: C | undefined; result: R },
   reconcile: ReturnType<typeof reconciliation>,
 ) {
   const confirmed = result !== false;

@@ -18,12 +18,10 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage
 from langsmith import tracing_context
 from opentelemetry import trace
-from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
-from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
-from opentelemetry.proto.logs.v1.logs_pb2 import LogRecord
-from opentelemetry.proto.trace.v1.trace_pb2 import Span, Status
+from opentelemetry.proto.trace.v1.trace_pb2 import Status
 from pydantic import HttpUrl, ValidationError
+from tests.telemetry import log_records, trace_spans
 
 
 def test_export(collector: dict[str, list[bytes]], capsys: pytest.CaptureFixture[str]) -> None:
@@ -44,9 +42,9 @@ def test_export(collector: dict[str, list[bytes]], capsys: pytest.CaptureFixture
     assert b"private-marker" not in b"".join(
         data for batches in collector.values() for data in batches
     )
-    logs = _logs(collector)
+    logs = log_records(collector["/v1/logs"])
     assert [record.body.string_value for record in logs] == lines
-    spans = _spans(collector)
+    spans = trace_spans(collector["/v1/traces"])
     assert len(spans) == 2
     assert spans[0].trace_id.hex() == parent
     assert spans[0].parent_span_id.hex() == "0123456789abcdef"
@@ -58,26 +56,6 @@ def test_export(collector: dict[str, list[bytes]], capsys: pytest.CaptureFixture
     request_id = response.headers["X-Request-ID"]
     assert request_id == json.loads(lines[0])["correlation"]["request_id"]
     _check_metrics(collector, request_id)
-
-
-def _logs(collector: dict[str, list[bytes]]) -> list[LogRecord]:
-    return [
-        record
-        for data in collector["/v1/logs"]
-        for resource in ExportLogsServiceRequest.FromString(data).resource_logs
-        for scope in resource.scope_logs
-        for record in scope.log_records
-    ]
-
-
-def _spans(collector: dict[str, list[bytes]]) -> list[Span]:
-    return [
-        span
-        for data in collector["/v1/traces"]
-        for resource in ExportTraceServiceRequest.FromString(data).resource_spans
-        for scope in resource.scope_spans
-        for span in scope.spans
-    ]
 
 
 def _check_metrics(collector: dict[str, list[bytes]], request_id: str) -> None:
@@ -118,8 +96,8 @@ def test_failure_classification(collector: dict[str, list[bytes]], failure: Exce
     ):
         response = client.get("/api/ready")
     assert response.status_code == 500
-    (span,) = _spans(collector)
-    (record,) = _logs(collector)
+    (span,) = trace_spans(collector["/v1/traces"])
+    (record,) = log_records(collector["/v1/logs"])
     assert span.status.code == Status.STATUS_CODE_ERROR
     assert not span.events
     code = response.json()["code"]
@@ -149,8 +127,8 @@ def test_broken_stdout(collector: dict[str, list[bytes]]) -> None:
         patch("app.platform.http.observability.sys.stdout.write", side_effect=BrokenPipeError),
     ):
         assert client.get("/api/live").status_code == 200
-    assert len(_logs(collector)) == 1
-    assert _spans(collector)[0].name == "GET /api/live"
+    assert len(log_records(collector["/v1/logs"])) == 1
+    assert trace_spans(collector["/v1/traces"])[0].name == "GET /api/live"
 
 
 def test_endpoint_is_local_and_requires_telemetry() -> None:
@@ -190,7 +168,10 @@ def test_graph_trace(
     assert provider is trace.get_tracer_provider()
     assert set(openlit_collector) == {"/v1/traces"}
     assert b"private-" not in b"".join(collector["/v1/traces"] + openlit_collector["/v1/traces"])
-    openlit, grafana = _spans(openlit_collector), _spans(collector)
+    openlit, grafana = (
+        trace_spans(openlit_collector["/v1/traces"]),
+        trace_spans(collector["/v1/traces"]),
+    )
     chat = next(s for s in openlit if s.name == "chat")
     parents = {s.span_id: s for s in grafana}
     step = parents[chat.parent_span_id]

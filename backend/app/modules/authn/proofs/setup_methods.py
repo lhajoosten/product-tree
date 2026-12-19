@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.modules.authn.attempts import limit_attempts
 from app.modules.authn.config import BrowserIdentity
+from app.modules.authn.contracts import EnrollmentIdentity
 from app.modules.authn.entities import Enrollment, Grant, Passkey, PasswordMethod
 from app.modules.authn.exceptions import (
     AuthenticationFailed,
@@ -45,7 +46,9 @@ async def _finish(
 ) -> IssuedCodes:
     if grant.expires_at <= now():
         raise AuthenticationFailed()
-    await enroll_for_grant(ctx.db, grant, row.id, row.name, ctx.workspaces, row.workspace_name)
+    await enroll_for_grant(
+        ctx.db, grant, EnrollmentIdentity(row.id, row.name, row.workspace_name), ctx.workspaces
+    )
     if grant.requires_email:
         if row.verified_at is None or row.email is None:
             raise AuthenticationFailed()

@@ -13,24 +13,13 @@ from app.platform.http.errors import ExceptionRegistry, database_bindings
 from app.platform.observability.database import Measurement
 from app.platform.observability.schema import Correlation
 from fastapi.testclient import TestClient
-from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsServiceRequest
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
-from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
-from opentelemetry.proto.trace.v1.trace_pb2 import Span, Status
+from opentelemetry.proto.trace.v1.trace_pb2 import Status
 from pydantic import BaseModel, HttpUrl
 from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncSession
-
-
-def _spans(batches: list[bytes]) -> list[Span]:
-    return [
-        span
-        for data in batches
-        for resource in ExportTraceServiceRequest.FromString(data).resource_spans
-        for scope in resource.scope_spans
-        for span in scope.spans
-    ]
+from tests.telemetry import log_records, trace_spans
 
 
 class RequestLog(BaseModel):
@@ -41,11 +30,7 @@ class RequestLog(BaseModel):
 
 def _events(batches: list[bytes]) -> list[RequestLog]:
     return [
-        RequestLog.model_validate_json(record.body.string_value)
-        for data in batches
-        for resource in ExportLogsServiceRequest.FromString(data).resource_logs
-        for scope in resource.scope_logs
-        for record in scope.log_records
+        RequestLog.model_validate_json(record.body.string_value) for record in log_records(batches)
     ]
 
 
@@ -97,7 +82,7 @@ def _check_privacy(collector: dict[str, list[bytes]]) -> None:
 
 
 def _check_requests(collector: dict[str, list[bytes]], success_id: str, failure_id: str) -> None:
-    spans = _spans(collector["/v1/traces"])
+    spans = trace_spans(collector["/v1/traces"])
     events = _events(collector["/v1/logs"])
     assert len(events) == 2
     for request_id, event in zip((success_id, failure_id), events, strict=True):

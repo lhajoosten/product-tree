@@ -1,6 +1,7 @@
 """Common HTTP assembly, independent of capability policy."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, override
 
 from app.platform.config import settings
@@ -9,6 +10,31 @@ from app.platform.http.observability import WideEventMiddleware
 from app.platform.observability.recorder import Registry
 from fastapi import FastAPI
 from starlette.types import ASGIApp, Lifespan
+
+
+@dataclass(frozen=True)
+class HTTPPolicy:
+    """Application-specific schema compatibility and outer response policy."""
+
+    schema_aliases: tuple[tuple[str, str], ...] = ()
+    response_policy: Callable[[ASGIApp], ASGIApp] | None = None
+
+
+def _sort_path_parameters(schema: dict[str, Any]) -> None:
+    """FastAPI lists direct parameters before dependencies. Preserve URL order for clients."""
+    for path, operations in schema["paths"].items():
+        for operation in operations.values():
+            _sort_operation_parameters(path, operation.get("parameters"))
+
+
+def _sort_operation_parameters(path: str, parameters: list[dict[str, Any]] | None) -> None:
+    if not parameters:
+        return
+    parameters.sort(
+        key=lambda field: (
+            path.index("{" + field["name"] + "}") if field["in"] == "path" else len(path)
+        )
+    )
 
 
 class Application(FastAPI):
@@ -20,8 +46,7 @@ class Application(FastAPI):
         failures: ExceptionRegistry,
         events: Registry | None = None,
         lifespan: Lifespan[FastAPI] | None = None,
-        schema_aliases: tuple[tuple[str, str], ...] = (),
-        response_policy: Callable[[ASGIApp], ASGIApp] | None = None,
+        policy: HTTPPolicy = HTTPPolicy(),
     ) -> None:
         """Install the same failure definitions for HTTP and offline export."""
         super().__init__(
@@ -33,8 +58,8 @@ class Application(FastAPI):
         )
         self.event_registry = events if events is not None else Registry()
         self.failures = failures
-        self.schema_aliases = schema_aliases
-        self.response_policy = response_policy
+        self.schema_aliases = policy.schema_aliases
+        self.response_policy = policy.response_policy
         failures.install(self)
 
     @override
@@ -53,15 +78,5 @@ class Application(FastAPI):
             for original, alias in self.schema_aliases:
                 if original in components:
                     components.setdefault(alias, {**components[original], "title": alias})
-            # FastAPI lists direct parameters before dependencies. Preserve URL order for clients.
-            for path, operations in schema["paths"].items():
-                for operation in operations.values():
-                    if parameters := operation.get("parameters"):
-                        parameters.sort(
-                            key=lambda field: (
-                                path.index("{" + field["name"] + "}")
-                                if field["in"] == "path"
-                                else len(path)
-                            )
-                        )
+            _sort_path_parameters(schema)
         return schema

@@ -11,7 +11,7 @@ from app.platform.observability.telemetry import Telemetry
 from opentelemetry.metrics import Histogram, Observation
 from opentelemetry.trace import SpanKind, StatusCode
 from sqlalchemy import event
-from sqlalchemy.engine import Connection, ExceptionContext, ExecutionContext
+from sqlalchemy.engine import ExceptionContext, ExecutionContext
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import AsyncAdaptedQueuePool, PoolProxiedConnection
@@ -109,29 +109,13 @@ class DatabaseTelemetry:
             "db.pool.capacity", callbacks=[lambda _: [Observation(pool.capacity)]]
         )
 
-    def before(
-        self,
-        conn: Connection,
-        cursor: object,
-        statement: str,
-        parameters: object,
-        context: ExecutionContext,
-        executemany: bool,
-    ) -> None:
+    def before(self, context: ExecutionContext, **_unused: object) -> None:
         """A cursor execution context is shared with the matching completion callbacks."""
         context.__dict__["product_tree_measurement"] = Measurement.start(
             self.telemetry, "postgresql.query", self.query
         )
 
-    def after(
-        self,
-        conn: Connection,
-        cursor: object,
-        statement: str,
-        parameters: object,
-        context: ExecutionContext,
-        executemany: bool,
-    ) -> None:
+    def after(self, context: ExecutionContext, **_unused: object) -> None:
         """Complete a successful cursor execution."""
         self._finish(context, "success")
 
@@ -161,7 +145,7 @@ def observe_database(engine: AsyncEngine, telemetry: Telemetry | None) -> Genera
         "handle_error": observer.error,
     }
     for name, handler in listeners.items():
-        event.listen(engine.sync_engine, name, handler)
+        event.listen(engine.sync_engine, name, handler, named=True)
     pool.instrumentation = observer
     try:
         yield
