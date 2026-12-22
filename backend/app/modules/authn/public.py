@@ -1,5 +1,6 @@
 """Authentication operations available to other capabilities."""
 
+from app.modules.authn.config import configured_browser_identity as configured_browser_identity
 from app.modules.authn.contracts import CeremonyProof as CeremonyProof
 from app.modules.authn.contracts import Invitation as Invitation
 from app.modules.authn.contracts import WorkspaceView as WorkspaceView

@@ -3,11 +3,12 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.modules.authn.public import verified_session_binding
+from app.modules.authn.public import configured_browser_identity, verified_session_binding
 from app.modules.authz.public import Role
 from app.modules.workspaces.entities import Membership
 from app.modules.workspaces.exceptions import LastOwnerRequired as LastOwnerRequired
 from app.modules.workspaces.exceptions import WorkspaceResourceNotFound as WorkspaceResourceNotFound
+from app.platform.config import settings
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,3 +57,9 @@ async def current_session_binding(op: WorkspaceOperation, token: str) -> UUID:
     if account != op.access.account_id:
         raise WorkspaceResourceNotFound()
     return session
+
+
+def browser_origin() -> str | None:
+    """Return the validated application browser origin, if available."""
+    browser = configured_browser_identity(settings)
+    return browser.origin if browser is not None else None

@@ -61,6 +61,13 @@ class Consumed:
     action: GitHubConsentAction
     connection_revision: UUID | None
     authorization_revision: UUID | None
+    workspace_id: UUID
+    product_id: UUID
+    account_id: UUID
+    session_id: UUID
+    app_id: int
+    client_id: str
+    expires_at: datetime
 
 
 def _optional_revision(value: UUID | None) -> bytes:
@@ -92,9 +99,10 @@ async def _session(op: WorkspaceOperation, token: SecretStr) -> UUID:
     return await current_session_binding(op, token.get_secret_value())
 
 
-async def _current(
+async def current_revisions(
     op: WorkspaceOperation, product_id: UUID, action: GitHubConsentAction
 ) -> tuple[UUID | None, UUID | None]:
+    """Recheck product, membership, App and selected revisions under the product lock."""
     await lock_product(op, product_id, read=False)
     role = await member_role(op, op.access.account_id)
     if role is None:
@@ -130,7 +138,7 @@ async def start(
     """Persist a session-bound one-use challenge under current access and revisions."""
     app_id, client_id = configured_app()
     session = await _session(op, token)
-    if await _current(op, product_id, action) != expected:
+    if await current_revisions(op, product_id, action) != expected:
         raise ConsentChanged()
     state, verifier = token_urlsafe(32), token_urlsafe(64)
     digest = sha256(state.encode()).digest()
@@ -179,7 +187,7 @@ async def consume(
         raise ConsentChanged()
     if datetime.now(UTC) >= row.expires_at or (row.app_id, row.client_id) != (app_id, client_id):
         raise ConsentChanged()
-    if await _current(op, product_id, row.action) != (
+    if await current_revisions(op, product_id, row.action) != (
         row.connection_revision,
         row.authorization_revision,
     ):
@@ -191,7 +199,17 @@ async def consume(
     except UnicodeDecodeError:
         raise GitHubSecretsUnavailable() from None
     result = Consumed(
-        SecretStr(verifier), row.action, row.connection_revision, row.authorization_revision
+        SecretStr(verifier),
+        row.action,
+        row.connection_revision,
+        row.authorization_revision,
+        row.workspace_id,
+        row.product_id,
+        row.account_id,
+        row.session_id,
+        row.app_id,
+        row.client_id,
+        row.expires_at,
     )
     await op.db.delete(row)
     return result

@@ -120,9 +120,21 @@ facts from a future trusted verifier, never browser-selected identity claims.
 
 For the eventual flow, use GitHub's [user authorization documentation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)
 and [versioned installation API](https://docs.github.com/en/rest/apps/installations?apiVersion=2022-11-28).
-Origin checks, fixed callback redirection, App and installation verification,
-repository selection confirmation, rate limits and credential refresh remain
-required before any route or live provider is enabled.
+Migration `0045_github_pending_consent` adds encrypted, expiring pending results.
+The callback service commits state consumption before making any request through
+its injected HTTP client, verifies the GitHub user and discovers repositories
+only on active installations of the configured App, then rechecks session and
+revision authority before storing the result. A claim consumes that result in a
+transaction; a caller must commit the claim before using it. The callback URL is
+based on the validated application origin. No route invokes this service and no
+production OAuth client is configured. Expired records can be removed by the
+workspace-scoped cleanup operation; no cleanup job is installed.
+
+Origin checks, fixed callback redirection, explicit repository selection and
+fresh provider verification at confirmation, rate limits, credential refresh,
+and disposal of provider grants remain required before any route or live
+provider is enabled. The OAuth responses and discovery have only been tested
+against controlled fixtures, not a live GitHub App.
 
 ### Durable GitHub connection state
 
