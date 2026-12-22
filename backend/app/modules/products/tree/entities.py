@@ -682,3 +682,15 @@ class GitHubPendingConsent(Base):
             "action IN ('select_repository', 'authorize_user')", name="ck_github_pending_action"
         ),
     )
+
+
+class GitHubCredentialRefreshClaim(Base):
+    """One durable refresh reservation for each credential generation."""
+
+    __tablename__ = "github_credential_refresh_claims"
+    reference: Mapped[UUID] = mapped_column(
+        ForeignKey("github_credential_material.reference"), primary_key=True
+    )
+    generation: Mapped[UUID] = mapped_column(primary_key=True)
+    claim_id: Mapped[UUID] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
