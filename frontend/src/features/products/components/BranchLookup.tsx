@@ -6,6 +6,7 @@ import type { DraftPath } from "@/api/specification";
 import { Button } from "@/core/ui/Button";
 import { actionButton } from "@/core/ui/controls";
 import { productKey } from "@/core/query/query";
+import { PullRequestIntent } from "./PullRequestIntent";
 
 function SavedBranches({
   items,
@@ -223,6 +224,14 @@ export function BranchLookup({
           )}
         </div>
       )}
+      <PullRequestIntent
+        key={[accountId, path.workspace_id, path.product_id, path.pbi_id, taskId].join("/")}
+        accountId={accountId}
+        path={path}
+        taskId={taskId}
+        branch={lookup.data}
+        work={current}
+      />
     </section>
   );
 }

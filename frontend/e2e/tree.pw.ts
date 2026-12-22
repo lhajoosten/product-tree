@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Idea, Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
   zAssociationChange,
+  zIntentRequest,
+  zSelection,
   zBranchChange,
   zRefineIdeaBody,
   zIdeaInput,
@@ -5258,4 +5260,259 @@ test("links and removes an existing branch from PBI actions", async ({ page }) =
   await expect(page.getByRole("link", { name: item.name, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Remove link", exact: true }).click();
   await expect(page.getByText("No linked work for this branch.")).toBeVisible();
+});
+
+type IntentScenario =
+  | "success"
+  | "stale"
+  | "lost"
+  | "unavailable"
+  | "writer-unavailable"
+  | "lost-recorded"
+  | "never-reached";
+
+async function openIntentScenario(page: Page, scenario: IntentScenario) {
+  const tree = sprintTree();
+  const item = tree.pbis[0];
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] }];
+  const head = "a".repeat(40);
+  let savedIntent: import("../src/api/generated/types.gen").IntentView | null = null;
+  let savedOperation: import("../src/api/generated/types.gen").OperationView | null = null;
+  let preflightCount = 0;
+  let confirmations = 0;
+  const createdIds: string[] = [];
+  let statusReads = 0;
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: 0,
+        parent: { stage: item.stage ?? "draft", task_id: null, actions: [] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
+  await page.route("**/tree/pbis/" + item.id + "/branch**", (route) => {
+    if (scenario === "unavailable") return problem(route, 503, "pull_request_provider_unavailable");
+    if (new URL(route.request().url()).pathname.endsWith("/links"))
+      return route.fulfill({ json: [{ ref: "feature/pay", verified_head: head }] });
+    return route.fulfill({
+      json: {
+        repository_id: 31,
+        owner: "acme",
+        repository: "widget",
+        ref: "feature/pay",
+        current_head: head,
+        work: [
+          {
+            pbi_id: item.id,
+            pbi_name: item.name,
+            task_id: null,
+            task_name: null,
+            verified_head: head,
+          },
+        ],
+      },
+    });
+  });
+  await page.route("**/tree/pbis/" + item.id + "/pull-request/intents**", (route) => {
+    const request = route.request();
+    const endpoint = new URL(request.url()).pathname;
+    if (request.method() === "POST" && endpoint.endsWith("/intents")) {
+      const data = zIntentRequest.parse(request.postDataJSON());
+      createdIds.push(data.id);
+      savedIntent = {
+        ...data,
+        task_id: data.task_id ?? null,
+        pbi_id: item.id,
+        product_id: requestId,
+        account_id: workspaceId,
+        connection_revision: null,
+        authorization_revision: null,
+        state: "pending",
+      };
+      return route.fulfill({ json: savedIntent });
+    }
+    if (!savedIntent) return problem(route, 404, "workspace_resource_not_found");
+    if (request.method() === "GET") {
+      statusReads += 1;
+      return route.fulfill({
+        json: {
+          intent: savedIntent,
+          operation: savedOperation,
+          creation_available: scenario !== "writer-unavailable",
+        },
+      });
+    }
+    if (endpoint.endsWith("/preflight")) {
+      preflightCount += 1;
+      const stale = scenario === "stale" && preflightCount > 1;
+      if (stale) savedIntent = { ...savedIntent, state: "stale" };
+      return route.fulfill({ json: { intent: savedIntent, result: stale ? "stale" : "ready" } });
+    }
+    if (endpoint.endsWith("/confirm")) {
+      confirmations += 1;
+      if (scenario === "never-reached") return route.abort("failed");
+      savedOperation = {
+        intent_id: savedIntent.id,
+        state: scenario === "lost" ? "unknown" : "created",
+        provider_id: scenario === "lost" ? null : 900,
+        number: scenario === "lost" ? null : 42,
+      };
+      if (scenario === "lost" || scenario === "lost-recorded") return route.abort("failed");
+      return route.fulfill({ json: savedOperation });
+    }
+    if (endpoint.endsWith("/reconcile")) {
+      const selection = zSelection.parse(request.postDataJSON());
+      if (selection.number !== 43) return problem(route, 409, "pull_request_operation_conflict");
+      savedOperation = {
+        intent_id: savedIntent.id,
+        state: "reconciled",
+        provider_id: 901,
+        number: 43,
+      };
+      return route.fulfill({ json: savedOperation });
+    }
+    if (endpoint.endsWith("/cancel")) {
+      savedIntent = { ...savedIntent, state: "canceled" };
+      return route.fulfill({ json: savedIntent });
+    }
+    throw new Error("Unexpected intent request");
+  });
+  await open(page, tree);
+  await page.getByRole("button", { name: "Sprints", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+  await page.getByRole("button", { name: item.name, exact: true }).click();
+  if (scenario !== "unavailable") {
+    await page.getByLabel("Branch name").fill("feature/pay");
+    await page.getByRole("button", { name: "Look up branch" }).click();
+    await expect(page.getByLabel("Target base branch")).toBeVisible();
+  }
+  return {
+    confirmations: () => confirmations,
+    createdIds,
+    statusReads: () => statusReads,
+    workName: item.name,
+  };
+}
+
+async function prepareIntent(page: Page) {
+  await page.getByLabel("Target base branch").fill("main");
+  await page.getByLabel("Relationship").last().selectOption("related");
+  await page.getByLabel("Pull request title").fill("Review checkout");
+  await page.getByLabel("Pull request body").fill("Reviewed details");
+  await page.getByRole("button", { name: "Save proposal and preview" }).click();
+  await expect(page.getByText(/Preflight ready/)).toBeVisible();
+}
+
+test("previews and confirms the exact linked-branch proposal", async ({ page }) => {
+  const calls = await openIntentScenario(page, "success");
+  await prepareIntent(page);
+  const panel = page.getByRole("region", { name: "Create pull request from branch" });
+  await expect(panel).toContainText("acme/widget");
+  await expect(panel).toContainText("Target · main");
+  await expect(panel).toContainText("Related");
+  await page.getByRole("button", { name: "Confirm create pull request" }).click();
+  await expect(panel).toContainText("Operation · created · pull request #42");
+  expect(calls.confirmations()).toBe(1);
+});
+
+test("explains when repository access is unavailable", async ({ page }) => {
+  await openIntentScenario(page, "unavailable");
+  await expect(page.getByText(/GitHub branch links are unavailable/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save proposal and preview" })).toHaveCount(0);
+});
+
+test("requires review again when the head becomes stale", async ({ page }) => {
+  const calls = await openIntentScenario(page, "stale");
+  await prepareIntent(page);
+  await page.getByRole("button", { name: "Confirm create pull request" }).click();
+  await expect(page.getByRole("alert")).toContainText("stale");
+  await expect(page.getByRole("button", { name: "Confirm create pull request" })).toHaveCount(0);
+  expect(calls.confirmations()).toBe(0);
+});
+
+test("recovers an uncertain response only after explicit exact selection", async ({ page }) => {
+  const calls = await openIntentScenario(page, "lost");
+  await prepareIntent(page);
+  await page.getByRole("button", { name: "Confirm create pull request" }).click();
+  await expect(page.getByRole("alert")).toContainText("unknown");
+  await page.getByRole("button", { name: "Refresh proposal status" }).click();
+  await expect(page.getByText(/Operation · unknown/)).toBeVisible();
+  await page.getByLabel("Pull request number").fill("42");
+  await page.getByRole("button", { name: "Reconcile selected pull request" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText(/Operation · unknown/)).toBeVisible();
+  await page.getByLabel("Pull request number").fill("43");
+  await page.getByRole("button", { name: "Reconcile selected pull request" }).click();
+  await expect(page.getByText(/Operation · reconciled · pull request #43/)).toBeVisible();
+  expect(calls.confirmations()).toBe(1);
+});
+
+test("branch proposal controls have labels and keyboard focus order", async ({ page }) => {
+  await openIntentScenario(page, "success");
+  const base = page.getByRole("textbox", { name: "Target base branch" });
+  const relationship = page.getByRole("combobox", { name: "Relationship" }).last();
+  await base.focus();
+  await expect(base).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(relationship).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("textbox", { name: "Pull request title" })).toBeFocused();
+});
+
+test("does not offer confirmation when the writer is not configured", async ({ page }) => {
+  const calls = await openIntentScenario(page, "writer-unavailable");
+  await page.getByLabel("Target base branch").fill("main");
+  await page.getByLabel("Pull request title").fill("Review checkout");
+  await page.getByRole("button", { name: "Save proposal and preview" }).click();
+  await expect(page.getByRole("alert")).toContainText("provider is configured");
+  await expect(page.getByRole("button", { name: "Confirm create pull request" })).toHaveCount(0);
+  expect(calls.confirmations()).toBe(0);
+});
+
+async function reopenIntentWork(page: Page, name: string) {
+  await page.reload();
+  await page.getByRole("button", { name: "Sprints", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+test("reload recovers a recorded confirmation without resubmitting", async ({ page }) => {
+  const calls = await openIntentScenario(page, "lost-recorded");
+  await prepareIntent(page);
+  const original = calls.createdIds[0];
+  await page.getByRole("button", { name: "Confirm create pull request" }).click();
+  await expect(page.getByRole("alert")).toContainText("unknown");
+  const before = calls.statusReads();
+
+  await reopenIntentWork(page, calls.workName);
+
+  await expect(page.getByText(/Operation · created · pull request #42/)).toBeVisible();
+  await expect(page.getByText(`Proposal reference · ${original}`)).toBeVisible();
+  expect(calls.statusReads()).toBeGreaterThan(before);
+  expect(calls.createdIds).toEqual([original]);
+  expect(calls.confirmations()).toBe(1);
+  await expect(page.getByRole("button", { name: "Confirm create pull request" })).toHaveCount(0);
+});
+
+test("reload never confirms when the browser request did not reach Product Tree", async ({
+  page,
+}) => {
+  const calls = await openIntentScenario(page, "never-reached");
+  await prepareIntent(page);
+  const original = calls.createdIds[0];
+  await page.getByRole("button", { name: "Confirm create pull request" }).click();
+  await expect(page.getByRole("alert")).toContainText("unknown");
+  const before = calls.statusReads();
+
+  await reopenIntentWork(page, calls.workName);
+
+  await expect(page.getByText(/No operation is visible yet/)).toBeVisible();
+  await expect(page.getByText(`Proposal reference · ${original}`)).toBeVisible();
+  expect(calls.statusReads()).toBeGreaterThan(before);
+  expect(calls.createdIds).toEqual([original]);
+  expect(calls.confirmations()).toBe(1);
+  await expect(page.getByRole("button", { name: "Confirm create pull request" })).toHaveCount(0);
 });

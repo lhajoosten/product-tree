@@ -77,6 +77,28 @@ class OperationView(BaseModel):
     number: int | None
 
 
+class IntentStatus(BaseModel):
+    """Read saved intent and operation without sending or retrying a provider request."""
+
+    intent: pull_request_intents.IntentView
+    operation: OperationView | None
+    creation_available: bool
+
+
+async def status(
+    tree: TreeWriter, pbi: UUID, identifier: UUID, *, creation_available: bool
+) -> IntentStatus:
+    """Return only the caller's operation; a missing claim is not proof of non-delivery."""
+    intent = await _owned(tree, pbi, identifier)
+    operation = await tree.operation.db.get(PullRequestOperation, identifier)
+    view = OperationView.model_validate(operation) if operation is not None else None
+    return IntentStatus(
+        intent=pull_request_intents.IntentView.model_validate(intent),
+        operation=view,
+        creation_available=creation_available,
+    )
+
+
 def _target(intent: PullRequestIntent) -> ReconciliationTarget:
     return ReconciliationTarget(
         intent.id, intent.repository_id, intent.head_ref, intent.head_sha, intent.base_ref
