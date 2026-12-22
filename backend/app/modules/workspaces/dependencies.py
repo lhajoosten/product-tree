@@ -84,6 +84,32 @@ async def _open_read(
     return open_read
 
 
+@raises(
+    AuthenticationRequired,
+    WorkspaceResourceNotFound,
+    PermissionDenied,
+    DatabaseError,
+    DataIntegrityError,
+)
+async def _open_edit(
+    workspace_id: UUID, database: RequestDatabase, token: SessionToken
+) -> OpenRead:
+    """Open a fresh authorized write transaction for each phase."""
+
+    @asynccontextmanager
+    async def open_edit() -> AsyncGenerator[WorkspaceOperation]:
+        async with (
+            database.sessions() as db,
+            workspace_operation(db, token, workspace_id, "edit_content") as access,
+        ):
+            yield WorkspaceOperation(db, access)
+
+    return open_edit
+
+
+type OpenContentEdit = Annotated[OpenRead, Depends(_open_edit)]
+
+
 type OpenContentRead = Annotated[OpenRead, Depends(_open_read)]
 
 

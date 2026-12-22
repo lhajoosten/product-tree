@@ -1,6 +1,6 @@
 """Record and preflight a reviewed PR request without provider writes."""
 
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 from app.modules.products.public import Develop, require_decision
@@ -11,8 +11,14 @@ from app.modules.products.tree.entities import (
     Pbi,
     PullRequestIntent,
     PullRequestIntentState,
+    PullRequestOperation,
 )
 from app.modules.products.tree.github_read import valid_branch_ref
+from app.modules.products.tree.github_reconciliation import (
+    ReconciliationCandidate,
+    ReconciliationTarget,
+    terminal_candidate,
+)
 from app.modules.products.tree.pull_requests import Grant, ProviderUnavailable
 from app.modules.products.tree.repositories import TreeWriter
 from app.modules.workspaces.public import WorkspaceResourceNotFound
@@ -20,6 +26,14 @@ from app.platform.exceptions import ConflictException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+
+
+class TerminalEvidence(branch_associations.Provider, Protocol):
+    """Read a previously created PR under the current individual grant."""
+
+    async def evidence(self, grant: Grant, number: int) -> bytes | None:
+        """Return current provider evidence for the exact PR."""
+        ...
 
 
 class IntentConflict(ConflictException):
@@ -126,8 +140,73 @@ def _same(intent: PullRequestIntent, pbi: UUID, account: UUID, body: IntentReque
     )
 
 
+async def _ensure_terminal(
+    old: PullRequestIntent,
+    operation: PullRequestOperation,
+    grant: Grant,
+    provider: branch_associations.Provider | None,
+    evidence: TerminalEvidence | None,
+) -> None:
+    if operation.state not in {"created", "reconciled"} or evidence is None:
+        raise IntentConflict()
+    if operation.provider_id is None or operation.number is None or provider is None:
+        raise IntentConflict()
+    current = await evidence.current_grant(grant.account_id, grant.workspace_id, grant.product_id)
+    if current != grant:
+        raise IntentConflict()
+    response = await evidence.evidence(grant, operation.number)
+    target = ReconciliationTarget(
+        old.id, old.repository_id, old.head_ref, old.head_sha, old.base_ref
+    )
+    identity = ReconciliationCandidate(operation.provider_id, operation.number)
+    if response is None or not terminal_candidate(target, identity, response):
+        raise IntentConflict()
+    if (
+        await evidence.current_grant(grant.account_id, grant.workspace_id, grant.product_id)
+        != grant
+    ):
+        raise IntentConflict()
+    if (
+        await provider.current_grant(grant.account_id, grant.workspace_id, grant.product_id)
+        != grant
+    ):
+        raise IntentConflict()
+
+
+async def _release_terminal_targets(
+    tree: TreeWriter,
+    body: IntentRequest,
+    grant: Grant,
+    provider: branch_associations.Provider | None,
+    evidence: TerminalEvidence | None,
+) -> None:
+    rows = (
+        await tree.operation.db.execute(
+            select(PullRequestIntent, PullRequestOperation)
+            .join(PullRequestOperation, PullRequestIntent.id == PullRequestOperation.intent_id)
+            .where(
+                PullRequestIntent.product_id == tree.product.id,
+                PullRequestIntent.repository_id == body.repository_id,
+                PullRequestIntent.head_ref == body.head_ref,
+                PullRequestIntent.base_ref == body.base_ref,
+                PullRequestOperation.state != "blocked",
+            )
+        )
+    ).all()
+    for old, operation in rows:
+        await _ensure_terminal(old, operation, grant, provider, evidence)
+        if old.state == "pending":
+            old.state = "stale"
+    if rows:
+        await tree.operation.db.flush()
+
+
 async def create(
-    tree: TreeWriter, pbi: UUID, body: IntentRequest, provider: branch_associations.Provider | None
+    tree: TreeWriter,
+    pbi: UUID,
+    body: IntentRequest,
+    provider: branch_associations.Provider | None,
+    evidence: TerminalEvidence | None = None,
 ) -> IntentView:
     """Freeze exactly one authorized proposal from a saved branch association."""
     await require_decision(tree.operation, tree.product.id, Develop(), human=True)
@@ -147,6 +226,7 @@ async def create(
         ):
             raise IntentConflict()
         return IntentView.model_validate(existing)
+    await _release_terminal_targets(tree, body, grant, provider, evidence)
     link = await _link(tree, pbi, body.task_id, body.repository_id, body.head_ref)
     if link is None or link.verified_head != body.head_sha:
         raise IntentConflict()
@@ -232,5 +312,8 @@ async def cancel(tree: TreeWriter, pbi: UUID, identifier: UUID) -> IntentView:
     """Cancel the caller's request without implying a provider action."""
     await require_decision(tree.operation, tree.product.id, Develop(), human=True)
     intent = await _owned(tree, pbi, identifier)
+    operation = await tree.operation.db.get(PullRequestOperation, identifier)
+    if operation is not None and operation.state != "blocked":
+        raise IntentConflict()
     intent.state = "canceled"
     return IntentView.model_validate(intent)
