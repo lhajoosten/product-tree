@@ -159,6 +159,12 @@ async def verify_session(db: AsyncSession, token: str | None) -> Principal:
     return Principal(account.id, account.name, session.verified_at)
 
 
+async def verified_session_binding(db: AsyncSession, token: str | None) -> tuple[UUID, UUID]:
+    """Return only account and stable session IDs after checking the live session."""
+    account, session = await browser_session(db, token)
+    return account.id, session.management_id
+
+
 async def remove_session(db: AsyncSession, token: str) -> None:
     """Discard a previous cookie without acquiring its account lock."""
     await db.execute(delete(Session).where(Session.digest == digest(token)))

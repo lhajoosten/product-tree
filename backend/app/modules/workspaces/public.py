@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.modules.authn.public import verified_session_binding
 from app.modules.authz.public import Role
 from app.modules.workspaces.entities import Membership
 from app.modules.workspaces.exceptions import LastOwnerRequired as LastOwnerRequired
@@ -47,3 +48,11 @@ def member_exists(workspace_id: UUID, account_id: UUID) -> ColumnElement[bool]:
         .where(Membership.workspace_id == workspace_id, Membership.account_id == account_id)
         .exists()
     )
+
+
+async def current_session_binding(op: WorkspaceOperation, token: str) -> UUID:
+    """Verify that a live session belongs to this already authorized actor."""
+    account, session = await verified_session_binding(op.db, token)
+    if account != op.access.account_id:
+        raise WorkspaceResourceNotFound()
+    return session
