@@ -5,7 +5,7 @@ from uuid import UUID
 
 from app.modules.authn.public import configured_browser_identity, verified_session_binding
 from app.modules.authz.public import Role
-from app.modules.workspaces.entities import Membership
+from app.modules.workspaces.entities import Membership, Workspace
 from app.modules.workspaces.exceptions import LastOwnerRequired as LastOwnerRequired
 from app.modules.workspaces.exceptions import WorkspaceResourceNotFound as WorkspaceResourceNotFound
 from app.platform.config import settings
@@ -63,3 +63,10 @@ def browser_origin() -> str | None:
     """Return the validated application browser origin, if available."""
     browser = configured_browser_identity(settings)
     return browser.origin if browser is not None else None
+
+
+async def lock_workspace(op: WorkspaceOperation) -> None:
+    """Serialize a scoped operation with membership changes."""
+    await op.db.execute(
+        select(Workspace.id).where(Workspace.id == op.access.workspace_id).with_for_update()
+    )
