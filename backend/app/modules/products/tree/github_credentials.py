@@ -4,7 +4,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from app.modules.products.tree.entities import GitHubAuthorization, GitHubCredentialMaterial
+from app.modules.products.tree.entities import (
+    GitHubAuthorization,
+    GitHubCredentialMaterial,
+    GitHubCredentialRefreshClaim,
+)
 from app.modules.products.tree.github_connections import (
     AuthorizationChanged,
     AuthorizationReader,
@@ -121,6 +125,20 @@ async def store_verified(
     )
 
 
+async def _readable_generation(op: WorkspaceOperation, reference: UUID, generation: UUID) -> bool:
+    material = await op.db.get(GitHubCredentialMaterial, reference, populate_existing=True)
+    if (
+        material is None
+        or material.generation != generation
+        or material.expires_at <= datetime.now(UTC)
+    ):
+        return False
+    claim = await op.db.get(
+        GitHubCredentialRefreshClaim, (reference, generation), populate_existing=True
+    )
+    return claim is None or claim.status == "rate_limited"
+
+
 class CredentialReader:
     """Resolve only a current, scoped, unexpired individual authorization."""
 
@@ -146,11 +164,14 @@ class CredentialReader:
         material = await op.db.get(GitHubCredentialMaterial, reference)
         if material is None or material.expires_at <= datetime.now(UTC):
             return None
+        generation = material.generation
+        if not await _readable_generation(op, reference, generation):
+            return None
         scope = _scope(
             reference,
             (account_id, op.access.workspace_id, self._product_id),
             revision,
-            material.generation,
+            generation,
         )
         expiry = _expiry_bytes(material.expires_at, material.refresh_expires_at)
         plaintext = unseal(
@@ -165,6 +186,8 @@ class CredentialReader:
             )
             != authorization
         ):
+            return None
+        if not await _readable_generation(op, reference, generation):
             return None
         try:
             return SecretStr(plaintext.decode("utf-8"))
