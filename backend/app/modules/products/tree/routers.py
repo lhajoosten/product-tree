@@ -16,6 +16,7 @@ from app.modules.products.tree import (
     ideas,
     mapping,
     pull_request_associations,
+    pull_request_intents,
     pull_requests,
     recovery,
     renaming,
@@ -675,6 +676,58 @@ def tree_router() -> APIRouter:
     ) -> None:
         """Remove one reviewed work link."""
         await branch_associations.change(tree, pbi_id, body, provider, remove=True)
+
+    @router.post(
+        "/pbis/{pbi_id}/pull-request/intents", dependencies=[operation("tree.pr_intent.create")]
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        branch_associations.InvalidBranch,
+        pull_request_intents.IntentConflict,
+        pull_requests.ProviderUnavailable,
+        ReleaseBlocked,
+    )
+    async def create_pr_intent(
+        pbi_id: UUID,
+        body: pull_request_intents.IntentRequest,
+        tree: EditTree,
+        provider: branch_associations.BranchProvider,
+    ) -> pull_request_intents.IntentView:
+        """Record a reviewed proposal without creating a provider pull request."""
+        return await pull_request_intents.create(tree, pbi_id, body, provider)
+
+    @router.post(
+        "/pbis/{pbi_id}/pull-request/intents/{intent_id}/preflight",
+        dependencies=[operation("tree.pr_intent.preflight")],
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        pull_requests.ProviderUnavailable,
+        ReleaseBlocked,
+    )
+    async def preflight_pr_intent(
+        pbi_id: UUID,
+        intent_id: UUID,
+        tree: EditTree,
+        provider: branch_associations.BranchProvider,
+    ) -> pull_request_intents.Preflight:
+        """Revalidate a stored proposal and return a point-in-time preview."""
+        return await pull_request_intents.preflight(tree, pbi_id, intent_id, provider)
+
+    @router.post(
+        "/pbis/{pbi_id}/pull-request/intents/{intent_id}/cancel",
+        dependencies=[operation("tree.pr_intent.cancel")],
+    )
+    @raises(WorkspaceResourceNotFound, PermissionDenied, ReleaseBlocked)
+    async def cancel_pr_intent(
+        pbi_id: UUID,
+        intent_id: UUID,
+        tree: EditTree,
+    ) -> pull_request_intents.IntentView:
+        """Cancel a stored proposal."""
+        return await pull_request_intents.cancel(tree, pbi_id, intent_id)
 
     @router.get("/pbis/{pbi_id}/execution", dependencies=[operation("tree.execution")])
     @raises(WorkspaceResourceNotFound)

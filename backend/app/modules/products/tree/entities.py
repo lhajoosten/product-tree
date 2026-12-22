@@ -548,3 +548,42 @@ class GitHubAuthorization(Base):
         ),
         CheckConstraint("github_user_id > 0", name="ck_github_authorization_user"),
     )
+
+
+type PullRequestIntentState = Literal["pending", "stale", "canceled"]
+
+
+class PullRequestIntent(Base):
+    """An immutable authorized request; no provider pull request is implied."""
+
+    __tablename__ = "pull_request_intents"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"))
+    account_id: Mapped[UUID]
+    pbi_id: Mapped[UUID]
+    task_id: Mapped[UUID | None]
+    repository_id: Mapped[int] = mapped_column(BigInteger)
+    connection_revision: Mapped[UUID | None]
+    authorization_revision: Mapped[UUID | None]
+    head_ref: Mapped[str] = mapped_column(String(255))
+    head_sha: Mapped[str] = mapped_column(String(40))
+    base_ref: Mapped[str] = mapped_column(String(255))
+    title: Mapped[str] = mapped_column(String(256))
+    body: Mapped[str] = mapped_column(Text)
+    kind: Mapped[AssociationKind] = mapped_column(String(10))
+    state: Mapped[PullRequestIntentState] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        CheckConstraint("repository_id > 0", name="ck_pr_intent_repository"),
+        CheckConstraint("kind IN ('implements', 'related')", name="ck_pr_intent_kind"),
+        CheckConstraint("state IN ('pending', 'stale', 'canceled')", name="ck_pr_intent_state"),
+        Index(
+            "uq_pr_intent_pending_target",
+            "product_id",
+            "repository_id",
+            "head_ref",
+            "base_ref",
+            unique=True,
+            postgresql_where=text("state = 'pending'"),
+        ),
+    )
