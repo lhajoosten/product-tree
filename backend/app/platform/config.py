@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     database_pool_timeout_seconds: Seconds = 30.0
     database_readiness_timeout_seconds: Seconds = 1.0
 
+    enable_github_oauth: bool = False
     github_app_id: int | None = Field(default=None, gt=0, lt=2**63)
     github_client_id: NonBlank | None = Field(default=None, max_length=200)
     github_client_secret: SecretStr | None = Field(default=None, repr=False)

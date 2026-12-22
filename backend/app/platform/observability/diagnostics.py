@@ -34,6 +34,8 @@ _MESSAGES = {
     "Application shutdown complete.": "server.stopped",
 }
 _SOURCES = ("app", "uvicorn", "sqlalchemy", "opentelemetry", "psycopg")
+# HTTP client debug records may contain authorization headers or request bodies.
+_SILENCED = ("uvicorn.access", "httpx", "httpcore")
 
 
 class DiagnosticHandler(logging.Handler):
@@ -81,10 +83,10 @@ def diagnostics() -> Generator[None]:
     with _lock:
         if not _owners:
             handler = DiagnosticHandler()
-            for name in (*_SOURCES, "uvicorn.error", "uvicorn.access", "uvicorn.asgi"):
+            for name in (*_SOURCES, "uvicorn.error", "uvicorn.asgi", *_SILENCED):
                 logger = logging.getLogger(name)
                 _previous[logger] = (logger.handlers, logger.propagate)
-                logger.handlers = [logging.NullHandler() if name == "uvicorn.access" else handler]
+                logger.handlers = [logging.NullHandler() if name in _SILENCED else handler]
                 logger.propagate = False
         _owners += 1
     try:

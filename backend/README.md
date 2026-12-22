@@ -76,11 +76,9 @@ authorization. Redirects are not followed. Repository discovery is limited to
 20 pages; an unresolved larger listing returns unavailable rather than
 assuming access.
 
-The application does not configure this reader or supply credential storage.
-Before enabling it, implement and review: durable workspace/product-scoped
-connection records; individually authorized GitHub identities; a secure,
-account-bound credential-reference resolver with rotation, expiry and revocation;
-and a consent/reconnect flow. The resolver must bind each reference to the
+The application does not configure this reader. A scoped credential resolver and
+consent flow exist, but provider wiring and the external revocation lifecycle
+still require review. The resolver binds each reference to the
 individual account and authorization revision and ensure the user token was
 issued for the configured GitHub App. Each change or reconnection must replace
 the relevant revision, and all workers must see revocations. The GitHub App needs
@@ -93,9 +91,13 @@ mock tests do not establish live GitHub interoperability.
 ### GitHub consent and credential storage foundation
 
 Migration `0044_github_consent_storage` adds one-use consent records and encrypted
-per-user credential material. GitHub consent routes exist but the OAuth transport
-is unavailable by default; no production provider is bound. Existing manual
-lookup remains unchanged.
+per-user credential material. GitHub consent transport is unavailable by default;
+no production reader or writer is bound. Existing manual lookup remains unchanged.
+Set `ENABLE_GITHUB_OAUTH=true` to enable consent only after all App settings below
+and an explicit `AUTH_ORIGIN` are configured. Its registered callback must be
+exactly `{AUTH_ORIGIN}/api/github/oauth/callback`. The application owns and
+closes a private HTTPS client, ignores proxy environment variables, and does not
+retain provider cookies across users.
 
 The optional `GITHUB_APP_ID`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
 `GITHUB_CREDENTIAL_KEY_ID` and `GITHUB_CREDENTIAL_KEY` settings are all required
@@ -103,8 +105,8 @@ before these functions can run. The last value is a dedicated 32-byte hex key,
 kept outside the database and distinct from `AUTHENTICATOR_KEY`. Secrets must not
 be committed, logged or returned to clients. The key ID identifies the configured
 key; changing the ID or key makes existing ciphertext unavailable. Key rotation,
-re-encryption, token refresh, automatic expiry cleanup and external revocation are not yet
-implemented and must be designed before activation.
+re-encryption, automatic expiry cleanup and external revocation are not yet
+implemented. The refresh exchange remains unwired to the production reader.
 
 Consent records contain only a state digest and an encrypted PKCE verifier. They
 are bound to the live initiating browser session, account, workspace, product,
@@ -129,10 +131,10 @@ a fresh provider read outside locks, then claims it in the same transaction as
 local changes. The callback URL is
 based on the validated application origin. Origin-checked start, callback,
 revision, pending-status and discard routes use the service, but start fails
-closed without an explicitly injected OAuth transport. On handled outcomes, the
+closed without an enabled and fully configured OAuth transport. On handled outcomes, the
 callback redirects to the same-origin root without OAuth parameters. The pending status
 returns identity and candidates only for the initiating session and reports
-confirmation unavailable while no transport is injected. Explicit confirmation
+confirmation unavailable while no transport is enabled. Explicit confirmation
 rechecks the exact user, installation, repository and reviewed revisions; an
 Owner selects a connection and authorizes themselves, while a member can only
 authorize themselves for the selected connection. The claim, connection change,
@@ -143,8 +145,10 @@ workspace-scoped cleanup operation; no cleanup job is installed. Scoped status
 and disconnect endpoints show or remove the selected repository and the current
 member’s local authorization. Disconnecting does not revoke the GitHub grant.
 
-Rate limits, credential refresh, and disposal of provider grants remain required
-before a live provider is enabled. Vite development and preview proxy errors
+The refresh resolver and rate-limit classification are tested with mock HTTP. A
+rate-limited generation is not automatically retried; reauthorization may be
+needed when the access token expires. Disposal of provider grants and external
+revocation remain required before a live reader is enabled. Vite development and preview proxy errors
 redact the callback query; deployments must also ensure reverse proxies and
 access logs do not record callback query strings. OAuth responses and
 discovery have only been tested against controlled fixtures, not a live App.
@@ -167,7 +171,7 @@ workspace operation; members may manage only their own authorization after
 workspace and product access are verified. The reader checks current membership,
 product visibility, connection state and authorization revision. These database
 readers can be supplied to the read-only GitHub reader, but the application's
-provider remains unavailable because there is no secure credential resolver.
+provider remains unavailable pending safe reader wiring and external revocation review.
 
 This migration does **not** create credentials, perform consent, revoke GitHub
 tokens, or delete secrets from a vault. Before enabling a real resolver, define
