@@ -1,11 +1,18 @@
 import { fileURLToPath } from "node:url";
+import { createLogger } from "vite";
+import { redactGitHubCallback } from "./vite-log.ts";
 import { watchBones } from "./e2e/watchBones.ts";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+const logger = createLogger();
+const logError = logger.error.bind(logger);
+logger.error = (message, options) => logError(redactGitHubCallback(message), options);
+
 export default defineConfig({
+  customLogger: logger,
   plugins: [tanstackRouter({ autoCodeSplitting: true }), react(), tailwindcss(), watchBones()],
 
   resolve: {

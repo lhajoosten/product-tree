@@ -5516,3 +5516,393 @@ test("reload never confirms when the browser request did not reach Product Tree"
   expect(calls.confirmations()).toBe(1);
   await expect(page.getByRole("button", { name: "Confirm create pull request" })).toHaveCount(0);
 });
+
+test("GitHub settings reports unavailable and limits repository selection to Owners", async ({
+  page,
+}) => {
+  const github = "**/api" + url + "/github";
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({ json: { available: false, connection: null, authorization: null } }),
+  );
+  await page.route(github + "/consents/pending", (route) => route.fulfill({ json: [] }));
+  const state = await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await expect(page.getByRole("heading", { name: "Product settings", exact: true })).toBeFocused();
+  await expect(page.getByText("GitHub authorization is currently unavailable.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Select repository" })).toBeDisabled();
+  state.role = "viewer";
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "GitHub connection" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Select repository" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Authorize my GitHub account" })).toBeDisabled();
+});
+
+test("GitHub consent returns to the initiating product and requires explicit confirmation", async ({
+  page,
+}) => {
+  const github = "**/api" + url + "/github";
+  let confirmed = 0;
+  let returned = false;
+  let saved = false;
+  const candidate = { installation_id: 17, repository_id: 31, owner: "acme", repository: "widget" };
+  const revision = crypto.randomUUID();
+  const pending = {
+    id: crypto.randomUUID(),
+    action: "select_repository",
+    expires_at: "2099-01-01T00:00:00Z",
+    state: "ready",
+    confirmation_available: true,
+    connection_revision: null,
+    authorization_revision: null,
+    user_id: 23,
+    login: "person",
+    candidates: [candidate],
+  };
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        connection: saved ? { ...candidate, revision } : null,
+        authorization: saved ? { github_user_id: 23, revision } : null,
+      },
+    }),
+  );
+  await page.route(github + "/consents/pending", (route) =>
+    route.fulfill({ json: returned && !saved ? [pending] : [] }),
+  );
+  await page.route(github + "/consents/revisions?*", (route) =>
+    route.fulfill({ json: { connection_revision: null, authorization_revision: null } }),
+  );
+  await page.route(github + "/consents", (route) => {
+    const target = new URL("https://github.com/login/oauth/authorize");
+    target.searchParams.set("redirect_uri", "http://localhost:4179/api/github/oauth/callback");
+    target.searchParams.set("state", "fixture-state");
+    target.searchParams.set("code_challenge", "fixture-challenge");
+    target.searchParams.set("code_challenge_method", "S256");
+    return route.fulfill({
+      json: { authorization_url: target.href, expires_at: pending.expires_at },
+    });
+  });
+  await page.route("https://github.com/login/oauth/authorize?*", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<script>location.replace("http://localhost:4179/api/github/oauth/callback?state=fixture-state&code=fixture-code")</script>',
+    }),
+  );
+  await page.route("**/api/github/oauth/callback?*", (route) => {
+    returned = true;
+    return route.fulfill({ status: 303, headers: { location: "http://localhost:4179/" } });
+  });
+  await page.route(github + "/consents/pending/*/confirm", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      user_id: 23,
+      login: "person",
+      candidate,
+      connection_revision: null,
+      authorization_revision: null,
+    });
+    confirmed += 1;
+    saved = true;
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await page.getByRole("button", { name: "Select repository" }).click();
+  await expect.poll(() => returned).toBe(true);
+  await expect(page).toHaveURL(new RegExp("/products/" + requestId + ".*view=settings"));
+  await expect(page.getByText("GitHub authorization was started.", { exact: false })).toBeVisible();
+  expect(page.url()).not.toContain("fixture-state");
+  expect(page.url()).not.toContain("fixture-code");
+  await expect(page.getByText("GitHub identity:", { exact: false })).toBeVisible();
+  await page.getByRole("radio", { name: /acme\/widget/ }).check();
+  expect(confirmed).toBe(0);
+  await page.getByRole("button", { name: "Confirm identity and repository" }).click();
+  await expect(page.getByText("GitHub access saved in Product Tree.")).toBeVisible();
+  await expect(page.getByText("acme/widget")).toBeVisible();
+  expect(confirmed).toBe(1);
+});
+
+test("GitHub pending review rejects stale requests and permits safe discard", async ({ page }) => {
+  const github = "**/api" + url + "/github";
+  let present = true;
+  const pending = {
+    id: crypto.randomUUID(),
+    action: "select_repository",
+    expires_at: "2000-01-01T00:00:00Z",
+    state: "stale",
+    confirmation_available: false,
+    connection_revision: null,
+    authorization_revision: null,
+    user_id: null,
+    login: null,
+    candidates: [],
+  };
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({ json: { available: true, connection: null, authorization: null } }),
+  );
+  await page.route(github + "/consents/pending", (route) =>
+    route.fulfill({ json: present ? [pending] : [] }),
+  );
+  await page.route(github + "/consents/pending/*", (route) => {
+    present = false;
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await expect(
+    page.getByText("This request expired or changed. Discard it and start again."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm identity and repository" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Discard request" }).click();
+  await expect(page.getByText("GitHub request discarded.")).toBeVisible();
+});
+
+test("members can only review the selected repository", async ({ page }) => {
+  const github = "**/api" + url + "/github";
+  const revision = crypto.randomUUID();
+  const selected = { owner: "acme", repository: "widget", repository_id: 31, installation_id: 17 };
+  const other = { owner: "acme", repository: "other", repository_id: 32, installation_id: 17 };
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({
+      json: { available: true, connection: { ...selected, revision }, authorization: null },
+    }),
+  );
+  await page.route(github + "/consents/pending", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: crypto.randomUUID(),
+          action: "authorize_user",
+          expires_at: "2099-01-01T00:00:00Z",
+          state: "ready",
+          confirmation_available: true,
+          connection_revision: revision,
+          authorization_revision: null,
+          user_id: 23,
+          login: "person",
+          candidates: [selected, other],
+        },
+      ],
+    }),
+  );
+  const state = await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  state.role = "viewer";
+  await page.reload();
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await expect(page.getByRole("radio", { name: /acme\/widget/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /acme\/other/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change repository" })).toHaveCount(0);
+});
+
+test("local GitHub status remains visible when pending requests are unavailable", async ({
+  page,
+}) => {
+  const github = "**/api" + url + "/github";
+  const revision = crypto.randomUUID();
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({
+      json: {
+        available: false,
+        connection: {
+          owner: "acme",
+          repository: "widget",
+          repository_id: 31,
+          installation_id: 17,
+          revision,
+        },
+        authorization: { github_user_id: 23, revision },
+      },
+    }),
+  );
+  await page.route(github + "/consents/pending", (route) =>
+    problem(route, 503, "github_secrets_unavailable"),
+  );
+  await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await expect(page.getByText("acme/widget")).toBeVisible();
+  await expect(page.getByText("Local authorization: GitHub account ID 23")).toBeVisible();
+  await expect(page.getByText("Pending GitHub requests could not be loaded.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry pending requests" })).toBeVisible();
+});
+
+test("a stale GitHub confirmation never appears successful", async ({ page }) => {
+  const github = "**/api" + url + "/github";
+  const candidate = { installation_id: 17, repository_id: 31, owner: "acme", repository: "widget" };
+  const pending = {
+    id: crypto.randomUUID(),
+    action: "select_repository",
+    expires_at: "2099-01-01T00:00:00Z",
+    state: "ready",
+    confirmation_available: true,
+    connection_revision: null,
+    authorization_revision: null,
+    user_id: 23,
+    login: "person",
+    candidates: [candidate],
+  };
+  let confirmations = 0;
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({ json: { available: true, connection: null, authorization: null } }),
+  );
+  await page.route(github + "/consents/pending", (route) => route.fulfill({ json: [pending] }));
+  await page.route(github + "/consents/pending/*/confirm", (route) => {
+    confirmations += 1;
+    return problem(route, 409, "github_consent_changed");
+  });
+  await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await page.getByRole("radio", { name: /acme\/widget/ }).check();
+  await page.getByRole("button", { name: "Confirm identity and repository" }).click();
+  await expect(page.getByRole("alert")).toContainText("result could not be verified");
+  await expect(page.getByText("GitHub access saved in Product Tree.")).toHaveCount(0);
+  expect(confirmations).toBe(1);
+});
+
+test("removing local GitHub authorization explains that GitHub access remains", async ({
+  page,
+}) => {
+  const github = "**/api" + url + "/github";
+  const revision = crypto.randomUUID();
+  let authorized = true;
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({
+      json: {
+        available: false,
+        connection: {
+          owner: "acme",
+          repository: "widget",
+          repository_id: 31,
+          installation_id: 17,
+          revision,
+        },
+        authorization: authorized ? { github_user_id: 23, revision } : null,
+      },
+    }),
+  );
+  await page.route(github + "/consents/pending", (route) => route.fulfill({ json: [] }));
+  await page.route(github + "/authorization/disconnect", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ revision });
+    authorized = false;
+    return route.fulfill({ status: 204 });
+  });
+  await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await page.getByRole("button", { name: "Remove my authorization" }).click();
+  await expect(
+    page.getByText("This removes access in Product Tree.", { exact: false }),
+  ).toContainText("does not revoke access on GitHub");
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(page.getByRole("status")).toContainText("GitHub access was not revoked.");
+  await expect(page.getByText("You have not authorized your GitHub account.")).toBeVisible();
+});
+
+test("lost GitHub confirmation response is resolved by refreshing status", async ({ page }) => {
+  const github = "**/api" + url + "/github";
+  const candidate = { installation_id: 17, repository_id: 31, owner: "acme", repository: "widget" };
+  const revision = crypto.randomUUID();
+  const pending = {
+    id: crypto.randomUUID(),
+    action: "select_repository",
+    expires_at: "2099-01-01T00:00:00Z",
+    state: "ready",
+    confirmation_available: true,
+    connection_revision: null,
+    authorization_revision: null,
+    user_id: 23,
+    login: "person",
+    candidates: [candidate],
+  };
+  let saved = false;
+  let confirmations = 0;
+  await page.route(github + "/connection", (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        connection: saved ? { ...candidate, revision } : null,
+        authorization: saved ? { github_user_id: 23, revision } : null,
+      },
+    }),
+  );
+  await page.route(github + "/consents/pending", (route) =>
+    route.fulfill({ json: saved ? [] : [pending] }),
+  );
+  await page.route(github + "/consents/pending/*/confirm", (route) => {
+    confirmations += 1;
+    saved = true;
+    return route.abort("connectionreset");
+  });
+  await open(page, {
+    background: "mountains",
+    icon: "box",
+    releases: [],
+    epics: [],
+    features: [],
+    pbis: [],
+  });
+  await page.getByRole("link", { name: "Product settings" }).click();
+  await page.getByRole("radio", { name: /acme\/widget/ }).check();
+  await page.getByRole("button", { name: "Confirm identity and repository" }).click();
+  await expect(
+    page.getByText(
+      "The confirmation result is unknown. Refresh GitHub status before trying again.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("GitHub access saved in Product Tree.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh GitHub status" }).click();
+  await expect(page.getByText("Local authorization: GitHub account ID 23")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm identity and repository" })).toHaveCount(
+    0,
+  );
+  expect(confirmations).toBe(1);
+});

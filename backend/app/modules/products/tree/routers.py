@@ -13,7 +13,7 @@ from app.modules.authn.dependencies import (
     SessionToken,
 )
 from app.modules.authz.public import PermissionDenied
-from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
+from app.modules.products.public import ProductNameTaken, StartRequirementsMissing, lock_product
 from app.modules.products.tree import (
     acceptance,
     branch_associations,
@@ -67,7 +67,14 @@ from app.modules.products.tree.exceptions import (
 )
 from app.modules.products.tree.github_callback import CallbackInput, OpenOperation, complete
 from app.modules.products.tree.github_confirmation import Choice, Confirmation, confirm
-from app.modules.products.tree.github_connections import AuthorizationChanged, ConnectionChanged
+from app.modules.products.tree.github_connections import (
+    AuthorizationChanged,
+    AuthorizationReader,
+    ConnectionChanged,
+    ConnectionReader,
+    disconnect,
+    revoke,
+)
 from app.modules.products.tree.github_consent import (
     ConsentChanged,
     current_revisions,
@@ -910,6 +917,38 @@ def _token(token: str | None) -> SecretStr:
     return SecretStr(token)
 
 
+class GitHubConnectionStatus(BaseModel):
+    """Selected repository details visible to workspace members."""
+
+    owner: str
+    repository: str
+    repository_id: int
+    installation_id: int
+    revision: UUID
+
+
+class GitHubAuthorizationStatus(BaseModel):
+    """Only the current member's local authorization."""
+
+    github_user_id: int
+    revision: UUID
+
+
+class GitHubStatus(BaseModel):
+    """Local state and whether the consent transport is available."""
+
+    available: bool
+    connection: GitHubConnectionStatus | None
+    authorization: GitHubAuthorizationStatus | None
+
+
+class GitHubRevision(BaseModel):
+    """The local revision the member reviewed."""
+
+    model_config = ConfigDict(extra="forbid")
+    revision: UUID
+
+
 class ConfirmCandidate(BaseModel):
     """Exact identity, repository and revisions the user reviewed."""
 
@@ -951,10 +990,81 @@ def _return(origin: str) -> RedirectResponse:
     )
 
 
+async def _github_status(product_id: UUID, open_op: OpenMemberWrite, oauth: OAuth) -> GitHubStatus:
+    """Read only scoped local state and current transport availability."""
+    async with open_op() as op:
+        await lock_product(op, product_id, read=True)
+        workspace, account = op.access.workspace_id, op.access.account_id
+        connection = await ConnectionReader(op, product_id).current(workspace, product_id)
+        authorization = await AuthorizationReader(op, product_id).current(
+            account, workspace, product_id
+        )
+    available = oauth is not None
+    if available:
+        try:
+            configured_app()
+        except GitHubSecretsUnavailable:
+            available = False
+    return GitHubStatus(
+        available=available,
+        connection=GitHubConnectionStatus(
+            owner=connection.owner,
+            repository=connection.repository,
+            repository_id=connection.repository_id,
+            installation_id=connection.installation_id,
+            revision=connection.revision,
+        )
+        if connection
+        else None,
+        authorization=GitHubAuthorizationStatus(
+            github_user_id=authorization.github_user_id, revision=authorization.revision
+        )
+        if authorization
+        else None,
+    )
+
+
+def _github_connection_routes(router: APIRouter, prefix: str) -> None:
+    """Register local connection status and disconnection operations."""
+
+    @router.get(prefix + "/connection", dependencies=[operation("github.connection.read")])
+    @raises(WorkspaceResourceNotFound)
+    async def github_status(
+        product_id: UUID, open_op: OpenMemberWrite, oauth: OAuth
+    ) -> GitHubStatus:
+        return await _github_status(product_id, open_op, oauth)
+
+    @router.post(
+        prefix + "/connection/disconnect",
+        status_code=204,
+        dependencies=[operation("github.connection.disconnect")],
+    )
+    @raises(PermissionDenied, WorkspaceResourceNotFound, ConnectionChanged)
+    async def disconnect_github(
+        product_id: UUID, body: GitHubRevision, open_op: OpenOwnerWrite
+    ) -> None:
+        async with open_op() as op:
+            await disconnect(op, product_id, body.revision)
+
+    @router.post(
+        prefix + "/authorization/disconnect",
+        status_code=204,
+        dependencies=[operation("github.authorization.disconnect")],
+    )
+    @raises(WorkspaceResourceNotFound, AuthorizationChanged)
+    async def disconnect_github_authorization(
+        product_id: UUID, body: GitHubRevision, open_op: OpenMemberWrite
+    ) -> None:
+        async with open_op() as op:
+            await revoke(op, product_id, body.revision)
+
+
 def github_router() -> APIRouter:
     """Create private routes; provider requests require an injected adapter."""
     router = APIRouter(tags=["GitHub"], route_class=IdentityRoute)
     prefix = "/workspaces/{workspace_id}/products/{product_id}/github"
+
+    _github_connection_routes(router, prefix)
 
     @router.get(
         prefix + "/consents/revisions", dependencies=[operation("github.consent.revisions")]

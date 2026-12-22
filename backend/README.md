@@ -139,11 +139,14 @@ authorize themselves for the selected connection. The claim, connection change,
 authorization and encrypted credentials commit together. Product existence and
 access are rechecked under lock; the product model has no separate revision.
 Expired records can be removed by the
-workspace-scoped cleanup operation; no cleanup job is installed.
+workspace-scoped cleanup operation; no cleanup job is installed. Scoped status
+and disconnect endpoints show or remove the selected repository and the current
+member’s local authorization. Disconnecting does not revoke the GitHub grant.
 
 Rate limits, credential refresh, and disposal of provider grants remain required
-before a live provider is enabled. Deployments must also ensure reverse proxies
-and access logs do not record callback query strings. OAuth responses and
+before a live provider is enabled. Vite development and preview proxy errors
+redact the callback query; deployments must also ensure reverse proxies and
+access logs do not record callback query strings. OAuth responses and
 discovery have only been tested against controlled fixtures, not a live App.
 
 ### Durable GitHub connection state
