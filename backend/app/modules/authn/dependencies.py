@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, override
 
 from app.modules.authn.config import BrowserIdentity, configured_browser_identity
+from app.modules.authn.exceptions import AuthenticationRequired as AuthenticationRequired
 from app.modules.authn.exceptions import AuthenticationUnavailable, RequestOriginRejected
 from app.platform.config import settings
 from app.platform.exceptions import Failures, raises

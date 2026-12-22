@@ -93,9 +93,9 @@ mock tests do not establish live GitHub interoperability.
 ### GitHub consent and credential storage foundation
 
 Migration `0044_github_consent_storage` adds one-use consent records and encrypted
-per-user credential material. The foundation has no HTTP routes, token exchange,
-repository discovery or production provider binding. It cannot start real GitHub
-consent or activate GitHub access. Existing manual lookup remains unchanged.
+per-user credential material. GitHub consent routes exist but the OAuth transport
+is unavailable by default; no production provider is bound. Existing manual
+lookup remains unchanged.
 
 The optional `GITHUB_APP_ID`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
 `GITHUB_CREDENTIAL_KEY_ID` and `GITHUB_CREDENTIAL_KEY` settings are all required
@@ -103,14 +103,14 @@ before these functions can run. The last value is a dedicated 32-byte hex key,
 kept outside the database and distinct from `AUTHENTICATOR_KEY`. Secrets must not
 be committed, logged or returned to clients. The key ID identifies the configured
 key; changing the ID or key makes existing ciphertext unavailable. Key rotation,
-re-encryption, token refresh, expiry cleanup and external revocation are not yet
+re-encryption, token refresh, automatic expiry cleanup and external revocation are not yet
 implemented and must be designed before activation.
 
 Consent records contain only a state digest and an encrypted PKCE verifier. They
 are bound to the live initiating browser session, account, workspace, product,
 action, App configuration and reviewed connection/authorization revisions, with
-a ten-minute expiry. A future callback must commit the single-use consumption
-before any code exchange and must recheck authority and verified provider facts.
+a ten-minute expiry. The callback commits single-use consumption before code
+exchange and rechecks authority before storing a pending result.
 Credential material is encrypted separately for access and refresh tokens and
 bound to the reference, account, workspace, product, authorization revision,
 generation and expiry. Revoking authorization or disconnecting the selected
@@ -126,15 +126,19 @@ its injected HTTP client, verifies the GitHub user and discovers repositories
 only on active installations of the configured App, then rechecks session and
 revision authority before storing the result. A claim consumes that result in a
 transaction; a caller must commit the claim before using it. The callback URL is
-based on the validated application origin. No route invokes this service and no
-production OAuth client is configured. Expired records can be removed by the
+based on the validated application origin. Origin-checked start, callback,
+revision, pending-status and discard routes use the service, but start fails
+closed without an explicitly injected OAuth transport. On handled outcomes, the
+callback redirects to the same-origin root without OAuth parameters. The pending status
+returns identity and candidates only for the initiating session and explicitly
+marks confirmation unavailable. Expired records can be removed by the
 workspace-scoped cleanup operation; no cleanup job is installed.
 
-Origin checks, fixed callback redirection, explicit repository selection and
-fresh provider verification at confirmation, rate limits, credential refresh,
-and disposal of provider grants remain required before any route or live
-provider is enabled. The OAuth responses and discovery have only been tested
-against controlled fixtures, not a live GitHub App.
+Explicit repository selection and fresh provider verification at confirmation,
+rate limits, credential refresh, and disposal of provider grants remain required
+before a live provider is enabled. Deployments must also ensure reverse proxies
+and access logs do not record callback query strings. OAuth responses and
+discovery have only been tested against controlled fixtures, not a live App.
 
 ### Durable GitHub connection state
 

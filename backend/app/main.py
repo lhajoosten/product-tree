@@ -30,6 +30,7 @@ def create_app() -> Application:
         account_router(),
         workspaces.workspace_router(),
         products.product_router(),
+        tree.github_router(),
         tree.tree_router(),
         tree.recovery_router(),
         agent_router(),

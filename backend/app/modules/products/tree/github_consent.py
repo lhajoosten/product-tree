@@ -32,6 +32,7 @@ from app.modules.workspaces.public import (
 from app.platform.exceptions import ConflictException
 from pydantic import SecretStr
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 CONSENT_LIFETIME = timedelta(minutes=10)
 VERIFIER_PURPOSE = b"github-pkce-verifier-v1"
@@ -213,3 +214,16 @@ async def consume(
     )
     await op.db.delete(row)
     return result
+
+
+async def state_scope(db: AsyncSession, state: SecretStr) -> tuple[UUID, UUID] | None:
+    """Locate a possible callback scope; consume still verifies its initiating session."""
+    digest = sha256(state.get_secret_value().encode()).digest()
+    row = (
+        await db.execute(
+            select(GitHubConsent.workspace_id, GitHubConsent.product_id).where(
+                GitHubConsent.digest == digest
+            )
+        )
+    ).one_or_none()
+    return (row.workspace_id, row.product_id) if row is not None else None

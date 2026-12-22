@@ -107,6 +107,28 @@ async def _open_edit(
     return open_edit
 
 
+@raises(AuthenticationRequired, WorkspaceResourceNotFound, DatabaseError, DataIntegrityError)
+async def open_member_write(
+    workspace_id: UUID, database: RequestDatabase, token: SessionToken
+) -> OpenRead:
+    """Allow individual member operations while serializing membership changes."""
+
+    @asynccontextmanager
+    async def open_member_write() -> AsyncGenerator[WorkspaceOperation]:
+        async with (
+            database.sessions() as db,
+            workspace_operation(
+                db, token, workspace_id, "read_content", lock_workspace=True
+            ) as access,
+        ):
+            yield WorkspaceOperation(db, access)
+
+    return open_member_write
+
+
+type OpenMemberWrite = Annotated[OpenRead, Depends(open_member_write)]
+
+
 type OpenContentEdit = Annotated[OpenRead, Depends(_open_edit)]
 
 
