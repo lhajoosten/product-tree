@@ -116,7 +116,7 @@ bound to the reference, account, workspace, product, authorization revision,
 generation and expiry. Revoking authorization or disconnecting the selected
 repository prevents the reader from returning an existing token; ciphertext is
 retained for a future cleanup or revocation process. These routines accept only
-facts from a future trusted verifier, never browser-selected identity claims.
+facts from the verified provider, never browser-supplied identity claims.
 
 For the eventual flow, use GitHub's [user authorization documentation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)
 and [versioned installation API](https://docs.github.com/en/rest/apps/installations?apiVersion=2022-11-28).
@@ -124,18 +124,24 @@ Migration `0045_github_pending_consent` adds encrypted, expiring pending results
 The callback service commits state consumption before making any request through
 its injected HTTP client, verifies the GitHub user and discovers repositories
 only on active installations of the configured App, then rechecks session and
-revision authority before storing the result. A claim consumes that result in a
-transaction; a caller must commit the claim before using it. The callback URL is
+revision authority before storing the result. Confirmation inspects it, performs
+a fresh provider read outside locks, then claims it in the same transaction as
+local changes. The callback URL is
 based on the validated application origin. Origin-checked start, callback,
 revision, pending-status and discard routes use the service, but start fails
 closed without an explicitly injected OAuth transport. On handled outcomes, the
 callback redirects to the same-origin root without OAuth parameters. The pending status
-returns identity and candidates only for the initiating session and explicitly
-marks confirmation unavailable. Expired records can be removed by the
+returns identity and candidates only for the initiating session and reports
+confirmation unavailable while no transport is injected. Explicit confirmation
+rechecks the exact user, installation, repository and reviewed revisions; an
+Owner selects a connection and authorizes themselves, while a member can only
+authorize themselves for the selected connection. The claim, connection change,
+authorization and encrypted credentials commit together. Product existence and
+access are rechecked under lock; the product model has no separate revision.
+Expired records can be removed by the
 workspace-scoped cleanup operation; no cleanup job is installed.
 
-Explicit repository selection and fresh provider verification at confirmation,
-rate limits, credential refresh, and disposal of provider grants remain required
+Rate limits, credential refresh, and disposal of provider grants remain required
 before a live provider is enabled. Deployments must also ensure reverse proxies
 and access logs do not record callback query strings. OAuth responses and
 discovery have only been tested against controlled fixtures, not a live App.
@@ -151,8 +157,8 @@ Removing membership deletes the active authorization and retains its opaque
 reference in a separate ledger for future credential cleanup. Downgrade is
 refused while connection or reference records exist.
 
-The lifecycle functions have no HTTP routes. Installation and user authorization
-facts must come from future trusted verification, not request bodies. A caller
+Installation and user authorization facts come from trusted provider
+verification, not request bodies. A caller
 changing a product connection must use the existing fresh `manage_members`
 workspace operation; members may manage only their own authorization after
 workspace and product access are verified. The reader checks current membership,

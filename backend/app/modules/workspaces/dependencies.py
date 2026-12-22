@@ -129,6 +129,33 @@ async def open_member_write(
 type OpenMemberWrite = Annotated[OpenRead, Depends(open_member_write)]
 
 
+@raises(
+    AuthenticationRequired,
+    WorkspaceResourceNotFound,
+    PermissionDenied,
+    FreshAuthenticationRequired,
+    DatabaseError,
+    DataIntegrityError,
+)
+async def open_owner_write(
+    workspace_id: UUID, database: RequestDatabase, token: SessionToken
+) -> OpenRead:
+    """Recheck fresh Owner authority under the workspace lock."""
+
+    @asynccontextmanager
+    async def open_owner() -> AsyncGenerator[WorkspaceOperation]:
+        async with (
+            database.sessions() as db,
+            workspace_operation(db, token, workspace_id, "manage_members") as access,
+        ):
+            yield WorkspaceOperation(db, access)
+
+    return open_owner
+
+
+type OpenOwnerWrite = Annotated[OpenRead, Depends(open_owner_write)]
+
+
 type OpenContentEdit = Annotated[OpenRead, Depends(_open_edit)]
 
 

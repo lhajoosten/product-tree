@@ -151,7 +151,7 @@ def test_http_consent_callback_and_pending() -> None:
                 data = review.json()
                 assert len(data) == 1
                 assert data[0]["state"] == "ready"
-                assert data[0]["confirmation_available"] is False
+                assert data[0]["confirmation_available"] is True
                 assert data[0]["user_id"] == 23
                 assert data[0]["candidates"][0]["repository_id"] == 31
                 assert "synthetic-access" not in review.text

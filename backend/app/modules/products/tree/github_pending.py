@@ -1,7 +1,7 @@
 """Encrypted one-use OAuth results for a later explicit confirmation.
 
-The caller must commit both save and claim before external I/O. Nothing in this
-module activates a connection or exposes credentials to a browser.
+Callers must not hold a pending transaction over external I/O. A final claim
+may commit atomically with local authorization changes.
 """
 
 import json
@@ -161,10 +161,10 @@ async def save(
     return row.id
 
 
-async def claim(
+async def inspect_pending(
     op: WorkspaceOperation, product_id: UUID, token: SecretStr, pending_id: UUID
 ) -> PendingResult:
-    """Consume once; caller must commit before any confirmation or provider call."""
+    """Read and authenticate a pending result without consuming it."""
     row = await op.db.scalar(
         select(GitHubPendingConsent).where(GitHubPendingConsent.id == pending_id).with_for_update()
     )
@@ -200,6 +200,17 @@ async def claim(
         row.connection_revision,
         row.authorization_revision,
     )
+    return result
+
+
+async def claim(
+    op: WorkspaceOperation, product_id: UUID, token: SecretStr, pending_id: UUID
+) -> PendingResult:
+    """Consume in the caller's transaction; deletion rolls back with its work."""
+    result = await inspect_pending(op, product_id, token, pending_id)
+    row = await op.db.get(GitHubPendingConsent, pending_id)
+    if row is None:
+        raise ConsentChanged()
     await op.db.delete(row)
     return result
 
@@ -242,6 +253,8 @@ class PendingSummary:
     action: GitHubConsentAction
     expires_at: datetime
     state: Literal["ready", "stale"]
+    connection_revision: UUID | None
+    authorization_revision: UUID | None
     user_id: int | None = None
     login: str | None = None
     candidates: tuple[Candidate, ...] = ()
@@ -271,7 +284,16 @@ async def summaries(
         try:
             await _validate(op, row, token)
         except ConsentChanged, PermissionDenied:
-            result.append(PendingSummary(row.id, row.action, row.expires_at, "stale"))
+            result.append(
+                PendingSummary(
+                    row.id,
+                    row.action,
+                    row.expires_at,
+                    "stale",
+                    row.connection_revision,
+                    row.authorization_revision,
+                )
+            )
             continue
         try:
             payload = _Payload.model_validate_json(
@@ -285,6 +307,8 @@ async def summaries(
                 row.action,
                 row.expires_at,
                 "ready",
+                row.connection_revision,
+                row.authorization_revision,
                 payload.user_id,
                 payload.login,
                 tuple(
