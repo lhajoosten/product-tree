@@ -239,6 +239,31 @@ def test_intents_preserve_scope_and_revalidate_before_preview() -> None:
             provider.grant = None
             assert (await owner.post(f"{path}/{fresh['id']}/preflight")).status_code == 404
 
+            provider.grant = Grant(account, UUID(workspace), UUID(product), "acme", "widget", 31)
+            provider.head = "a" * 40
+            retired_pbi = await make_pbi("Retired")
+            retired_branch = f"{tree}/pbis/{retired_pbi}/branch"
+            retired_path = f"{tree}/pbis/{retired_pbi}/pull-request/intents"
+            assert (await owner.put(retired_branch, json=link)).status_code == 204
+            retired_proposal = {**proposal, "id": str(uuid4()), "base_ref": "develop"}
+            assert (await owner.post(retired_path, json=retired_proposal)).status_code == 200
+            target = {"kind": "pbi", "id": retired_pbi}
+            impact = await owner.post(f"{tree}/impact", json=target)
+            assert impact.status_code == 200
+            result = await owner.put(
+                f"{tree}/retire",
+                json={"target": target, "version": impact.json()["version"], "state": "trashed"},
+            )
+            assert result.status_code == 200
+            retired_preview = f"{retired_path}/{retired_proposal['id']}/preflight"
+            grant = provider.grant
+            provider.grant = None
+            assert (await owner.post(retired_preview)).status_code == 404
+            provider.grant = grant
+            assert (await owner.post(retired_preview)).json()["result"] == "stale"
+            replacement = {**retired_proposal, "id": str(uuid4())}
+            assert (await owner.post(path, json=replacement)).status_code == 200
+
     async def run() -> None:
         try:
             await verify()

@@ -8,6 +8,7 @@ from app.modules.products.tree import branch_associations
 from app.modules.products.tree.entities import (
     AssociationKind,
     BranchAssociation,
+    Pbi,
     PullRequestIntent,
     PullRequestIntentState,
 )
@@ -183,11 +184,15 @@ def _matches_frozen_scope(
     )
 
 
-async def _task_in_scope(tree: TreeWriter, intent: PullRequestIntent) -> bool:
-    if intent.task_id is None:
-        return True
-    spec = await tree.find_specification(intent.pbi_id)
-    return spec is not None and await tree.find_task(spec.id, intent.task_id) is not None
+async def _work_in_scope(tree: TreeWriter, intent: PullRequestIntent) -> bool:
+    try:
+        await tree.require_item(Pbi, intent.pbi_id)
+        if intent.task_id is None:
+            return True
+        spec = await tree.find_specification(intent.pbi_id)
+        return spec is not None and await tree.find_task(spec.id, intent.task_id) is not None
+    except WorkspaceResourceNotFound:
+        return False
 
 
 async def preflight(
@@ -198,8 +203,8 @@ async def preflight(
     intent = await _owned(tree, pbi, identifier)
     if intent.state != "pending":
         return Preflight(intent=IntentView.model_validate(intent), result=intent.state)
-    grant = await branch_associations._grant(tree, pbi, None, provider)
-    if not await _task_in_scope(tree, intent):
+    grant = await branch_associations._provider_grant(tree, provider)
+    if not await _work_in_scope(tree, intent):
         intent.state = "stale"
         return Preflight(intent=IntentView.model_validate(intent), result="stale")
     link = await _link(tree, pbi, intent.task_id, intent.repository_id, intent.head_ref)

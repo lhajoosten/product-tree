@@ -88,6 +88,10 @@ async def _grant(
     spec = await tree.find_specification(pbi)
     if task is not None and (spec is None or await tree.find_task(spec.id, task) is None):
         raise WorkspaceResourceNotFound()
+    return await _provider_grant(tree, provider)
+
+
+async def _provider_grant(tree: TreeReader, provider: Provider | None) -> Grant:
     if provider is None:
         raise ProviderUnavailable()
     access = tree.operation.access
