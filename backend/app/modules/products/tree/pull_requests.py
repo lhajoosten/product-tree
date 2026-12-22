@@ -21,6 +21,7 @@ class Grant:
     product_id: UUID
     owner: str
     repository: str
+    repository_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class PullRequest:
     title: str
     state: Literal["open", "closed", "merged"]
     head_sha: str
+    head_ref: str | None = None
 
 
 class InvalidPullRequestUrl(InvalidException):
@@ -78,9 +80,19 @@ class PullRequestView(BaseModel):
     url: str
 
 
-async def lookup(
+@dataclass(frozen=True)
+class ResolvedPullRequest:
+    """Provider response and verified external identity for this request."""
+
+    grant: Grant
+    number: int
+    pull_request: PullRequest
+    url: str
+
+
+async def resolve(
     tree: TreeReader, pbi_id: UUID, task_id: UUID | None, url: str, provider: Provider | None
-) -> PullRequestView:
+) -> ResolvedPullRequest:
     """Resolve the work and external grant before fetching the pull request."""
     match = re.fullmatch(
         r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)", url
@@ -106,6 +118,15 @@ async def lookup(
     result = await provider.lookup(grant, int(number))
     if result is None:
         raise WorkspaceResourceNotFound()
+    return ResolvedPullRequest(grant, int(number), result, url)
+
+
+async def lookup(
+    tree: TreeReader, pbi_id: UUID, task_id: UUID | None, url: str, provider: Provider | None
+) -> PullRequestView:
+    """Project the authorized lookup without persisting an association."""
+    resolved = await resolve(tree, pbi_id, task_id, url, provider)
+    result = resolved.pull_request
     return PullRequestView(
         title=result.title, state=result.state, head_sha=result.head_sha, url=url
     )

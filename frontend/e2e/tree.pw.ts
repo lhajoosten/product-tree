@@ -3,6 +3,7 @@ import { initialPolicy } from "./layouts";
 import { expect, test, type Page } from "@playwright/test";
 import type { Idea, Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
+  zAssociationChange,
   zRefineIdeaBody,
   zIdeaInput,
   zEditIdea,
@@ -5126,6 +5127,34 @@ test("looks up a pull request from PBI actions and explains unavailable access",
       },
     }),
   );
+  let relationship: "implements" | "related" | null = null;
+  await page.route("**/tree/pbis/" + item.id + "/pull-request/associations**", (route) => {
+    if (route.request().method() === "PUT") {
+      const body = zAssociationChange.parse(route.request().postDataJSON());
+      expect(body.kind).toBe("related");
+      relationship = "related";
+      return route.fulfill({ status: 204 });
+    }
+    if (route.request().method() === "DELETE") {
+      expect(zAssociationChange.parse(route.request().postDataJSON()).kind).toBe("related");
+      relationship = null;
+      return route.fulfill({ status: 204 });
+    }
+    const branch = new URL(route.request().url()).searchParams.get("branch");
+    const work =
+      relationship && (!branch || branch === "feature/checkout")
+        ? [
+            {
+              pbi_id: item.id,
+              pbi_name: item.name,
+              task_id: null,
+              task_name: null,
+              kind: relationship,
+            },
+          ]
+        : [];
+    return route.fulfill({ json: { head_ref: "feature/checkout", work } });
+  });
   let requests = 0;
   await page.route("**/tree/pbis/" + item.id + "/pull-request?*", (route) => {
     requests++;
@@ -5151,6 +5180,14 @@ test("looks up a pull request from PBI actions and explains unavailable access",
     "href",
     "https://github.com/acme/widget/pull/42",
   );
+  await page.getByLabel("Relationship").selectOption("related");
+  await page.getByRole("button", { name: "Save link" }).click();
+  await expect(page.getByRole("link", { name: item.name, exact: true })).toBeVisible();
+  await page.getByLabel("Filter by head branch").fill("other");
+  await expect(page.getByText("No linked work in this branch.")).toBeVisible();
+  await page.getByLabel("Filter by head branch").clear();
+  await page.getByRole("button", { name: "Remove link" }).click();
+  await expect(page.getByText("No linked work in this branch.")).toBeVisible();
   await page.getByRole("button", { name: "Look up pull request" }).click();
   await expect(page.getByRole("alert")).toContainText("unavailable until a provider is connected");
   await expect(page.getByRole("link", { name: "Fix checkout" })).toHaveCount(0);

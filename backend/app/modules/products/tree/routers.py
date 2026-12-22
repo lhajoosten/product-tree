@@ -14,6 +14,7 @@ from app.modules.products.tree import (
     execution,
     ideas,
     mapping,
+    pull_request_associations,
     pull_requests,
     recovery,
     renaming,
@@ -539,6 +540,71 @@ def tree_router() -> APIRouter:
     ) -> pull_requests.PullRequestView:
         """Read an existing PR only through a currently authorized provider."""
         return await pull_requests.lookup(tree, pbi_id, task_id, url, provider)
+
+    @router.get(
+        "/pbis/{pbi_id}/pull-request/associations",
+        dependencies=[operation("tree.pull_request.associations")],
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        pull_requests.InvalidPullRequestUrl,
+        pull_requests.ProviderUnavailable,
+    )
+    async def list_pull_request_associations(
+        pbi_id: UUID,
+        tree: ReadTree,
+        provider: pull_requests.PullRequestProvider,
+        query: Annotated[pull_request_associations.AssociationQuery, Query()],
+    ) -> pull_request_associations.AssociationList:
+        """Find visible work for an authorized PR and optional head branch."""
+        return await pull_request_associations.list_associations(tree, pbi_id, query, provider)
+
+    @router.put(
+        "/pbis/{pbi_id}/pull-request/associations",
+        status_code=204,
+        dependencies=[operation("tree.pull_request.associate")],
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        pull_requests.InvalidPullRequestUrl,
+        pull_requests.ProviderUnavailable,
+        ReleaseBlocked,
+    )
+    async def put_pull_request_association(
+        pbi_id: UUID,
+        body: pull_request_associations.AssociationChange,
+        tree: EditTree,
+        provider: pull_requests.PullRequestProvider,
+    ) -> None:
+        """Create or update one relationship after authorization."""
+        await pull_request_associations.change_association(
+            tree, pbi_id, body, provider, remove=False
+        )
+
+    @router.delete(
+        "/pbis/{pbi_id}/pull-request/associations",
+        status_code=204,
+        dependencies=[operation("tree.pull_request.disassociate")],
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        pull_requests.InvalidPullRequestUrl,
+        pull_requests.ProviderUnavailable,
+        pull_request_associations.AssociationChanged,
+        ReleaseBlocked,
+    )
+    async def delete_pull_request_association(
+        pbi_id: UUID,
+        body: pull_request_associations.AssociationChange,
+        tree: EditTree,
+        provider: pull_requests.PullRequestProvider,
+    ) -> None:
+        """Remove only the specified relationship after authorization."""
+        await pull_request_associations.change_association(
+            tree, pbi_id, body, provider, remove=True
+        )
 
     @router.get("/pbis/{pbi_id}/execution", dependencies=[operation("tree.execution")])
     @raises(WorkspaceResourceNotFound)
