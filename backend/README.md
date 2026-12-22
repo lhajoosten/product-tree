@@ -1274,3 +1274,24 @@ The product lock covers both the membership check and the update. A replay
 already at the destination succeeds with 204. Missing or unexpected membership
 returns 409. Both plans must belong to this product. The same estimate rule
 applies as for a new addition.
+
+### Pull request creation intents
+
+Migration `0042_pull_request_intents` records a developer's explicit authorization
+for a proposal originating from one existing branch link. The immutable snapshot
+includes the work item, relationship, repository ID, exact head ref and reviewed
+SHA, base ref, title, body, account and authorization revisions. The request ID
+is idempotent for identical proposals; a different pending request for the same
+repository, head and base conflicts. Different bases are separate targets.
+
+POST a proposal with `authorize: true` to the work item's
+`/pull-request/intents` path. POST to `/{intent_id}/preflight` under that path
+to recheck the association, current access, repository and both refs. `ready`
+is a point-in-time preview, not a guarantee or provider write. Missing ref
+reads are `unverified`; a changed head, link or selected repository makes the
+intent `stale`. POST to `/{intent_id}/cancel` to cancel it. Only the author can
+access the proposal, and developer permission is checked again. No endpoint
+creates or reconciles a pull request. The production branch provider remains
+unconfigured, so these endpoints report provider unavailability until an
+independently reviewed adapter is supplied. Manual PR lookup is unchanged.
+Downgrading the migration is refused while intents exist.
