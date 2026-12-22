@@ -183,6 +183,13 @@ def _matches_frozen_scope(
     )
 
 
+async def _task_in_scope(tree: TreeWriter, intent: PullRequestIntent) -> bool:
+    if intent.task_id is None:
+        return True
+    spec = await tree.find_specification(intent.pbi_id)
+    return spec is not None and await tree.find_task(spec.id, intent.task_id) is not None
+
+
 async def preflight(
     tree: TreeWriter, pbi: UUID, identifier: UUID, provider: branch_associations.Provider | None
 ) -> Preflight:
@@ -191,7 +198,10 @@ async def preflight(
     intent = await _owned(tree, pbi, identifier)
     if intent.state != "pending":
         return Preflight(intent=IntentView.model_validate(intent), result=intent.state)
-    grant = await branch_associations._grant(tree, pbi, intent.task_id, provider)
+    grant = await branch_associations._grant(tree, pbi, None, provider)
+    if not await _task_in_scope(tree, intent):
+        intent.state = "stale"
+        return Preflight(intent=IntentView.model_validate(intent), result="stale")
     link = await _link(tree, pbi, intent.task_id, intent.repository_id, intent.head_ref)
     if not _matches_frozen_scope(intent, grant, link):
         intent.state = "stale"

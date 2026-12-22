@@ -155,6 +155,64 @@ def test_intents_preserve_scope_and_revalidate_before_preview() -> None:
                 "result"
             ] == "ready"
 
+            destination = await make_pbi("Destination")
+            destination_spec = await owner.put(
+                f"{tree}/pbis/{destination}/specification",
+                json={
+                    "kind": "specification",
+                    "revision": 0,
+                    "goal": "Ship",
+                    "scope": "",
+                    "rules": "",
+                    "examples": "",
+                    "questions": "",
+                    "criteria": [],
+                },
+            )
+            assert destination_spec.status_code == 200
+            source_spec = (await owner.get(f"{tree}/pbis/{pbi}/specification")).json()
+            moved = await owner.put(
+                f"{tree}/move",
+                json={
+                    "kind": "task",
+                    "id": task,
+                    "source": {
+                        "id": pbi,
+                        "revision": source_spec["revision"],
+                        "release_id": None,
+                        "sprint_id": None,
+                    },
+                    "destination": {
+                        "id": destination,
+                        "revision": destination_spec.json()["revision"],
+                        "release_id": None,
+                        "sprint_id": None,
+                    },
+                    "criterion_ids": [],
+                },
+            )
+            assert moved.status_code == 204, moved.text
+            task_preview = f"{path}/{task_proposal['id']}/preflight"
+            grant = provider.grant
+            provider.grant = None
+            assert (await owner.post(task_preview)).status_code == 404
+            provider.grant = grant
+            assert (await owner.post(task_preview)).json()["result"] == "stale"
+            replacement = {**task_proposal, "id": str(uuid4())}
+            destination_path = f"{tree}/pbis/{destination}/pull-request/intents"
+            assert (await owner.post(destination_path, json=replacement)).status_code == 200
+            target = {"kind": "task", "id": task}
+            impact = await owner.post(f"{tree}/impact", json=target)
+            assert impact.status_code == 200
+            retired = await owner.put(
+                f"{tree}/retire",
+                json={"target": target, "version": impact.json()["version"], "state": "trashed"},
+            )
+            assert retired.status_code == 200
+            assert (await owner.post(f"{destination_path}/{replacement['id']}/preflight")).json()[
+                "result"
+            ] == "stale"
+
             preview = f"{path}/{proposal['id']}/preflight"
             assert (await owner.post(preview)).json()["result"] == "ready"
             provider.head = "b" * 40
