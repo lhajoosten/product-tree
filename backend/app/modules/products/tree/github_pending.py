@@ -7,8 +7,11 @@ module activates a connection or exposes credentials to a browser.
 import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
+from app.modules.authz.public import PermissionDenied
+from app.modules.products.public import lock_product
 from app.modules.products.tree.entities import GitHubConsentAction, GitHubPendingConsent
 from app.modules.products.tree.github_consent import ConsentChanged, Consumed, current_revisions
 from app.modules.products.tree.github_oauth import Candidate, Discovery, Tokens
@@ -229,3 +232,65 @@ async def discard(
     ):
         raise ConsentChanged()
     await op.db.delete(row)
+
+
+@dataclass(frozen=True)
+class PendingSummary:
+    """Non-secret review data for the session that initiated consent."""
+
+    id: UUID
+    action: GitHubConsentAction
+    expires_at: datetime
+    state: Literal["ready", "stale"]
+    user_id: int | None = None
+    login: str | None = None
+    candidates: tuple[Candidate, ...] = ()
+
+
+async def summaries(
+    op: WorkspaceOperation, product_id: UUID, token: SecretStr
+) -> list[PendingSummary]:
+    """List only this session's pending confirmations, never credential material."""
+    session = await current_session_binding(op, token.get_secret_value())
+    await lock_product(op, product_id, read=True)
+    rows = (
+        await op.db.scalars(
+            select(GitHubPendingConsent)
+            .where(
+                GitHubPendingConsent.workspace_id == op.access.workspace_id,
+                GitHubPendingConsent.product_id == product_id,
+                GitHubPendingConsent.account_id == op.access.account_id,
+                GitHubPendingConsent.session_id == session,
+            )
+            .order_by(GitHubPendingConsent.expires_at.desc())
+            .limit(20)
+        )
+    ).all()
+    result: list[PendingSummary] = []
+    for row in rows:
+        try:
+            await _validate(op, row, token)
+        except ConsentChanged, PermissionDenied:
+            result.append(PendingSummary(row.id, row.action, row.expires_at, "stale"))
+            continue
+        try:
+            payload = _Payload.model_validate_json(
+                unseal(configured_key(), row.key_id, _scope(row), row.ciphertext)
+            )
+        except ValidationError:
+            raise ConsentChanged() from None
+        result.append(
+            PendingSummary(
+                row.id,
+                row.action,
+                row.expires_at,
+                "ready",
+                payload.user_id,
+                payload.login,
+                tuple(
+                    Candidate(c.installation_id, c.repository_id, c.owner, c.repository)
+                    for c in payload.candidates
+                ),
+            )
+        )
+    return result

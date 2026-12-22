@@ -23,13 +23,18 @@ def require_permission(role: Role, permission: WorkspacePermission) -> None:
 
 @asynccontextmanager
 async def workspace_operation(
-    db: AsyncSession, token: str | None, workspace_id: UUID, permission: WorkspacePermission
+    db: AsyncSession,
+    token: str | None,
+    workspace_id: UUID,
+    permission: WorkspacePermission,
+    *,
+    lock_workspace: bool = False,
 ) -> AsyncGenerator[WorkspaceAccess]:
     """Keep verification, session refresh and the protected work in one transaction."""
     async with transaction(db):
         account = await verify_session(db, token)
         query = select(Workspace.name).where(Workspace.id == workspace_id)
-        if permission in ("edit_content", "manage_members"):
+        if lock_workspace or permission in ("edit_content", "manage_members"):
             query = query.with_for_update()
         name = await db.scalar(query)
         # Read the current role in a separate statement after any wait for a writer.

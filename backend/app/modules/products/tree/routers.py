@@ -1,9 +1,16 @@
 """Read and update the product explorer within the workspace access boundary."""
 
-from typing import Annotated, assert_never
+from datetime import datetime
+from typing import Annotated, Literal, assert_never
 from uuid import UUID
 
-from app.modules.authn.dependencies import IdentityRoute
+from app.modules.authn.dependencies import (
+    AuthenticationRequired,
+    Browser,
+    BrowserSessionContext,
+    IdentityRoute,
+    SessionToken,
+)
 from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
 from app.modules.products.tree import (
@@ -26,7 +33,14 @@ from app.modules.products.tree import (
     undo,
     versions,
 )
-from app.modules.products.tree.dependencies import EditTree, OpenEditTree, ReadTree, RecoveryAccess
+from app.modules.products.tree.dependencies import (
+    EditTree,
+    OpenEditTree,
+    OpenMemberWrite,
+    ReadTree,
+    RecoveryAccess,
+    open_member_write,
+)
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
@@ -49,6 +63,16 @@ from app.modules.products.tree.exceptions import (
     SprintNameTaken,
     UndoUnavailable,
 )
+from app.modules.products.tree.github_callback import CallbackInput, complete
+from app.modules.products.tree.github_consent import (
+    ConsentChanged,
+    current_revisions,
+    start,
+    state_scope,
+)
+from app.modules.products.tree.github_oauth import GitHubOAuth, authorization_url
+from app.modules.products.tree.github_pending import discard, summaries
+from app.modules.products.tree.github_secrets import GitHubSecretsUnavailable, configured_app
 from app.modules.products.tree.schemas import (
     ArchiveIdea,
     BacklogSwap,
@@ -107,9 +131,12 @@ from app.modules.products.tree.schemas import (
     TreeSnapshot,
 )
 from app.modules.workspaces.public import WorkspaceResourceNotFound
-from app.platform.exceptions import raises
+from app.platform.exceptions import ApplicationException, raises
+from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation
-from fastapi import APIRouter, Path, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, ConfigDict, SecretStr
 
 
 def recovery_router() -> APIRouter:
@@ -808,5 +835,201 @@ def tree_router() -> APIRouter:
             body.version, body.spec_revision, body.task_id, body.action, body.reason
         )
         return mapping.execution_view(await execution.apply(tree, pbi_id, change))
+
+    return router
+
+
+CALLBACK_PATH = "/api/github/oauth/callback"
+RETURN_PATH = "/"
+type GitHubConsentFlow = Literal["select_repository", "authorize_user"]
+
+
+class StartConsent(BaseModel):
+    """Only action and reviewed revisions come from the browser."""
+
+    model_config = ConfigDict(extra="forbid")
+    action: GitHubConsentFlow
+    connection_revision: UUID | None
+    authorization_revision: UUID | None
+
+
+class Revisions(BaseModel):
+    """Current values to review before initiating consent."""
+
+    connection_revision: UUID | None
+    authorization_revision: UUID | None
+
+
+class AuthorizationStart(BaseModel):
+    """URL for user-directed authorization; no token is returned."""
+
+    authorization_url: str
+    expires_at: datetime
+
+
+class RepositoryCandidate(BaseModel):
+    """Provider-verified repository available to this GitHub identity."""
+
+    installation_id: int
+    repository_id: int
+    owner: str
+    repository: str
+
+
+class PendingConsent(BaseModel):
+    """Review data without credential material."""
+
+    id: UUID
+    action: GitHubConsentFlow
+    expires_at: datetime
+    state: Literal["ready", "stale"]
+    confirmation_available: Literal[False] = False
+    user_id: int | None
+    login: str | None
+    candidates: list[RepositoryCandidate]
+
+
+def get_oauth() -> GitHubOAuth | None:
+    """No live OAuth transport is configured in production."""
+    return None
+
+
+type OAuth = Annotated[GitHubOAuth | None, Depends(get_oauth)]
+
+
+def _token(token: str | None) -> SecretStr:
+    if token is None:
+        raise AuthenticationRequired()
+    return SecretStr(token)
+
+
+def _return(origin: str) -> RedirectResponse:
+    return RedirectResponse(
+        origin + RETURN_PATH,
+        status_code=303,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
+def github_router() -> APIRouter:
+    """Create private routes; provider requests require an injected adapter."""
+    router = APIRouter(tags=["GitHub"], route_class=IdentityRoute)
+    prefix = "/workspaces/{workspace_id}/products/{product_id}/github"
+
+    @router.get(
+        prefix + "/consents/revisions", dependencies=[operation("github.consent.revisions")]
+    )
+    @raises(PermissionDenied, WorkspaceResourceNotFound, ConsentChanged, GitHubSecretsUnavailable)
+    async def revisions(
+        product_id: UUID, action: GitHubConsentFlow, open_op: OpenMemberWrite
+    ) -> Revisions:
+        async with open_op() as op:
+            connection, authorization = await current_revisions(op, product_id, action)
+        return Revisions(connection_revision=connection, authorization_revision=authorization)
+
+    @router.post(prefix + "/consents", dependencies=[operation("github.consent.start")])
+    @raises(
+        AuthenticationRequired,
+        PermissionDenied,
+        WorkspaceResourceNotFound,
+        ConsentChanged,
+        GitHubSecretsUnavailable,
+    )
+    async def begin(
+        product_id: UUID,
+        body: StartConsent,
+        open_op: OpenMemberWrite,
+        browser: BrowserSessionContext,
+        oauth: OAuth,
+    ) -> AuthorizationStart:
+        if oauth is None:
+            raise GitHubSecretsUnavailable()
+        _, client_id = configured_app()
+        async with open_op() as op:
+            issued = await start(
+                op,
+                product_id,
+                _token(browser.token),
+                body.action,
+                (body.connection_revision, body.authorization_revision),
+            )
+        url = authorization_url(
+            client_id, browser.config.origin + CALLBACK_PATH, issued.state, issued.challenge
+        )
+        return AuthorizationStart(authorization_url=url, expires_at=issued.expires_at)
+
+    @router.get(prefix + "/consents/pending", dependencies=[operation("github.consent.pending")])
+    @raises(
+        AuthenticationRequired, WorkspaceResourceNotFound, ConsentChanged, GitHubSecretsUnavailable
+    )
+    async def pending(
+        product_id: UUID, open_op: OpenMemberWrite, token: SessionToken
+    ) -> list[PendingConsent]:
+        async with open_op() as op:
+            rows = await summaries(op, product_id, _token(token))
+        return [
+            PendingConsent(
+                id=row.id,
+                action=row.action,
+                expires_at=row.expires_at,
+                state=row.state,
+                user_id=row.user_id,
+                login=row.login,
+                candidates=[
+                    RepositoryCandidate(
+                        installation_id=c.installation_id,
+                        repository_id=c.repository_id,
+                        owner=c.owner,
+                        repository=c.repository,
+                    )
+                    for c in row.candidates
+                ],
+            )
+            for row in rows
+        ]
+
+    @router.delete(
+        prefix + "/consents/pending/{pending_id}",
+        status_code=204,
+        dependencies=[operation("github.consent.discard")],
+    )
+    @raises(AuthenticationRequired, WorkspaceResourceNotFound, ConsentChanged)
+    async def cancel(
+        product_id: UUID, pending_id: UUID, open_op: OpenMemberWrite, token: SessionToken
+    ) -> None:
+        async with open_op() as op:
+            await discard(op, product_id, _token(token), pending_id)
+
+    @router.get("/github/oauth/callback", dependencies=[operation("github.consent.callback")])
+    async def callback(
+        request: Request,
+        browser: Browser,
+        token: SessionToken,
+        database: RequestDatabase,
+        oauth: OAuth,
+    ) -> RedirectResponse:
+        redirect = _return(browser.origin)
+        states = request.query_params.getlist("state")
+        codes = request.query_params.getlist("code")
+        if token is None or oauth is None or len(states) != 1 or len(codes) != 1:
+            return redirect
+        if not 1 <= len(states[0]) <= 256 or not 1 <= len(codes[0]) <= 2048:
+            return redirect
+        state = SecretStr(states[0])
+        async with database.sessions() as db:
+            scope = await state_scope(db, state)
+        if scope is None:
+            return redirect
+        workspace_id, product_id = scope
+        try:
+            open_op = await open_member_write(workspace_id, database, token)
+            await complete(
+                open_op,
+                oauth,
+                CallbackInput(product_id, SecretStr(token), state, SecretStr(codes[0])),
+            )
+        except ApplicationException:
+            return redirect
+        return redirect
 
     return router

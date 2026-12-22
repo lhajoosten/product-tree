@@ -16,6 +16,8 @@ from app.modules.workspaces.dependencies import (
     OpenContentRead,
     ReadContent,
 )
+from app.modules.workspaces.dependencies import OpenMemberWrite as OpenMemberWrite
+from app.modules.workspaces.dependencies import open_member_write as open_member_write
 from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from fastapi import Depends
