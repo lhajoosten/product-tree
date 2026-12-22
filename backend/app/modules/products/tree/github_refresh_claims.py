@@ -132,6 +132,7 @@ async def _reserve(op: WorkspaceOperation, scope: RefreshScope) -> RefreshClaim:
             generation=scope.generation,
             claim_id=claim_id,
             created_at=datetime.now(UTC),
+            status="pending",
         )
     )
     await op.db.flush()

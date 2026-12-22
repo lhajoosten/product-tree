@@ -694,3 +694,10 @@ class GitHubCredentialRefreshClaim(Base):
     generation: Mapped[UUID] = mapped_column(primary_key=True)
     claim_id: Mapped[UUID] = mapped_column(unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), server_default="unknown")
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'unknown', 'rate_limited', 'rejected', 'completed')",
+            name="ck_github_refresh_claim_status",
+        ),
+    )
