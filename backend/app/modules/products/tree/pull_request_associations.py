@@ -42,6 +42,14 @@ class AssociatedWork(BaseModel):
     kind: AssociationKind
 
 
+class AssociationQuery(BaseModel):
+    """Parameters used to resolve and filter linked work."""
+
+    url: str = Field(max_length=512)
+    task_id: UUID | None = None
+    branch: str | None = Field(default=None, max_length=255)
+
+
 class AssociationList(BaseModel):
     """The current provider branch and visible links in this product."""
 
@@ -65,14 +73,12 @@ async def _identity(
 async def list_associations(
     tree: TreeReader,
     pbi: UUID,
-    task: UUID | None,
-    url: str,
-    branch: str | None,
+    query: AssociationQuery,
     provider: Provider | None,
 ) -> AssociationList:
     """Only return active work in this product for the currently granted repository."""
-    repo, number, head_ref = await _identity(tree, pbi, task, url, provider)
-    if branch is not None and branch != head_ref:
+    repo, number, head_ref = await _identity(tree, pbi, query.task_id, query.url, provider)
+    if query.branch is not None and query.branch != head_ref:
         return AssociationList(head_ref=head_ref, work=[])
     db = tree.operation.db
     common = (

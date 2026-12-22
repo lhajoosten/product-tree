@@ -130,6 +130,17 @@ def test_association_scope_and_persistence() -> None:
                 assert (await owner.put(path, json=link)).status_code == 204
                 assert (await owner.put(path, json=link)).status_code == 204
                 assert (await owner.put(second_path, json=task_link)).status_code == 204
+                assert (await owner.get(path)).status_code == 422
+                assert (await owner.get(path, params={"url": "x" * 513})).status_code == 422
+                assert (
+                    await owner.get(path, params={"url": url, "branch": "x" * 256})
+                ).status_code == 422
+                assert (
+                    await owner.get(path, params={"url": url, "task_id": "bad"})
+                ).status_code == 422
+                assert (
+                    await owner.get(second_path, params={"url": url, "task_id": task})
+                ).status_code == 200
                 result = await owner.get(path, params={"url": url})
                 assert result.status_code == 200
                 assert result.json()["head_ref"] == "feature/checkout"

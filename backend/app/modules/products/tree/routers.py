@@ -554,14 +554,10 @@ def tree_router() -> APIRouter:
         pbi_id: UUID,
         tree: ReadTree,
         provider: pull_requests.PullRequestProvider,
-        url: Annotated[str, Query(max_length=512)],
-        task_id: UUID | None = None,
-        branch: Annotated[str | None, Query(max_length=255)] = None,
+        query: Annotated[pull_request_associations.AssociationQuery, Query()],
     ) -> pull_request_associations.AssociationList:
         """Find visible work for an authorized PR and optional head branch."""
-        return await pull_request_associations.list_associations(
-            tree, pbi_id, task_id, url, branch, provider
-        )
+        return await pull_request_associations.list_associations(tree, pbi_id, query, provider)
 
     @router.put(
         "/pbis/{pbi_id}/pull-request/associations",

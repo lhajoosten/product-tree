@@ -101,3 +101,16 @@ test("saves a typed task link and refreshes linked work", async () => {
   );
   expect(await screen.findByText("Head branch · feature/checkout")).toBeVisible();
 });
+
+test("shows the generic message for other lookup failures", async () => {
+  vi.mocked(lookupPullRequest).mockRejectedValue(new Error("network failure"));
+  const user = userEvent.setup();
+  show();
+
+  await user.type(screen.getByLabelText("GitHub pull request URL"), url);
+  await user.click(screen.getByRole("button", { name: "Look up pull request" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not look up this pull request. Check the URL and your repository access.",
+  );
+});

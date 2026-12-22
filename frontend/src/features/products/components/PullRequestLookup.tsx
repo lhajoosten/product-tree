@@ -13,6 +13,13 @@ import { Button } from "@/core/ui/Button";
 import { actionButton } from "@/core/ui/controls";
 import { productKey } from "@/core/query/query";
 
+function lookupErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError && error.code === "pull_request_provider_unavailable") {
+    return "GitHub pull request lookup is unavailable until a provider is connected.";
+  }
+  return "Could not look up this pull request. Check the URL and your repository access.";
+}
+
 export function PullRequestLookup({
   accountId,
   path,
@@ -81,13 +88,7 @@ export function PullRequestLookup({
   const current = associations.data?.work.find(
     (work) => work.pbi_id === path.pbi_id && work.task_id === (taskId ?? null),
   );
-  let error = "Could not look up this pull request. Check the URL and your repository access.";
-  if (
-    lookup.error instanceof ApiRequestError &&
-    lookup.error.code === "pull_request_provider_unavailable"
-  ) {
-    error = "GitHub pull request lookup is unavailable until a provider is connected.";
-  }
+  const error = lookupErrorMessage(lookup.error);
   return (
     <section className="mt-3 grid gap-2" aria-label="Pull request lookup">
       <h4 className="font-semibold">Find a GitHub pull request</h4>
