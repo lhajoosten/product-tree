@@ -1,3 +1,4 @@
+import { PullRequestLookup } from "./PullRequestLookup";
 import { Link } from "@tanstack/react-router";
 import { actionButton } from "@/core/ui/controls";
 import { useAppForm, useStore } from "@/core/form/use-app-form";
@@ -246,6 +247,12 @@ export function ExecutionActions({
         </fieldset>
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
+      <PullRequestLookup
+        key={[accountId, path.workspace_id, path.product_id, path.pbi_id, taskId].join("/")}
+        accountId={accountId}
+        path={path}
+        taskId={taskId}
+      />
       {!compact && <Timeline view={view} tree={tree} />}
     </div>
   );
