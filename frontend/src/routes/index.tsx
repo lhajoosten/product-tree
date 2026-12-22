@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { takeGitHubReturn } from "@/features/products/lib/github-return";
 import { Page } from "@/core/components/App";
 import { freshSession } from "@/features/identity/lib/session-query";
 import { firstRun } from "@/api/setup";
@@ -12,6 +14,17 @@ import { IdentityRecovery } from "@/features/identity/components/IdentityRecover
 function Home() {
   const { join } = Route.useSearch();
   const { session, setup } = Route.useLoaderData();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!session || join) return;
+    const target = takeGitHubReturn(session.account.id);
+    if (target)
+      void navigate({
+        to: "/workspaces/$workspaceId/products/$productId",
+        params: { workspaceId: target.workspace, productId: target.product },
+        search: { view: "settings" },
+      });
+  }, [join, navigate, session]);
   return (
     <IdentityRecovery accountId={session?.account.id ?? null}>
       {session ? (

@@ -37,6 +37,7 @@ import { treeQuery } from "@/features/products/lib/tree-query";
 import { BackgroundPicker } from "./CardBackground";
 import { Estimate } from "./Estimate";
 import { PolicyPanel } from "./PolicyPanel";
+import { GitHubConnectionPanel } from "./GitHubConnectionPanel";
 import { Link, useRouter, useSearch } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import { Select } from "@/core/ui/Select";
@@ -466,6 +467,11 @@ function ProductSettings(props: DetailProps) {
           </section>
         </>
       )}
+      <GitHubConnectionPanel
+        accountId={props.accountId}
+        path={{ workspace_id: workspace.id, product_id: props.product.id }}
+        owner={workspace.role === "owner"}
+      />
       <PolicyPanel
         accountId={props.accountId}
         key={props.product.id}
