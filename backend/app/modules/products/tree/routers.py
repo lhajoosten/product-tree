@@ -84,6 +84,9 @@ from app.modules.products.tree.github_consent import (
 from app.modules.products.tree.github_oauth import Candidate, GitHubOAuth, authorization_url
 from app.modules.products.tree.github_pending import discard, summaries
 from app.modules.products.tree.github_secrets import GitHubSecretsUnavailable, configured_app
+from app.modules.products.tree.github_transport import GitHubTransport as GitHubTransport
+from app.modules.products.tree.github_transport import oauth_enabled
+from app.modules.products.tree.github_transport import oauth_transport as oauth_transport
 from app.modules.products.tree.schemas import (
     ArchiveIdea,
     BacklogSwap,
@@ -903,9 +906,14 @@ class PendingConsent(BaseModel):
     candidates: list[RepositoryCandidate]
 
 
-def get_oauth() -> GitHubOAuth | None:
-    """No live OAuth transport is configured in production."""
-    return None
+def get_oauth(request: Request) -> GitHubOAuth | None:
+    """Return only this application's explicitly enabled private transport."""
+    transport = getattr(request.state, "github_transport", None)
+    if not oauth_enabled() or not isinstance(transport, GitHubTransport):
+        return None
+    if transport.client.is_closed:
+        return None
+    return GitHubOAuth(transport.client)
 
 
 type OAuth = Annotated[GitHubOAuth | None, Depends(get_oauth)]

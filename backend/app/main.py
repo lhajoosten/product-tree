@@ -1,5 +1,8 @@
 """Main entry point for the backend application."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from app.hooks import lifespan
 from app.modules.accounts.routers import account_router
 from app.modules.agents.routers import agent_router
@@ -14,12 +17,24 @@ from app.modules.workspaces.events import AuthorizationContext, MembershipContex
 from app.platform.config import settings
 from app.platform.http import health
 from app.platform.http.application import Application, HTTPPolicy
+from app.platform.http.database import Database
 from app.platform.http.errors import (
     ExceptionRegistry,
     database_bindings,
     declare_responses,
 )
 from app.platform.observability.recorder import Registry
+from app.platform.observability.telemetry import Telemetry
+from fastapi import FastAPI
+
+
+@asynccontextmanager
+async def application_lifespan(
+    app: FastAPI,
+) -> AsyncGenerator[dict[str, Database | Telemetry | tree.GitHubTransport | None]]:
+    """Own optional capability resources within the application lifespan."""
+    async with lifespan(app) as state, tree.oauth_transport() as github:
+        yield {**state, "github_transport": github}
 
 
 def create_app() -> Application:
@@ -61,7 +76,7 @@ def create_app() -> Application:
         ),
         failures=failures,
         events=events,
-        lifespan=lifespan,
+        lifespan=application_lifespan,
     )
     for router in (health.router, *routers):
         api.include_router(router, prefix="/api")
