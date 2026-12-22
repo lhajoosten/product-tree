@@ -12,7 +12,7 @@ from app.modules.products.tree.entities import (
     PullRequestIntentState,
 )
 from app.modules.products.tree.github_read import valid_branch_ref
-from app.modules.products.tree.pull_requests import ProviderUnavailable
+from app.modules.products.tree.pull_requests import Grant, ProviderUnavailable
 from app.modules.products.tree.repositories import TreeWriter
 from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import ConflictException
@@ -171,6 +171,18 @@ async def create(
     return IntentView.model_validate(intent)
 
 
+def _matches_frozen_scope(
+    intent: PullRequestIntent, grant: Grant, link: BranchAssociation | None
+) -> bool:
+    return (
+        grant.repository_id == intent.repository_id
+        and grant.connection_revision == intent.connection_revision
+        and grant.authorization_revision == intent.authorization_revision
+        and link is not None
+        and link.verified_head == intent.head_sha
+    )
+
+
 async def preflight(
     tree: TreeWriter, pbi: UUID, identifier: UUID, provider: branch_associations.Provider | None
 ) -> Preflight:
@@ -181,13 +193,7 @@ async def preflight(
         return Preflight(intent=IntentView.model_validate(intent), result=intent.state)
     grant = await branch_associations._grant(tree, pbi, intent.task_id, provider)
     link = await _link(tree, pbi, intent.task_id, intent.repository_id, intent.head_ref)
-    if (
-        grant.repository_id != intent.repository_id
-        or grant.connection_revision != intent.connection_revision
-        or grant.authorization_revision != intent.authorization_revision
-        or link is None
-        or link.verified_head != intent.head_sha
-    ):
+    if not _matches_frozen_scope(intent, grant, link):
         intent.state = "stale"
         return Preflight(intent=IntentView.model_validate(intent), result="stale")
     if provider is None:
