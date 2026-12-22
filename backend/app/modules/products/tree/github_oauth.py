@@ -229,14 +229,21 @@ class GitHubOAuth:
                     await self._get("/user/installations", access, page)
                 )
                 _check_page(page, found.total_count, len(found.installations))
-                for installation in found.installations:
-                    if installation.app_id == app_id and installation.suspended_at is None:
-                        candidates.extend(await self._repositories(access, installation.id))
+                candidates.extend(await self._installation_candidates(access, app_id, found))
                 if page * PAGE_SIZE >= found.total_count:
                     return Discovery(user.id, user.login, tuple(candidates))
             raise GitHubSecretsUnavailable()
         except ValidationError:
             raise GitHubSecretsUnavailable() from None
+
+    async def _installation_candidates(
+        self, access: SecretStr, app_id: int, found: _Installations
+    ) -> list[Candidate]:
+        candidates: list[Candidate] = []
+        for installation in found.installations:
+            if installation.app_id == app_id and installation.suspended_at is None:
+                candidates.extend(await self._repositories(access, installation.id))
+        return candidates
 
     async def _repositories(self, access: SecretStr, installation: int) -> list[Candidate]:
         result: list[Candidate] = []
