@@ -5108,3 +5108,50 @@ test("long sprint names keep planning and board controls usable across System th
     await expect(search).toBeVisible();
   }
 });
+
+test("looks up a pull request from PBI actions and explains unavailable access", async ({
+  page,
+}) => {
+  const tree = sprintTree();
+  const item = tree.pbis[0];
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] }];
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: 0,
+        parent: { stage: item.stage ?? "draft", task_id: null, actions: [] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
+  let requests = 0;
+  await page.route("**/tree/pbis/" + item.id + "/pull-request?*", (route) => {
+    requests++;
+    if (requests === 1)
+      return route.fulfill({
+        json: {
+          provider: "github",
+          title: "Fix checkout",
+          state: "open",
+          head_sha: "a".repeat(40),
+          url: "https://github.com/acme/widget/pull/42",
+        },
+      });
+    return problem(route, 503, "pull_request_provider_unavailable");
+  });
+  await open(page, tree);
+  await page.getByRole("button", { name: "Sprints", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+  await page.getByRole("button", { name: item.name, exact: true }).click();
+  await page.getByLabel("GitHub pull request URL").fill("https://github.com/acme/widget/pull/42");
+  await page.getByRole("button", { name: "Look up pull request" }).click();
+  await expect(page.getByRole("link", { name: "Fix checkout" })).toHaveAttribute(
+    "href",
+    "https://github.com/acme/widget/pull/42",
+  );
+  await page.getByRole("button", { name: "Look up pull request" }).click();
+  await expect(page.getByRole("alert")).toContainText("unavailable until a provider is connected");
+  await expect(page.getByRole("link", { name: "Fix checkout" })).toHaveCount(0);
+});

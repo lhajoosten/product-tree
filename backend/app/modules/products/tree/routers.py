@@ -14,6 +14,7 @@ from app.modules.products.tree import (
     execution,
     ideas,
     mapping,
+    pull_requests,
     recovery,
     renaming,
     retirement,
@@ -104,7 +105,7 @@ from app.modules.products.tree.schemas import (
 from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from app.platform.http.observability import operation
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Path, Query, Response
 
 
 def recovery_router() -> APIRouter:
@@ -516,6 +517,28 @@ def tree_router() -> APIRouter:
     async def estimate_pbi(pbi_id: UUID, body: EstimateEdit, tree: EditTree) -> None:
         """Set or clear a reviewed PBI effort estimate in whole minutes."""
         await services.estimate_pbi(tree, pbi_id, body.expected_minutes, body.estimate_minutes)
+
+    @router.get("/pbis/{pbi_id}/pull-request", dependencies=[operation("tree.pull_request.lookup")])
+    @raises(
+        WorkspaceResourceNotFound,
+        pull_requests.InvalidPullRequestUrl,
+        pull_requests.ProviderUnavailable,
+    )
+    async def lookup_pull_request(
+        pbi_id: UUID,
+        tree: ReadTree,
+        provider: pull_requests.PullRequestProvider,
+        url: Annotated[
+            str,
+            Query(
+                max_length=512,
+                pattern=r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*$",
+            ),
+        ],
+        task_id: UUID | None = None,
+    ) -> pull_requests.PullRequestView:
+        """Read an existing PR only through a currently authorized provider."""
+        return await pull_requests.lookup(tree, pbi_id, task_id, url, provider)
 
     @router.get("/pbis/{pbi_id}/execution", dependencies=[operation("tree.execution")])
     @raises(WorkspaceResourceNotFound)
