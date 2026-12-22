@@ -1,5 +1,6 @@
 """Read and update the product explorer within the workspace access boundary."""
 
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated, Literal, assert_never
 from uuid import UUID
@@ -37,6 +38,7 @@ from app.modules.products.tree.dependencies import (
     EditTree,
     OpenEditTree,
     OpenMemberWrite,
+    OpenOwnerWrite,
     ReadTree,
     RecoveryAccess,
     open_member_write,
@@ -63,14 +65,16 @@ from app.modules.products.tree.exceptions import (
     SprintNameTaken,
     UndoUnavailable,
 )
-from app.modules.products.tree.github_callback import CallbackInput, complete
+from app.modules.products.tree.github_callback import CallbackInput, OpenOperation, complete
+from app.modules.products.tree.github_confirmation import Choice, Confirmation, confirm
+from app.modules.products.tree.github_connections import AuthorizationChanged, ConnectionChanged
 from app.modules.products.tree.github_consent import (
     ConsentChanged,
     current_revisions,
     start,
     state_scope,
 )
-from app.modules.products.tree.github_oauth import GitHubOAuth, authorization_url
+from app.modules.products.tree.github_oauth import Candidate, GitHubOAuth, authorization_url
 from app.modules.products.tree.github_pending import discard, summaries
 from app.modules.products.tree.github_secrets import GitHubSecretsUnavailable, configured_app
 from app.modules.products.tree.schemas import (
@@ -136,7 +140,7 @@ from app.platform.http.database import RequestDatabase
 from app.platform.http.observability import operation
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
 def recovery_router() -> APIRouter:
@@ -870,10 +874,11 @@ class AuthorizationStart(BaseModel):
 class RepositoryCandidate(BaseModel):
     """Provider-verified repository available to this GitHub identity."""
 
-    installation_id: int
-    repository_id: int
-    owner: str
-    repository: str
+    model_config = ConfigDict(extra="forbid")
+    installation_id: int = Field(strict=True, gt=0, lt=2**63)
+    repository_id: int = Field(strict=True, gt=0, lt=2**63)
+    owner: str = Field(min_length=1, max_length=100)
+    repository: str = Field(min_length=1, max_length=100)
 
 
 class PendingConsent(BaseModel):
@@ -883,7 +888,9 @@ class PendingConsent(BaseModel):
     action: GitHubConsentFlow
     expires_at: datetime
     state: Literal["ready", "stale"]
-    confirmation_available: Literal[False] = False
+    confirmation_available: bool
+    connection_revision: UUID | None
+    authorization_revision: UUID | None
     user_id: int | None
     login: str | None
     candidates: list[RepositoryCandidate]
@@ -901,6 +908,39 @@ def _token(token: str | None) -> SecretStr:
     if token is None:
         raise AuthenticationRequired()
     return SecretStr(token)
+
+
+class ConfirmCandidate(BaseModel):
+    """Exact identity, repository and revisions the user reviewed."""
+
+    model_config = ConfigDict(extra="forbid")
+    user_id: int = Field(strict=True, gt=0, lt=2**63)
+    login: str = Field(min_length=1, max_length=100)
+    candidate: RepositoryCandidate
+    connection_revision: UUID | None
+    authorization_revision: UUID | None
+
+
+@dataclass(frozen=True)
+class ConfirmAccess:
+    """Private, permission-aware providers for the confirmation phases."""
+
+    member: OpenOperation
+    owner: OpenOperation
+    token: SecretStr = field(repr=False)
+    oauth: GitHubOAuth = field(repr=False)
+
+
+@raises(AuthenticationRequired, GitHubSecretsUnavailable)
+async def _confirm_access(
+    member: OpenMemberWrite, owner: OpenOwnerWrite, token: SessionToken, oauth: OAuth
+) -> ConfirmAccess:
+    if oauth is None:
+        raise GitHubSecretsUnavailable()
+    return ConfirmAccess(member, owner, _token(token), oauth)
+
+
+type ConfirmationAccess = Annotated[ConfirmAccess, Depends(_confirm_access)]
 
 
 def _return(origin: str) -> RedirectResponse:
@@ -963,7 +1003,7 @@ def github_router() -> APIRouter:
         AuthenticationRequired, WorkspaceResourceNotFound, ConsentChanged, GitHubSecretsUnavailable
     )
     async def pending(
-        product_id: UUID, open_op: OpenMemberWrite, token: SessionToken
+        product_id: UUID, open_op: OpenMemberWrite, token: SessionToken, oauth: OAuth
     ) -> list[PendingConsent]:
         async with open_op() as op:
             rows = await summaries(op, product_id, _token(token))
@@ -973,6 +1013,9 @@ def github_router() -> APIRouter:
                 action=row.action,
                 expires_at=row.expires_at,
                 state=row.state,
+                confirmation_available=oauth is not None and row.state == "ready",
+                connection_revision=row.connection_revision,
+                authorization_revision=row.authorization_revision,
                 user_id=row.user_id,
                 login=row.login,
                 candidates=[
@@ -987,6 +1030,44 @@ def github_router() -> APIRouter:
             )
             for row in rows
         ]
+
+    @router.post(
+        prefix + "/consents/pending/{pending_id}/confirm",
+        status_code=204,
+        dependencies=[operation("github.consent.confirm")],
+    )
+    @raises(
+        AuthenticationRequired,
+        PermissionDenied,
+        WorkspaceResourceNotFound,
+        ConsentChanged,
+        ConnectionChanged,
+        AuthorizationChanged,
+        GitHubSecretsUnavailable,
+    )
+    async def confirm_candidate(
+        product_id: UUID, pending_id: UUID, body: ConfirmCandidate, access: ConfirmationAccess
+    ) -> None:
+        candidate = body.candidate
+        choice = Choice(
+            body.user_id,
+            body.login,
+            Candidate(
+                candidate.installation_id,
+                candidate.repository_id,
+                candidate.owner,
+                candidate.repository,
+            ),
+        )
+        request = Confirmation(
+            product_id,
+            pending_id,
+            access.token,
+            choice,
+            body.connection_revision,
+            body.authorization_revision,
+        )
+        await confirm(access.member, access.owner, access.oauth, request)
 
     @router.delete(
         prefix + "/consents/pending/{pending_id}",
