@@ -655,3 +655,30 @@ class GitHubCredentialMaterial(Base):
     refresh_ciphertext: Mapped[bytes | None]
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     refresh_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GitHubPendingConsent(Base):
+    """Short-lived encrypted OAuth result awaiting explicit confirmation."""
+
+    __tablename__ = "github_pending_consents"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID]
+    product_id: Mapped[UUID]
+    account_id: Mapped[UUID]
+    session_id: Mapped[UUID]
+    app_id: Mapped[int] = mapped_column(BigInteger)
+    client_id: Mapped[str] = mapped_column(String(200))
+    action: Mapped[GitHubConsentAction] = mapped_column(String(24))
+    connection_revision: Mapped[UUID | None]
+    authorization_revision: Mapped[UUID | None]
+    key_id: Mapped[str] = mapped_column(String(64))
+    ciphertext: Mapped[bytes]
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"], ["products.workspace_id", "products.id"]
+        ),
+        CheckConstraint(
+            "action IN ('select_repository', 'authorize_user')", name="ck_github_pending_action"
+        ),
+    )
