@@ -52,6 +52,30 @@ class UserAuthorization:
     revision: UUID
 
 
+def _matching_records(connection: Connection, authorization: UserAuthorization) -> bool:
+    if authorization.app_id != connection.app_id:
+        return False
+    if authorization.installation_id != connection.installation_id:
+        return False
+    if authorization.connection_revision != connection.revision:
+        return False
+    if (
+        min(
+            connection.app_id,
+            connection.installation_id,
+            connection.repository_id,
+            authorization.github_user_id,
+        )
+        < 1
+    ):
+        return False
+    if not _REPOSITORY_NAME.fullmatch(connection.owner) or not _REPOSITORY_NAME.fullmatch(
+        connection.repository
+    ):
+        return False
+    return connection.owner not in {".", ".."} and connection.repository not in {".", ".."}
+
+
 class ConnectionReader(Protocol):
     """Read the current, non-revoked connection for exactly one product."""
 
@@ -120,6 +144,20 @@ class _PullRequest(_Response):
     merged_at: AwareDatetime | None
     base: _Base
     head: _Head
+
+
+def _validated_pull_request(
+    response: bytes, repository_id: int | None, number: int
+) -> _PullRequest | None:
+    try:
+        pr = _PullRequest.model_validate_json(response)
+    except ValidationError:
+        raise ProviderUnavailable() from None
+    if pr.number != number or pr.base.repo.id != repository_id:
+        return None
+    if pr.merged_at is not None and pr.state != "closed":
+        raise ProviderUnavailable()
+    return pr
 
 
 @dataclass(frozen=True)
@@ -197,27 +235,7 @@ class GitHubReader:
             product,
         ):
             return None
-        if authorization.app_id != connection.app_id:
-            return None
-        if authorization.installation_id != connection.installation_id:
-            return None
-        if authorization.connection_revision != connection.revision:
-            return None
-        if (
-            min(
-                connection.app_id,
-                connection.installation_id,
-                connection.repository_id,
-                authorization.github_user_id,
-            )
-            < 1
-        ):
-            return None
-        if not _REPOSITORY_NAME.fullmatch(connection.owner) or not _REPOSITORY_NAME.fullmatch(
-            connection.repository
-        ):
-            return None
-        if connection.owner in {".", ".."} or connection.repository in {".", ".."}:
+        if not _matching_records(connection, authorization):
             return None
         return connection, authorization
 
@@ -312,14 +330,9 @@ class GitHubReader:
         )
         if response is None:
             return None
-        try:
-            pr = _PullRequest.model_validate_json(response)
-        except ValidationError:
-            raise ProviderUnavailable() from None
-        if pr.number != number or pr.base.repo.id != grant.repository_id:
+        pr = _validated_pull_request(response, grant.repository_id, number)
+        if pr is None:
             return None
-        if pr.merged_at is not None and pr.state != "closed":
-            raise ProviderUnavailable()
         checked = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
         if checked is None or checked.grant != grant:
             return None
