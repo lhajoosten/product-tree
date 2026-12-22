@@ -17,6 +17,7 @@ from app.modules.products.tree import (
     mapping,
     pull_request_associations,
     pull_request_intents,
+    pull_request_operations,
     pull_requests,
     recovery,
     renaming,
@@ -25,7 +26,7 @@ from app.modules.products.tree import (
     undo,
     versions,
 )
-from app.modules.products.tree.dependencies import EditTree, ReadTree, RecoveryAccess
+from app.modules.products.tree.dependencies import EditTree, OpenEditTree, ReadTree, RecoveryAccess
 from app.modules.products.tree.exceptions import (
     AssignmentChanged,
     BacklogChanged,
@@ -720,7 +721,12 @@ def tree_router() -> APIRouter:
         "/pbis/{pbi_id}/pull-request/intents/{intent_id}/cancel",
         dependencies=[operation("tree.pr_intent.cancel")],
     )
-    @raises(WorkspaceResourceNotFound, PermissionDenied, ReleaseBlocked)
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        pull_request_intents.IntentConflict,
+        ReleaseBlocked,
+    )
     async def cancel_pr_intent(
         pbi_id: UUID,
         intent_id: UUID,
@@ -728,6 +734,48 @@ def tree_router() -> APIRouter:
     ) -> pull_request_intents.IntentView:
         """Cancel a stored proposal."""
         return await pull_request_intents.cancel(tree, pbi_id, intent_id)
+
+    @router.post(
+        "/pbis/{pbi_id}/pull-request/intents/{intent_id}/confirm",
+        dependencies=[operation("tree.pr_intent.confirm")],
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        pull_requests.ProviderUnavailable,
+        pull_request_operations.OperationConflict,
+        ReleaseBlocked,
+    )
+    async def confirm_pr_intent(
+        pbi_id: UUID,
+        intent_id: UUID,
+        body: pull_request_operations.Confirmation,
+        open_tree: OpenEditTree,
+        writer: pull_request_operations.PullRequestWriter,
+    ) -> pull_request_operations.OperationView:
+        """Attempt a confirmed proposal at most once."""
+        return await pull_request_operations.confirm(open_tree, pbi_id, intent_id, writer)
+
+    @router.post(
+        "/pbis/{pbi_id}/pull-request/intents/{intent_id}/reconcile",
+        dependencies=[operation("tree.pr_intent.reconcile")],
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        pull_requests.ProviderUnavailable,
+        pull_request_operations.OperationConflict,
+        ReleaseBlocked,
+    )
+    async def reconcile_pr_intent(
+        pbi_id: UUID,
+        intent_id: UUID,
+        body: pull_request_operations.Selection,
+        open_tree: OpenEditTree,
+        writer: pull_request_operations.PullRequestWriter,
+    ) -> pull_request_operations.OperationView:
+        """Explicitly select an exact candidate after an uncertain outcome."""
+        return await pull_request_operations.reconcile(open_tree, pbi_id, intent_id, body, writer)
 
     @router.get("/pbis/{pbi_id}/execution", dependencies=[operation("tree.execution")])
     @raises(WorkspaceResourceNotFound)

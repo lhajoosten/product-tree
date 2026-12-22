@@ -587,3 +587,26 @@ class PullRequestIntent(Base):
             postgresql_where=text("state = 'pending'"),
         ),
     )
+
+
+type PullRequestOperationState = Literal["unknown", "blocked", "conflict", "created", "reconciled"]
+
+
+class PullRequestOperation(Base):
+    """Durable single-use claim and, when known, exact provider identity."""
+
+    __tablename__ = "pull_request_operations"
+    intent_id: Mapped[UUID] = mapped_column(ForeignKey("pull_request_intents.id"), primary_key=True)
+    state: Mapped[PullRequestOperationState] = mapped_column(String(16))
+    provider_id: Mapped[int | None] = mapped_column(BigInteger)
+    number: Mapped[int | None] = mapped_column(BigInteger)
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('unknown', 'blocked', 'conflict', 'created', 'reconciled')",
+            name="ck_pr_operation_state",
+        ),
+        CheckConstraint(
+            "(provider_id IS NULL AND number IS NULL) OR (provider_id IS NOT NULL AND number IS NOT NULL AND provider_id > 0 AND number > 0)",
+            name="ck_pr_operation_identity",
+        ),
+    )

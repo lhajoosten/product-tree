@@ -67,3 +67,17 @@ def exact_candidate(
     if result.base.ref != target.base_ref:
         return None
     return ReconciliationCandidate(provider_id=result.id, number=result.number)
+
+
+class _Identity(_Evidence):
+    id: int = Field(gt=0, lt=2**63)
+    number: int = Field(gt=0, lt=2**63)
+
+
+def provider_identity(response: bytes) -> ReconciliationCandidate | None:
+    """Retain a syntactically valid returned identity even when the target differs."""
+    try:
+        identity = _Identity.model_validate_json(response)
+    except ValidationError:
+        return None
+    return ReconciliationCandidate(provider_id=identity.id, number=identity.number)

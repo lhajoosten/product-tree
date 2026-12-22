@@ -1,6 +1,7 @@
 """Acquire the verified workspace transaction before locking the product."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
@@ -9,7 +10,12 @@ from app.modules.products.tree import acceptance, mapping
 from app.modules.products.tree.exceptions import ReleaseBlocked, SpecificationChanged
 from app.modules.products.tree.repositories import TreeReader, TreeWriter
 from app.modules.products.tree.schemas import Specification
-from app.modules.workspaces.dependencies import EditContent, OpenContentRead, ReadContent
+from app.modules.workspaces.dependencies import (
+    EditContent,
+    OpenContentEdit,
+    OpenContentRead,
+    ReadContent,
+)
 from app.modules.workspaces.public import WorkspaceResourceNotFound
 from app.platform.exceptions import raises
 from fastapi import Depends
@@ -31,6 +37,26 @@ type ReadTree = Annotated[TreeReader, Depends(_reader, scope="function")]
 RecoveryAccess = EditContent
 
 type EditTree = Annotated[TreeWriter, Depends(_writer, scope="function")]
+
+
+type OpenTreeWrite = Callable[[], AbstractAsyncContextManager[TreeWriter]]
+
+
+@raises(WorkspaceResourceNotFound, ReleaseBlocked)
+async def _open_writer(product_id: UUID, open_edit: OpenContentEdit) -> OpenTreeWrite:
+    """Reacquire authorization and product lock for each committed phase."""
+
+    @asynccontextmanager
+    async def open_writer() -> AsyncGenerator[TreeWriter]:
+        async with open_edit() as op:
+            tree = TreeWriter(op, await lock_product(op, product_id, read=False))
+            async with acceptance.protect(tree):
+                yield tree
+
+    return open_writer
+
+
+type OpenEditTree = Annotated[OpenTreeWrite, Depends(_open_writer)]
 
 
 type ReadRevision = Callable[[int], Awaitable[Specification]]

@@ -1295,3 +1295,34 @@ creates or reconciles a pull request. The production branch provider remains
 unconfigured, so these endpoints report provider unavailability until an
 independently reviewed adapter is supplied. Manual PR lookup is unchanged.
 Downgrading the migration is refused while intents exist.
+
+### Confirming pull request intents
+
+Migration `0043_pull_request_operations` records one permanent claim per intent
+before attempting a provider request. A developer explicitly confirms the saved
+intent using `POST /pull-request/intents/{intent_id}/confirm` with
+`{"confirm": true}`. The service rechecks the frozen association, grant and
+refs immediately before its single attempt. A repeated confirmation returns
+the existing operation and never sends another create request.
+
+A verified response saves the exact provider ID and number before associating
+only the originating work and relationship. `created` means that association
+was saved; `unknown` means the outcome requires investigation, including when a
+response or local commit was lost. `conflict` retains any received provider
+identity without linking when the returned target or a subsequent check differs.
+A failed preflight after the claim is `blocked`. Other failures can remain
+`unknown` even when no request was sent. An unknown or conflicting request
+cannot be canceled or replaced by another request for the same repository, head
+and base. For explicit recovery, the author can POST a chosen PR number with
+`{"confirm": true, "number": 123}` to `/{intent_id}/reconcile`. The selected
+PR must currently match the exact repository, head SHA and base. `reconciled`
+records an explicit association, not proof that the request created that PR.
+
+[GitHub's pull request API](https://docs.github.com/en/rest/pulls/pulls?apiVersion=2022-11-28#create-a-pull-request)
+requires pull request write permission and does not accept an expected head SHA:
+a branch can move after
+the final check. Returned data and the current head are checked again, and a
+mismatch is never automatically linked. No production writer or write-permission
+resolver is configured. Review secure account-bound credentials, write access,
+revocation and this race before enabling the adapter. No merge or workflow action
+is performed. Downgrade refuses to discard operation records.

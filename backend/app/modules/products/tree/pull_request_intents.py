@@ -11,6 +11,7 @@ from app.modules.products.tree.entities import (
     Pbi,
     PullRequestIntent,
     PullRequestIntentState,
+    PullRequestOperation,
 )
 from app.modules.products.tree.github_read import valid_branch_ref
 from app.modules.products.tree.pull_requests import Grant, ProviderUnavailable
@@ -147,6 +148,19 @@ async def create(
         ):
             raise IntentConflict()
         return IntentView.model_validate(existing)
+    prior = await tree.operation.db.scalar(
+        select(PullRequestOperation.intent_id)
+        .join(PullRequestIntent, PullRequestIntent.id == PullRequestOperation.intent_id)
+        .where(
+            PullRequestIntent.product_id == tree.product.id,
+            PullRequestIntent.repository_id == body.repository_id,
+            PullRequestIntent.head_ref == body.head_ref,
+            PullRequestIntent.base_ref == body.base_ref,
+            PullRequestOperation.state != "blocked",
+        )
+    )
+    if prior is not None:
+        raise IntentConflict()
     link = await _link(tree, pbi, body.task_id, body.repository_id, body.head_ref)
     if link is None or link.verified_head != body.head_sha:
         raise IntentConflict()
@@ -232,5 +246,8 @@ async def cancel(tree: TreeWriter, pbi: UUID, identifier: UUID) -> IntentView:
     """Cancel the caller's request without implying a provider action."""
     await require_decision(tree.operation, tree.product.id, Develop(), human=True)
     intent = await _owned(tree, pbi, identifier)
+    operation = await tree.operation.db.get(PullRequestOperation, identifier)
+    if operation is not None and operation.state != "blocked":
+        raise IntentConflict()
     intent.state = "canceled"
     return IntentView.model_validate(intent)
