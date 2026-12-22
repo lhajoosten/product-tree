@@ -8,6 +8,7 @@ import math
 import re
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
+from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -21,6 +22,25 @@ MAX_PAGES = 20
 MAX_RESPONSE_BYTES = 1_000_000
 TIMEOUT_SECONDS = 10.0
 _REPOSITORY_NAME = re.compile(r"[A-Za-z0-9_.-]{1,100}")
+
+
+def _valid_branch_shape(ref: str) -> bool:
+    if not ref or len(ref) > 255 or ref == "@" or ref.startswith("-"):
+        return False
+    return not (ref.startswith("/") or ref.endswith(("/", ".")) or "//" in ref or ".." in ref)
+
+
+def valid_branch_ref(ref: str) -> bool:
+    """Reject unsafe or invalid short Git branch names without normalizing them."""
+    if not _valid_branch_shape(ref):
+        return False
+    if "@{" in ref or any(ord(char) < 32 or ord(char) == 127 for char in ref):
+        return False
+    if any(char in ref for char in " ~^:?*[\\"):
+        return False
+    return all(
+        part and not part.startswith(".") and not part.endswith(".lock") for part in ref.split("/")
+    )
 
 
 @dataclass(frozen=True)
@@ -122,6 +142,15 @@ class _Repository(_Response):
 class _Repositories(_Response):
     total_count: int = Field(ge=0)
     repositories: list[_Repository]
+
+
+class _BranchCommit(_Response):
+    sha: str = Field(pattern=r"^[a-fA-F0-9]{40}$")
+
+
+class _Branch(_Response):
+    name: str = Field(min_length=1, max_length=255)
+    commit: _BranchCommit
 
 
 class _BaseRepository(_Response):
@@ -340,3 +369,53 @@ class GitHubReader:
         if pr.merged_at is not None:
             state = "merged"
         return PullRequest(pr.title, state, pr.head.sha, pr.head.ref)
+
+    async def _selected_repository(self, grant: Grant, credential: SecretStr) -> bool:
+        response = await self._get(f"/repos/{grant.owner}/{grant.repository}", credential)
+        if response is None:
+            return False
+        try:
+            identity = _BaseRepository.model_validate_json(response)
+        except ValidationError:
+            raise ProviderUnavailable() from None
+        return identity.id == grant.repository_id
+
+    async def _branch_head(self, grant: Grant, ref: str, credential: SecretStr) -> str | None:
+        root = f"/repos/{grant.owner}/{grant.repository}"
+        response = await self._get(f"{root}/branches/{quote(ref, safe='')}", credential)
+        if response is None:
+            return None
+        try:
+            branch = _Branch.model_validate_json(response)
+        except ValidationError:
+            raise ProviderUnavailable() from None
+        if branch.name != ref:
+            return None
+        return branch.commit.sha
+
+    async def lookup_branch(self, grant: Grant, ref: str) -> str | None:
+        """Read an exact branch head only under the still-current repository grant."""
+        if grant.connection_revision is None or grant.authorization_revision is None:
+            return None
+        if not valid_branch_ref(ref):
+            return None
+        authorized = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
+        if authorized is None or authorized.grant != grant:
+            return None
+        if not await self._selected_repository(grant, authorized.credential):
+            return None
+        head = await self._branch_head(grant, ref, authorized.credential)
+        if head is None:
+            return None
+        if not await self._branch_grant_is_current(grant):
+            return None
+        return head
+
+    async def _branch_grant_is_current(self, grant: Grant) -> bool:
+        checked = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
+        if checked is None or checked.grant != grant:
+            return False
+        if not await self._selected_repository(grant, checked.credential):
+            return False
+        checked = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
+        return checked is not None and checked.grant == grant

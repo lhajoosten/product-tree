@@ -8,6 +8,7 @@ from app.modules.authz.public import PermissionDenied
 from app.modules.products.public import ProductNameTaken, StartRequirementsMissing
 from app.modules.products.tree import (
     acceptance,
+    branch_associations,
     closure,
     descriptions,
     duplicating,
@@ -605,6 +606,75 @@ def tree_router() -> APIRouter:
         await pull_request_associations.change_association(
             tree, pbi_id, body, provider, remove=True
         )
+
+    @router.get("/pbis/{pbi_id}/branch/links", dependencies=[operation("tree.branch.saved")])
+    @raises(WorkspaceResourceNotFound, pull_requests.ProviderUnavailable)
+    async def saved_branches(
+        pbi_id: UUID,
+        tree: ReadTree,
+        provider: branch_associations.BranchProvider,
+        task_id: UUID | None = None,
+    ) -> list[branch_associations.SavedBranch]:
+        """List saved snapshots for this work item and selected repository."""
+        return await branch_associations.saved(tree, pbi_id, task_id, provider)
+
+    @router.get("/pbis/{pbi_id}/branch", dependencies=[operation("tree.branch.lookup")])
+    @raises(
+        WorkspaceResourceNotFound,
+        branch_associations.InvalidBranch,
+        pull_requests.ProviderUnavailable,
+    )
+    async def lookup_branch(
+        pbi_id: UUID,
+        tree: ReadTree,
+        provider: branch_associations.BranchProvider,
+        ref: Annotated[str, Query(min_length=1, max_length=255)],
+        task_id: UUID | None = None,
+    ) -> branch_associations.BranchView:
+        """Review an exact branch and its work links."""
+        return await branch_associations.view(tree, pbi_id, task_id, ref, provider)
+
+    @router.put(
+        "/pbis/{pbi_id}/branch", status_code=204, dependencies=[operation("tree.branch.associate")]
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        branch_associations.InvalidBranch,
+        branch_associations.BranchChanged,
+        pull_requests.ProviderUnavailable,
+        ReleaseBlocked,
+    )
+    async def put_branch(
+        pbi_id: UUID,
+        body: branch_associations.BranchChange,
+        tree: EditTree,
+        provider: branch_associations.BranchProvider,
+    ) -> None:
+        """Link a reviewed branch to this work item."""
+        await branch_associations.change(tree, pbi_id, body, provider, remove=False)
+
+    @router.delete(
+        "/pbis/{pbi_id}/branch",
+        status_code=204,
+        dependencies=[operation("tree.branch.disassociate")],
+    )
+    @raises(
+        WorkspaceResourceNotFound,
+        PermissionDenied,
+        branch_associations.InvalidBranch,
+        branch_associations.BranchChanged,
+        pull_requests.ProviderUnavailable,
+        ReleaseBlocked,
+    )
+    async def delete_branch(
+        pbi_id: UUID,
+        body: branch_associations.BranchChange,
+        tree: EditTree,
+        provider: branch_associations.BranchProvider,
+    ) -> None:
+        """Remove one reviewed work link."""
+        await branch_associations.change(tree, pbi_id, body, provider, remove=True)
 
     @router.get("/pbis/{pbi_id}/execution", dependencies=[operation("tree.execution")])
     @raises(WorkspaceResourceNotFound)

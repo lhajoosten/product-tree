@@ -1,3 +1,4 @@
+import { BranchLookup } from "./BranchLookup";
 import { PullRequestLookup } from "./PullRequestLookup";
 import { Link } from "@tanstack/react-router";
 import { actionButton } from "@/core/ui/controls";
@@ -247,6 +248,12 @@ export function ExecutionActions({
         </fieldset>
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
+      <BranchLookup
+        key={[accountId, path.workspace_id, path.product_id, path.pbi_id, taskId].join("/")}
+        accountId={accountId}
+        path={path}
+        taskId={taskId}
+      />
       <PullRequestLookup
         key={[accountId, path.workspace_id, path.product_id, path.pbi_id, taskId].join("/")}
         accountId={accountId}
