@@ -1305,6 +1305,14 @@ intent using `POST /pull-request/intents/{intent_id}/confirm` with
 refs immediately before its single attempt. A repeated confirmation returns
 the existing operation and never sends another create request.
 
+The author can GET `/pull-request/intents/{intent_id}` under the work item to
+read the saved proposal and operation without contacting the provider. The
+`creation_available` flag reports whether a writer is configured; it does not
+grant permission or guarantee the request will succeed. The browser retains
+only the account- and work-scoped proposal reference and confirmation marker in
+local storage for recovery. Clearing that storage removes automatic recovery on
+that browser; the stored reference is shown in the panel.
+
 A verified response saves the exact provider ID and number before associating
 only the originating work and relationship. `created` means that association
 was saved; `unknown` means the outcome requires investigation, including when a

@@ -199,13 +199,24 @@ def test_confirmation_claim_and_explicit_reconciliation() -> None:
                 "authorize": True,
             }
             assert (await owner.post(path, json=proposal)).status_code == 200
-            endpoint = f"{path}/{proposal['id']}/confirm"
+            status_path = f"{path}/{proposal['id']}"
+            assert (await anonymous.get(status_path)).status_code == 401
+            empty_status = await owner.get(status_path)
+            assert empty_status.status_code == 200
+            assert empty_status.json()["operation"] is None
+            assert empty_status.json()["creation_available"] is True
+            app.dependency_overrides[get_writer] = lambda: None
+            unavailable_status = await owner.get(status_path)
+            assert unavailable_status.json()["creation_available"] is False
+            app.dependency_overrides[get_writer] = lambda: provider
+            endpoint = status_path + "/confirm"
             assert (await anonymous.post(endpoint, json={"confirm": True})).status_code == 401
             invite = await owner.post(root + "/invitations", json={"role": "editor"})
             key = Authenticator()
             await _enroll(editor, invite.json()["token"], "Editor", key)
             assert (await _sign_in(editor, key)).status_code == 204
             assert (await editor.post(endpoint, json={"confirm": True})).status_code == 403
+            assert (await editor.get(status_path)).status_code == 403
             assert provider.calls == 0
             responses = await asyncio.gather(
                 owner.post(endpoint, json={"confirm": True}),
@@ -215,6 +226,9 @@ def test_confirmation_claim_and_explicit_reconciliation() -> None:
             assert provider.calls == 1
             final = await owner.post(endpoint, json={"confirm": True})
             assert final.json()["state"] == "created"
+            observed = await owner.get(status_path)
+            assert observed.json()["operation"]["state"] == "created"
+            assert provider.calls == 1
             assert (final.json()["provider_id"], final.json()["number"]) == (912, 12)
             async with database.sessions() as session:
                 association = await session.scalar(

@@ -699,6 +699,22 @@ def tree_router() -> APIRouter:
         """Record a reviewed proposal without creating a provider pull request."""
         return await pull_request_intents.create(tree, pbi_id, body, provider, writer)
 
+    @router.get(
+        "/pbis/{pbi_id}/pull-request/intents/{intent_id}",
+        dependencies=[operation("tree.pr_intent.status")],
+    )
+    @raises(WorkspaceResourceNotFound, PermissionDenied, ReleaseBlocked)
+    async def get_pr_intent_status(
+        pbi_id: UUID,
+        intent_id: UUID,
+        tree: EditTree,
+        writer: pull_request_operations.PullRequestWriter,
+    ) -> pull_request_operations.IntentStatus:
+        """Read the caller's saved request and operation without provider calls."""
+        return await pull_request_operations.status(
+            tree, pbi_id, intent_id, creation_available=writer is not None
+        )
+
     @router.post(
         "/pbis/{pbi_id}/pull-request/intents/{intent_id}/preflight",
         dependencies=[operation("tree.pr_intent.preflight")],
