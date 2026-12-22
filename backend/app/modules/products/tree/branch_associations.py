@@ -231,6 +231,14 @@ async def _change_grant(
     return grant
 
 
+async def _remove_link(tree: TreeWriter, current: BranchAssociation | None, head: str) -> None:
+    if current is None:
+        return
+    if current.verified_head != head:
+        raise BranchChanged()
+    await tree.operation.db.delete(current)
+
+
 async def change(
     tree: TreeWriter, pbi: UUID, body: BranchChange, provider: Provider | None, *, remove: bool
 ) -> None:
@@ -253,11 +261,7 @@ async def change(
         )
     )
     if remove:
-        if current is None:
-            return
-        if current.verified_head != body.head:
-            raise BranchChanged()
-        await db.delete(current)
+        await _remove_link(tree, current, body.head)
         return
     actual = await provider.lookup_branch(grant, body.ref)
     if actual is None:

@@ -24,11 +24,15 @@ TIMEOUT_SECONDS = 10.0
 _REPOSITORY_NAME = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 
 
-def valid_branch_ref(ref: str) -> bool:
-    """Reject unsafe or invalid short Git branch names without normalizing them."""
+def _valid_branch_shape(ref: str) -> bool:
     if not ref or len(ref) > 255 or ref == "@" or ref.startswith("-"):
         return False
-    if ref.startswith("/") or ref.endswith(("/", ".")) or "//" in ref or ".." in ref:
+    return not (ref.startswith("/") or ref.endswith(("/", ".")) or "//" in ref or ".." in ref)
+
+
+def valid_branch_ref(ref: str) -> bool:
+    """Reject unsafe or invalid short Git branch names without normalizing them."""
+    if not _valid_branch_shape(ref):
         return False
     if "@{" in ref or any(ord(char) < 32 or ord(char) == 127 for char in ref):
         return False
@@ -403,12 +407,15 @@ class GitHubReader:
         head = await self._branch_head(grant, ref, authorized.credential)
         if head is None:
             return None
-        checked = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
-        if checked is None or checked.grant != grant:
-            return None
-        if not await self._selected_repository(grant, checked.credential):
-            return None
-        checked = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
-        if checked is None or checked.grant != grant:
+        if not await self._branch_grant_is_current(grant):
             return None
         return head
+
+    async def _branch_grant_is_current(self, grant: Grant) -> bool:
+        checked = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
+        if checked is None or checked.grant != grant:
+            return False
+        if not await self._selected_repository(grant, checked.credential):
+            return False
+        checked = await self._authorized(grant.account_id, grant.workspace_id, grant.product_id)
+        return checked is not None and checked.grant == grant

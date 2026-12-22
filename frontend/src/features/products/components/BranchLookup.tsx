@@ -7,6 +7,78 @@ import { Button } from "@/core/ui/Button";
 import { actionButton } from "@/core/ui/controls";
 import { productKey } from "@/core/query/query";
 
+function SavedBranches({
+  items,
+  onSelect,
+}: {
+  items: Awaited<ReturnType<typeof savedBranches>>;
+  onSelect: (name: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <p>Saved branch links (last verified heads):</p>
+      <ul>
+        {items.map((item) => (
+          <li key={item.ref}>
+            <button
+              type="button"
+              className="font-semibold text-link hover:underline"
+              onClick={() => onSelect(item.ref)}
+            >
+              {item.ref}
+            </button>{" "}
+            · {item.verified_head}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function LinkedWork({ result }: { result: Awaited<ReturnType<typeof lookupBranch>> }) {
+  return (
+    <>
+      <p>Linked work:</p>
+      <ul>
+        {result.work.map((work) => (
+          <li key={work.pbi_id + "/" + (work.task_id ?? "")}>
+            <Link
+              from="/workspaces/$workspaceId/products/$productId"
+              hash={work.task_id ? "product/task/" + work.task_id : "product/pbi/" + work.pbi_id}
+              search={({ sprint, planning, board }) => ({ sprint, planning, board })}
+              className="font-semibold text-link hover:underline"
+            >
+              {work.pbi_name}
+              {work.task_name && " / " + work.task_name}
+            </Link>{" "}
+            · last verified {work.verified_head}
+            {result.current_head &&
+              work.verified_head !== result.current_head &&
+              " · head changed; review this link"}
+          </li>
+        ))}
+      </ul>
+      {!result.work.length && <p>No linked work for this branch.</p>}
+    </>
+  );
+}
+
+function HeadChangeNotice({
+  current,
+  head,
+}: {
+  current: Awaited<ReturnType<typeof lookupBranch>>["work"][number] | undefined;
+  head: string | null;
+}) {
+  if (!current || !head || current.verified_head === head) return null;
+  return (
+    <output>
+      The head has changed since this link was verified. Review both heads before updating the link.
+    </output>
+  );
+}
+
 export function BranchLookup({
   accountId,
   path,
@@ -71,27 +143,14 @@ export function BranchLookup({
       {saved.isError && (
         <output>GitHub branch links are unavailable until repository access is connected.</output>
       )}
-      {saved.data && saved.data.length > 0 && (
-        <div>
-          <p>Saved branch links (last verified heads):</p>
-          <ul>
-            {saved.data.map((item) => (
-              <li key={item.ref}>
-                <button
-                  type="button"
-                  className="font-semibold text-link hover:underline"
-                  onClick={() => {
-                    setRef(item.ref);
-                    lookup.mutate(item.ref);
-                  }}
-                >
-                  {item.ref}
-                </button>{" "}
-                · {item.verified_head}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {saved.data && (
+        <SavedBranches
+          items={saved.data}
+          onSelect={(name) => {
+            setRef(name);
+            lookup.mutate(name);
+          }}
+        />
       )}
       <form
         className="grid gap-2"
@@ -133,37 +192,8 @@ export function BranchLookup({
               Branch unavailable: it may have been removed or renamed, or access may have changed.
             </p>
           )}
-          <p>Linked work:</p>
-          <ul>
-            {lookup.data.work.map((work) => (
-              <li key={work.pbi_id + "/" + (work.task_id ?? "")}>
-                <Link
-                  from="/workspaces/$workspaceId/products/$productId"
-                  hash={
-                    work.task_id ? "product/task/" + work.task_id : "product/pbi/" + work.pbi_id
-                  }
-                  search={({ sprint, planning, board }) => ({ sprint, planning, board })}
-                  className="font-semibold text-link hover:underline"
-                >
-                  {work.pbi_name}
-                  {work.task_name && " / " + work.task_name}
-                </Link>{" "}
-                · last verified {work.verified_head}
-                {lookup.data.current_head &&
-                  work.verified_head !== lookup.data.current_head &&
-                  " · head changed; review this link"}
-              </li>
-            ))}
-          </ul>
-          {!lookup.data.work.length && <p>No linked work for this branch.</p>}
-          {current &&
-            lookup.data.current_head &&
-            current.verified_head !== lookup.data.current_head && (
-              <output>
-                The head has changed since this link was verified. Review both heads before updating
-                the link.
-              </output>
-            )}
+          <LinkedWork result={lookup.data} />
+          <HeadChangeNotice current={current} head={lookup.data.current_head} />
           <div className="flex flex-wrap gap-2">
             {lookup.data.current_head && (
               <Button
