@@ -427,6 +427,50 @@ class PullRequestAssociation(Base):
     )
 
 
+class BranchAssociation(Base):
+    """A branch points at one PBI or one task, following the task when it moves."""
+
+    __tablename__ = "branch_associations"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"))
+    pbi_id: Mapped[UUID | None]
+    spec_id: Mapped[UUID | None]
+    task_id: Mapped[UUID | None]
+    repository_id: Mapped[int] = mapped_column(BigInteger)
+    ref: Mapped[str] = mapped_column(String(255))
+    verified_head: Mapped[str] = mapped_column(String(40))
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+        ForeignKeyConstraint(["spec_id", "task_id"], [Task.spec_id, Task.id], onupdate="CASCADE"),
+        CheckConstraint(
+            "(pbi_id IS NOT NULL AND spec_id IS NULL AND task_id IS NULL) OR (pbi_id IS NULL AND spec_id IS NOT NULL AND task_id IS NOT NULL)",
+            name="ck_branch_association_target",
+        ),
+        CheckConstraint(
+            "repository_id > 0 AND length(ref) > 0", name="ck_branch_association_identity"
+        ),
+        Index(
+            "uq_branch_association_pbi",
+            "product_id",
+            "repository_id",
+            "ref",
+            "pbi_id",
+            unique=True,
+            postgresql_where=text("pbi_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_branch_association_task",
+            "product_id",
+            "repository_id",
+            "ref",
+            "spec_id",
+            "task_id",
+            unique=True,
+            postgresql_where=text("task_id IS NOT NULL"),
+        ),
+    )
+
+
 class GitHubConnection(Base):
     """One selected installation and repository for a product."""
 

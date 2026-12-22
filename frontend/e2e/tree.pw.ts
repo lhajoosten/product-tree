@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Idea, Specification, TreeSnapshot } from "../src/api/generated/types.gen";
 import {
   zAssociationChange,
+  zBranchChange,
   zRefineIdeaBody,
   zIdeaInput,
   zEditIdea,
@@ -5191,4 +5192,70 @@ test("looks up a pull request from PBI actions and explains unavailable access",
   await page.getByRole("button", { name: "Look up pull request" }).click();
   await expect(page.getByRole("alert")).toContainText("unavailable until a provider is connected");
   await expect(page.getByRole("link", { name: "Fix checkout" })).toHaveCount(0);
+});
+
+test("links and removes an existing branch from PBI actions", async ({ page }) => {
+  const tree = sprintTree();
+  const item = tree.pbis[0];
+  tree.sprints = [{ id: crypto.randomUUID(), name: "Delivery", pbi_ids: [item.id] }];
+  await page.route("**/tree/pbis/" + item.id + "/execution", (route) =>
+    route.fulfill({
+      json: {
+        version: 0,
+        spec_revision: 0,
+        parent: { stage: item.stage ?? "draft", task_id: null, actions: [] },
+        tasks: [],
+        history: [],
+      },
+    }),
+  );
+  let linked = false;
+  const head = "a".repeat(40);
+  await page.route("**/tree/pbis/" + item.id + "/branch**", (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      const body = zBranchChange.parse(request.postDataJSON());
+      expect(body.head).toBe(head);
+      expect(body.repository_id).toBe(31);
+      linked = true;
+      return route.fulfill({ status: 204 });
+    }
+    if (request.method() === "DELETE") {
+      linked = false;
+      return route.fulfill({ status: 204 });
+    }
+    if (new URL(request.url()).pathname.endsWith("/links"))
+      return route.fulfill({ json: linked ? [{ ref: "feature/pay", verified_head: head }] : [] });
+    return route.fulfill({
+      json: {
+        repository_id: 31,
+        owner: "acme",
+        repository: "widget",
+        ref: "feature/pay",
+        current_head: head,
+        work: linked
+          ? [
+              {
+                pbi_id: item.id,
+                pbi_name: item.name,
+                task_id: null,
+                task_name: null,
+                verified_head: head,
+              },
+            ]
+          : [],
+      },
+    });
+  });
+  await open(page, tree);
+  await page.getByRole("button", { name: "Sprints", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+  await page.getByRole("button", { name: item.name, exact: true }).click();
+  await page.getByLabel("Branch name").fill("feature/pay");
+  await page.getByRole("button", { name: "Look up branch" }).click();
+  await expect(page.getByText("Current head · " + head)).toBeVisible();
+  await page.getByRole("button", { name: "Link branch", exact: true }).click();
+  await expect(page.getByRole("link", { name: item.name, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Remove link", exact: true }).click();
+  await expect(page.getByText("No linked work for this branch.")).toBeVisible();
 });

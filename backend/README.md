@@ -117,6 +117,22 @@ rotation and retention for the reference ledger. Until then, retained references
 are cleanup obligations, not proof that a credential has been revoked. A
 connection or grant update waits for any current product read lock to finish.
 
+### Branch links
+
+Migration `0041_branch_associations` stores the selected stable repository ID,
+exact branch name and last verified head for PBI or task links. The current
+head is fetched again through the current user's authorized provider before a
+link is saved. Changed heads require an explicit update; a missing or denied
+ref is shown as unavailable and is never silently replaced. A task's link
+follows it when moved. Existing pull-request lookup remains available.
+
+Git branch names are mutable references, not immutable IDs. A deletion and
+recreation at the same name and same head cannot be distinguished by a read;
+the saved head is a snapshot, not proof of continuous branch identity. Live
+GitHub interoperability is not established by mocked tests. Branch access
+remains unavailable in production until a trusted connection, secure resolver
+and explicit provider wiring are implemented.
+
 ## Backend commands
 
 Run `uv run python -m app --help` from `backend/` or `python -m app --help`
