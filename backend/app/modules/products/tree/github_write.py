@@ -17,6 +17,7 @@ from app.modules.products.tree.github_read import (
     GitHubReader,
 )
 from app.modules.products.tree.pull_requests import Grant
+from pydantic import SecretStr
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,9 @@ class GitHubWriter:
         )
         if authorized is None or authorized.grant != grant:
             return None
+        return await self._post(grant, proposal, authorized.credential)
+
+    async def _post(self, grant: Grant, proposal: Proposal, credential: SecretStr) -> bytes | None:
         try:
             async with self._client.stream(
                 "POST",
@@ -93,7 +97,7 @@ class GitHubWriter:
                 headers={
                     "Accept": "application/vnd.github+json",
                     "X-GitHub-Api-Version": API_VERSION,
-                    "Authorization": "Bearer " + authorized.credential.get_secret_value(),
+                    "Authorization": "Bearer " + credential.get_secret_value(),
                 },
                 json={
                     "head": proposal.head_ref,

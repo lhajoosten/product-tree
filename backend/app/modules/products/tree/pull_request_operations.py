@@ -181,18 +181,18 @@ async def _attempt(
         if candidate != identity:
             operation.state = "conflict"
             return OperationView.model_validate(operation)
-    return await _finish(open_tree, pbi, identifier, identity, writer, reconciled=False)
+    return await _finish(open_tree, (pbi, identifier), identity, writer, reconciled=False)
 
 
 async def _finish(
     open_tree: OpenTreeWrite,
-    pbi: UUID,
-    identifier: UUID,
+    target: tuple[UUID, UUID],
     identity: ReconciliationCandidate,
     writer: Writer,
     *,
     reconciled: bool,
 ) -> OperationView:
+    pbi, identifier = target
     async with open_tree() as tree:
         intent = await _owned(tree, pbi, identifier)
         operation = await tree.operation.db.get(PullRequestOperation, identifier)
@@ -243,4 +243,4 @@ async def reconcile(
         ):
             raise OperationConflict()
         operation.provider_id, operation.number = candidate.provider_id, candidate.number
-    return await _finish(open_tree, pbi, identifier, candidate, writer, reconciled=True)
+    return await _finish(open_tree, (pbi, identifier), candidate, writer, reconciled=True)
