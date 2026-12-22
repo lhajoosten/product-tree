@@ -90,6 +90,33 @@ credentials should appear in client responses or telemetry. Review the
 cross-service revocation and timeout behavior before deployment; the offline
 mock tests do not establish live GitHub interoperability.
 
+### Durable GitHub connection state
+
+Migration `0040_github_connections` stores a product's selected App,
+installation and repository IDs and each member's separate authorization
+revision and opaque credential reference. It stores no token. Changes to a
+selection invalidate earlier authorizations. Repeated identical operations are
+idempotent; stale revisions cannot reconnect or replace a newer authorization.
+Removing membership deletes the active authorization and retains its opaque
+reference in a separate ledger for future credential cleanup. Downgrade is
+refused while connection or reference records exist.
+
+The lifecycle functions have no HTTP routes. Installation and user authorization
+facts must come from future trusted verification, not request bodies. A caller
+changing a product connection must use the existing fresh `manage_members`
+workspace operation; members may manage only their own authorization after
+workspace and product access are verified. The reader checks current membership,
+product visibility, connection state and authorization revision. These database
+readers can be supplied to the read-only GitHub reader, but the application's
+provider remains unavailable because there is no secure credential resolver.
+
+This migration does **not** create credentials, perform consent, revoke GitHub
+tokens, or delete secrets from a vault. Before enabling a real resolver, define
+and implement atomic credential cleanup, external revocation, expiry, secure
+rotation and retention for the reference ledger. Until then, retained references
+are cleanup obligations, not proof that a credential has been revoked. A
+connection or grant update waits for any current product read lock to finish.
+
 ## Backend commands
 
 Run `uv run python -m app --help` from `backend/` or `python -m app --help`

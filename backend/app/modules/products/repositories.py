@@ -22,7 +22,7 @@ from app.modules.products.exceptions import ProductNameTaken
 from app.modules.products.policy import DEFAULT_POLICY, EstimateRule, PolicyVersion, ProductPolicy
 from app.modules.workspaces.public import WorkspaceOperation, WorkspaceResourceNotFound, member_role
 from app.platform.persistence import Reader, Writer, translate_unique
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 
@@ -97,6 +97,19 @@ class ProductWriter(Writer):
         if product_id is None:
             raise ProductNameTaken()
         return product_id
+
+
+def active_product(workspace_id: UUID, product_id: UUID) -> ColumnElement[bool]:
+    """Build an atomic predicate for an active product in its workspace."""
+    return (
+        select(Product.id)
+        .where(
+            Product.workspace_id == workspace_id,
+            Product.id == product_id,
+            Product.retirement_id.is_(None),
+        )
+        .exists()
+    )
 
 
 async def lock_product(op: WorkspaceOperation, product_id: UUID, *, read: bool) -> ProductView:

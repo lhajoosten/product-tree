@@ -8,7 +8,7 @@ from app.modules.workspaces.entities import Membership
 from app.modules.workspaces.exceptions import LastOwnerRequired as LastOwnerRequired
 from app.modules.workspaces.exceptions import WorkspaceResourceNotFound as WorkspaceResourceNotFound
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -37,4 +37,13 @@ async def member_role(op: WorkspaceOperation, member_id: UUID) -> Role | None:
         select(Membership.role).where(
             Membership.workspace_id == op.access.workspace_id, Membership.account_id == member_id
         )
+    )
+
+
+def member_exists(workspace_id: UUID, account_id: UUID) -> ColumnElement[bool]:
+    """Build an atomic membership predicate for a caller-scoped query."""
+    return (
+        select(Membership.account_id)
+        .where(Membership.workspace_id == workspace_id, Membership.account_id == account_id)
+        .exists()
     )
