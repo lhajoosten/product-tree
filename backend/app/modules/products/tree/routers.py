@@ -694,9 +694,10 @@ def tree_router() -> APIRouter:
         body: pull_request_intents.IntentRequest,
         tree: EditTree,
         provider: branch_associations.BranchProvider,
+        writer: pull_request_operations.PullRequestWriter,
     ) -> pull_request_intents.IntentView:
         """Record a reviewed proposal without creating a provider pull request."""
-        return await pull_request_intents.create(tree, pbi_id, body, provider)
+        return await pull_request_intents.create(tree, pbi_id, body, provider, writer)
 
     @router.post(
         "/pbis/{pbi_id}/pull-request/intents/{intent_id}/preflight",

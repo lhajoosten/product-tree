@@ -5,6 +5,7 @@ created this pull request. Association requires a separate authorized decision.
 """
 
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -29,6 +30,10 @@ class _PullRequest(_Evidence):
     number: int = Field(gt=0, lt=2**63)
     head: _Ref
     base: _Ref
+
+
+class _TerminalPullRequest(_PullRequest):
+    state: Literal["closed"]
 
 
 @dataclass(frozen=True)
@@ -81,3 +86,23 @@ def provider_identity(response: bytes) -> ReconciliationCandidate | None:
     except ValidationError:
         return None
     return ReconciliationCandidate(provider_id=identity.id, number=identity.number)
+
+
+def terminal_candidate(
+    target: ReconciliationTarget, identity: ReconciliationCandidate, response: bytes
+) -> bool:
+    """Accept only a closed PR with the recorded identity and repository target."""
+    try:
+        result = _TerminalPullRequest.model_validate_json(response)
+    except ValidationError:
+        return False
+    if result.head.repo is None or result.base.repo is None:
+        return False
+    return (
+        result.id == identity.provider_id
+        and result.number == identity.number
+        and result.head.repo.id == target.repository_id
+        and result.base.repo.id == target.repository_id
+        and result.head.ref == target.head_ref
+        and result.base.ref == target.base_ref
+    )

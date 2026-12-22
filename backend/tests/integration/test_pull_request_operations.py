@@ -62,6 +62,7 @@ class Writer(Provider):
         self.calls = 0
         self.move_on_create = False
         self.revoke_on_create = False
+        self.revoke_on_evidence = False
         self.response: bytes | None = self.make_evidence("main", 12)
         self.choice: bytes | None = None
 
@@ -88,6 +89,8 @@ class Writer(Provider):
 
     async def evidence(self, grant: Grant, number: int) -> bytes | None:
         """Return selected controlled evidence."""
+        if self.revoke_on_evidence:
+            self.grant = None
         return self.choice
 
 
@@ -231,6 +234,37 @@ def test_confirmation_claim_and_explicit_reconciliation() -> None:
                             .values(number=None)
                         )
 
+            replacement = {**proposal, "id": str(uuid4())}
+            assert (await owner.post(path, json=replacement)).status_code == 409
+            evidence = json.loads(provider.make_evidence("main", 12))
+            evidence["state"] = "open"
+            provider.choice = json.dumps(evidence).encode()
+            assert (await owner.post(path, json=replacement)).status_code == 409
+            evidence["state"] = "closed"
+            evidence["id"] = 9999
+            provider.choice = json.dumps(evidence).encode()
+            assert (await owner.post(path, json=replacement)).status_code == 409
+            evidence["id"] = 912
+            evidence["base"]["repo"]["id"] = 32
+            provider.choice = json.dumps(evidence).encode()
+            assert (await owner.post(path, json=replacement)).status_code == 409
+            evidence["base"]["repo"]["id"] = 31
+            evidence["head"]["sha"] = "d" * 40
+            provider.choice = json.dumps(evidence).encode()
+            saved_grant = provider.grant
+            provider.revoke_on_evidence = True
+            assert (await owner.post(path, json=replacement)).status_code == 409
+            provider.revoke_on_evidence = False
+            provider.grant = saved_grant
+            rival = {**replacement, "id": str(uuid4())}
+            results = await asyncio.gather(
+                owner.post(path, json=replacement), owner.post(path, json=rival)
+            )
+            assert sorted(response.status_code for response in results) == [200, 409]
+            assert provider.calls == 1
+            assert (await owner.post(endpoint, json={"confirm": True})).json()["state"] == "created"
+            assert provider.calls == 1
+
             uncertain = {**proposal, "id": str(uuid4()), "base_ref": "release/next"}
             assert (await owner.post(path, json=uncertain)).status_code == 200
             provider.response = None
@@ -242,6 +276,12 @@ def test_confirmation_claim_and_explicit_reconciliation() -> None:
             ] == "unknown"
             assert provider.calls == 2
             assert (await owner.post(uncertain_path + "/cancel")).status_code == 409
+            provider.choice = json.dumps(
+                {**json.loads(provider.make_evidence("release/next", 13)), "state": "closed"}
+            ).encode()
+            assert (
+                await owner.post(path, json={**uncertain, "id": str(uuid4())})
+            ).status_code == 409
             provider.choice = provider.make_evidence("main", 13)
             assert (
                 await owner.post(
