@@ -16,6 +16,7 @@ from app.modules.products.policy import ProductPolicy as ProductPolicy
 from app.modules.products.policy import StartRequirement as StartRequirement
 from app.modules.products.policy import release_authorized as release_authorized
 from app.modules.products.repositories import GrantReader as GrantReader
+from app.modules.products.repositories import active_product as active_product
 from app.modules.products.repositories import current_policy as current_policy
 from app.modules.products.repositories import describe_product as describe_product
 from app.modules.products.repositories import estimate_rules as estimate_rules

@@ -425,3 +425,82 @@ class PullRequestAssociation(Base):
             postgresql_where=text("task_id IS NOT NULL"),
         ),
     )
+
+
+class GitHubConnection(Base):
+    """One selected installation and repository for a product."""
+
+    __tablename__ = "github_connections"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    app_id: Mapped[int] = mapped_column(BigInteger)
+    installation_id: Mapped[int] = mapped_column(BigInteger)
+    repository_id: Mapped[int] = mapped_column(BigInteger)
+    owner: Mapped[str] = mapped_column(String(100))
+    repository: Mapped[str] = mapped_column(String(100))
+    revision: Mapped[UUID]
+    active: Mapped[bool]
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"], ["products.workspace_id", "products.id"]
+        ),
+        CheckConstraint(
+            "app_id > 0 AND installation_id > 0 AND repository_id > 0",
+            name="ck_github_connection_ids",
+        ),
+    )
+
+
+class GitHubCredentialReference(Base):
+    """Retain opaque references for future credential cleanup after membership ends."""
+
+    __tablename__ = "github_credential_references"
+    reference: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID]
+    product_id: Mapped[UUID]
+    account_id: Mapped[UUID]
+    authorization_revision: Mapped[UUID]
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id",
+            "product_id",
+            "account_id",
+            "reference",
+            name="uq_github_credential_scope",
+        ),
+    )
+
+
+class GitHubAuthorization(Base):
+    """One member's opaque credential reference and current authorization revision."""
+
+    __tablename__ = "github_authorizations"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    product_id: Mapped[UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[UUID] = mapped_column(primary_key=True)
+    connection_revision: Mapped[UUID]
+    github_user_id: Mapped[int] = mapped_column(BigInteger)
+    credential_ref: Mapped[UUID]
+    revision: Mapped[UUID]
+    active: Mapped[bool]
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"],
+            ["github_connections.workspace_id", "github_connections.product_id"],
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id", "account_id", "credential_ref"],
+            [
+                "github_credential_references.workspace_id",
+                "github_credential_references.product_id",
+                "github_credential_references.account_id",
+                "github_credential_references.reference",
+            ],
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "account_id"],
+            ["workspace_memberships.workspace_id", "workspace_memberships.account_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("github_user_id > 0", name="ck_github_authorization_user"),
+    )
