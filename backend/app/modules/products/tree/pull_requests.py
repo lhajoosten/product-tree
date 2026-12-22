@@ -22,6 +22,8 @@ class Grant:
     owner: str
     repository: str
     repository_id: int | None = None
+    connection_revision: UUID | None = None
+    authorization_revision: UUID | None = None
 
 
 @dataclass(frozen=True)

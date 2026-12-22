@@ -61,6 +61,35 @@ The application has no live provider configured and reports lookup unavailable.
 Associations do not change work status or satisfy completion checks.
 Downgrading the migration is refused while associations exist.
 
+### GitHub read-only adapter foundation
+
+`products.tree.github_read` contains an **unwired** reader for GitHub App user
+access. It uses the [authenticated user](https://docs.github.com/en/rest/users/users?apiVersion=2022-11-28#get-the-authenticated-user),
+[repositories accessible to the user token](https://docs.github.com/en/rest/apps/installations?apiVersion=2022-11-28#list-repositories-accessible-to-the-user-access-token)
+and [pull request](https://docs.github.com/en/rest/pulls/pulls?apiVersion=2022-11-28#get-a-pull-request)
+read endpoints with REST API version `2022-11-28`. Access is checked for the
+individual GitHub user and the selected installation and stable repository ID;
+public repository visibility alone is not a grant. Each read rechecks current
+connection and authorization revisions. An authorization is bound to the
+selected connection revision, so changing the selection requires a new user
+authorization. Redirects are not followed. Repository discovery is limited to
+20 pages; an unresolved larger listing returns unavailable rather than
+assuming access.
+
+The application does not configure this reader or supply credential storage.
+Before enabling it, implement and review: durable workspace/product-scoped
+connection records; individually authorized GitHub identities; a secure,
+account-bound credential-reference resolver with rotation, expiry and revocation;
+and a consent/reconnect flow. The resolver must bind each reference to the
+individual account and authorization revision and ensure the user token was
+issued for the configured GitHub App. Each change or reconnection must replace
+the relevant revision, and all workers must see revocations. The GitHub App needs
+appropriate read-only Metadata and Pull requests permissions. The private HTTP
+client must not log authorization headers and must be closed by its owner. No
+credentials should appear in client responses or telemetry. Review the
+cross-service revocation and timeout behavior before deployment; the offline
+mock tests do not establish live GitHub interoperability.
+
 ## Backend commands
 
 Run `uv run python -m app --help` from `backend/` or `python -m app --help`
