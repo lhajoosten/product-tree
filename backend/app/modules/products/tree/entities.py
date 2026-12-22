@@ -17,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -376,5 +377,51 @@ class IdeaVersion(Base):
     __table_args__ = (
         ForeignKeyConstraint(
             ["product_id", "pbi_id"], [Pbi.product_id, Pbi.id], name="fk_idea_outcome"
+        ),
+    )
+
+
+type AssociationKind = Literal["implements", "related"]
+
+
+class PullRequestAssociation(Base):
+    """A PR points at one PBI or one task, following the task when it moves."""
+
+    __tablename__ = "pull_request_associations"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    product_id: Mapped[UUID] = mapped_column(ForeignKey("products.id"))
+    pbi_id: Mapped[UUID | None]
+    spec_id: Mapped[UUID | None]
+    task_id: Mapped[UUID | None]
+    repository_id: Mapped[int] = mapped_column(BigInteger)
+    number: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[AssociationKind] = mapped_column(String(10))
+    __table_args__ = (
+        ForeignKeyConstraint(["product_id", "pbi_id"], [Pbi.product_id, Pbi.id]),
+        ForeignKeyConstraint(["spec_id", "task_id"], [Task.spec_id, Task.id], onupdate="CASCADE"),
+        CheckConstraint(
+            "(pbi_id IS NOT NULL AND spec_id IS NULL AND task_id IS NULL) OR (pbi_id IS NULL AND spec_id IS NOT NULL AND task_id IS NOT NULL)",
+            name="ck_pr_association_target",
+        ),
+        CheckConstraint("repository_id > 0 AND number > 0", name="ck_pr_association_identity"),
+        CheckConstraint("kind IN ('implements', 'related')", name="ck_pr_association_kind"),
+        Index(
+            "uq_pr_association_pbi",
+            "product_id",
+            "repository_id",
+            "number",
+            "pbi_id",
+            unique=True,
+            postgresql_where=text("pbi_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_pr_association_task",
+            "product_id",
+            "repository_id",
+            "number",
+            "spec_id",
+            "task_id",
+            unique=True,
+            postgresql_where=text("task_id IS NOT NULL"),
         ),
     )

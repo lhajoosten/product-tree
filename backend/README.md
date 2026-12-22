@@ -45,6 +45,22 @@ is integrated (#91). Implementation never grants acceptance. Dependency
 restrictions and paused effort are separate from lifecycle stages. The
 event history supplies tracking signals, with no timers or external calls.
 
+## Pull request associations
+
+Migration `0039_pr_associations` stores Implements or Related links between an
+existing GitHub pull request and a PBI or task. A task link follows the task
+when it moves. Repeating a link is idempotent; changing its relationship updates
+that link, and removal requires the relationship last observed by the caller.
+The product-scoped reverse lookup filters by the provider's current head branch.
+
+Each read or change resolves the current workspace and product access and checks
+a current external grant for the selected repository. Changes additionally
+require the developer role. The provider must supply a stable GitHub repository
+ID and current head branch; repository names alone do not identify stored links.
+The application has no live provider configured and reports lookup unavailable.
+Associations do not change work status or satisfy completion checks.
+Downgrading the migration is refused while associations exist.
+
 ## Backend commands
 
 Run `uv run python -m app --help` from `backend/` or `python -m app --help`
