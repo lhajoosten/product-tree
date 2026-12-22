@@ -90,6 +90,40 @@ credentials should appear in client responses or telemetry. Review the
 cross-service revocation and timeout behavior before deployment; the offline
 mock tests do not establish live GitHub interoperability.
 
+### GitHub consent and credential storage foundation
+
+Migration `0044_github_consent_storage` adds one-use consent records and encrypted
+per-user credential material. The foundation has no HTTP routes, token exchange,
+repository discovery or production provider binding. It cannot start real GitHub
+consent or activate GitHub access. Existing manual lookup remains unchanged.
+
+The optional `GITHUB_APP_ID`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
+`GITHUB_CREDENTIAL_KEY_ID` and `GITHUB_CREDENTIAL_KEY` settings are all required
+before these functions can run. The last value is a dedicated 32-byte hex key,
+kept outside the database and distinct from `AUTHENTICATOR_KEY`. Secrets must not
+be committed, logged or returned to clients. The key ID identifies the configured
+key; changing the ID or key makes existing ciphertext unavailable. Key rotation,
+re-encryption, token refresh, expiry cleanup and external revocation are not yet
+implemented and must be designed before activation.
+
+Consent records contain only a state digest and an encrypted PKCE verifier. They
+are bound to the live initiating browser session, account, workspace, product,
+action, App configuration and reviewed connection/authorization revisions, with
+a ten-minute expiry. A future callback must commit the single-use consumption
+before any code exchange and must recheck authority and verified provider facts.
+Credential material is encrypted separately for access and refresh tokens and
+bound to the reference, account, workspace, product, authorization revision,
+generation and expiry. Revoking authorization or disconnecting the selected
+repository prevents the reader from returning an existing token; ciphertext is
+retained for a future cleanup or revocation process. These routines accept only
+facts from a future trusted verifier, never browser-selected identity claims.
+
+For the eventual flow, use GitHub's [user authorization documentation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)
+and [versioned installation API](https://docs.github.com/en/rest/apps/installations?apiVersion=2022-11-28).
+Origin checks, fixed callback redirection, App and installation verification,
+repository selection confirmation, rate limits and credential refresh remain
+required before any route or live provider is enabled.
+
 ### Durable GitHub connection state
 
 Migration `0040_github_connections` stores a product's selected App,

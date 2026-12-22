@@ -43,6 +43,7 @@ from app.modules.authn.proofs.recovery_codes import IssuedCodes as IssuedCodes
 from app.modules.authn.proofs.recovery_codes import code_status as code_status
 from app.modules.authn.proofs.recovery_codes import issue_codes as issue_codes
 from app.modules.authn.repositories import require_fresh as require_fresh
+from app.modules.authn.repositories import verified_session_binding as verified_session_binding
 from app.modules.authn.repositories import verify_session as verify_session
 from app.modules.authn.sessions import ActiveSessions as ActiveSessions
 from app.modules.authn.sessions import list_sessions as list_sessions
