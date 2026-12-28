@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { InspectorBlockers } from "./InspectorBlockers";
 import { WorkEditing } from "../lib/work-editing";
 import { canAddTask } from "../lib/work-edits";
 import { itemScope } from "../lib/hierarchy";
@@ -89,7 +91,7 @@ function InspectorEditor({
   );
 }
 
-function Inspection(props: Props) {
+function Inspection({ result, ...props }: Props & { result: ReturnType<typeof useSpecification> }) {
   const { accountId, workspaceId, productId, item, tree, editable } = props;
   const [edit, setEdit] = useState<Edit>();
   const path = {
@@ -97,7 +99,6 @@ function Inspection(props: Props) {
     product_id: productId,
     pbi_id: item.id,
   };
-  const result = useSpecification(accountId, path);
   if (result.isPending) return <output>Loading specification…</output>;
   if (result.isError)
     return (
@@ -165,6 +166,8 @@ export function PbiInspector(props: Props) {
   const feature = tree.features.find((f) => f.id === item.feature_id);
   const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const { dialog, itemKey, openFull } = useInspectorNavigation(props);
+  const path = { workspace_id: props.workspaceId, product_id: props.productId, pbi_id: item.id };
+  const result = useSpecification(props.accountId, path);
   return (
     <ResizableInspector ref={dialog} onDismiss={onDismiss}>
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
@@ -204,24 +207,24 @@ export function PbiInspector(props: Props) {
             Open full PBI <ArrowUp className="inline rotate-45" aria-hidden="true" size={16} />
           </button>
         </div>
-        {props.editable && (
-          <div className="mt-2 text-sm text-muted [&>div]:mt-0">
-            <ExecutionActions
-              editing={editing}
-              compact
-              accountId={props.accountId}
-              tree={tree}
-              path={{
-                workspace_id: props.workspaceId,
-                product_id: props.productId,
-                pbi_id: item.id,
-              }}
-            />
-          </div>
-        )}
+        <InspectorBlockers tree={tree} pbiId={item.id} />
+        <div className="mt-2 text-sm [&>div]:mt-0">
+          <ExecutionActions
+            editing={editing}
+            compact={{
+              editable: props.editable,
+              revision: result.isSuccess ? result.data.revision : undefined,
+              refreshing: result.isFetching,
+              reload: () => void result.refetch(),
+            }}
+            accountId={props.accountId}
+            tree={tree}
+            path={path}
+          />
+        </div>
         <div className="mt-5">
           <WorkEditing value={setEditing}>
-            <Inspection {...props} />
+            <Inspection {...props} result={result} />
           </WorkEditing>
         </div>
         <InspectorFacts {...props} />
@@ -247,7 +250,26 @@ function InspectorFacts(props: Props) {
   return (
     <dl className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl bg-inset p-4 text-sm [&_dt]:text-muted [&_dd]:text-right [&_dd]:font-medium">
       <dt>Release</dt>
-      <dd>{release?.name ?? "Unscheduled"}</dd>
+      <dd>
+        {release ? (
+          <Link
+            from="/workspaces/$workspaceId/products/$productId"
+            search={({ sprint, planning, board }) => ({
+              view: "releases",
+              sprint,
+              planning,
+              board,
+            })}
+            hash={release.id}
+            aria-label={"Review release readiness for " + release.name}
+            className="text-link underline underline-offset-2"
+          >
+            {release.name}
+          </Link>
+        ) : (
+          "Unscheduled"
+        )}
+      </dd>
       <dt>Sprint</dt>
       <dd>{assignedSprint?.name ?? "No sprint"}</dd>
       <dt>Estimate</dt>

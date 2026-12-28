@@ -1,3 +1,7 @@
+import { useAppQuery } from "@/core/query/query";
+import { specification } from "../lib/specification-query";
+import { ApiRequestError } from "@/api/failure";
+import { useWorkOnline } from "../hooks/use-work-online";
 import { BranchLookup } from "./BranchLookup";
 import { PullRequestLookup } from "./PullRequestLookup";
 import { Link } from "@tanstack/react-router";
@@ -24,17 +28,19 @@ type Props = {
 function Decision({
   work,
   busy,
+  locked,
   save,
 }: {
   work: WorkStatus;
   busy: boolean;
+  locked: boolean;
   save: (action: Action, reason: string) => Promise<void>;
 }) {
   const [choice, choose] = useState<Action>();
   const form = useAppForm({
     defaultValues: { note: "" },
     onSubmit: async ({ value }) => {
-      if (!choice || busy || !work.actions.includes(choice)) return;
+      if (!choice || busy || locked || !navigator.onLine || !work.actions.includes(choice)) return;
       const reason = value.note.trim();
       if (!required || reason) await save(choice, reason);
     },
@@ -108,12 +114,23 @@ function Decision({
   );
 }
 
-function Timeline({ view, tree }: { view: Execution; tree: TreeSnapshot }) {
+function Timeline({
+  view,
+  tree,
+  compact,
+}: {
+  view: Execution;
+  tree: TreeSnapshot;
+  compact: boolean;
+}) {
   const names = new Map(tree.tasks?.map((t) => [t.id, t.name]));
   return (
-    <details className="mt-3 text-sm">
-      <summary className="cursor-pointer font-medium">History ({view.history.length})</summary>
-      <ol className="mt-2 grid gap-2">
+    <details className="text-sm">
+      <summary className="min-h-6 cursor-pointer font-medium">
+        {compact && "Execution " + view.version + " · "}History ({view.history.length})
+      </summary>
+      {!view.history.length && <p className="text-muted">No execution events yet.</p>}
+      <ol aria-label="Execution history" className="mt-2 grid gap-2">
         {view.history.map((event) => (
           <li key={event.version} className="border-l-2 border-focus pl-3 wrap-anywhere">
             <strong>{event.task_id ? (names.get(event.task_id) ?? "Task") : "PBI"}</strong> ·{" "}
@@ -160,14 +177,33 @@ function StartRequirements({
   );
 }
 
-function CheckStatus({ work, view }: { work: WorkStatus; view: Execution }) {
+function CheckStatus({
+  work,
+  view,
+  compact,
+}: {
+  work: WorkStatus;
+  view: Execution;
+  compact: boolean;
+}) {
   if (work.stage === "implemented")
     return <p>Implementation is complete. Test acceptance still needs verified evidence.</p>;
-  if (work.stage !== "in_review") return null;
   const latest = view.history.findLast((e) => e.task_id === work.task_id);
+  if (compact && work.stage === "in_progress" && latest?.action === "request_changes")
+    return (
+      <p className="wrap-anywhere">
+        <strong>Changes requested · Revision {latest.spec_revision}</strong>
+        <br />
+        {latest.reason}
+      </p>
+    );
+  if (work.stage !== "in_review") return null;
   if (latest?.action === "submit") return <p>Waiting for verified implementation checks.</p>;
   return latest?.action === "submit_non_code" ? (
-    <p className="wrap-anywhere">Evidence · {latest.reason}</p>
+    <p className="wrap-anywhere">
+      Evidence · {latest.reason}
+      {compact && <span className="metadata"> · Revision {latest.spec_revision}</span>}
+    </p>
   ) : null;
 }
 
@@ -194,74 +230,160 @@ function taskProgress(view: Execution) {
   return count === 1 ? "One required task remains." : count + " required tasks remain.";
 }
 
+type ReviewedSpecification = {
+  revision?: number;
+  refreshing: boolean;
+  reload: () => void;
+};
+
+function RepositoryLinks({
+  accountId,
+  path,
+  taskId,
+}: Pick<Props, "accountId" | "path" | "taskId">) {
+  return (
+    <>
+      <BranchLookup accountId={accountId} path={path} taskId={taskId} />
+      <PullRequestLookup accountId={accountId} path={path} taskId={taskId} />
+    </>
+  );
+}
+
 export function ExecutionActions({
   accountId,
   path,
   tree,
   taskId,
   compact,
+  reviewed = compact,
   editing,
-}: Props & { compact?: boolean }) {
+}: Props & {
+  compact?: ReviewedSpecification & { editable: boolean };
+  reviewed?: ReviewedSpecification;
+}) {
   const { query, mutation } = useExecution(accountId, path);
   const action = useIdentityAction();
-  if (query.isError)
+  const online = useWorkOnline();
+  // The displayed specification owns loading, denial and retry.
+  if (reviewed && reviewed.revision === undefined) return null;
+  if (query.isError) {
+    if (query.error instanceof ApiRequestError && query.error.status === 403)
+      return <output>You don’t have access to execution history or actions.</output>;
+    if (!online) return <output>Offline. Reconnect to load work.</output>;
     return (
       <Button className={actionButton({ tone: "secondary" })} onClick={() => void query.refetch()}>
         Could not load work. Retry
       </Button>
     );
+  }
   const view = query.data;
   if (!view) return <output>Loading work…</output>;
   const work = selectedWork(view, taskId);
   if (!work) return <p>Task changed. Reload the product.</p>;
+
+  const editable = compact?.editable ?? true;
+  const stale = reviewed && reviewed.revision !== view.spec_revision;
+  const busy = action.busy || mutation.busy || query.isFetching || Boolean(reviewed?.refreshing);
+  const locked = !online || Boolean(editing || stale);
+  const links = editable && (
+    <fieldset className="min-w-0" disabled={locked || busy}>
+      <RepositoryLinks
+        key={[accountId, path.workspace_id, path.product_id, path.pbi_id, taskId].join("/")}
+        accountId={accountId}
+        path={path}
+        taskId={taskId}
+      />
+    </fieldset>
+  );
   return (
     <div className="mt-3 grid gap-2">
-      <p className="font-semibold empty:hidden">
-        {actionHeading(work, view.spec_revision, compact)}
-      </p>
-
+      {!online && <output>Offline. Reconnect before changing work.</output>}
+      {stale && (
+        <output className="text-sm text-warning">
+          Work uses revision {view.spec_revision}. You’re viewing revision {reviewed.revision}.{" "}
+          <button
+            type="button"
+            className="min-h-6 font-semibold text-link hover:underline"
+            disabled={!online || busy || editing}
+            onClick={() => {
+              reviewed.reload();
+              void query.refetch();
+            }}
+          >
+            Refresh work
+          </button>
+        </output>
+      )}
+      {editable && (
+        <p className="font-semibold empty:hidden">
+          {actionHeading(work, view.spec_revision, Boolean(compact))}
+        </p>
+      )}
       <StartRequirements view={view} path={path} taskId={taskId} />
-      <CheckStatus work={work} view={view} />
+      <CheckStatus work={work} view={view} compact={Boolean(compact)} />
       {!taskId && view.tasks.length && !work.actions.length ? (
         <p>{taskProgress(view)}</p>
       ) : (
-        <fieldset className="min-w-0" disabled={editing}>
-          {editing && (
-            <p className="text-muted">Save or cancel your edits before changing status.</p>
-          )}
-          <Decision
-            key={view.version + "/" + view.spec_revision}
-            work={work}
-            busy={action.busy || mutation.busy || query.isFetching}
-            save={(choice, reason) =>
-              action.run(async () => {
-                await mutation.run({
-                  version: view.version,
-                  spec_revision: view.spec_revision,
-                  task_id: work.task_id,
-                  action: choice,
-                  reason: reason || null,
-                });
-              }, "Could not update work. Review the current status before retrying.")
-            }
-          />
-        </fieldset>
+        editable && (
+          <fieldset className="min-w-0" disabled={locked || busy}>
+            {editing && (
+              <p className="text-muted">Save or cancel your edits before changing status.</p>
+            )}
+            <Decision
+              key={view.version + "/" + view.spec_revision}
+              work={work}
+              busy={busy}
+              locked={locked}
+              save={(choice, reason) =>
+                action.run(async () => {
+                  await mutation.run({
+                    version: view.version,
+                    spec_revision: view.spec_revision,
+                    task_id: work.task_id,
+                    action: choice,
+                    reason: reason || null,
+                  });
+                }, "Could not update work. Review the current status before retrying.")
+              }
+            />
+          </fieldset>
+        )
       )}
       {action.feedback && <ActionFeedback feedback={action.feedback} />}
-      <BranchLookup
-        key={[accountId, path.workspace_id, path.product_id, path.pbi_id, taskId].join("/")}
-        accountId={accountId}
-        path={path}
-        taskId={taskId}
-      />
-      <PullRequestLookup
-        key={[accountId, path.workspace_id, path.product_id, path.pbi_id, taskId].join("/")}
-        accountId={accountId}
-        path={path}
-        taskId={taskId}
-      />
-      {!compact && <Timeline view={view} tree={tree} />}
+      {compact ? (
+        <>
+          <p className="metadata">
+            Owner, agent claim, verification results and PBI approval are unavailable.
+          </p>
+          {editable && (
+            <details>
+              <summary className="min-h-6 cursor-pointer font-medium">
+                Branches and pull requests
+              </summary>
+              {links}
+            </details>
+          )}
+        </>
+      ) : (
+        links
+      )}
+      <Timeline view={view} tree={tree} compact={Boolean(compact)} />
     </div>
+  );
+}
+
+function DetailActions(props: Props) {
+  // DraftPanel owns the read. Observe the same cache entry without fetching on mount.
+  const draft = useAppQuery({ ...specification(props.accountId, props.path), gcTime: 0 }, false);
+  return (
+    <ExecutionActions
+      {...props}
+      reviewed={{
+        revision: draft.isSuccess ? draft.data.revision : undefined,
+        refreshing: draft.isFetching,
+        reload: () => void draft.refetch(),
+      }}
+    />
   );
 }
 
@@ -280,7 +402,7 @@ export function ExecutionPanel({
       <Button className={actionButton({ tone: "secondary" })} aria-expanded={open} onClick={toggle}>
         {open ? "Hide actions" : "Actions and history"}
       </Button>
-      {open && <ExecutionActions {...props} />}
+      {open && (disclosure ? <ExecutionActions {...props} /> : <DetailActions {...props} />)}
     </div>
   );
 }
