@@ -183,6 +183,9 @@
 [data-boneyard$="-header"] [data-boneyard-bone]:first-child {
   left: 1rem !important;
   width: 30px !important;
+  @media (width < 360px) {
+    left: 0.5rem !important;
+  }
   @media (width >= 40rem) {
     left: 2rem !important;
   }

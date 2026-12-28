@@ -1,3 +1,4 @@
+import { tv } from "tailwind-variants";
 import { useListOrigin } from "../hooks/use-list-origin";
 import { Link } from "@tanstack/react-router";
 import type { Draft, SprintPlan, TreeSnapshot } from "@/api/generated/types.gen";
@@ -13,8 +14,9 @@ type Props = {
   | { kind: "backlog"; visible: Draft[]; reveal: (item: Draft) => void }
 );
 
-const action =
-  "inline-flex min-h-9 items-center rounded-md px-2 font-medium text-link hover:underline wrap-anywhere";
+const action = tv({
+  base: "inline-flex min-h-9 items-center rounded-md px-2 font-medium text-link hover:underline wrap-anywhere",
+});
 
 export function SelectionNotice(props: Props) {
   const { remember } = useListOrigin();
@@ -33,8 +35,8 @@ export function SelectionNotice(props: Props) {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         remember(id, event.currentTarget.closest("[data-product-content]")?.scrollTop ?? 0);
       }}
-      search={({ sprint, board, planning }) => ({ sprint, board, planning })}
-      className={action}
+      search={({ sprint: current, board, planning }) => ({ sprint: current, board, planning })}
+      className={action()}
     >
       Open selected PBI
     </Link>
@@ -45,7 +47,7 @@ export function SelectionNotice(props: Props) {
     control = (
       <button
         type="button"
-        className={action}
+        className={action()}
         onClick={() => {
           props.reveal(item);
           requestAnimationFrame(() => findRow(document.body, id)?.focus());
@@ -60,7 +62,7 @@ export function SelectionNotice(props: Props) {
     if (sprint) {
       reason = "In another sprint.";
       control = (
-        <button type="button" className={action} onClick={() => void props.choose(sprint.id)}>
+        <button type="button" className={action()} onClick={() => void props.choose(sprint.id)}>
           Go to {sprint.name}
         </button>
       );
@@ -74,7 +76,7 @@ export function SelectionNotice(props: Props) {
         {item.name} <span className="text-muted"> · {reason}</span>
       </output>
       {control}
-      <button type="button" className={action} onClick={clear}>
+      <button type="button" className={action()} onClick={clear}>
         Clear selection
       </button>
     </div>

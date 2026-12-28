@@ -46,7 +46,7 @@ export function useBatchPlanning(props: Props) {
         selected,
         close,
       }),
-    checkbox(item: Draft) {
+    checkbox: (item: Draft) => {
       return (
         active &&
         createElement(SelectPbi, {
