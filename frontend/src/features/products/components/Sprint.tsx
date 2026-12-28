@@ -1,3 +1,4 @@
+import { SelectionNotice } from "./SelectionNotice";
 import { NewWorkButton } from "./NewWorkButton";
 import { useSprintSelection } from "../hooks/use-sprint-selection";
 import { productBody, productHeading } from "@/core/ui/product-layout";
@@ -414,6 +415,14 @@ function SprintItems({
         <PlanPicker plans={tree.sprints ?? []} selected={plan} choose={choose} />
         <SprintModes editable={editable} current={current} choose={mode} busy={busy} />
       </div>
+      <SelectionNotice
+        tree={tree}
+        kind="sprint"
+        scoped={backlog}
+        plan={plan}
+        planning={showBacklog}
+        choose={choose}
+      />
       <SprintProgress planned={planned} plan={plan} outside={plan.pbi_ids.length - planned.length}>
         <SprintDetails
           plan={plan}
@@ -497,6 +506,15 @@ export function Sprint(props: Props) {
         selected={selected}
         start={editable && !creating ? () => setAdding(true) : undefined}
       />
+      {!selected && (
+        <SelectionNotice
+          tree={tree}
+          kind="sprint"
+          scoped={backlogItems(tree, scope)}
+          planning={false}
+          choose={choose}
+        />
+      )}
       <div className="max-w-lg">
         {creating ? (
           <div className="mt-5">

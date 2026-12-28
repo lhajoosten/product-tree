@@ -1,3 +1,5 @@
+import { useBatchPlanning } from "../hooks/use-batch-planning";
+import { SelectionNotice } from "./SelectionNotice";
 import { InboxLink } from "./Inbox";
 import { NewWorkButton } from "./NewWorkButton";
 import { workReferences } from "../lib/work-reference";
@@ -182,6 +184,15 @@ export function Backlog({
     () => filterBacklog(tree, scoped, filters, reference),
     [tree, scoped, filters, reference],
   );
+  const batch = useBatchPlanning({
+    accountId,
+    workspace,
+    productId,
+    tree,
+    items,
+    scopeKey: scope ? "branch/" + scope.key : "",
+    busy,
+  });
   function move(item: Draft, neighbor: Draft, direction: "up" | "down") {
     void action.run(
       async () => (await priority.run({ item, neighbor })) !== skipped,
@@ -194,6 +205,7 @@ export function Backlog({
       <div className={productHeading()}>
         <PageHeading focus>Product backlog</PageHeading>
         <div className="flex flex-wrap items-center gap-2">
+          {scope && batch.trigger}
           {scope && <BacklogViews filters={filters} update={update} counts={counts} />}
           <InboxLink workspace={workspace} product={product} tree={tree} />
           {editable && <NewWorkButton label="New PBI" onClick={() => open("pbi")} />}
@@ -214,8 +226,21 @@ export function Backlog({
             counts={counts}
             editable={editable}
           />
+          <SelectionNotice
+            kind="backlog"
+            tree={tree}
+            scoped={scoped}
+            visible={items}
+            reveal={(item) => {
+              const next = { ...filters, text: "" };
+              const matches = filterBacklog(tree, [item], next, reference).items.length > 0;
+              update(matches ? next : { ...next, view: "All" });
+            }}
+          />
           {filters.progress && <ProgressBreakdown items={items} {...choice} />}
+          {batch.controls}
           <PbiList
+            renderSelection={batch.checkbox}
             planning={workspace}
             context={{ accountId, workspaceId: workspace.id, productId }}
             tree={tree}

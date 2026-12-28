@@ -1,3 +1,4 @@
+import { useWorkSelection } from "./use-work-selection";
 import { findRow } from "./use-restore-row";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Draft } from "@/api/generated/types.gen";
@@ -8,6 +9,7 @@ export function usePbiInspection(
   list?: RefObject<HTMLElement | null>,
 ) {
   type Selection = { id: string; opener: HTMLButtonElement };
+  const work = useWorkSelection();
   const [selection, setSelection] = useState<Selection>();
   const restore = useRef<Selection | undefined>(undefined);
   useLayoutEffect(() => {
@@ -30,7 +32,9 @@ export function usePbiInspection(
     return !goalState.current || window.confirm("Discard unsaved goal edits?");
   }
   function select(next: Selection) {
-    if (next.id !== selection?.id && canLeave()) setSelection(next);
+    if (next.id === selection?.id || !canLeave()) return;
+    work.select(next.id);
+    setSelection(next);
   }
   if (!selection) return { select };
   // Resolve the current row again after a priority save refreshes the snapshot.

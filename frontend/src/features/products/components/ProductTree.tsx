@@ -17,8 +17,9 @@ import { ProgressBreakdown, type MeasureChoice } from "./ProgressBreakdown";
 import { EpicPage } from "./EpicPage";
 import { Overview } from "./Overview";
 import { backlogItems } from "../lib/hierarchy";
-import { ListContext } from "@/features/products/lib/list-origin";
-import { useListNavigation } from "@/features/products/hooks/use-list-navigation";
+import { WorkSelectionContext } from "../lib/work-selection";
+import { useWorkScroll } from "../hooks/use-work-scroll";
+import { useProductCommand } from "../hooks/use-product-command";
 import { useListOrigin } from "@/features/products/hooks/use-list-origin";
 import { useProductEntry } from "@/features/products/hooks/use-product-entry";
 import { ProgressSummary } from "./SprintProgress";
@@ -730,15 +731,32 @@ export function ProductTree({
   workspace,
   productId,
 }: Omit<Props, "tree" | "product"> & { accountId: string; productId: string }) {
-  const listOrigin = useListNavigation();
+  const { openWork } = useProductCommand();
   const { open } = useContext(Creation);
   const [filters, update] = useState(initialFilters);
   const [measure, setMeasure] = useState<Measure>("items");
   const product = useRouteQuery(productQuery(accountId, workspace.id, productId));
   const tree = useProductSnapshot(treeQuery(accountId, workspace.id, product.id));
   const { view } = useSearch({ from: productRoute });
-  const { root, path, current, opened, grouping, group, toggle, select, collapse, activeKey } =
-    useTreeSelection(product, tree, view === "inbox" || view === "settings");
+  const inList = view === "backlog" || view === "sprint";
+  const {
+    root,
+    path,
+    current,
+    opened,
+    grouping,
+    group,
+    toggle,
+    select,
+    collapse,
+    activeKey,
+    work,
+  } = useTreeSelection(product, tree, view === "inbox" || view === "settings", inList);
+  useWorkScroll(current.key, work.id);
+  function visit(key: string) {
+    if (inList && key.split("/")[1] === "pbi") openWork(key);
+    else select(key);
+  }
   useProductEntry(accountId, product.id, tree, path.length > 0, workspace.role !== "viewer");
   const allProducts = (
     <Link
@@ -752,7 +770,7 @@ export function ProductTree({
   // A new content pane starts at the top. Keep the same PBI mounted across release changes.
   const detailKey = current.kind === "pbi" ? current.id : current.key;
   return (
-    <ListContext value={listOrigin}>
+    <WorkSelectionContext value={work}>
       <RetirementProvider
         owner={workspace.role === "owner"}
         tree={tree}
@@ -842,7 +860,7 @@ export function ProductTree({
                 grouping={grouping}
                 onGroupChange={group}
                 onToggle={toggle}
-                onSelect={select}
+                onSelect={visit}
                 background={tree.background}
                 icon={tree.icon}
                 subtitle={releaseSubtitle(tree.releases, current.release)}
@@ -896,6 +914,6 @@ export function ProductTree({
           </SplitPane>
         </RenameProvider>
       </RetirementProvider>
-    </ListContext>
+    </WorkSelectionContext>
   );
 }

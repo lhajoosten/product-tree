@@ -1,7 +1,7 @@
 import { tv } from "tailwind-variants";
 import { Lock } from "@/core/icons";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Page } from "@/core/components/App";
 import { PageHeading } from "@/core/components/PageHeading";
 import { AccountLayout } from "@/features/identity/components/AccountLayout";
@@ -11,6 +11,8 @@ import { MemberManagement, WorkspaceSettings } from "@/features/identity/compone
 import { RequestReference } from "@/features/identity/components/controls";
 import { IdentityRecovery } from "@/features/identity/components/IdentityRecovery";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
+import { ListContext } from "../lib/list-origin";
+import { useListNavigation } from "../hooks/use-list-navigation";
 import { CreationProvider } from "./CreationMenu";
 import { ProductCommandPalette } from "./ProductCommandPalette";
 import { ProductViews, CreateWorkMenu } from "./ProductViews";
@@ -101,6 +103,11 @@ export function WorkspacePage({
   );
 }
 
+function ProductVisit({ children }: { children: ReactNode }) {
+  const navigation = useListNavigation();
+  return <ListContext value={navigation}>{children}</ListContext>;
+}
+
 function WorkspaceContent({
   result,
 }: {
@@ -108,41 +115,50 @@ function WorkspaceContent({
 }) {
   const isTree = result.data.kind === "tree";
   const canCreate = isTree && result.data.workspace.role !== "viewer";
+  const page = (
+    <Page
+      layout={isTree ? "full" : "workspace"}
+      header={
+        <Navigation
+          session={result.session}
+          productViews={isTree ? <ProductViews /> : undefined}
+          productAction={
+            canCreate ? <CreateWorkMenu workspaceId={result.data.workspace.id} /> : undefined
+          }
+          productSearch={
+            isTree ? (
+              <ProductCommandPalette
+                key={result.data.workspace.id + "/" + result.data.productId}
+                accountId={result.session.account.id}
+                workspaceId={result.data.workspace.id}
+                productId={result.data.productId}
+              />
+            ) : undefined
+          }
+          selection={{
+            workspace: result.data.workspace,
+            active: result.data.kind === "tree" ? "products" : result.data.kind,
+          }}
+        />
+      }
+    >
+      <div data-view="workspace" className={workspace({ tree: isTree })}>
+        <Content accountId={result.session.account.id} data={result.data} />
+      </div>
+    </Page>
+  );
   return (
     <CreationProvider
       key={result.session.account.id}
       productId={canCreate ? result.data.productId : undefined}
     >
-      <Page
-        layout={isTree ? "full" : "workspace"}
-        header={
-          <Navigation
-            session={result.session}
-            productViews={isTree ? <ProductViews /> : undefined}
-            productAction={
-              canCreate ? <CreateWorkMenu workspaceId={result.data.workspace.id} /> : undefined
-            }
-            productSearch={
-              isTree ? (
-                <ProductCommandPalette
-                  key={result.data.workspace.id + "/" + result.data.productId}
-                  accountId={result.session.account.id}
-                  workspaceId={result.data.workspace.id}
-                  productId={result.data.productId}
-                />
-              ) : undefined
-            }
-            selection={{
-              workspace: result.data.workspace,
-              active: result.data.kind === "tree" ? "products" : result.data.kind,
-            }}
-          />
-        }
-      >
-        <div data-view="workspace" className={workspace({ tree: isTree })}>
-          <Content accountId={result.session.account.id} data={result.data} />
-        </div>
-      </Page>
+      {isTree ? (
+        <ProductVisit key={result.data.workspace.id + "/" + result.data.productId}>
+          {page}
+        </ProductVisit>
+      ) : (
+        page
+      )}
     </CreationProvider>
   );
 }

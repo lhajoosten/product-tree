@@ -1,3 +1,6 @@
+import { useListOrigin } from "../hooks/use-list-origin";
+import { useWorkOnline } from "../hooks/use-work-online";
+import { useWorkSelection } from "../hooks/use-work-selection";
 import { ItemActions } from "./ItemActions";
 import { lanes, laneFor } from "../lib/sprint-lanes";
 import { workReferences } from "../lib/work-reference";
@@ -174,6 +177,7 @@ function BoardAction({
 }) {
   // Fetch permissions only on intent. The expanded form rechecks the exact revision.
   const [interested, setInterested] = useState(false);
+  const online = useWorkOnline();
   const { item, task } = card;
   const query = useAppQuery(
     {
@@ -184,9 +188,12 @@ function BoardAction({
       }),
       gcTime: 0,
     },
-    interested,
+    interested && online,
   );
-  const { label, target } = recommendation(query.data, card);
+  const { label, target } = recommendation(
+    online && query.isSuccess && !query.isFetching ? query.data : undefined,
+    card,
+  );
   return (
     <button
       type="button"
@@ -227,6 +234,8 @@ function WorkCard({
   toggle: (child?: string) => void;
 }) {
   const { item, task } = card;
+  const selected = useWorkSelection();
+  const { remember } = useListOrigin();
   const work = task ?? item;
   const blockers = (context.tree.blockers ?? []).filter(
     (b) =>
@@ -236,12 +245,22 @@ function WorkCard({
   return (
     <article
       aria-label={work.name}
-      className="@container/card relative min-w-0 rounded-lg border border-divider bg-raised p-3.5 hover:border-focus"
+      data-work-id={item.id}
+      aria-current={(!task && selected.id === item.id) || undefined}
+      data-related={task && selected.id === item.id ? true : undefined}
+      className="@container/card relative min-w-0 rounded-lg border border-divider bg-raised p-3.5 hover:border-focus data-[related=true]:border-focus aria-[current=true]:border-focus aria-[current=true]:ring-1 aria-[current=true]:ring-focus"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-1 text-sm text-muted">
         <Link
           from="/workspaces/$workspaceId/products/$productId"
           hash={itemKey}
+          onClick={(event) => {
+            if (task || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            remember(
+              item.id,
+              event.currentTarget.closest("[data-product-content]")?.scrollTop ?? 0,
+            );
+          }}
           search={({ sprint }) => ({ sprint, board: true })}
           className="identifier inline-flex max-w-[calc(100%-2.75rem)] items-center wrap-anywhere hover:underline"
           aria-label={(task ? "Open task " : "Open full PBI ") + work.name}
@@ -323,6 +342,7 @@ function TaskCount({ cards }: { cards: Card[] }) {
 }
 export function SprintBoard(props: Props) {
   const list = useRestoreRow();
+  const workSelection = useWorkSelection();
   const inspector = usePbiInspection(props.items, props.tree.pbis, list);
   const { inspection } = inspector;
   const [individual, setIndividual] = useState(false);
@@ -395,6 +415,7 @@ export function SprintBoard(props: Props) {
                       toggle={(child) => {
                         if (active === id) open(undefined);
                         else {
+                          workSelection.select(card.item.id);
                           open(card.item.id);
                           select(card.task?.id ?? child);
                         }

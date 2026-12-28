@@ -1,3 +1,4 @@
+import { useWorkSelection } from "../hooks/use-work-selection";
 import { itemScope } from "../lib/hierarchy";
 import { ItemActions } from "./ItemActions";
 import { useListOrigin } from "../hooks/use-list-origin";
@@ -67,6 +68,7 @@ type Props = {
   groups?: { heading: string; items: Draft[] }[];
   label: string;
   empty: string;
+  renderSelection?: (item: Draft) => ReactNode;
   renderAssignments?: (item: Draft, current?: SprintPlan) => ReactNode;
   renderActions: (item: Draft, index: number) => ReactNode;
 };
@@ -132,12 +134,14 @@ export function PbiList({
   empty,
   renderActions,
   renderAssignments,
+  renderSelection,
 }: Props) {
   const { line, rank, title } = layout({ table: Boolean(renderAssignments) });
   const ranked = Boolean(planning);
   const order = useContext(Ordering);
   const visible = items.map((i) => i.id);
   const list = useRestoreRow();
+  const selected = useWorkSelection();
   const { remember } = useListOrigin();
   const byProduct = scope.key.split("/")[0] === "product";
   const details = useMemo(() => locations(tree), [tree]);
@@ -209,8 +213,11 @@ export function PbiList({
                 return (
                   <li
                     key={item.id}
+                    data-work-id={item.id}
+                    aria-current={selected.id === item.id || undefined}
                     className={line({
-                      className: "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover",
+                      className:
+                        "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover aria-[current=true]:bg-selection aria-[current=true]:inset-ring-1 aria-[current=true]:inset-ring-focus",
                     })}
                   >
                     <span className={rank()}>
@@ -225,7 +232,8 @@ export function PbiList({
                     </span>
                     <div className={title()}>
                       <div className="flex items-center justify-between gap-1">
-                        <h2 className="min-w-0 font-semibold">
+                        {renderSelection?.(item)}
+                        <h2 className="min-w-0 flex-1 font-semibold">
                           <button
                             {...(ranked && !busy
                               ? order?.drag({ ...item, kind: "pbi" }, visible)
