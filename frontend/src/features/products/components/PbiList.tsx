@@ -68,6 +68,7 @@ type Props = {
   groups?: { heading: string; items: Draft[] }[];
   label: string;
   empty: string;
+  renderSelection?: (item: Draft) => ReactNode;
   renderAssignments?: (item: Draft, current?: SprintPlan) => ReactNode;
   renderActions: (item: Draft, index: number) => ReactNode;
 };
@@ -133,6 +134,7 @@ export function PbiList({
   empty,
   renderActions,
   renderAssignments,
+  renderSelection,
 }: Props) {
   const { line, rank, title } = layout({ table: Boolean(renderAssignments) });
   const ranked = Boolean(planning);
@@ -230,7 +232,8 @@ export function PbiList({
                     </span>
                     <div className={title()}>
                       <div className="flex items-center justify-between gap-1">
-                        <h2 className="min-w-0 font-semibold">
+                        {renderSelection?.(item)}
+                        <h2 className="min-w-0 flex-1 font-semibold">
                           <button
                             {...(ranked && !busy
                               ? order?.drag({ ...item, kind: "pbi" }, visible)
