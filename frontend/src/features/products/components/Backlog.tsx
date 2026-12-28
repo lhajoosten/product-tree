@@ -1,3 +1,4 @@
+import { SelectionNotice } from "./SelectionNotice";
 import { InboxLink } from "./Inbox";
 import { NewWorkButton } from "./NewWorkButton";
 import { workReferences } from "../lib/work-reference";
@@ -213,6 +214,17 @@ export function Backlog({
             update={update}
             counts={counts}
             editable={editable}
+          />
+          <SelectionNotice
+            kind="backlog"
+            tree={tree}
+            scoped={scoped}
+            visible={items}
+            reveal={(item) => {
+              const next = { ...filters, text: "" };
+              const matches = filterBacklog(tree, [item], next, reference).items.length > 0;
+              update(matches ? next : { ...next, view: "All" });
+            }}
           />
           {filters.progress && <ProgressBreakdown items={items} {...choice} />}
           <PbiList

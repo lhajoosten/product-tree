@@ -1,3 +1,4 @@
+import { useWorkSelection } from "../hooks/use-work-selection";
 import { itemScope } from "../lib/hierarchy";
 import { ItemActions } from "./ItemActions";
 import { useListOrigin } from "../hooks/use-list-origin";
@@ -138,6 +139,7 @@ export function PbiList({
   const order = useContext(Ordering);
   const visible = items.map((i) => i.id);
   const list = useRestoreRow();
+  const selected = useWorkSelection();
   const { remember } = useListOrigin();
   const byProduct = scope.key.split("/")[0] === "product";
   const details = useMemo(() => locations(tree), [tree]);
@@ -209,8 +211,11 @@ export function PbiList({
                 return (
                   <li
                     key={item.id}
+                    data-work-id={item.id}
+                    aria-current={selected.id === item.id || undefined}
                     className={line({
-                      className: "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover",
+                      className:
+                        "px-1 py-2 has-[button[aria-expanded=true]]:bg-hover aria-[current=true]:bg-selection aria-[current=true]:inset-ring-1 aria-[current=true]:inset-ring-focus",
                     })}
                   >
                     <span className={rank()}>
