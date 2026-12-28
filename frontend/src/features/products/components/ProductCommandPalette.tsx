@@ -192,7 +192,7 @@ export function CommandPalette({ tree, choose }: PaletteProps) {
         <span className="hidden sm:inline">Find</span>
         <kbd
           aria-hidden="true"
-          className="hidden rounded border border-divider px-1.5 text-xs text-muted sm:inline"
+          className="hidden rounded border border-divider px-1.5 text-xs text-muted md:inline lg:max-xl:hidden"
         >
           {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}
         </kbd>

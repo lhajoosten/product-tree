@@ -212,6 +212,7 @@ function Destinations({ workspace, active }: WorkspaceNavigation) {
 const headerBar = tv({
   base: "relative min-h-15 w-full items-center gap-x-1 px-4 sm:min-h-16 sm:gap-x-2 sm:px-8",
   variants: {
+    search: { true: "max-[360px]:px-2" },
     workspace: {
       false: "flex justify-between",
       true: "grid grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
@@ -238,7 +239,7 @@ export function Navigation({
       <div
         className={headerBar({
           workspace: !!workspace,
-          className: productSearch ? "max-[360px]:px-2" : undefined,
+          search: !!productSearch,
         })}
       >
         <div className="flex items-center">
