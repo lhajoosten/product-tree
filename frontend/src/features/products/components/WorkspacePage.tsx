@@ -12,6 +12,7 @@ import { RequestReference } from "@/features/identity/components/controls";
 import { IdentityRecovery } from "@/features/identity/components/IdentityRecovery";
 import { useIdentityRecovery } from "@/features/identity/hooks/use-identity-recovery";
 import { CreationProvider } from "./CreationMenu";
+import { ProductCommandPalette } from "./ProductCommandPalette";
 import { ProductViews, CreateWorkMenu } from "./ProductViews";
 import { ProductTree } from "./ProductTree";
 import { ProductHome } from "./ProductHome";
@@ -43,7 +44,14 @@ function Content({
     case "products":
       return <ProductHome accountId={accountId} {...data} invitationDenied={inviting} />;
     case "tree":
-      return <ProductTree accountId={accountId} {...data} />;
+      // Product-local filters, named views and inspector selection expire on product change.
+      return (
+        <ProductTree
+          key={data.workspace.id + "/" + data.productId}
+          accountId={accountId}
+          {...data}
+        />
+      );
   }
 }
 
@@ -113,6 +121,16 @@ function WorkspaceContent({
             productViews={isTree ? <ProductViews /> : undefined}
             productAction={
               canCreate ? <CreateWorkMenu workspaceId={result.data.workspace.id} /> : undefined
+            }
+            productSearch={
+              isTree ? (
+                <ProductCommandPalette
+                  key={result.data.workspace.id + "/" + result.data.productId}
+                  accountId={result.session.account.id}
+                  workspaceId={result.data.workspace.id}
+                  productId={result.data.productId}
+                />
+              ) : undefined
             }
             selection={{
               workspace: result.data.workspace,

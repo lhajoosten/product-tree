@@ -804,6 +804,14 @@ and use saved version**. Cancel abandons the current edit. Leaving with
 unsaved changes asks for confirmation. A draft save grants no execution
 authority.
 
+## Finding work
+
+Choose **Find** in a product or press **Ctrl+K** (**⌘K** on macOS) outside an
+editor. Search by PBI title, reference or feature. The first 50 matches are
+shown. Use the arrow keys to select, Enter to open or Escape to return.
+An empty search lists product destinations. The search uses the loaded
+product and never queries other workspaces.
+
 ## Backlog
 
 Switch between **Structure** and **Backlog** to keep the current selection.
@@ -818,13 +826,20 @@ Confirm a release or sprint change in its row. Transfers name both plans.
 A conflict refreshes the current membership and requires a fresh selection.
 
 Search by title, reference or feature. **Open** excludes done and cancelled items.
-**Unplanned** finds work without a sprint, regardless of release. **Clear filters**
+**No sprint** finds work without a sprint, regardless of release. **Clear filters**
 keeps the selected branch. **Progress** shows the filtered distribution.
-Filters stay in memory while this product is open.
+Under **Views**, choose **Needs review** for PBIs in review or **Blocked** for
+open PBIs with unresolved task blockers. Give the current search, filter and
+progress setting a name to reuse them on the current branch or another one.
+Saved views expire when you leave this product or reload. Removing a view
+leaves the active filters and work items alone.
 
 Select a PBI title to inspect its details without leaving the list. Press
 Escape or use **Close details** to return focus to that title. **Open full
-PBI** switches to the item in Structure.
+PBI** switches to the item in Structure. On wider screens, drag the left edge
+or focus **Inspector width** and use the left and right arrows. Press Enter
+or double-click the handle to reset the width. The preference lasts until
+reload. On a phone the inspector fills the screen.
 
 Owners and Editors can edit the specification or add a task directly in the inspector.
 Escape asks before discarding an edit and returns to the selected PBI. Empty

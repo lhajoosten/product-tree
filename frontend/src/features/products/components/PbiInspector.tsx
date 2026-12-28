@@ -6,6 +6,7 @@ import { ItemActions } from "./ItemActions";
 import { SpecificationQuestion } from "./SpecificationQuestion";
 import { canEditGoal, type GoalContext } from "./Goal";
 import { DraftEditor } from "./DraftPanel";
+import { ResizableInspector } from "./ResizableInspector";
 import { InspectorPlanning } from "./InspectorPlanning";
 import { useInspectorNavigation } from "../hooks/use-inspector-navigation";
 import { useSpecification } from "@/features/products/hooks/use-specification";
@@ -165,17 +166,7 @@ export function PbiInspector(props: Props) {
   const epic = tree.epics.find((e) => e.id === feature?.epic_id);
   const { dialog, itemKey, openFull } = useInspectorNavigation(props);
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="inspected-title"
-      onCancel={(event) => {
-        if (event.target === event.currentTarget) {
-          event.preventDefault();
-          onDismiss();
-        }
-      }}
-      className="fixed inset-y-0 right-0 left-auto z-30 m-0 h-dvh max-h-none w-full max-w-full overflow-y-auto overscroll-contain border-l border-divider bg-raised text-foreground shadow-2xl md:w-[min(36rem,48vw)]"
-    >
+    <ResizableInspector ref={dialog} onDismiss={onDismiss}>
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-divider bg-explorer px-5 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
           <span className="identifier text-muted wrap-anywhere">
@@ -245,7 +236,7 @@ export function PbiInspector(props: Props) {
         )}
       </div>
       <DialogNotifications />
-    </dialog>
+    </ResizableInspector>
   );
 }
 

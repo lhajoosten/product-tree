@@ -21,10 +21,16 @@ import { useIdentityAction } from "@/features/identity/hooks/use-identity-action
 import { AccessFeedback, ActionFeedback } from "@/features/identity/components/controls";
 import { backlogItems, type Branch } from "@/features/products/lib/hierarchy";
 
-const views = ["Open", "All", "No sprint", "No release", "No estimate"] as const;
-type View = (typeof views)[number];
-type Filters = { text: string; view: View; progress: boolean };
-export const initialFilters: Filters = { text: "", view: "Open", progress: false };
+import { BacklogViews } from "./BacklogViews";
+import {
+  filterBacklog,
+  initialFilters,
+  views,
+  type Filters,
+  type View,
+} from "../lib/backlog-views";
+
+export { initialFilters };
 type FilterProps = {
   scopeControls: React.ReactNode;
   filters: Filters;
@@ -39,7 +45,7 @@ function BacklogFilters({
 }: FilterProps & { counts: Record<View, number>; editable: boolean }) {
   const navigate = useNavigate({ from: "/workspaces/$workspaceId/products/$productId" });
   const countId = useId();
-  const clear = () => update({ ...initialFilters, progress: filters.progress });
+  const clear = () => update({ ...filters, text: "", view: "Open" });
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
       <div className="flex min-w-0 max-w-full flex-wrap items-start gap-1">
@@ -111,43 +117,6 @@ function BacklogFilters({
       </div>
     </div>
   );
-}
-
-function filterBacklog(
-  tree: TreeSnapshot,
-  scoped: Draft[],
-  filters: Filters,
-  reference: (id: string) => string,
-) {
-  const query = filters.text.trim().toLowerCase();
-  const features = new Map(tree.features.map((f) => [f.id, f.name]));
-  const scheduled = new Set(tree.sprints?.flatMap((plan) => plan.pbi_ids));
-  const all = scoped.filter((item) => {
-    return (
-      !query ||
-      reference(item.id).toLowerCase().includes(query) ||
-      item.name.toLowerCase().includes(query) ||
-      features.get(item.feature_id)?.toLowerCase().includes(query)
-    );
-  });
-  const open = all.filter((item) => item.stage !== "done" && item.stage !== "cancelled");
-  const groups = {
-    Open: open,
-    All: all,
-    "No sprint": open.filter((item) => !scheduled.has(item.id)),
-    "No release": open.filter((item) => !item.release_id),
-    "No estimate": open.filter((item) => item.estimate_minutes == null),
-  };
-  return {
-    items: groups[filters.view],
-    counts: {
-      Open: open.length,
-      All: all.length,
-      "No sprint": groups["No sprint"].length,
-      "No release": groups["No release"].length,
-      "No estimate": groups["No estimate"].length,
-    },
-  };
 }
 
 type Props = FilterProps & {
@@ -225,6 +194,7 @@ export function Backlog({
       <div className={productHeading()}>
         <PageHeading focus>Product backlog</PageHeading>
         <div className="flex flex-wrap items-center gap-2">
+          {scope && <BacklogViews filters={filters} update={update} counts={counts} />}
           <InboxLink workspace={workspace} product={product} tree={tree} />
           {editable && <NewWorkButton label="New PBI" onClick={() => open("pbi")} />}
         </div>

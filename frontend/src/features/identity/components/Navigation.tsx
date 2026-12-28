@@ -212,6 +212,7 @@ function Destinations({ workspace, active }: WorkspaceNavigation) {
 const headerBar = tv({
   base: "relative min-h-15 w-full items-center gap-x-1 px-4 sm:min-h-16 sm:gap-x-2 sm:px-8",
   variants: {
+    search: { true: "max-[360px]:px-2" },
     workspace: {
       false: "flex justify-between",
       true: "grid grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
@@ -224,16 +225,23 @@ export function Navigation({
   selection,
   productViews,
   productAction,
+  productSearch,
 }: {
   productViews?: ReactNode;
   productAction?: ReactNode;
+  productSearch?: ReactNode;
   session: SessionSummary;
   selection?: Selection;
 }) {
   const workspace = selection?.workspace;
   return (
     <header className="border-b border-divider bg-header text-sm font-medium">
-      <div className={headerBar({ workspace: !!workspace })}>
+      <div
+        className={headerBar({
+          workspace: !!workspace,
+          search: !!productSearch,
+        })}
+      >
         <div className="flex items-center">
           <Link
             to="/"
@@ -244,6 +252,7 @@ export function Navigation({
           >
             <Brand compact />
           </Link>
+          {productSearch}
         </div>
         {productViews ?? (selection && <Destinations {...selection} />)}
         <div className="ml-auto flex min-w-0 max-w-full items-center gap-1 sm:gap-2">
