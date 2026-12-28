@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { X } from "@/core/icons";
+import { Search, X } from "@/core/icons";
 import { IconButton } from "@/core/ui/IconButton";
 import { useRouteQuery } from "@/core/query/query";
 import { treeQuery } from "../lib/tree-query";
@@ -185,13 +185,14 @@ export function CommandPalette({ tree, choose }: PaletteProps) {
         aria-haspopup="dialog"
         aria-label="Find work and commands"
         aria-keyshortcuts="Control+k Meta+k"
-        className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-1 text-link hover:bg-hover sm:px-2"
+        className="ml-1 flex min-h-11 w-8 shrink-0 items-center justify-center gap-2 rounded-lg text-link hover:bg-hover sm:ml-3 sm:w-auto sm:px-2"
         onClick={() => setVisible(true)}
       >
-        Find
+        <Search size={17} aria-hidden="true" />
+        <span className="hidden sm:inline">Find</span>
         <kbd
           aria-hidden="true"
-          className="hidden rounded border border-divider px-1.5 text-xs text-muted sm:inline lg:max-xl:hidden"
+          className="hidden rounded border border-divider px-1.5 text-xs text-muted sm:inline"
         >
           {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}
         </kbd>

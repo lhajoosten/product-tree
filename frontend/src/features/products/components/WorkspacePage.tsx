@@ -120,16 +120,16 @@ function WorkspaceContent({
             session={result.session}
             productViews={isTree ? <ProductViews /> : undefined}
             productAction={
+              canCreate ? <CreateWorkMenu workspaceId={result.data.workspace.id} /> : undefined
+            }
+            productSearch={
               isTree ? (
-                <>
-                  <ProductCommandPalette
-                    key={result.data.workspace.id + "/" + result.data.productId}
-                    accountId={result.session.account.id}
-                    workspaceId={result.data.workspace.id}
-                    productId={result.data.productId}
-                  />
-                  {canCreate && <CreateWorkMenu workspaceId={result.data.workspace.id} />}
-                </>
+                <ProductCommandPalette
+                  key={result.data.workspace.id + "/" + result.data.productId}
+                  accountId={result.session.account.id}
+                  workspaceId={result.data.workspace.id}
+                  productId={result.data.productId}
+                />
               ) : undefined
             }
             selection={{

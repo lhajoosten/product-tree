@@ -36,6 +36,7 @@ export {
   UserRound,
   LogOut,
   Layers,
+  Search,
   SlidersHorizontal,
   CircleHelp,
   MessageCircleQuestion,

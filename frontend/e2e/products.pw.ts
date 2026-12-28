@@ -912,6 +912,13 @@ test("keeps product navigation in the header and switches products with the keyb
   await expect(header.getByRole("button", { name: /Switch product,/ })).toHaveCount(0);
   const card = page.locator("[data-slot=product-banner]");
   const picker = card.getByRole("button", { name: /Switch product,/ });
+  const views = page.getByRole("button", { name: /^Views\b/ });
+  await views.click();
+  await page.getByRole("button", { name: "Blocked", exact: true }).click();
+  await views.click();
+  await page.getByLabel("View name").fill("Waiting on checkout");
+  await page.getByRole("button", { name: "Save view" }).click();
+  await expect(views).toHaveAccessibleName("Views, active view Waiting on checkout");
   await picker.press("Enter");
   await card.getByRole("link", { name: "Field notes" }).press("Enter");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Field notes");
@@ -922,6 +929,10 @@ test("keeps product navigation in the header and switches products with the keyb
   await page.goBack();
   await expect(backlog).toHaveAttribute("aria-pressed", "true");
   await expect(picker).toContainText(name);
+  await expect(views).toHaveAccessibleName("Views");
+  await views.click();
+  await expect(page.getByRole("button", { name: /Waiting on checkout/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   state.role = "viewer";
   await page.reload();
   await workspace.click();
