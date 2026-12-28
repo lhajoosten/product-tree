@@ -355,6 +355,9 @@ test("plan, start, revise evidence and check release readiness for one PBI", asy
   await expect(panel.getByText(/Include the original invoice number/).first()).toBeVisible();
   await decide("Submit non-code evidence", evidence);
   await expect(panel.getByText("Evidence · " + evidence, { exact: false })).toBeVisible();
+  await expect(panel.getByText("In review", { exact: true })).toBeVisible();
+  await expect(current(page)).toContainText("In review");
+  await expect(button(page, "Confirm implementation")).toBeEnabled();
   await info.attach("Review", {
     body: await page.screenshot({ path: info.outputPath("Review.png") }),
     contentType: "image/png",
